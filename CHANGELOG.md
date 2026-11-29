@@ -7,6 +7,33 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-11-29 — Every other yes/no asks on the page when the phone shows nothing
+
+`icons.jsx` (`NEOFEED_ASK`: `askThen`, `tell`), `app.jsx` (`goBack`, delete session's second yes),
+`calculator.jsx` (delete order, quick calc Copy), `log.jsx` (delete order, delete I/O), `registry.jsx`
+(`confirmStatusChange`, Edit session's delete and Previous beds, the taken-bed message),
+`test/verify-in-page-confirm-1129.cjs` (new), `test/verify-back-button-1012.cjs` (`spyConfirm`).
+
+- **Why.** A ward photo on Sunday 29 Nov: a doctor's iPhone could not give the Sunday growth reason. That
+  tab had been open since before release #315 and still ran the old prompt, so the fix was already live and
+  a reload was enough. Pp then asked for every dialog of that kind to work on a phone ("ลองแก้ไข
+  เรื่องแนวนี้ทั้งหมด ให้แก้ในมือถือได้เลย"). #314 and #316 covered the steps of a TPN order; nine other
+  `window.confirm` and one `window.alert` were left. On iPhone after an await, and in LINE's and other in-app
+  browsers, `confirm` answers false at once without showing anything, so the action did nothing and said
+  nothing. The worst was deleting a session that has submitted orders: its second yes is asked after the
+  server answers, so on an iPhone it was always "no".
+- **What.** `NEOFEED_ASK.askThen(message, onYes, onNo)` asks with the browser's dialog first, so a desktop,
+  and a phone that shows it, behave as before (yes runs in the same tick). A "no" back in under 50 ms
+  (`NATIVE_UNSEEN_MS`) was never seen by anyone, so the same words are asked again in a page dialog with
+  ยืนยัน and ยกเลิก. It is a `.modal-backdrop`, so Back, a tap outside and Escape answer "no". `tell` does the same
+  for an alert, with ตกลง. One page question at a time; a second is dropped as a double tap.
+- **Left as they are.** The red-alert ask on auto-print and the look-alike infant ask already fall back on
+  the page (#316); the reason prompts already fall back to the box above Submit (#314). Center Point's
+  withdraw confirm is a pharmacy desktop page and is not changed.
+- **Tests.** `verify-in-page-confirm-1129` (38 checks) fails on `b1346b8` (16 failed, 0 passed: each section stops at its first missing call).
+  `verify-back-button-1012`'s confirm spy now takes 80 ms to say "no", as a person does; an
+  instant "no" is what a phone that showed nothing gives, and would now open the page dialog.
+
 ## Session 2026-11-28 (5) — Vera on (4): the look-alike answer is for the form as asked
 
 `registry.jsx` (`useModalSubmit.asked`, `registerPayload`), `calculator.jsx` (Print's fast path, `saveWriteSent`),

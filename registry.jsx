@@ -107,12 +107,12 @@ function StatusChipButton({ p, onOpen }) {
 // the finger on a phone would record a death against the wrong baby, so the
 // question names the infant and their bed. Only on the change to Expired, not
 // when a record already Expired is saved again. The Status dialog and Edit
-// session both ask through this.
-function confirmStatusChange(patient, status) {
-  if (status !== "Expired" || D_R.patientStatus(patient) === "Expired") return true;
+// session both ask through this. `go` runs on yes, or at once when nothing is asked.
+function confirmStatusChange(patient, status, go) {
+  if (status !== "Expired" || D_R.patientStatus(patient) === "Expired") { go(); return; }
   const who = D_R.patientName(patient) || patient.sessionId;
   const bed = D_R.normalizeBed(patient.currentBed);
-  return window.confirm(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${bed})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?\nจะย้ายออกจากรายชื่อ ward`);
+  window.NEOFEED_ASK.askThen(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${bed})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?\nจะย้ายออกจากรายชื่อ ward`, go);
 }
 
 // Switch patient's bed cell for an infant who has left the unit (Discharged,
@@ -2268,22 +2268,26 @@ function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, merg
   const handleDelete = () => {
     if (!onDelete) return;
     const label = D_R.patientName(patient) || patient.sessionId;
-    if (!window.confirm(
-      `ลบ session ${label} ถาวรใช่หรือไม่? ข้อมูลผู้ป่วยและบันทึกประจำวันทั้งหมดของ session นี้จะถูกลบออกจากระบบ — การลบนี้ไม่สามารถย้อนกลับได้`
-    )) return;
-    onDelete(patient);
-    onClose();
+    window.NEOFEED_ASK.askThen(
+      `ลบ session ${label} ถาวรใช่หรือไม่? ข้อมูลผู้ป่วยและบันทึกประจำวันทั้งหมดของ session นี้จะถูกลบออกจากระบบ — การลบนี้ไม่สามารถย้อนกลับได้`,
+      () => { onDelete(patient); onClose(); });
   };
 
-  const save = () => {
-    if (!confirmStatusChange(patient, status)) return;
+  // Expired asks first, then a deleted Previous bed asks; each yes leads to the next.
+  const save = () => confirmStatusChange(patient, status, () => {
     const keptHops = (patient.bedHistory || []).filter((_, i) => !(canDeleteHop && hopsGone.has(i)));
     const hopsDeleted = (patient.bedHistory || []).length - keptHops.length;
-    if (hopsDeleted > 0 && !window.confirm(
-      `ลบออกจาก Previous beds ${hopsDeleted} รายการ?\n` +
-      (patient.bedHistory || []).filter((_, i) => hopsGone.has(i)).map(h => `• ${hopLabel(h)}`).join("\n") +
-      `\n(ลงผิด) การลบนี้ไม่สามารถย้อนกลับได้`
-    )) return;
+    if (hopsDeleted > 0) {
+      window.NEOFEED_ASK.askThen(
+        `ลบออกจาก Previous beds ${hopsDeleted} รายการ?\n` +
+        (patient.bedHistory || []).filter((_, i) => hopsGone.has(i)).map(h => `• ${hopLabel(h)}`).join("\n") +
+        `\n(ลงผิด) การลบนี้ไม่สามารถย้อนกลับได้`,
+        () => saveEdit(keptHops, hopsDeleted));
+      return;
+    }
+    saveEdit(keptHops, hopsDeleted);
+  });
+  const saveEdit = (keptHops, hopsDeleted) => {
     // status and statusDate as the ward list's status chip writes them
     // (D_R.statusChange): statusDate is the day the patient left Active, and
     // the list hides an archived name 7 days after it.
@@ -2544,7 +2548,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
     // The backend refuses it a third time — this is the message that explains
     // what to do about it.
     const holder = occupancy.get(next);
-    if (holder) { window.alert(D_R.bedTakenMsg(next, holder)); return; }
+    if (holder) { window.NEOFEED_ASK.tell(D_R.bedTakenMsg(next, holder)); return; }
     // A parked patient already recorded the bed they left when they were
     // parked; a blank hop would only add an empty line to "Previous beds".
     const bedHistory = currentBed
@@ -2667,8 +2671,7 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
 
   const save = () => {
     if (!changed) { onClose(); return; }
-    if (!confirmStatusChange(patient, status)) return;
-    submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase);
+    confirmStatusChange(patient, status, () => submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase));
   };
 
   return (

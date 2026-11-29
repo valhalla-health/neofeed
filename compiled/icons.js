@@ -54,4 +54,92 @@ const Icon = ({ name, size = 16, color = "currentColor", stroke = 1.6 }) => {
   return /* @__PURE__ */ React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: filled ? color : "none", stroke: filled ? "none" : color, strokeWidth: stroke, strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("path", { d, fillRule: evenOdd ? "evenodd" : void 0 }));
 };
 window.Icon = Icon;
+const NATIVE_UNSEEN_MS = 50;
+function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
+  if (typeof document === "undefined" || document.querySelector(".ask-backdrop")) return;
+  const back = document.createElement("div");
+  back.className = "modal-backdrop ask-backdrop";
+  back.style.zIndex = "70";
+  back.setAttribute("role", "alertdialog");
+  back.setAttribute("aria-modal", "true");
+  const box = document.createElement("div");
+  box.className = "modal-box";
+  const body = document.createElement("div");
+  body.className = "modal-body";
+  body.style.whiteSpace = "pre-line";
+  body.style.fontSize = "14px";
+  body.style.lineHeight = "1.55";
+  body.textContent = message;
+  const foot = document.createElement("div");
+  foot.className = "modal-foot";
+  const button = (text, primary) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = primary ? "btn primary" : "btn";
+    b.style.minHeight = "40px";
+    b.textContent = text;
+    return b;
+  };
+  const yesBtn = button(alertOnly ? "ตกลง" : "ยืนยัน", true);
+  const noBtn = alertOnly ? null : button("ยกเลิก", false);
+  let open = true;
+  const onKey = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close(false);
+    }
+  };
+  const close = (yes) => {
+    if (!open) return;
+    open = false;
+    document.removeEventListener("keydown", onKey, true);
+    if (back.parentNode) back.parentNode.removeChild(back);
+    if (yes) {
+      if (onYes) onYes();
+    } else if (onNo) onNo();
+  };
+  yesBtn.addEventListener("click", () => close(true));
+  if (noBtn) noBtn.addEventListener("click", () => close(false));
+  back.addEventListener("click", (e) => {
+    if (e.target === back) close(!!alertOnly);
+  });
+  document.addEventListener("keydown", onKey, true);
+  if (noBtn) foot.appendChild(noBtn);
+  foot.appendChild(yesBtn);
+  box.appendChild(body);
+  box.appendChild(foot);
+  back.appendChild(box);
+  document.body.appendChild(back);
+  try {
+    yesBtn.focus();
+  } catch {
+  }
+}
+function askThen(message, onYes, onNo) {
+  const t0 = Date.now();
+  let ok = false;
+  try {
+    ok = typeof window.confirm === "function" && !!window.confirm(message);
+  } catch {
+    ok = false;
+  }
+  if (ok) {
+    if (onYes) onYes();
+    return;
+  }
+  if (Date.now() - t0 >= NATIVE_UNSEEN_MS) {
+    if (onNo) onNo();
+    return;
+  }
+  askOnPage(message, { onYes, onNo });
+}
+function tell(message) {
+  const t0 = Date.now();
+  try {
+    if (typeof window.alert === "function") window.alert(message);
+  } catch {
+  }
+  if (Date.now() - t0 < NATIVE_UNSEEN_MS) askOnPage(message, { alertOnly: true });
+}
+window.NEOFEED_ASK = { askThen, tell, NATIVE_UNSEEN_MS };
 window.STATUS_ICON = { warn: "warn", crit: "stop" };
