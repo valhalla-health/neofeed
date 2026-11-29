@@ -3418,7 +3418,7 @@ const RULE_SET_TABLES = Object.freeze({
 function ruleTablesFor(patient) {
   return RULE_SET_TABLES[ruleSetFor(patient)];
 }
-// The newborn rules: Fenton (a preterm chart) and the Sunday length and HC
+// The newborn rules: Fenton (a preterm chart) and the weekly length and HC
 // (weeklyGrowthMissing), and the amino-acid list below. Since 2026-11-25 by
 // rule set; until then by ward (OLDER_CHILD_WARDS, which held no ward).
 function isNewbornUnit(patient) {
@@ -3498,16 +3498,23 @@ function isOnUnit(p) {
 
 // Weekly length and head circumference (Pp, 2026-11-16: "ทุกเช้าวันอาทิตย์ตามเวลา
 // ประเทศไทย ให้เมื่อเข้าชื่อผู้ป่วย ให้เด้งหน้าไปกรอก HC and length weekly ด้วยเลย").
-// On a Sunday, Bangkok time, opening a patient goes to the growth page until
+// On the growth day, Bangkok time, opening a patient goes to the growth page until
 // that day's DOL carries both a length and a head circumference. Her answers:
-// doctors and nurses both; all of Sunday from 00:00, not the morning only;
+// doctors and nurses both; all of that day from 00:00, not the morning only;
 // it can be put off, and then asks again the next time the patient is opened.
 // One value is not enough: the page keeps asking until both are there.
-function isSundayBangkok(now) {
+// Monday since 2026-11-29 (Pp: "ให้ปรับเป็นบังคับลงวันจันทร์แทน"). The ward measures
+// length and HC on Sunday after the round, and Sunday's TPN order is written at
+// that round, before the measuring, so every Sunday order was held (ward photo,
+// 29 Nov, 09:50). On Monday Sunday's values are 1 day old and count. The prompt
+// and the order's gate move together: they are one rule.
+// The day the weekly length and HC are asked for: 0 Sunday … 6 Saturday, as getUTCDay.
+const GROWTH_WEEKDAY = 1;
+function isGrowthDayBangkok(now) {
   // The calendar day in Bangkok (UTC+7, no daylight saving), whatever the
   // device's own time zone is set to.
   const ms = now == null ? Date.now() : (now instanceof Date ? now.getTime() : Number(now));
-  return new Date(ms + 7 * 3600e3).getUTCDay() === 0;
+  return new Date(ms + 7 * 3600e3).getUTCDay() === GROWTH_WEEKDAY;
 }
 // Which of the two a patient already has on `dol`: a row of patient.lengths /
 // patient.hcs, or a weights row carrying l / hc (MeasurementLogger writes those).
@@ -3528,14 +3535,15 @@ function growthSince(p, fromDol, toDol) {
     hc: on(p && p.hcs, (r) => r.v) || on(p && p.weights, (r) => r.hc),
   };
 }
-// A length or HC measured in the 6 days before a Sunday is still this week's:
-// that Sunday asks for neither, and the next Sunday does (Pp, 2026-11-22: "ให้วัด
-// ทุกวันอาทิตย์ ที่ HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป"). So a value on
-// DOL today − 6 to today counts, and last Sunday's (7 days old) does not. Each of
-// the two is judged on its own latest value.
+// A length or HC measured in the 6 days before the growth day is still this week's:
+// that day asks for neither, and the next week's does (Pp, 2026-11-22: "ให้วัด
+// ทุกวันอาทิตย์ ที่ HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป", said of Sunday). So a
+// value on DOL today − 6 to today counts, and last week's growth day (7 days old) does
+// not. On Monday that takes in Sunday's values, measured after the round. Each of the
+// two is judged on its own latest value.
 const GROWTH_FRESH_DAYS = 6;
-// What is still missing on a Sunday, whoever is asking: { dol, missing } with
-// missing ["Length"], ["HC"] or both, or null when nothing is due (not Sunday,
+// What is still missing on the growth day, whoever is asking: { dol, missing } with
+// missing ["Length"], ["HC"] or both, or null when nothing is due (not that day,
 // both measured in the last GROWTH_FRESH_DAYS days, or an infant nobody measures here). weeklyGrowthDue adds the roles;
 // the TPN order's gate (calculator.jsx growthMissing) reads this directly.
 function weeklyGrowthMissing(p, now) {
@@ -3544,9 +3552,9 @@ function weeklyGrowthMissing(p, now) {
   // a record with no bed in the system is read-only: a save would be refused.
   if (!isOnUnit(p) || isTestSession(p.sessionId) || isReadOnlyOther(p)) return null;
   // Fenton is a preterm chart: a child on another rule set (isNewbornUnit) is
-  // not asked on Sundays, nor is their TPN order held (Vera, 2026-11-22).
+  // not asked weekly, nor is their TPN order held (Vera, 2026-11-22).
   if (!isNewbornUnit(p)) return null;
-  if (!isSundayBangkok(now)) return null;
+  if (!isGrowthDayBangkok(now)) return null;
   const dol = liveDol(p);
   const have = growthSince(p, dol - GROWTH_FRESH_DAYS, dol);
   const missing = [!have.length && "Length", !have.hc && "HC"].filter(Boolean);
@@ -3558,20 +3566,20 @@ function weeklyGrowthDue(p, role, now) {
 }
 // The weekly length and HC as a gate on the TPN order (Pp, 2026-11-22: "แก้ไขให้หมอ
 // ยังต้องไปกรอก HC and length weekly ด้วย ยังไงก็ได้ ถ้าไม่กรอก submit และพิมพ์ ไม่ได้").
-// Her answers the same day: Sunday only, as the growth-page prompt; a reason why
-// the infant cannot be measured unlocks it, kept with the order
-// (calcInput.growthSkip) and not printed; only the order dated that Sunday is
-// held, so an older order reprinted on a Sunday still prints. True when the
-// order dated `orderDate` is held: today is Sunday, orderDate is today, one of
+// Her answers the same day: the growth-page prompt's day only (Sunday then, Monday
+// since 2026-11-29); a reason why the infant cannot be measured unlocks it, kept with
+// the order (calcInput.growthSkip) and not printed; only the order dated that day is
+// held, so an older order reprinted on that day still prints. True when the order
+// dated `orderDate` is held: today is the growth day, orderDate is today, one of
 // the two is missing on today's DOL, and `skip` is not a reason given for that DOL.
-function sundayGrowthHolds(p, orderDate, skip, now) {
+function growthDayHolds(p, orderDate, skip, now) {
   const m = weeklyGrowthMissing(p, now);
   const today = now == null ? todayLocal() : _BKK_DATE_FMT.format(new Date(now instanceof Date ? now.getTime() : Number(now)));
   if (!m || String(orderDate || "") !== today) return false;
   return !growthSkipCovers(skip, m.dol, today);
 }
 // A reason counts for the DOL it was given on, or for the day it was given on
-// (`day`, YYYY-MM-DD in Bangkok), so a DOB corrected later that Sunday, which
+// (`day`, YYYY-MM-DD in Bangkok), so a DOB corrected later that day, which
 // moves the DOL, does not undo it (Vera, 2026-11-22). A blank reason never counts.
 function growthSkipCovers(skip, dol, day) {
   if (!skip || typeof skip !== "object" || String(skip.reason == null ? "" : skip.reason).trim() === "") return false;
@@ -4185,7 +4193,7 @@ window.NEOFEED_DATA = {
   // instead of trusting the stored (snapshot, goes stale) `dol` column;
   // admissionDol is the admission day's DOL, from the anchor.
   liveDol, dolAtDate, entryDol, admissionDol, daysBetweenDateStr,
-  isSundayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, sundayGrowthHolds, growthSkipCovers,
+  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers,
   dobCredible, hasDolAnchor, dobFromAdmission, dobFromAdmitDol,
   // Growth-chart rows follow a corrected anchor (EditPatientModal)
   anchorShiftDays, moveGrowthRows,

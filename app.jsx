@@ -864,7 +864,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // user picks "เลือกวันที่ย้อนหลัง" on the Dashboard's log button.
   const [logDate, setLogDate] = React.useState(null);
   React.useEffect(() => { setEditEntry(null); setLogDate(null); setAutoPrint(null); }, [activeId]);
-  // Whether opening this patient should land on the growth page: Sunday in
+  // Whether opening this patient should land on the growth page: the growth day (Monday) in
   // Bangkok, a doctor or a nurse, and no length and HC on today's DOL yet.
   const growthDueFor = (id) => D_A.weeklyGrowthDue(patients.find(p => p.sessionId === id), role);
   const goTo = (v) => { setEditEntry(null); setLogDate(null); setAutoPrint(null); setPrintWard(null); setPrintQueue(null); setPrintBatch(null); setView(v); };
@@ -2774,7 +2774,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             onOpenWardTpn={() => goTo("wardtpn")} />}
           {/* "TPN ทั้งหอ" opens on the ward the list was on; a tap on an infant
               opens their Dashboard, as a ward-list row does (the Growth view
-              first on a Sunday its length and head are due, growthDueFor). */}
+              first on the growth day (Monday) its length and head are due, growthDueFor). */}
           {view === "wardtpn" && <WardTpnPage patients={patients} log={log} ward={ward} wards={myWards}
             onSelect={(id) => { setEditEntry(null); setActiveId(id); setView(growthDueFor(id) ? "fenton" : "log"); }} />}
           {/* Role-checked here as well as in the rail: `view` is plain state,
@@ -2814,7 +2814,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                   <div className="sub">Plot weight, length, and HC by post-menstrual age · Fenton TR et al. 2025 (PMID 40534585)</div>
                 </div>
               </div>
-              {/* Sunday, and today has no length or no head circumference yet
+              {/* Monday, and today has no length or no head circumference yet
                   (data.js weeklyGrowthDue). It can be put off; opening the
                   patient again asks again, until both are entered. */}
               {D_A.weeklyGrowthDue(active, role) && (() => {
@@ -2825,7 +2825,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                     border: "1px solid var(--warn-line)", borderRadius: 10, marginBottom: 12, display: "flex",
                     alignItems: "center", gap: 12, flexWrap: "wrap", color: "var(--warn-ink)", fontSize: 13.5, lineHeight: 1.5 }}>
                     <span style={{ flex: "1 1 220px" }}>
-                      <strong>วันอาทิตย์: วัด Length และ HC ประจำสัปดาห์</strong>
+                      <strong>วันจันทร์: วัด Length และ HC ประจำสัปดาห์</strong>
                       <span style={{ display: "block", fontSize: 12.5 }}>
                         ยังไม่มี {missing} ของสัปดาห์นี้ (วัดล่าสุดเกิน {D_A.GROWTH_FRESH_DAYS} วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement
                       </span>
@@ -2867,14 +2867,14 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
           be opened, nor a discharged one brought back through Edit session
           (Pp, 2026-10-22). The quick calc stays put: its typed figures live
           only in that page, and leaving it would lose them (Vera). On a
-          Sunday a pick of an infant whose length and HC are due goes to the
+          Monday a pick of an infant whose length and HC are due goes to the
           growth page instead, from any of these but the quick calc (Pp,
           2026-11-16: every time the patient is opened). */}
       {pickerOpen &&
       <PatientPicker patients={patients} activeId={activeId}
         onSelect={(id) => {
           setActiveId(id);
-          // Sunday's length and head circumference come first (growthDueFor),
+          // the weekly length and head circumference come first (growthDueFor),
           // from any page but the quick calc, whose typed figures would be lost.
           if (!["quickcalc"].includes(view) && growthDueFor(id)) goTo("fenton");
           else if (![...PATIENT_VIEWS, "quickcalc"].includes(view)) goTo("log");
@@ -3180,7 +3180,7 @@ function CalculatorView({ active, dol, editEntry, logDate, log, activeId, token,
         userEmail={userEmail}
         onLog={handleLogToGAS} onUpdate={handleUpdateToGAS} onPublish={handlePublishToGAS}
         onSaved={() => goTo("log")}
-        // Sunday's length and HC hold the order (calculator.jsx growthStop): its
+        // the weekly length and HC hold the order (calculator.jsx growthStop): its
         // line offers the growth page, where both are entered. Typed work stays
         // in this user's draft (writeDraft), as on any other way out.
         onOpenGrowth={() => goTo("fenton")}

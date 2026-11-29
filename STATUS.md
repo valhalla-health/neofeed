@@ -1,6 +1,8 @@
 # NeoFeed — Status
 
-> 📝 **2026-11-29 — Every other yes/no in NeoFeed (delete an order, an I/O row or a session, Expired, a deleted Previous bed, Back on a form, a taken bed, the quick calc's Copy) asks on the page when the phone's browser shows no dialog. Not merged.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-11-29.
+> 📝 **2026-11-29 (2) — The weekly length and HC are asked on Monday, not Sunday: the growth page opens first on Monday, and Monday's TPN order is held until the infant has a length and an HC from the last 6 days (Sunday's after-round values count) or a reason. A Sunday order is no longer held. PR #319; live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-11-29 (2).
+
+> 📝 **2026-11-29 — Every other yes/no in NeoFeed (delete an order, an I/O row or a session, Expired, a deleted Previous bed, Back on a form, a taken bed, the quick calc's Copy) asks on the page when the phone's browser shows no dialog. PR #318; live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-11-29.
 
 > 📝 **2026-11-28 (4) — No browser dialog stands between a tap and a TPN order: Print prints inside the tap when the release read is fresh, a throw in Save frees Submit and says so, a save conflict shows a toast near Submit, a look-alike infant is confirmed by a button in the modal, and in-app browsers (LINE, Facebook, Instagram) get a banner with a way out. Live: release #317.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-11-28 (4) and (5).
 
