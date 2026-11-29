@@ -1,13 +1,15 @@
-// verify-growth-gate-1122.cjs — Monday's length and head circumference hold the
-// TPN order (Pp, 2026-11-23).
+// verify-growth-gate-1122.cjs — the weekly length and head circumference hold the
+// TPN order (Pp, 2026-11-22).
 //
 // Pp: "แก้ไขให้หมอยังต้องไปกรอก HC and length weekly ด้วย ยังไงก็ได้ ถ้าไม่กรอก submit
-// และพิมพ์ ไม่ได้". Her answers the same day: Monday only; a reason the infant cannot
+// และพิมพ์ ไม่ได้". Her answers the same day: Sunday only; a reason the infant cannot
 // be measured unlocks it, kept with the order (calcInput.growthSkip) and not
 // printed; the app holds it and sends stop CR-GROWTH-WEEKLY, no backend check of
-// its own; only the order dated that Monday is held. Then: "ให้วัดทุกวันจันทร์ ที่
-// HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป": a value of the last 6 days counts,
-// so an infant admitted and measured on Sunday is not asked again on Monday.
+// its own; only the order dated that Sunday is held. Then: "ให้วัดทุกวันอาทิตย์ ที่
+// HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป": a value of the last 6 days counts.
+// Monday since 2026-11-29, on the same rules (Pp: "ให้เลื่อนการลง จากวันอาทิตย์ไปเป็น
+// วันจันทร์แทน โดยใช้หลักการเดิม"), so the scenarios below run on Mondays: an infant
+// admitted and measured on Sunday is not asked again on Monday.
 //
 //   data      the 6-day window (growthSince, weeklyGrowthMissing), and the growth
 //             page's prompt (weeklyGrowthDue) reading it
@@ -236,7 +238,7 @@ runScenarios(__filename, 'GROWTH GATE ON THE TPN ORDER (2026-11-23)', {
   },
 
   async 'safari'(A) {
-    // 2026-11-29 (ward photo): iPhone Safari drops the tap's user gesture across an await, and
+    // 2026-11-28 (ward photo): iPhone Safari drops the tap's user gesture across an await, and
     // window.prompt then returns null without opening. Submit used to await the release read
     // (when the last one was over a minute old) before this prompt. This stub behaves like
     // Safari: asked after the version file was read in the same tap, it returns null.
@@ -261,7 +263,7 @@ runScenarios(__filename, 'GROWTH GATE ON THE TPN ORDER (2026-11-23)', {
   },
 
   async 'reason box'(A) {
-    // The ward's iPhone opened no window.prompt at all (2026-11-29): the reason goes in the page.
+    // The ward's iPhone opened no window.prompt at all (2026-11-28): the reason goes in the page.
     console.log('\n── a Monday: the reason typed in the box above Submit, no prompt ──');
     const t = await setup({ prompt: () => null });
     await t.openFromList('AA');

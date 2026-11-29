@@ -1,9 +1,11 @@
-// verify-growth-weekly-print-1116.cjs — Monday's length and head circumference,
-// and the growth charts on paper (2026-11-17).
+// verify-growth-weekly-print-1116.cjs — the weekly length and head circumference,
+// and the growth charts on paper (2026-11-16).
 //
-// Pp, 2026-11-17: "ทุกเช้าวันจันทร์ตามเวลาประเทศไทย ให้เมื่อเข้าชื่อผู้ป่วย ให้เด้งหน้าไปกรอก
+// Pp, 2026-11-16: "ทุกเช้าวันอาทิตย์ตามเวลาประเทศไทย ให้เมื่อเข้าชื่อผู้ป่วย ให้เด้งหน้าไปกรอก
 // HC and length weekly ด้วยเลย", and "ให้มีปุ่ม ปริ้นท กราฟที่ plot fenton ออกมาได้ด้วย".
-// Her answers: doctors and nurses both; all of Monday, Bangkok time, until the
+// Monday since 2026-11-29, on the same rules (data.js GROWTH_WEEKDAY), so the
+// scenarios below run on Mondays.
+// Her answers: doctors and nurses both; all of the day, Bangkok time, until the
 // day has both values; it can be put off and then asks again the next time the
 // patient is opened; all three charts print in one go, under the printed
 // order's patient block.

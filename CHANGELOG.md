@@ -7,6 +7,16 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-11-29 (2b) — Vera on (2): NO BLOCK, one 🟡 fixed
+
+`test/verify-growth-gate-1122.cjs`, `test/verify-growth-weekly-print-1116.cjs` (headers only).
+
+- **🟡 The one-day shift rewrote history.** Moving every test date a day later also moved Pp's own quotes
+  ("ทุกเช้าวันอาทิตย์", "ให้วัดทุกวันอาทิตย์") and the dates they were said, and the 2026-11-28 ward photo. Both
+  headers now quote her as she said it, with one line saying the scenarios run on Mondays since 2026-11-29.
+- **Pp's word on the scope** (2026-11-29): "หมายถึงให้เลื่อนการลง จากวันอาทิตย์ไปเป็นวันจันทร์แทน โดยใช้หลักการเดิม":
+  the same rules, only the day moves, which is what (2) does.
+
 ## Session 2026-11-29 (2) — The weekly length and HC move from Sunday to Monday
 
 `data.js` (`GROWTH_WEEKDAY`, `isGrowthDayBangkok`, `growthDayHolds`; were `isSundayBangkok`,
