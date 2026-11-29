@@ -51,10 +51,17 @@ const ourEntryOnTop = (t) => !!(t.window.history.state && t.window.history.state
 const heading = () => document.querySelector('.page-head h1')?.textContent || '';
 const railActive = () => document.querySelector('.rail-item.active')?.textContent || '';
 const dialogTitle = () => document.querySelector('.picker-h > div')?.textContent || '';
-// window.confirm that records each question and answers `answer.ok`.
+// window.confirm that records each question and answers `answer.ok`. A "no"
+// takes as long as a person reading and tapping Cancel: an instant "no" is how
+// a phone that showed nothing answers, and NEOFEED_ASK (icons.jsx) then asks
+// again on the page (2026-11-29).
 const spyConfirm = (t, answer) => {
   const asked = [];
-  t.window.confirm = (m) => { asked.push(m); return answer.ok; };
+  t.window.confirm = (m) => {
+    asked.push(m);
+    if (!answer.ok) { const end = Date.now() + 80; while (Date.now() < end) {} }
+    return answer.ok;
+  };
   return asked;
 };
 

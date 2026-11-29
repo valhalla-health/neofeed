@@ -76,7 +76,7 @@ async function setup({ offset, session = DOCTOR } = {}) {
   return t;
 }
 
-runScenarios(__filename, 'GROWTH: WEEKLY PROMPT + PRINT (2026-11-17)', {
+runScenarios(__filename, 'GROWTH: WEEKLY PROMPT + PRINT (2026-11-16)', {
   async 'data'(A) {
     console.log('\n── data.js: the day, the two stores, who is asked ──');
     const sandbox = { window: {}, console, Intl, Date };

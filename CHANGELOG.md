@@ -42,6 +42,51 @@ prompt and the growth-page banner), `.claude/skills/neofeed-clinical-rules/SKILL
 - **No figure moves.** `CONSTANTS_VERSION` stays: the gate holds or releases an order and changes no
   number on it.
 
+## Session 2026-11-29 (1b) — Vera on the in-page question: NO BLOCK, one 🟠 and two 🟡s fixed
+
+`icons.jsx` (`dismissAll`, a second question answered "no"), `app.jsx` (`endSession`),
+`test/verify-in-page-confirm-1129.cjs` § 5 and § 5b, `test/verify-delete-session.cjs`,
+`test/verify-registry-chip-taps-1028.cjs` § 8.
+
+- **🟠 The page question outlived the session.** It sits outside React, and a session end (30 min idle,
+  Unauthorized) is a remount, not a reload, so an Expired or delete question naming an infant stayed over the
+  login screen, and its yes still ran the old session's action. `endSession` now calls
+  `NEOFEED_ASK.dismissAll()`, which closes it as "no".
+- **🟡 A dropped second question never settled.** A question asked while one was open ran neither callback,
+  so the delete-session Promise hung with the infant already gone from the list. It is now answered "no" at
+  once, and the caller rolls back.
+- **🟡 Two older harnesses declined with an instant false**, which now opens the page question; their "no"
+  now takes 80 ms, as a person's does, and each checks that no page question is left open.
+- **Tests.** § 5's second-question check and § 5b (dismissAll, and `endSession` calling it) fail with
+  `app.jsx` and `icons.jsx` as they were before this entry (7 failed) and pass now (46 passed).
+
+## Session 2026-11-29 — Every other yes/no asks on the page when the phone shows nothing
+
+`icons.jsx` (`NEOFEED_ASK`: `askThen`, `tell`), `app.jsx` (`goBack`, delete session's second yes),
+`calculator.jsx` (delete order, quick calc Copy), `log.jsx` (delete order, delete I/O), `registry.jsx`
+(`confirmStatusChange`, Edit session's delete and Previous beds, the taken-bed message),
+`test/verify-in-page-confirm-1129.cjs` (new), `test/verify-back-button-1012.cjs` (`spyConfirm`).
+
+- **Why.** A ward photo on Sunday 29 Nov: a doctor's iPhone could not give the Sunday growth reason. That
+  tab had been open since before release #315 and still ran the old prompt, so the fix was already live and
+  a reload was enough. Pp then asked for every dialog of that kind to work on a phone ("ลองแก้ไข
+  เรื่องแนวนี้ทั้งหมด ให้แก้ในมือถือได้เลย"). #314 and #316 covered the steps of a TPN order; nine other
+  `window.confirm` and one `window.alert` were left. On iPhone after an await, and in LINE's and other in-app
+  browsers, `confirm` answers false at once without showing anything, so the action did nothing and said
+  nothing. The worst was deleting a session that has submitted orders: its second yes is asked after the
+  server answers, so on an iPhone it was always "no".
+- **What.** `NEOFEED_ASK.askThen(message, onYes, onNo)` asks with the browser's dialog first, so a desktop,
+  and a phone that shows it, behave as before (yes runs in the same tick). A "no" back in under 50 ms
+  (`NATIVE_UNSEEN_MS`) was never seen by anyone, so the same words are asked again in a page dialog with
+  ยืนยัน and ยกเลิก. It is a `.modal-backdrop`, so Back, a tap outside and Escape answer "no". `tell` does the same
+  for an alert, with ตกลง. One page question at a time; a second is dropped as a double tap.
+- **Left as they are.** The red-alert ask on auto-print and the look-alike infant ask already fall back on
+  the page (#316); the reason prompts already fall back to the box above Submit (#314). Center Point's
+  withdraw confirm is a pharmacy desktop page and is not changed.
+- **Tests.** `verify-in-page-confirm-1129` (38 checks) fails on `b1346b8` (16 failed, 0 passed: each section stops at its first missing call).
+  `verify-back-button-1012`'s confirm spy now takes 80 ms to say "no", as a person does; an
+  instant "no" is what a phone that showed nothing gives, and would now open the page dialog.
+
 ## Session 2026-11-28 (5) — Vera on (4): the look-alike answer is for the form as asked
 
 `registry.jsx` (`useModalSubmit.asked`, `registerPayload`), `calculator.jsx` (Print's fast path, `saveWriteSent`),

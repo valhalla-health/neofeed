@@ -130,7 +130,7 @@ async function setup({ offset = toGrowthDay9(), prompt = () => null, logFor = nu
   return t;
 }
 
-runScenarios(__filename, 'GROWTH GATE ON THE TPN ORDER (2026-11-23)', {
+runScenarios(__filename, 'GROWTH GATE ON THE TPN ORDER (2026-11-22)', {
   async 'data'(A) {
     console.log('\n── data.js: the 6-day window ──');
     const sandbox = { window: {}, console, Intl, Date };
