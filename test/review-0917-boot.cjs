@@ -22,22 +22,24 @@ const { spawnSync } = require('child_process');
 const DIR = path.join(__dirname, '..') + '/';
 const GAS_URL = 'https://example.test/macros/s/AKfycTEST/exec';
 
-// ── never a Sunday by accident ──────────────────────────────────────────────
+// ── never the growth day by accident ───────────────────────────────────────
 // Since 4224835 (data.js weeklyGrowthDue, Pp 2026-11-16), opening a patient on
-// a Sunday in Bangkok lands on the growth page, not the Dashboard. The
+// the growth day in Bangkok lands on the growth page, not the Dashboard. The
 // harnesses on this boot drive the Dashboard from "today", so on 2026-11-22,
-// the first Sunday after that commit, five of them failed at an unchanged
-// commit ("click target not found" on New log). On a real Sunday this whole
-// process (fixtures, TODAY and the app) therefore runs on the Monday, at the
-// same time of day. Forward, not back: a run started late on Sunday cannot
-// cross midnight into another Sunday. A harness that wants Sunday moves there
-// on purpose with clock.advance (verify-growth-weekly-print-1116.cjs).
+// the first such Sunday after that commit, five of them failed at an unchanged
+// commit ("click target not found" on New log). On the real growth day this whole
+// process (fixtures, TODAY and the app) therefore runs on the day after, at the
+// same time of day. Forward, not back: a run started late cannot cross midnight
+// into another growth day. A harness that wants that day moves there on purpose
+// with clock.advance (verify-growth-weekly-print-1116.cjs). The day is data.js
+// GROWTH_WEEKDAY (Sunday until 2026-11-29, Monday since).
 {
   const RealDate = Date;
+  const growthWeekday = Number(fs.readFileSync(DIR + 'data.js', 'utf8').match(/const GROWTH_WEEKDAY = (\d);/)[1]);
   const bkkDay = new RealDate(RealDate.now() + 7 * 3600e3).getUTCDay();
-  if (bkkDay === 0) {
+  if (bkkDay === growthWeekday) {
     const shift = 24 * 3600e3;
-    global.Date = class MondayDate extends RealDate {
+    global.Date = class NextDayDate extends RealDate {
       constructor(...args) { if (args.length === 0) super(RealDate.now() + shift); else super(...args); }
       static now() { return RealDate.now() + shift; }
     };

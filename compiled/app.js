@@ -625,9 +625,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (backdrops.length) {
       const top = backdrops[backdrops.length - 1];
       const page = top.getAttribute("data-back-confirm");
-      if (page && !window.confirm(`ต้องการออกจากหน้า ${page} ?
-ข้อมูลที่พิมพ์ไว้จะหายไป`)) return;
-      top.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+      const close = () => top.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+      if (page) window.NEOFEED_ASK.askThen(`ต้องการออกจากหน้า ${page} ?
+ข้อมูลที่พิมพ์ไว้จะหายไป`, close);
+      else close();
       return;
     }
     if (view === "calculator") {
@@ -737,6 +738,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const endSession = React.useCallback((reason) => {
     if (endedRef.current) return;
     endedRef.current = true;
+    window.NEOFEED_ASK.dismissAll();
     const tok = userRef.current?.token || "";
     if (GAS_ON && tok && (reason === "manual" || reason === "idle" || reason === "pharmacy")) {
       gasRequest({ action: "logout", token: tok }, { timeoutMs: 1e4 }).catch(() => {
@@ -1344,11 +1346,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     });
     const askAgain = (res) => {
       if (!res || !res.needsConfirm || res.code !== "HasPublished") return res;
-      const ok = window.confirm(
+      return new Promise((resolve) => window.NEOFEED_ASK.askThen(
         `ยืนยันอีกครั้ง: ${D_A.patientName(patient) || id} มีใบสั่งที่ Submit แล้ว ${res.publishedCount} ฉบับ
-เภสัชอาจได้ใบสั่งไปแล้ว ตรวจกับเภสัชก่อนลบ การลบนี้ไม่สามารถย้อนกลับได้`
-      );
-      return ok ? send(true) : { ok: false, cancelled: true };
+เภสัชอาจได้ใบสั่งไปแล้ว ตรวจกับเภสัชก่อนลบ การลบนี้ไม่สามารถย้อนกลับได้`,
+        () => resolve(send(true)),
+        () => resolve({ ok: false, cancelled: true })
+      ));
     };
     return send(false).then(askAgain).then((res) => {
       if (res.ok) {
@@ -1830,7 +1833,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       color: "var(--warn-ink)",
       fontSize: 13.5,
       lineHeight: 1.5
-    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "วันอาทิตย์: วัด Length และ HC ประจำสัปดาห์"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังไม่มี ", missing, " ของสัปดาห์นี้ (วัดล่าสุดเกิน ", D_A.GROWTH_FRESH_DAYS, " วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => goTo("log") }, "ไว้ทีหลัง"));
+    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "วันจันทร์: วัด Length และ HC ประจำสัปดาห์"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังไม่มี ", missing, " ของสัปดาห์นี้ (วัดล่าสุดเกิน ", D_A.GROWTH_FRESH_DAYS, " วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => goTo("log") }, "ไว้ทีหลัง"));
   })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => handleWeightUpdate(active.sessionId, weights), onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && active && /* @__PURE__ */ React.createElement(
     DailyLog,
     {

@@ -262,18 +262,19 @@ shared hint: Vera on that change. Not a clinical threshold.
 {"case": "feed 1 with no volume beside feed 2 at 4: one feed, not checked", "side": "inside", "infant": {"g": 1000}, "order": {"Frequency": 3}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 20, "Frequency": 4}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason"}}
 ```
 
-### CR-GROWTH-WEEKLY · Sunday's length and head circumference
+### CR-GROWTH-WEEKLY · Monday's length and head circumference
 
-On a Sunday in Bangkok, the order dated that Sunday cannot be submitted or printed while the infant has
-no length, or no head circumference, measured in the last 6 days (`GROWTH_FRESH_DAYS`: DOL today − 6 to
-today, both included; `D.weeklyGrowthMissing`, from either store, `patient.lengths` / `patient.hcs` or a
-growth-page weights row carrying `l` / `hc`). Each of the two is judged on its own latest value. A value
-measured on a weekday carries the infant to the next Sunday; last Sunday's, 7 days old, does not. The
-growth page's Sunday prompt (`weeklyGrowthDue`, 2026-11-16) reads the same window. A doctor who cannot
-measure the infant gives a reason instead: Submit asks for it (`window.prompt`); it is saved with the order
-as `calcInput.growthSkip` `{reason, dol, at}`, is not printed, and unlocks Submit and Print for that DOL, or for the day it was given on (a DOB corrected later that Sunday moves the
+On a Monday in Bangkok (`GROWTH_WEEKDAY` = 1; Sunday until 2026-11-29), the order dated that Monday cannot
+be submitted or printed while the infant has no length, or no head circumference, measured in the last 6 days
+(`GROWTH_FRESH_DAYS`: DOL today − 6 to today, both included; `D.weeklyGrowthMissing`, from either store,
+`patient.lengths` / `patient.hcs` or a growth-page weights row carrying `l` / `hc`). Each of the two is
+judged on its own latest value. A value measured on any day of the week before, Sunday's after the round
+included, carries the infant to the next Monday; last Monday's, 7 days old, does not. The growth page's
+weekly prompt (`weeklyGrowthDue`, 2026-11-16) reads the same day and window. A doctor who cannot
+measure the infant gives a reason instead, in the box above Submit (or `window.prompt`); it is saved with the order
+as `calcInput.growthSkip` `{reason, dol, at}`, is not printed, and unlocks Submit and Print for that DOL, or for the day it was given on (a DOB corrected later that day moves the
 DOL; Vera, 2026-11-22). A reason given on another DOL and another day does not count. A draft can be kept, and carries the stop. An order of
-another date (Saturday's, reprinted on Sunday) is not held; nor is a discharged infant, a test patient, a
+another date (Sunday's, reprinted on Monday) is not held; nor is a discharged infant, a test patient, a
 record with no bed, a child on another rule set (`isNewbornUnit`, `ruleSetFor`; Fenton is a preterm chart),
 Center Point or the quick calc. A nurse's save is I/O only and is not held (her
 account cannot change the order's reason, `IO_FREE_CALC_KEYS`); her Print is. Submit stays enabled on a
@@ -281,29 +282,33 @@ locked, unchanged order while the stop holds, since Submit is how the reason is 
 revision with the same figures, the stored critical-value reason stands (nothing is asked again), and the
 save panel says to phone the TPN room (Pp, after Vera: "ฉบับใหม่ + บอกให้โทร"). The ward print list and Print ทั้งหมด hold the order with the same line.
 Source: Pp, 2026-11-22: "แก้ไขให้หมอยังต้องไปกรอก HC and length weekly ด้วย ยังไงก็ได้ ถ้าไม่กรอก
-submit และพิมพ์ ไม่ได้"; asked the same day, Sunday only (the growth-page prompt's rule, 2026-11-16), a
+submit และพิมพ์ ไม่ได้"; asked the same day, the growth-page prompt's day only (then Sunday, 2026-11-16), a
 reason-based skip so an order is never stuck past the 14:00 cut-off, the app and this stop ID with no
 backend check of its own, the reason kept with the order and not printed, and only the order dated that
-Sunday. The 6 days: Pp, the same day, "ให้วัดทุกวันอาทิตย์ ที่ HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป".
+day. The 6 days: Pp, the same day, "ให้วัดทุกวันอาทิตย์ ที่ HC and length ล่าสุดมากกว่า 6 วัน คืออาทิตย์ต่อไป".
+Monday: Pp, 2026-11-29, "ให้ปรับเป็นบังคับลงวันจันทร์แทน", after a ward photo showed the Sunday order held at
+the 09:50 round, before the ward measures length and HC that afternoon.
 Not a clinical threshold.
 
 ```rule
-{"rule": "CR-GROWTH-WEEKLY", "kind": "stop", "coded": {"GROWTH_FRESH_DAYS": 6}, "where": [{"file": "data.js", "line": 3536, "has": "const GROWTH_FRESH_DAYS = 6;"}, {"file": "data.js", "line": 3551, "has": "const have = growthSince(p, dol - GROWTH_FRESH_DAYS, dol);"}, {"file": "data.js", "line": 3567, "has": "function sundayGrowthHolds(p, orderDate, skip, now) {"}, {"file": "calculator.jsx", "line": 2469, "has": "const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);"}, {"file": "calculator.jsx", "line": 2801, "has": "const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;"}]}
-{"case": "Sunday, the order dated today, nothing recorded: held", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794711600000], "want": true}
-{"case": "both on today's DOL 12: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 12, "v": 40}], "hcs": [{"dol": 12, "v": 28}]}, "2026-11-15", null, 1794711600000], "want": false}
-{"case": "both on DOL 6, 6 days ago: not held, next Sunday asks", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 6, "v": 40}], "hcs": [{"dol": 6, "v": 28}]}, "2026-11-15", null, 1794711600000], "want": false}
-{"case": "both on DOL 5, last Sunday (7 days ago): held", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 5, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, "2026-11-15", null, 1794711600000], "want": true}
-{"case": "a growth-page row carrying l and hc on DOL 9: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 9, "w": 1150, "l": 40, "hc": 28}, {"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794711600000], "want": false}
-{"case": "length on DOL 10, HC last on DOL 5: held for the HC", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 10, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, "2026-11-15", null, 1794711600000], "want": true}
-{"case": "only the length in: held", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 12, "v": 40}], "hcs": []}, "2026-11-15", null, 1794711600000], "want": true}
-{"case": "what is missing: the HC alone", "side": "outside", "fn": "weeklyGrowthMissing", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 10, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, 1794711600000], "want": {"dol": 12, "missing": ["HC"]}}
-{"case": "a reason for DOL 12 saved with the order: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", {"reason": "on HFOV", "dol": 12}, 1794711600000], "want": false}
-{"case": "a reason given for another DOL: held", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", {"reason": "on HFOV", "dol": 5}, 1794711600000], "want": true}
-{"case": "a blank reason: held", "side": "outside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", {"reason": "  ", "dol": 12}, 1794711600000], "want": true}
-{"case": "Monday: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": false}
-{"case": "Saturday's order reprinted on Sunday: not held (only the Sunday's order is)", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-14", null, 1794711600000], "want": false}
-{"case": "a discharged infant: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "NF-1", "status": "Discharged", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794711600000], "want": false}
-{"case": "a test patient: not held", "side": "inside", "fn": "sundayGrowthHolds", "args": [{"sessionId": "TEST-NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794711600000], "want": false}
+{"rule": "CR-GROWTH-WEEKLY", "kind": "stop", "coded": {"GROWTH_FRESH_DAYS": 6, "GROWTH_WEEKDAY": 1}, "where": [{"file": "data.js", "line": 3512, "has": "const GROWTH_WEEKDAY = 1;"}, {"file": "data.js", "line": 3544, "has": "const GROWTH_FRESH_DAYS = 6;"}, {"file": "data.js", "line": 3559, "has": "const have = growthSince(p, dol - GROWTH_FRESH_DAYS, dol);"}, {"file": "data.js", "line": 3575, "has": "function growthDayHolds(p, orderDate, skip, now) {"}, {"file": "calculator.jsx", "line": 2507, "has": "const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);"}, {"file": "calculator.jsx", "line": 2839, "has": "const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;"}]}
+{"case": "Monday, the order dated today, nothing recorded: held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": true}
+{"case": "both on today's DOL 12: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 12, "v": 40}], "hcs": [{"dol": 12, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": false}
+{"case": "both on DOL 6, 6 days ago: not held, next Monday asks", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 6, "v": 40}], "hcs": [{"dol": 6, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": false}
+{"case": "both on DOL 5, last Monday (7 days ago): held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 5, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": true}
+{"case": "both measured yesterday, Sunday after the round (DOL 11): not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 11, "v": 40}], "hcs": [{"dol": 11, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": false}
+{"case": "Sunday, the order dated that Sunday, nothing recorded: not held (Monday asks)", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794711600000], "want": false}
+{"case": "a growth-page row carrying l and hc on DOL 9: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 9, "w": 1150, "l": 40, "hc": 28}, {"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": false}
+{"case": "length on DOL 10, HC last on DOL 5: held for the HC", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 10, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": true}
+{"case": "only the length in: held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 12, "v": 40}], "hcs": []}, "2026-11-16", null, 1794798000000], "want": true}
+{"case": "what is missing: the HC alone", "side": "outside", "fn": "weeklyGrowthMissing", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 10, "v": 40}], "hcs": [{"dol": 5, "v": 28}]}, 1794798000000], "want": {"dol": 12, "missing": ["HC"]}}
+{"case": "a reason for DOL 12 saved with the order: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", {"reason": "on HFOV", "dol": 12}, 1794798000000], "want": false}
+{"case": "a reason given for another DOL: held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", {"reason": "on HFOV", "dol": 5}, 1794798000000], "want": true}
+{"case": "a blank reason: held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", {"reason": "  ", "dol": 12}, 1794798000000], "want": true}
+{"case": "Tuesday: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-17", null, 1794884400000], "want": false}
+{"case": "Sunday's order reprinted on Monday: not held (only the Monday's order is)", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-15", null, 1794798000000], "want": false}
+{"case": "a discharged infant: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Discharged", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": false}
+{"case": "a test patient: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "TEST-NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": false}
 ```
 
 ## Critical: Submit asks for a reason

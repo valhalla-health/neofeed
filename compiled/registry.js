@@ -68,12 +68,15 @@ function StatusChipButton({ p, onOpen }) {
     /* @__PURE__ */ React.createElement("span", { className: "chip-caret", "aria-hidden": "true" }, "▾")
   );
 }
-function confirmStatusChange(patient, status) {
-  if (status !== "Expired" || D_R.patientStatus(patient) === "Expired") return true;
+function confirmStatusChange(patient, status, go) {
+  if (status !== "Expired" || D_R.patientStatus(patient) === "Expired") {
+    go();
+    return;
+  }
   const who = D_R.patientName(patient) || patient.sessionId;
   const bed = D_R.normalizeBed(patient.currentBed);
-  return window.confirm(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${bed})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?
-จะย้ายออกจากรายชื่อ ward`);
+  window.NEOFEED_ASK.askThen(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${bed})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?
+จะย้ายออกจากรายชื่อ ward`, go);
 }
 function LeftUnitBed({ p, style }) {
   const from = p.currentBed || D_R.lastBed(p);
@@ -1282,21 +1285,29 @@ function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, merg
   const handleDelete = () => {
     if (!onDelete) return;
     const label = D_R.patientName(patient) || patient.sessionId;
-    if (!window.confirm(
-      `ลบ session ${label} ถาวรใช่หรือไม่? ข้อมูลผู้ป่วยและบันทึกประจำวันทั้งหมดของ session นี้จะถูกลบออกจากระบบ — การลบนี้ไม่สามารถย้อนกลับได้`
-    )) return;
-    onDelete(patient);
-    onClose();
+    window.NEOFEED_ASK.askThen(
+      `ลบ session ${label} ถาวรใช่หรือไม่? ข้อมูลผู้ป่วยและบันทึกประจำวันทั้งหมดของ session นี้จะถูกลบออกจากระบบ — การลบนี้ไม่สามารถย้อนกลับได้`,
+      () => {
+        onDelete(patient);
+        onClose();
+      }
+    );
   };
-  const save = () => {
-    if (!confirmStatusChange(patient, status)) return;
+  const save = () => confirmStatusChange(patient, status, () => {
     const keptHops = (patient.bedHistory || []).filter((_, i) => !(canDeleteHop && hopsGone.has(i)));
     const hopsDeleted = (patient.bedHistory || []).length - keptHops.length;
-    if (hopsDeleted > 0 && !window.confirm(
-      `ลบออกจาก Previous beds ${hopsDeleted} รายการ?
+    if (hopsDeleted > 0) {
+      window.NEOFEED_ASK.askThen(
+        `ลบออกจาก Previous beds ${hopsDeleted} รายการ?
 ` + (patient.bedHistory || []).filter((_, i) => hopsGone.has(i)).map((h) => `• ${hopLabel(h)}`).join("\n") + `
-(ลงผิด) การลบนี้ไม่สามารถย้อนกลับได้`
-    )) return;
+(ลงผิด) การลบนี้ไม่สามารถย้อนกลับได้`,
+        () => saveEdit(keptHops, hopsDeleted)
+      );
+      return;
+    }
+    saveEdit(keptHops, hopsDeleted);
+  });
+  const saveEdit = (keptHops, hopsDeleted) => {
     const statusFields = D_R.statusChange(patient, status, today);
     const bwChanged = Number(bw) !== Number(patient.bw);
     const seeded = (patient.weights || []).map((w, i) => i === 0 && w && bwChanged && Number(w.w) === Number(patient.bw) ? { ...w, w: Number(bw) } : w);
@@ -1430,7 +1441,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
     }
     const holder = occupancy.get(next);
     if (holder) {
-      window.alert(D_R.bedTakenMsg(next, holder));
+      window.NEOFEED_ASK.tell(D_R.bedTakenMsg(next, holder));
       return;
     }
     const bedHistory = currentBed ? [...patient.bedHistory || [], hop()] : patient.bedHistory || [];
@@ -1492,8 +1503,7 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
       onClose();
       return;
     }
-    if (!confirmStatusChange(patient, status)) return;
-    submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase);
+    confirmStatusChange(patient, status, () => submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase));
   };
   return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Status" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 400 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Status · ", D_R.patientName(patient) || patient.sessionId), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", "aria-label": "ปิด", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "status-pick", role: "radiogroup", "aria-label": "Status" }, D_R.PATIENT_STATUSES.map((s) => /* @__PURE__ */ React.createElement(
     "button",
