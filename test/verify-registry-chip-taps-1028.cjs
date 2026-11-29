@@ -274,7 +274,9 @@ const scenarios = {
     await t.pickWard('NICU');
     const asked = [];
     let answer = false;
-    t.window.confirm = (m) => { asked.push(m); return answer; };
+    // A person's "no" takes longer than NEOFEED_ASK's 50 ms; an instant false is a
+    // phone that showed nothing, and opens the page question instead (2026-11-29).
+    t.window.confirm = (m) => { asked.push(m); if (!answer) { const end = Date.now() + 80; while (Date.now() < end) {} } return answer; };
     const sent = () => t.callsOf('registerPatient').length;
     const save = () => t.btn(/^\s*Save\s*$/, statusDialog());
     // The Status dialog.
@@ -290,6 +292,7 @@ const scenarios = {
       asked[0], 'ยืนยันบันทึก CC (เตียง NICU 2) เป็น Expired (เสียชีวิต) ใช่หรือไม่?\nจะย้ายออกจากรายชื่อ ward');
     A.ok('8.3 Cancel sends nothing and leaves the dialog open, Expired still picked',
       sent() === 1 && !!statusDialog() && radio(statusDialog(), 'Expired').getAttribute('aria-checked') === 'true');
+    A.ok('8.3b …and no page question is left open', !t.window.document.querySelector('.ask-backdrop'));
     answer = true;
     await t.click(save());
     await t.flush(); await t.flush();

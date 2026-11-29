@@ -77,10 +77,16 @@ window.Icon = Icon;
 // and tap (NATIVE_UNSEEN_MS) was never shown, so the same words are asked again
 // on the page. The page dialog is a .modal-backdrop, so Back and a tap outside
 // it answer "no" as they close any dialog (app.jsx goBack). One at a time: a
-// second question while one is open is dropped, as a double tap.
+// second question while one is open is answered "no", as a double tap, so a caller
+// waiting on it settles and undoes what it did first (Vera, 2026-11-29). The dialog
+// lives outside React, so a session that ends (idle, Unauthorized) closes it as "no"
+// through dismissAll: its words name an infant, and its yes would run the ended
+// session's action (app.jsx endSession; Vera, 2026-11-29).
 const NATIVE_UNSEEN_MS = 50;
+let closeOpenAsk = null;
 function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
-  if (typeof document === "undefined" || document.querySelector(".ask-backdrop")) return;
+  if (typeof document === "undefined") return;
+  if (closeOpenAsk || document.querySelector(".ask-backdrop")) { if (onNo) onNo(); return; }
   const back = document.createElement("div");
   back.className = "modal-backdrop ask-backdrop";
   back.style.zIndex = "70";
@@ -111,6 +117,7 @@ function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
   const close = (yes) => {
     if (!open) return;
     open = false;
+    if (closeOpenAsk === close) closeOpenAsk = null;
     document.removeEventListener("keydown", onKey, true);
     if (back.parentNode) back.parentNode.removeChild(back);
     if (yes) { if (onYes) onYes(); } else if (onNo) onNo();
@@ -125,7 +132,13 @@ function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
   box.appendChild(foot);
   back.appendChild(box);
   document.body.appendChild(back);
+  closeOpenAsk = close;
   try { yesBtn.focus(); } catch {}
+}
+// Closes an open page question as "no" (a notice as read).
+function dismissAll() {
+  if (closeOpenAsk) closeOpenAsk(false);
+  if (typeof document !== "undefined") document.querySelectorAll(".ask-backdrop").forEach((el) => el.remove());
 }
 // Yes runs onYes, no runs onNo (either may be left out).
 function askThen(message, onYes, onNo) {
@@ -142,7 +155,7 @@ function tell(message) {
   try { if (typeof window.alert === "function") window.alert(message); } catch {}
   if (Date.now() - t0 < NATIVE_UNSEEN_MS) askOnPage(message, { alertOnly: true });
 }
-window.NEOFEED_ASK = { askThen, tell, NATIVE_UNSEEN_MS };
+window.NEOFEED_ASK = { askThen, tell, dismissAll, NATIVE_UNSEEN_MS };
 
 // The two off-normal severities as a shape, so a status is never carried by
 // colour alone (WCAG 1.4.1; Hallmark audit 2026-10-11, C1). One mapping for the

@@ -55,8 +55,13 @@ const Icon = ({ name, size = 16, color = "currentColor", stroke = 1.6 }) => {
 };
 window.Icon = Icon;
 const NATIVE_UNSEEN_MS = 50;
+let closeOpenAsk = null;
 function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
-  if (typeof document === "undefined" || document.querySelector(".ask-backdrop")) return;
+  if (typeof document === "undefined") return;
+  if (closeOpenAsk || document.querySelector(".ask-backdrop")) {
+    if (onNo) onNo();
+    return;
+  }
   const back = document.createElement("div");
   back.className = "modal-backdrop ask-backdrop";
   back.style.zIndex = "70";
@@ -92,6 +97,7 @@ function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
   const close = (yes) => {
     if (!open) return;
     open = false;
+    if (closeOpenAsk === close) closeOpenAsk = null;
     document.removeEventListener("keydown", onKey, true);
     if (back.parentNode) back.parentNode.removeChild(back);
     if (yes) {
@@ -110,10 +116,15 @@ function askOnPage(message, { onYes, onNo, alertOnly } = {}) {
   box.appendChild(foot);
   back.appendChild(box);
   document.body.appendChild(back);
+  closeOpenAsk = close;
   try {
     yesBtn.focus();
   } catch {
   }
+}
+function dismissAll() {
+  if (closeOpenAsk) closeOpenAsk(false);
+  if (typeof document !== "undefined") document.querySelectorAll(".ask-backdrop").forEach((el) => el.remove());
 }
 function askThen(message, onYes, onNo) {
   const t0 = Date.now();
@@ -141,5 +152,5 @@ function tell(message) {
   }
   if (Date.now() - t0 < NATIVE_UNSEEN_MS) askOnPage(message, { alertOnly: true });
 }
-window.NEOFEED_ASK = { askThen, tell, NATIVE_UNSEEN_MS };
+window.NEOFEED_ASK = { askThen, tell, dismissAll, NATIVE_UNSEEN_MS };
 window.STATUS_ICON = { warn: "warn", crit: "stop" };

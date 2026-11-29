@@ -738,6 +738,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const endSession = React.useCallback((reason) => {
     if (endedRef.current) return;
     endedRef.current = true;
+    window.NEOFEED_ASK.dismissAll();
     const tok = userRef.current?.token || "";
     if (GAS_ON && tok && (reason === "manual" || reason === "idle" || reason === "pharmacy")) {
       gasRequest({ action: "logout", token: tok }, { timeoutMs: 1e4 }).catch(() => {

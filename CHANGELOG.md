@@ -7,6 +7,24 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-11-29 (1b) — Vera on the in-page question: NO BLOCK, one 🟠 and two 🟡s fixed
+
+`icons.jsx` (`dismissAll`, a second question answered "no"), `app.jsx` (`endSession`),
+`test/verify-in-page-confirm-1129.cjs` § 5 and § 5b, `test/verify-delete-session.cjs`,
+`test/verify-registry-chip-taps-1028.cjs` § 8.
+
+- **🟠 The page question outlived the session.** It sits outside React, and a session end (30 min idle,
+  Unauthorized) is a remount, not a reload, so an Expired or delete question naming an infant stayed over the
+  login screen, and its yes still ran the old session's action. `endSession` now calls
+  `NEOFEED_ASK.dismissAll()`, which closes it as "no".
+- **🟡 A dropped second question never settled.** A question asked while one was open ran neither callback,
+  so the delete-session Promise hung with the infant already gone from the list. It is now answered "no" at
+  once, and the caller rolls back.
+- **🟡 Two older harnesses declined with an instant false**, which now opens the page question; their "no"
+  now takes 80 ms, as a person's does, and each checks that no page question is left open.
+- **Tests.** § 5's second-question check and § 5b (dismissAll, and `endSession` calling it) fail with
+  `app.jsx` and `icons.jsx` as they were before this entry (7 failed) and pass now (46 passed).
+
 ## Session 2026-11-29 — Every other yes/no asks on the page when the phone shows nothing
 
 `icons.jsx` (`NEOFEED_ASK`: `askThen`, `tell`), `app.jsx` (`goBack`, delete session's second yes),

@@ -1182,6 +1182,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     // session too: AppRoot's remount does not care which instance asked.
     if (endedRef.current) return;
     endedRef.current = true;
+    // A page question still open (NEOFEED_ASK, outside React) names an infant and
+    // would run this session's action on yes: it goes as a "no" (Vera, 2026-11-29).
+    window.NEOFEED_ASK.dismissAll();
     const tok = userRef.current?.token || "";
     // "pharmacy": the token still works for the TPN room's actions, so it is
     // revoked here as at sign-in (loginRequest), and the calculator caches go

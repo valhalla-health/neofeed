@@ -13,7 +13,8 @@
 //   2  an instant "no" (a phone that showed nothing) asks again on the page
 //   3  the page dialog: ยืนยัน runs yes; ยกเลิก, a tap outside and Escape run no
 //   4  a "no" that took as long as a person runs no, with no page dialog
-//   5  a confirm that throws asks on the page; a second question while one is open is dropped
+//   5  a confirm that throws asks on the page; a second question while one is open is answered "no"
+//   5b a session that ends closes an open question as "no" (dismissAll)
 //   6  tell(): an alert that showed nothing becomes a page notice with ตกลง
 //   7  the page dialog is the top .modal-backdrop, so Back closes it as "no"
 //   8  Expired asks through it: an instant "no" leads to the page, and its yes saves
@@ -137,14 +138,33 @@ const run = (message) => {
     ok('a throwing confirm asks on the page', !!dialog() && got.yes === 0 && got.no === 0, got);
     window.confirm = showsNothing;
     const got2 = run('G');
-    ok('a second question is dropped while one is open', document.querySelectorAll('.ask-backdrop').length === 1 && dialogText() === 'F', dialogText());
+    ok('a second question while one is open opens nothing more', document.querySelectorAll('.ask-backdrop').length === 1 && dialogText() === 'F', dialogText());
+    ok('…and is answered "no" at once, so its caller settles (Vera 🟡)', got2.no === 1 && got2.yes === 0, got2);
     tap(btn('ยืนยัน'));
-    ok('the first answer goes to the first question only', got.yes === 1 && got2.yes === 0 && got2.no === 0, { got, got2 });
+    ok('the first answer goes to the first question only', got.yes === 1 && got2.yes === 0 && got2.no === 1, { got, got2 });
     window.confirm = undefined;
     const got3 = run('H');
     ok('no confirm at all (a webview) asks on the page', !!dialog());
     tap(btn('ยกเลิก'));
     ok('…and its ยกเลิก runs no', got3.no === 1);
+  });
+
+  await section('5b  a session that ends closes an open question as "no" (Vera 🟠)', () => {
+    window.confirm = showsNothing;
+    const got = run('ยืนยันบันทึก AA (เตียง NICU 1) เป็น Expired');
+    ok('the question is open', !!dialog());
+    ASK.dismissAll();
+    ok('dismissAll leaves no page question', !document.querySelector('.ask-backdrop'));
+    ok('…its no ran once and its yes never', got.no === 1 && got.yes === 0, got);
+    ASK.dismissAll();
+    ok('…a second dismissAll does nothing more', got.no === 1, got);
+    const got2 = run('J');
+    ok('a new question opens after it', !!dialog());
+    tap(btn('ยกเลิก'));
+    ok('…and answers as usual', got2.no === 1 && !dialog(), got2);
+    const src = fs.readFileSync(DIR + 'app.jsx', 'utf8');
+    ok('endSession calls dismissAll before anything else is torn down',
+      /if \(endedRef\.current\) return;\s*endedRef\.current = true;[\s\S]{0,300}window\.NEOFEED_ASK\.dismissAll\(\);\s*const tok = userRef/.test(src));
   });
 
   await section('6  tell(): an alert that showed nothing becomes a page notice', () => {

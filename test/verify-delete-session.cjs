@@ -228,11 +228,15 @@ open({ onDelete: true });
 ok('admin: Delete button renders', !!deleteBtn());
 
 // 3. Declining the confirm must not call onDelete or close the modal.
+// A person's "no" takes longer than NEOFEED_ASK's 50 ms; an instant false is a
+// phone that showed nothing, and opens the page question instead (2026-11-29).
+const personNo = () => { const end = Date.now() + 80; while (Date.now() < end) {} return false; };
 const realConfirm = window.confirm;
-window.confirm = () => false;
+window.confirm = personNo;
 act(() => { deleteBtn().dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 eq('declined confirm: onDelete not called', deleted, null);
 eq('declined confirm: modal stays open',    closed, false);
+eq('declined confirm: no page question left open', document.querySelector('.ask-backdrop'), null);
 
 // 4. Accepting the confirm calls onDelete with the patient and closes.
 open({ onDelete: true });
@@ -246,7 +250,7 @@ window.confirm = realConfirm;
 // 5. The confirm wording says who, and that it is permanent/irreversible —
 //    a nurse reading a generic "are you sure?" is not the same safeguard.
 let confirmText = '';
-window.confirm = (msg) => { confirmText = msg; return false; };
+window.confirm = (msg) => { confirmText = msg; return personNo(); };
 open({ onDelete: true });
 act(() => { deleteBtn().dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 ok('confirm names the patient',       confirmText.includes(PATIENT.name));
