@@ -150,7 +150,7 @@ plausibility bounds), gets a signed paediatric value or a signed "not applicable
 
 ### D6. Fields that are newborn-only are switched by rule set
 
-GA, PMA, corrected age, Fenton, the Sunday length and head prompts, twin letters, the birth-weight
+GA, PMA, corrected age, Fenton, the weekly length and head prompts, twin letters, the birth-weight
 floor on the dosing weight and the preterm flags on "TPN ทั้งหอ" belong to the newborn set; a missing
 GA means preterm only under that set. On the paediatric set: registration needs a date of birth and
 a weight, not GA or BW; the dosing weight is the one the prescriber enters (P3); age prints as years

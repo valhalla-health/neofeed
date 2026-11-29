@@ -7,6 +7,31 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-11-29 (2) — The weekly length and HC move from Sunday to Monday
+
+`data.js` (`GROWTH_WEEKDAY`, `isGrowthDayBangkok`, `growthDayHolds`; were `isSundayBangkok`,
+`sundayGrowthHolds`), `calculator.jsx` and `app.jsx` (วันอาทิตย์ → วันจันทร์ in the gate, the toast, the
+prompt and the growth-page banner), `.claude/skills/neofeed-clinical-rules/SKILL.md` (CR-GROWTH-WEEKLY),
+`test/never-sunday.cjs` → `test/never-growth-day.cjs`, `test/review-0917-boot.cjs`,
+`test/verify-growth-gate-1122.cjs`, `test/verify-growth-weekly-print-1116.cjs`, `test/README.md`.
+
+- **Why.** A ward photo on Sunday 29 Nov, 09:50: the Sunday TPN order was held because the infant had no
+  length or HC from the last 6 days. The ward measures both on Sunday after the round, and the order is
+  written at the round, so every Sunday order hit the gate before anyone could measure. Pp: "ให้ปรับเป็น
+  บังคับลงวันจันทร์แทน".
+- **What.** One constant, `GROWTH_WEEKDAY = 1`, sets the day for both halves of the rule: the growth page
+  opening first (2026-11-16) and the hold on the order dated that day (2026-11-22). The 6-day window is
+  unchanged, so on Monday Sunday's values are 1 day old and count, and last Monday's (7 days) do not. A
+  Sunday order is no longer held. Everything else in CR-GROWTH-WEEKLY stays: the reason box, the reason
+  kept with the order and not printed, only the order dated that day held, the nurse's I/O save not held.
+- **Tests.** The two growth harnesses move every date one day later (Sunday 15 Nov → Monday 16 Nov,
+  Saturday → Sunday, Monday → Tuesday) and read the day from `GROWTH_WEEKDAY`, so the next change of day is
+  one line. `never-growth-day.cjs` and `review-0917-boot.cjs` move a run that starts on the real growth day
+  to the day after, as they did for Sunday. CR-GROWTH-WEEKLY gains two cases: values measured yesterday,
+  Sunday after the round, let Monday's order go; a Sunday order is not held.
+- **No figure moves.** `CONSTANTS_VERSION` stays: the gate holds or releases an order and changes no
+  number on it.
+
 ## Session 2026-11-28 (5) — Vera on (4): the look-alike answer is for the form as asked
 
 `registry.jsx` (`useModalSubmit.asked`, `registerPayload`), `calculator.jsx` (Print's fast path, `saveWriteSent`),

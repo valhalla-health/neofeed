@@ -1317,12 +1317,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedMeta, setSavedMeta] = useState(null); // { by, at, revision }
   // Critical-alert override recorded with the saved order (F1 hard stop).
   const [critOverride, setCritOverride] = useState(editEntry?.calcInput?.critOverride || null);
-  // Sunday's length and HC (growthStop): the reason saved with this order that the
+  // the weekly length and HC (growthStop): the reason saved with this order that the
   // infant could not be measured, and one typed in this visit whose save did not go.
   const [savedGrowthSkip, setSavedGrowthSkip] = useState(editEntry?.calcInput?.growthSkip || null);
   const [growthSkipTyped, setGrowthSkipTyped] = useState(null);
   // The two reasons typed in the page, above Submit (2026-11-28): iPhone Safari on the
-  // ward opened no window.prompt at all, so a red line or Sunday's gate could not be
+  // ward opened no window.prompt at all, so a red line or the weekly growth gate could not be
   // confirmed and the order could not go. A reason typed here is used as it stands;
   // with the box empty, Submit still asks with window.prompt, as before.
   const [critReasonTyped, setCritReasonTyped] = useState("");
@@ -2492,8 +2492,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const tpnWtDiff = tpnWtManual && autoWtG > 0 ? Math.abs(wtG - autoWtG) / autoWtG : 0;
   // Float noise stripped as for K⁺: 900 → 1080 g is 20 %, not above it.
   const tpnWtFar = !tpnWtOutOfRange && Number(tpnWtDiff.toPrecision(12)) > D.TPN_WT_MANUAL_MAX_DIFF;
-  // -- Sunday: the weekly length and HC before the order goes (Pp, 2026-11-22) --
-  // data.js sundayGrowthHolds: the order dated today, a Sunday in Bangkok, is held
+  // -- Monday: the weekly length and HC before the order goes (Pp, 2026-11-22; Monday since 2026-11-29) --
+  // data.js growthDayHolds: the order dated today, the growth day (Monday) in Bangkok, is held
   // while today's DOL lacks a length or an HC and no reason the infant cannot be
   // measured is saved with it (calcInput.growthSkip, not printed). Submit asks for
   // the reason; Print waits for the values or a saved reason. A nurse's save is
@@ -2502,7 +2502,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // calc have no patient record to measure.
   const growthGateOn = !centerPoint && !scratch;
   const growthNeed = growthGateOn && orderDateKey === D.todayLocal() ? D.weeklyGrowthMissing(patient) : null;
-  const growthHeldForPrint = growthGateOn && D.sundayGrowthHolds(patient, orderDateKey, savedGrowthSkip);
+  const growthHeldForPrint = growthGateOn && D.growthDayHolds(patient, orderDateKey, savedGrowthSkip);
   const growthSkipShown = [growthSkipTyped, savedGrowthSkip].find(sk => D.growthSkipCovers(sk, growthNeed?.dol, orderDateKey)) || null;
   const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);
   const growthMissingText = growthNeed ? `${growthNeed.missing.join(" และ ")} ของสัปดาห์นี้ (วัดล่าสุดเกิน ${D.GROWTH_FRESH_DAYS} วัน)` : "";
@@ -2790,7 +2790,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // told it stopped. An earlier day's bag has been given, and a draft has not
   // reached the room.
   const daysToOrder = D.daysBetweenDateStr(D.todayLocal(), orderDateKey);
-  // A reason for Sunday's length and HC on a submitted order is a revision too, with the
+  // A reason for the weekly length and HC on a submitted order is a revision too, with the
   // same figures: the doctor phones the TPN room, as for any revision (Pp, 2026-11-22,
   // after Vera: "ฉบับใหม่ + บอกให้โทร").
   const revisingForRoom = (dirty || calcMoved || dosingWeightChanged || uncoveredCritical.length > 0 || growthStop)
@@ -2837,7 +2837,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const openOrderGone = !!savedEntryId && !centerPoint && !scratch && Array.isArray(entries)
     && !entries.some(e => e && e.entryId === savedEntryId);
   const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;
-  const growthPrintText = `วันอาทิตย์ยังไม่มี ${growthMissingText} — กรอกที่หน้า Growth chart หรือ Submit ใหม่พร้อมเหตุผลที่วัดไม่ได้ ก่อนพิมพ์`;
+  const growthPrintText = `วันจันทร์ยังไม่มี ${growthMissingText} — กรอกที่หน้า Growth chart หรือ Submit ใหม่พร้อมเหตุผลที่วัดไม่ได้ ก่อนพิมพ์`;
   const printAckText = `ติ๊กรับทราบค่าวิกฤตทุกข้อก่อนพิมพ์ (${unackedRed.length} ข้อ): ${unackedRed.join(" · ")}`;
   // With "No TPN" ticked there is no Volume box to fill: the way out is the tick.
   // With it off, the tick is the one-step way to stop TPN (review of 2026-11-01);
@@ -3144,17 +3144,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       const behind = releaseBehindForSubmit(setSaving);
       return behind === true || behind === false ? refuse(behind) : behind.then(refuse);
     };
-    // -- Sunday's length and HC (Pp, 2026-11-22), see growthStop --
+    // -- the weekly length and HC (Pp, 2026-11-22), see growthStop --
     // Asked before anything is saved, a draft excepted. The reason is kept for
     // this visit, so a Submit a stop below refuses does not ask for it again.
     let growthSkipNew = null;
     if (!asDraft && growthStop) {
       const reason = growthReasonTyped.trim() || window.prompt(
-        `วันอาทิตย์: ยังไม่มี ${growthMissingText}\n\n` +
+        `วันจันทร์: ยังไม่มี ${growthMissingText}\n\n` +
         `ไปวัดแล้วกรอกที่หน้า Growth chart ก่อน (กด Cancel) หรือถ้าวันนี้วัดไม่ได้ ให้ระบุเหตุผล เช่น ไม่ stable, on HFOV, กำลังทำหัตถการ ` +
         `(เก็บไว้กับคำสั่งนี้ ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN):`, "");
       if (reason == null || !String(reason).trim()) {
-        showToast(`ยังไม่ได้ Submit — วันอาทิตย์ต้องมี ${growthMissingText} หรือเหตุผลที่วัดไม่ได้ (พิมพ์ในช่องเหตุผลเหนือปุ่ม Submit)`, "error");
+        showToast(`ยังไม่ได้ Submit — วันจันทร์ต้องมี ${growthMissingText} หรือเหตุผลที่วัดไม่ได้ (พิมพ์ในช่องเหตุผลเหนือปุ่ม Submit)`, "error");
         focusReasonBox("growth-reason-input");
         return;
       }
@@ -3290,7 +3290,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // with a critical value nobody confirmed (N1).
     // See sameOrderByDoctorNow and criticalToConfirm, worked out with the render.
     const sameOrderByDoctor = !asDraft && sameOrderByDoctorNow;
-    // A reason for Sunday's length and HC is part of the order (not IO_FREE_CALC_KEYS), so
+    // A reason for the weekly length and HC is part of the order (not IO_FREE_CALC_KEYS), so
     // giving one makes a revision; its figures are the ones confirmed, so the stored
     // confirmation stands and nothing is asked again (Vera, 2026-11-22).
     const ioOnlyByDoctor = sameOrderByDoctor && !growthSkipUnsaved;
@@ -3421,7 +3421,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         ...(replacesTpn ? { replacesTpn: true } : {}),
         ...(userLabel ? { savedByLabel: userLabel } : {}),
         ...(override ? { critOverride: override } : {}),
-        // growthSkip: why Sunday's length or HC is not in (growthStop). Not an input.
+        // growthSkip: why the weekly length or HC is not in (growthStop). Not an input.
         ...(growthSkipSent ? { growthSkip: growthSkipSent } : {}),
         // Which required boxes were blank — they reopen blank (seededZeros).
         ...(asDraft ? { blankFields: missingFields.map(f => f.key) } : {}) },
@@ -5121,10 +5121,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 {noTpnUntickedText}
               </div>
             )}
-            {/* Sunday's length and HC (growthStop): held, or the reason given. */}
+            {/* the weekly length and HC (growthStop): held, or the reason given. */}
             {growthNeed && (growthHeldForPrint && !growthSkipShown ? (
               <div className="growth-gate" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
-                วันอาทิตย์ยังไม่มี {growthMissingText} — {nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart"
+                วันจันทร์ยังไม่มี {growthMissingText} — {nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart"
                   : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit"}
                 {!nurseAccount && !ordersReadOnly && (
                   <div style={{ marginTop: 4 }}>
@@ -5256,7 +5256,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             {/* A locked order with nothing changed has nothing to submit, unless
                 something is holding it for a new save (orderSettled). A No TPN
                 order that never prints is still settled. An order with no sticker figures
-                yet (figuresMissing) is offered Submit too, and so is a Sunday order held
+                yet (figuresMissing) is offered Submit too, and so is a Monday order held
                 for its length and HC (growthStop): Submit is how its reason is given. */}
             {!scratch && !ordersReadOnly && (
               <button className="btn primary" style={{ width: "100%" }} disabled={saving || missingFields.length > 0 || routeMissing || noTpnUnticked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || (!centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop) || (nurseIoOnly && !dirty)}

@@ -1,24 +1,24 @@
-// verify-growth-weekly-print-1116.cjs — Sunday's length and head circumference,
-// and the growth charts on paper (2026-11-16).
+// verify-growth-weekly-print-1116.cjs — Monday's length and head circumference,
+// and the growth charts on paper (2026-11-17).
 //
-// Pp, 2026-11-16: "ทุกเช้าวันอาทิตย์ตามเวลาประเทศไทย ให้เมื่อเข้าชื่อผู้ป่วย ให้เด้งหน้าไปกรอก
+// Pp, 2026-11-17: "ทุกเช้าวันจันทร์ตามเวลาประเทศไทย ให้เมื่อเข้าชื่อผู้ป่วย ให้เด้งหน้าไปกรอก
 // HC and length weekly ด้วยเลย", and "ให้มีปุ่ม ปริ้นท กราฟที่ plot fenton ออกมาได้ด้วย".
-// Her answers: doctors and nurses both; all of Sunday, Bangkok time, until the
+// Her answers: doctors and nurses both; all of Monday, Bangkok time, until the
 // day has both values; it can be put off and then asks again the next time the
 // patient is opened; all three charts print in one go, under the printed
 // order's patient block.
 //
-//   data     isSundayBangkok at the two midnights, and the same answers in a
+//   data     isGrowthDayBangkok at the two midnights, and the same answers in a
 //            child process whose device zone is UTC and Los Angeles;
 //            growthOnDol reads both stores; weeklyGrowthDue by role, status,
 //            test patient, no bed, and one value or both.
-//   sunday   a doctor on a Sunday opens a patient and lands on the growth page
+//   monday   a doctor on a Monday opens a patient and lands on the growth page
 //            with the banner; "ไว้ทีหลัง" goes to the log; opening again asks
 //            again; one value keeps it asking for the other; both end it.
 //   picker   the patient picker asks too; from the quick calc it does not.
-//   monday   the same doctor on a Monday lands on the log, with no banner.
-//   nurse    a nurse on a Sunday is asked too.
-//   admin    an admin on a Sunday is not.
+//   tuesday   the same doctor on a Tuesday lands on the log, with no banner.
+//   nurse    a nurse on a Monday is asked too.
+//   admin    an admin on a Monday is not.
 //   print    the พิมพ์กราฟ button calls window.print; the print sheet is three
 //            pages (weight, length, HC), each with the patient block and one
 //            chart with no control in it; and both shells carry each print
@@ -33,12 +33,14 @@ const { spawnSync } = require('child_process');
 const { boot, runScenarios, mkPatient, DOCTOR, DIR } = require('./review-0917-boot.cjs');
 
 const HOUR = 3600e3, DAY = 24 * HOUR;
-// Milliseconds from now to the next Sunday 09:00 in Bangkok (today's, if it is
-// Sunday before 09:00), and to the Monday after it.
-const toSunday9 = () => {
+// Milliseconds from now to the next Monday 09:00 in Bangkok (today's, if it is
+// Monday before 09:00), and to the Tuesday after it.
+// The growth day (data.js GROWTH_WEEKDAY: Monday since 2026-11-29).
+const GROWTH_WEEKDAY = Number(require('fs').readFileSync(require('path').join(__dirname, '..', 'data.js'), 'utf8').match(/const GROWTH_WEEKDAY = (\d);/)[1]);
+const toGrowthDay9 = () => {
   const bkk = new Date(Date.now() + 7 * HOUR);
   const sinceMidnight = bkk.getUTCHours() * HOUR + bkk.getUTCMinutes() * 60e3 + bkk.getUTCSeconds() * 1e3 + bkk.getUTCMilliseconds();
-  let days = (7 - bkk.getUTCDay()) % 7;
+  let days = (7 + GROWTH_WEEKDAY - bkk.getUTCDay()) % 7;
   if (days === 0 && sinceMidnight > 9 * HOUR) days = 7;
   return days * DAY + 9 * HOUR - sinceMidnight;
 };
@@ -72,27 +74,27 @@ async function setup({ offset, session = DOCTOR } = {}) {
   return t;
 }
 
-runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
+runScenarios(__filename, 'GROWTH: WEEKLY PROMPT + PRINT (2026-11-17)', {
   async 'data'(A) {
     console.log('\n── data.js: the day, the two stores, who is asked ──');
     const sandbox = { window: {}, console, Intl, Date };
     vm.runInNewContext(fs.readFileSync(DIR + 'data.js', 'utf8'), sandbox);
     const D = sandbox.window.NEOFEED_DATA;
     const utc = (...a) => Date.UTC(...a);
-    // 2026-11-15 is a Sunday. Bangkok midnight is 17:00 UTC the day before.
-    A.eq('Saturday 23:59:59 in Bangkok is not Sunday', D.isSundayBangkok(utc(2026, 10, 14, 16, 59, 59)), false);
-    A.eq('Sunday 00:00:00 in Bangkok is Sunday', D.isSundayBangkok(utc(2026, 10, 14, 17, 0, 0)), true);
-    A.eq('Sunday 23:59:59 in Bangkok is Sunday', D.isSundayBangkok(utc(2026, 10, 15, 16, 59, 59)), true);
-    A.eq('Monday 00:00:00 in Bangkok is not', D.isSundayBangkok(utc(2026, 10, 15, 17, 0, 0)), false);
-    A.eq('a Date is taken as well as a number', D.isSundayBangkok(new Date(utc(2026, 10, 15, 3, 0, 0))), true);
-    const days = [0, 1, 2, 3, 4, 5, 6].map(n => D.isSundayBangkok(utc(2026, 10, 15 + n, 3, 0, 0)));
+    // 2026-11-16 is a Monday. Bangkok midnight is 17:00 UTC the day before.
+    A.eq('Sunday 23:59:59 in Bangkok is not Monday', D.isGrowthDayBangkok(utc(2026, 10, 15, 16, 59, 59)), false);
+    A.eq('Monday 00:00:00 in Bangkok is Monday', D.isGrowthDayBangkok(utc(2026, 10, 15, 17, 0, 0)), true);
+    A.eq('Monday 23:59:59 in Bangkok is Monday', D.isGrowthDayBangkok(utc(2026, 10, 16, 16, 59, 59)), true);
+    A.eq('Tuesday 00:00:00 in Bangkok is not', D.isGrowthDayBangkok(utc(2026, 10, 16, 17, 0, 0)), false);
+    A.eq('a Date is taken as well as a number', D.isGrowthDayBangkok(new Date(utc(2026, 10, 16, 3, 0, 0))), true);
+    const days = [0, 1, 2, 3, 4, 5, 6].map(n => D.isGrowthDayBangkok(utc(2026, 10, 16 + n, 3, 0, 0)));
     A.eq('one day in seven', days, [true, false, false, false, false, false, false]);
 
     // The device's own time zone must not matter: the same four instants, asked
     // in a child process set to UTC and to Los Angeles.
     const probe = `const vm=require('vm');const s={window:{},console,Intl,Date};vm.runInNewContext(require('fs').readFileSync(process.argv[1],'utf8'),s);`
       + `const D=s.window.NEOFEED_DATA;const u=(...a)=>Date.UTC(...a);`
-      + `console.log(JSON.stringify([D.isSundayBangkok(u(2026,10,14,16,59,59)),D.isSundayBangkok(u(2026,10,14,17,0,0)),D.isSundayBangkok(u(2026,10,15,16,59,59)),D.isSundayBangkok(u(2026,10,15,17,0,0))]))`;
+      + `console.log(JSON.stringify([D.isGrowthDayBangkok(u(2026,10,15,16,59,59)),D.isGrowthDayBangkok(u(2026,10,15,17,0,0)),D.isGrowthDayBangkok(u(2026,10,16,16,59,59)),D.isGrowthDayBangkok(u(2026,10,16,17,0,0))]))`;
     for (const tz of ['UTC', 'America/Los_Angeles']) {
       const r = spawnSync(process.execPath, ['-e', probe, DIR + 'data.js'], { encoding: 'utf8', env: { ...process.env, TZ: tz } });
       // CI runs node with test/compiled-loader.cjs preloaded, and it writes a
@@ -110,38 +112,38 @@ runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
     A.eq('growthOnDol: null, blank and 0 are not values', D.growthOnDol(p({ weights: [{ dol, w: 1200, l: null, hc: '' }], hcs: [{ dol, v: 0 }] }), dol), { length: false, hc: false });
     A.eq('growthOnDol: a null row in a store is skipped', D.growthOnDol(p({ weights: [null, { dol, l: 40 }] }), dol), { length: true, hc: false });
 
-    const SUN = utc(2026, 10, 15, 3, 0, 0), MON = utc(2026, 10, 16, 3, 0, 0);
-    A.eq('due: a doctor, Sunday, nothing recorded', D.weeklyGrowthDue(p({}), 'doctor', SUN), true);
-    A.eq('due: a nurse too', D.weeklyGrowthDue(p({}), 'nurse', SUN), true);
-    A.eq('not due: an admin', D.weeklyGrowthDue(p({}), 'admin', SUN), false);
-    A.eq('not due: the pharmacy role', D.weeklyGrowthDue(p({}), 'pharmacy', SUN), false);
-    A.eq('not due: Monday', D.weeklyGrowthDue(p({}), 'doctor', MON), false);
-    A.eq('due: only the length is in', D.weeklyGrowthDue(p({ lengths: [{ dol, v: 40 }] }), 'doctor', SUN), true);
-    A.eq('due: only the head circumference is in', D.weeklyGrowthDue(p({ hcs: [{ dol, v: 28 }] }), 'doctor', SUN), true);
-    A.eq('not due: both are in', D.weeklyGrowthDue(p({ weights: [{ dol, w: 1200, l: 40, hc: 28 }] }), 'doctor', SUN), false);
-    A.eq('due: both are in, but on another day', D.weeklyGrowthDue(p({ weights: [{ dol: dol + 1, l: 40, hc: 28 }] }), 'doctor', SUN), true);
-    A.eq('not due: a discharged infant', D.weeklyGrowthDue(p({ status: 'Discharged' }), 'doctor', SUN), false);
+    const GDAY = utc(2026, 10, 16, 3, 0, 0), NEXT = utc(2026, 10, 17, 3, 0, 0);
+    A.eq('due: a doctor, Monday, nothing recorded', D.weeklyGrowthDue(p({}), 'doctor', GDAY), true);
+    A.eq('due: a nurse too', D.weeklyGrowthDue(p({}), 'nurse', GDAY), true);
+    A.eq('not due: an admin', D.weeklyGrowthDue(p({}), 'admin', GDAY), false);
+    A.eq('not due: the pharmacy role', D.weeklyGrowthDue(p({}), 'pharmacy', GDAY), false);
+    A.eq('not due: Tuesday', D.weeklyGrowthDue(p({}), 'doctor', NEXT), false);
+    A.eq('due: only the length is in', D.weeklyGrowthDue(p({ lengths: [{ dol, v: 40 }] }), 'doctor', GDAY), true);
+    A.eq('due: only the head circumference is in', D.weeklyGrowthDue(p({ hcs: [{ dol, v: 28 }] }), 'doctor', GDAY), true);
+    A.eq('not due: both are in', D.weeklyGrowthDue(p({ weights: [{ dol, w: 1200, l: 40, hc: 28 }] }), 'doctor', GDAY), false);
+    A.eq('due: both are in, but on another day', D.weeklyGrowthDue(p({ weights: [{ dol: dol + 1, l: 40, hc: 28 }] }), 'doctor', GDAY), true);
+    A.eq('not due: a discharged infant', D.weeklyGrowthDue(p({ status: 'Discharged' }), 'doctor', GDAY), false);
     A.eq('(the test prefix is TEST-)', D.TEST_SESSION_PREFIX, 'TEST-');
-    A.eq('not due: a test patient', D.weeklyGrowthDue(p({ sessionId: 'TEST-NF-1' }), 'doctor', SUN), false);
+    A.eq('not due: a test patient', D.weeklyGrowthDue(p({ sessionId: 'TEST-NF-1' }), 'doctor', GDAY), false);
     A.eq('(an Active record with no bed is read-only)', D.isReadOnlyOther(p({ currentBed: '' })), true);
-    A.eq('not due: no bed in the system, so nothing could be saved', D.weeklyGrowthDue(p({ currentBed: '' }), 'doctor', SUN), false);
-    A.eq('not due: both are in on a DOL stored as text, which still counts as today', D.weeklyGrowthDue(p({ weights: [{ dol: String(dol), l: 40, hc: 28 }] }), 'doctor', SUN), false);
-    A.eq('not due: no patient', D.weeklyGrowthDue(null, 'doctor', SUN), false);
+    A.eq('not due: no bed in the system, so nothing could be saved', D.weeklyGrowthDue(p({ currentBed: '' }), 'doctor', GDAY), false);
+    A.eq('not due: both are in on a DOL stored as text, which still counts as today', D.weeklyGrowthDue(p({ weights: [{ dol: String(dol), l: 40, hc: 28 }] }), 'doctor', GDAY), false);
+    A.eq('not due: no patient', D.weeklyGrowthDue(null, 'doctor', GDAY), false);
     // No DOL anchor: liveDol falls back to the last stored row, where the growth
     // page files too, so the prompt stops once that row carries both values.
     const noAnchor = (rows) => p({ dob: '', admissionDate: '', weights: rows });
     A.eq('(with no anchor, today is the last stored row)', D.liveDol(noAnchor([{ dol: 5, w: 1200 }])), 5);
-    A.eq('no DOL anchor, the last row lacks a head circumference: due', D.weeklyGrowthDue(noAnchor([{ dol: 5, l: 40 }]), 'doctor', SUN), true);
-    A.eq('no DOL anchor, the last row has both: not due', D.weeklyGrowthDue(noAnchor([{ dol: 5, l: 40, hc: 28 }]), 'doctor', SUN), false);
+    A.eq('no DOL anchor, the last row lacks a head circumference: due', D.weeklyGrowthDue(noAnchor([{ dol: 5, l: 40 }]), 'doctor', GDAY), true);
+    A.eq('no DOL anchor, the last row has both: not due', D.weeklyGrowthDue(noAnchor([{ dol: 5, l: 40, hc: 28 }]), 'doctor', GDAY), false);
   },
 
-  async 'sunday'(A) {
-    console.log('\n── a doctor on a Sunday ──');
-    const t = await setup({ offset: toSunday9() });
-    A.ok('(the clock is on a Sunday in Bangkok)', t.D().isSundayBangkok(Date.now()));
+  async 'monday'(A) {
+    console.log('\n── a doctor on a Monday ──');
+    const t = await setup({ offset: toGrowthDay9() });
+    A.ok('(the clock is on a Monday in Bangkok)', t.D().isGrowthDayBangkok(Date.now()));
     await t.open(/AA/);
     A.ok('opening AA lands on the growth page', t.onGrowth());
-    A.ok('the banner asks for the weekly Length and HC', !!t.banner() && /วันอาทิตย์/.test(t.banner().textContent) && /Length และ HC/.test(t.banner().textContent));
+    A.ok('the banner asks for the weekly Length and HC', !!t.banner() && /วันจันทร์/.test(t.banner().textContent) && /Length และ HC/.test(t.banner().textContent));
     A.ok('the banner has a "ไว้ทีหลัง" button', !!t.btn(/ไว้ทีหลัง/, t.banner()));
 
     await t.click(t.btn(/ไว้ทีหลัง/, t.banner()));
@@ -169,8 +171,8 @@ runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
   },
 
   async 'picker'(A) {
-    console.log('\n── the patient picker on a Sunday ──');
-    const t = await setup({ offset: toSunday9() });
+    console.log('\n── the patient picker on a Monday ──');
+    const t = await setup({ offset: toGrowthDay9() });
     const doc = t.window.document;
     const pick = async (re) => {
       await t.click(doc.querySelector('.switch-patient'));
@@ -192,10 +194,10 @@ runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
     A.ok('a pick from the quick calc stays on the quick calc', /ไม่ผูกกับผู้ป่วย/.test(t.bodyText()) && !t.onGrowth() && t.banner() === null);
   },
 
-  async 'monday'(A) {
-    console.log('\n── the same doctor on a Monday ──');
-    const t = await setup({ offset: toSunday9() + DAY });
-    A.ok('(the clock is not on a Sunday)', !t.D().isSundayBangkok(Date.now()));
+  async 'tuesday'(A) {
+    console.log('\n── the same doctor on a Tuesday ──');
+    const t = await setup({ offset: toGrowthDay9() + DAY });
+    A.ok('(the clock is not on a Monday)', !t.D().isGrowthDayBangkok(Date.now()));
     await t.open(/AA/);
     A.ok('opening AA lands on the log', !t.onGrowth() && /Daily nutritional log/.test(t.bodyText()));
     await t.rail(/Growth chart/);
@@ -203,15 +205,15 @@ runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
   },
 
   async 'nurse'(A) {
-    console.log('\n── a nurse on a Sunday ──');
-    const t = await setup({ offset: toSunday9(), session: { ...DOCTOR, role: 'nurse', name: 'Nurse Test', email: 'nurse@test.th' } });
+    console.log('\n── a nurse on a Monday ──');
+    const t = await setup({ offset: toGrowthDay9(), session: { ...DOCTOR, role: 'nurse', name: 'Nurse Test', email: 'nurse@test.th' } });
     await t.open(/AA/);
     A.ok('a nurse lands on the growth page with the banner', t.onGrowth() && !!t.banner());
   },
 
   async 'admin'(A) {
-    console.log('\n── an admin on a Sunday ──');
-    const t = await setup({ offset: toSunday9(), session: { ...DOCTOR, role: 'admin', name: 'Admin Test', email: 'admin@test.th' } });
+    console.log('\n── an admin on a Monday ──');
+    const t = await setup({ offset: toGrowthDay9(), session: { ...DOCTOR, role: 'admin', name: 'Admin Test', email: 'admin@test.th' } });
     await t.open(/AA/);
     A.ok('an admin lands on the log', !t.onGrowth());
     await t.rail(/Growth chart/);
@@ -220,7 +222,7 @@ runScenarios(__filename, 'GROWTH: SUNDAY PROMPT + PRINT (2026-11-16)', {
 
   async 'print'(A) {
     console.log('\n── the growth charts on paper ──');
-    const t = await setup({ offset: toSunday9() + DAY });
+    const t = await setup({ offset: toGrowthDay9() + DAY });
     await t.open(/AA/);
     await t.rail(/Growth chart/);
     const doc = t.window.document;
