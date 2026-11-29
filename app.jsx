@@ -1022,8 +1022,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (backdrops.length) {
       const top = backdrops[backdrops.length - 1];
       const page = top.getAttribute("data-back-confirm");
-      if (page && !window.confirm(`ต้องการออกจากหน้า ${page} ?\nข้อมูลที่พิมพ์ไว้จะหายไป`)) return;
-      top.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+      const close = () => top.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+      if (page) window.NEOFEED_ASK.askThen(`ต้องการออกจากหน้า ${page} ?\nข้อมูลที่พิมพ์ไว้จะหายไป`, close);
+      else close();
       return;
     }
     if (view === "calculator") {
@@ -1181,6 +1182,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     // session too: AppRoot's remount does not care which instance asked.
     if (endedRef.current) return;
     endedRef.current = true;
+    // A page question still open (NEOFEED_ASK, outside React) names an infant and
+    // would run this session's action on yes: it goes as a "no" (Vera, 2026-11-29).
+    window.NEOFEED_ASK.dismissAll();
     const tok = userRef.current?.token || "";
     // "pharmacy": the token still works for the TPN room's actions, so it is
     // revoked here as at sign-in (loginRequest), and the calculator caches go
@@ -2115,10 +2119,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       ...(confirmPublished ? { confirmPublished: true } : {}) });
     const askAgain = (res) => {
       if (!res || !res.needsConfirm || res.code !== "HasPublished") return res;
-      const ok = window.confirm(
+      // Asked after the server's answer, where an iPhone shows no pop-up: the
+      // question then comes on the page (NEOFEED_ASK, icons.jsx).
+      return new Promise((resolve) => window.NEOFEED_ASK.askThen(
         `ยืนยันอีกครั้ง: ${D_A.patientName(patient) || id} มีใบสั่งที่ Submit แล้ว ${res.publishedCount} ฉบับ` + "\n" +
-        `เภสัชอาจได้ใบสั่งไปแล้ว ตรวจกับเภสัชก่อนลบ การลบนี้ไม่สามารถย้อนกลับได้`);
-      return ok ? send(true) : { ok: false, cancelled: true };
+        `เภสัชอาจได้ใบสั่งไปแล้ว ตรวจกับเภสัชก่อนลบ การลบนี้ไม่สามารถย้อนกลับได้`,
+        () => resolve(send(true)),
+        () => resolve({ ok: false, cancelled: true })));
     };
     return send(false).then(askAgain).then(res => {
       if (res.ok) {

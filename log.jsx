@@ -517,8 +517,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
     const ask = D_L.isDraftEntry(entry)
       ? `ลบบันทึก ${label} ใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`
       : `ลบคำสั่ง ${label} ใช่หรือไม่? คำสั่งนี้ Submit แล้ว จะลบทุกฉบับของคำสั่งนี้ รวมฉบับแก้ไขก่อนหน้า ถ้าเภสัชได้ใบสั่งไปแล้ว ต้องแจ้งเภสัชเอง การลบนี้ไม่สามารถย้อนกลับได้`;
-    if (!window.confirm(ask)) return;
-    onDeleteEntry(entry);
+    window.NEOFEED_ASK.askThen(ask, () => onDeleteEntry(entry));
   };
 
   return (
@@ -985,7 +984,7 @@ function NursingIOCard({ patient, records, entries, onOpen, onDelete }) {
                         <button className="btn sm nio-del" aria-label={`ลบ I/O ${r.ts}`}
                           onClick={e => {
                             e.stopPropagation();
-                            if (window.confirm(`ลบบันทึก I/O วันที่ ${window.NEOFEED_FMT_DATE?.(r.ts) || r.ts} ใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`)) onDelete(r);
+                            window.NEOFEED_ASK.askThen(`ลบบันทึก I/O วันที่ ${window.NEOFEED_FMT_DATE?.(r.ts) || r.ts} ใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`, () => onDelete(r));
                           }}>
                           <Icon name="trash" size={12} color="var(--crit)" />
                         </button>

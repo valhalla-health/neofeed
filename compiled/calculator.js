@@ -2435,8 +2435,7 @@ function Calculator({
     const label = `DOL ${dol}${ts ? ` (${window.NEOFEED_FMT_DATE?.(ts) || ts})` : ""}`;
     const submitted = published || savedStatus === "submitted" && !!editEntry;
     const ask = submitted ? `ลบคำสั่ง ${label} ใช่หรือไม่? คำสั่งนี้ Submit แล้ว จะลบทุกฉบับของคำสั่งนี้ รวมฉบับแก้ไขก่อนหน้า ถ้าเภสัชได้ใบสั่งไปแล้ว ต้องแจ้งเภสัชเอง การลบนี้ไม่สามารถย้อนกลับได้` : `ลบบันทึก ${label} ใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`;
-    if (!window.confirm(ask)) return;
-    onDelete({ entryId: savedEntryId, dol, ts });
+    window.NEOFEED_ASK.askThen(ask, () => onDelete({ entryId: savedEntryId, dol, ts }));
   };
   return /* @__PURE__ */ React.createElement(React.Fragment, null, releaseBehind && /* @__PURE__ */ React.createElement("div", { role: "alert", className: "release-behind", style: {
     padding: "10px 12px",
@@ -3279,91 +3278,94 @@ function Calculator({
     }
     const stepDisplayNumber = { 1: 1, 2: 3, 3: 4 };
     const incomplete = Object.entries(stepStatus).filter(([n, s]) => s === "empty" && ["1", "2", "3"].includes(n)).map(([n]) => `Step ${stepDisplayNumber[n]}`);
-    if (incomplete.length > 0 && !window.confirm(`${incomplete.join(", ")} ยังไม่ได้กรอก
-คัดลอกผลคำนวณต่อไปหรือไม่?`)) return;
-    const lines = [
-      `══ NeoFeed — Calculator (ไม่ใช่คำสั่งการรักษา) ══`,
-      // No bed and no NeoFeed ID — there is no patient behind it —
-      // and it says so on its own second line, because a paste into
-      // LINE arrives without the screen it came from.
-      `⚠ คำนวณจากน้ำหนักที่พิมพ์เอง · ไม่ผูกกับผู้ป่วย · ไม่ได้บันทึกในระบบ — ตรวจกับผู้ป่วยจริงก่อนใช้`,
-      `DOL: ${dol} | Wt: ${curWtG} g${tpnWtManual ? ` (calc. weight ${wtG}g)` : ""}`,
-      `Route: ${route === "central" ? "Central" : route === "peripheral" ? `Peripheral (<${D.OSM_PERIPHERAL_MAX} mOsm/L)` : "—"}`,
-      // Every figure below goes through fmt: at most the decimals
-      // shown, never a trailing zero (Praew, 2026-09-22). The stock
-      // mL in solVol/soluvitVol/peditrace_vol are already rounded
-      // to the mL pharmacy draws up, and print as they are.
-      `Osm: ${fmt(calc.osm, 0)} mOsm/L`,
-      `──────────────────────────────`,
-      `FLUID: Target ${fluidTargetPerKg} mL/kg/d = ${fmt(fluidTargetPerKg * calc.wtKg, 0)} mL/day`,
-      `  TPN aqueous: ${fmt(totalTPN_mL, 1)} mL/day delivered → Rate ${tpnPump ? fmt(tpnPump.rate, 1) : "—"} mL/hr over 24 h`,
-      calc.overfill > 1.001 ? `  PREPARE:     ${fmt(calc.preparedVol, 1)} mL/day (+${fmt(deadVol_mL, 1)} mL ปริมาตรคาสาย, ปัดขึ้นหลักสิบ) · Factor ${fmt(calc.factor, 3)} = ${fmt(calc.wtKg, 2)} kg × ${fmt(calc.overfill, 3)}` : `  PREPARE:     ${fmt(calc.preparedVol, 1)} mL/day (no overfill)`,
-      `  Lipid bag:   ${fmt(calc.lipidBagVol, 1)} mL/day → Rate ${lipidPump ? fmt(lipidPump.rate, 1) : "—"} mL/hr, infusion ${pumpHoursText(lipidPump)}${lipidPerKg > 0 ? ` (${fmt(lipidGkgh, 2)} g/kg/h)` : ""}`,
-      `  Prescribed:  ${fmt(calc.prescribedFluid, 0)} mL/day | Remaining: ${fmt(calc.remaining, 1)} mL`,
-      `──────────────────────────────`,
-      `DEXTROSE: ${dexPct}% → D50W ${calc.d50wVol} mL/day | ${fmt(calc.dexG_bag, 1)} g in bag, ${fmt(calc.dexG, 1)} g delivered = ${fmt(calc.dexGPerKg, 1)} g/kg/d (max ${D.MAX_DEXTROSE_G_KG})`,
-      `  GIR: ${fmt(calc.gir, 1)} mg/kg/min`,
-      `AA (${S[aaStockKey].short}): ${aaPerKg} g/kg/d → ${fmt(calc.aaG_bag, 1)} g in bag = ${calc.solVol.aa} mL/day (${fmt(calc.aaG, 1)} g delivered)`,
-      `Lipid (SMOF 20%): ${lipidPerKg} g/kg/d = ${fmt(calc.lipidG, 1)} g/d → ${calc.solVol.lipidSMOF} mL/day`,
-      `Vitalipid N Infant: ${fmt(calc.vitalipidVol, 1)} mL/day → lipid bag`,
-      `──────────────────────────────`,
-      `ELECTROLYTES (ordered per kg → amount IN BAG → mL of stock):`,
-      naCl > 0 ? `  ${S.naCl.label}:    ${naCl} mEq/kg → ${fmt(naCl * calc.factor, 1)} mEq → ${calc.solVol.naCl} mL` : "",
-      naAcet > 0 ? `  Na Acetate:   ${naAcet} mEq/kg → ${fmt(naAcet * calc.factor, 1)} mEq → ${calc.solVol.naAcet} mL${S.naAcetate.acetateMeqPerMl ? ` (acetate ${fmt(naAcet * calc.factor / S.naAcetate.naMeqPerMl * S.naAcetate.acetateMeqPerMl, 1)} mEq)` : ""}` : "",
-      glycophosP > 0 ? `  Glycophos®:   ${fmt(glycophosP, 4)} mL/kg → ${calc.solVol.glycophos} mL (Na ${fmt(glycophosP * S.glycophos.naMeqPerMl * calc.factor, 1)} mEq | P ${fmt(glycophosP * S.glycophos.pMgPerMl * calc.factor, 0)} mg)` : "",
-      `  Total Na:     ${fmt(calc.bag.na_mEq, 1)} mEq in bag = ${fmt(calc.naKg, 1)} mEq/kg/d delivered`,
-      kCl > 0 ? `  KCl (${S.kCl.kMeqPerMl} mEq/mL): ${kCl} mEq/kg → ${fmt(kCl * calc.factor, 1)} mEq → ${calc.solVol.kCl} mL` : "",
-      k2hpo4 > 0 ? `  K2HPO4:       ${k2hpo4} mEq/kg → ${fmt(k2hpo4 * calc.factor, 1)} mEq → ${calc.solVol.k2hpo4} mL (P ${fmt(k2hpo4 * S.k2hpo4.pMgPerKMeq * calc.factor, 0)} mg)` : "",
-      `  Total K:      ${fmt(calc.bag.k_mEq, 1)} mEq in bag = ${fmt(calc.kKg, 1)} mEq/kg/d delivered (${fmt(calc.kMeqPerL, 0)} mEq/L; ${kBagLimitParts(kLim, "confirm above").join(", ")} ${route ? `on a ${kRouteLabel} line` : "peripheral limits, no route chosen"})`,
-      // The quick calc copies whatever is on screen, so its text says
-      // when K⁺ is over the maximum, as an over-full bag's does.
-      kOverMax ? `  !! K⁺ ${fmt(calc.kMeqPerL, 0)} mEq/L IS ABOVE THE ${kLim.hardMax} mEq/L MAXIMUM — cannot be ordered` : "",
-      caPerKg > 0 ? `  Ca-gluconate: ${caPerKg} mg/kg → ${fmt(caPerKg * calc.factor, 0)} mg → ${calc.solVol.ca} mL` : "",
-      mgPerKg > 0 ? `  MgSO4 10%:    ${fmt(mgMgPerKg, 2)} mg/kg (${fmt(mgPerKg, 2)} mEq) → ${fmt(mgPerKg * D.MG_MG_PER_MEQ * calc.factor, 1)} mg (${fmt(mgPerKg * calc.factor, 2)} mEq) → ${calc.solVol.mg} mL` : "",
-      calc.caP > 0 ? `  Ca:P ratio:   ${isFinite(calc.caP) ? fmt(calc.caP, 2) : "!! (Ca ordered, P = 0)"}:1 (mass, TPN+EN)` : "",
-      `──────────────────────────────`,
-      inclSoluvit ? `Soluvit N:      ${calc.soluvitVol} mL/day → aqueous bag${calc.overfill > 1.001 ? ` (× Factor — delivers ${fmt(calc.soluvitVol * calc.deliveredFrac, 2)} mL)` : ""}` : "",
-      inclPeditrace ? `Peditrace:      ${calc.peditrace_vol} mL/day → aqueous bag${calc.overfill > 1.001 ? ` (× Factor — delivers ${fmt(calc.peditrace_vol * calc.deliveredFrac, 2)} mL)` : ""}` : "",
-      znPerKg > 0 ? `ZnSO₄:          ${znPerKg} mg Zn/kg → ${fmt(calc.znSO4_bag_mg, 2)} mg Zn in bag → ${calc.solVol.znso4} mL of ${S.znso4.znMgPerMl} mg Zn/mL → aqueous bag (elemental Zn)` : "",
-      calc.znTotal_mg > 0 ? `  Zn total ${fmt(calc.znTotal_mg, 2)} mg/day delivered (Peditrace ${fmt(calc.znPeditrace_mg, 2)} + ZnSO₄ ${fmt(calc.znSO4_mg, 2)}) · max ${D.MAX_ZN_MG_DAY} mg/day` : "",
-      `Heparin:        ${heparinUmL} U/mL = ${calc.solVol.heparin} mL of ${S.heparin.unitsPerMl} U/mL`,
-      `──────────────────────────────`,
-      `BAG MAKE-UP:  components ${fmt(calc.componentVol, 1)} mL + WFI q.s. ${fmt(calc.wfiVol, 1)} mL (whole mL) → ${fmt(calc.preparedVol, 1)} mL prepared`,
-      calc.wfiVol < 0 ? `  !! COMPONENTS EXCEED BAG VOLUME by ${fmt(Math.abs(calc.wfiVol), 1)} mL — cannot compound` : "",
-      bagOverBottle ? `  !! ${fmt(calc.preparedVol, 1)} mL IS ABOVE THE ${D.TPN_BOTTLE_MAX_ML} mL LARGEST BOTTLE — cannot be ordered` : "",
-      stockAtZeroMl ? `  !! ${stocksAtZeroMl.join(", ")} ROUNDS TO 0 mL — cannot be measured` : "",
-      `──────────────────────────────`,
-      // One feed given (feed 1, or feed 2 alone): the one line it always had.
-      calc.enVolPerKg > 0 && !twoFeeds ? `EN: ${hasFeed2 ? enCopyLine(enType2, enVol2, enFreq2, calc.enVolTotal) : enCopyLine(enType, enVol, enFreq, calc.enVolTotal)} (${fmt(calc.enVolPerKg, 0)} mL/kg/d)${isMEN ? " [MEN — not counted in fluid or nutrition]" : ""}` : "",
-      // Two feeds (Pp, 2026-10-28): one line each, then the day's total.
-      twoFeeds ? [
-        `EN: Feed 1 ${enCopyLine(enType, enVol, enFreq, enFeeds[0].mlPerDay)}`,
-        `    Feed 2 ${enCopyLine(enType2, enVol2, enFreq2, enFeeds[1].mlPerDay)}`,
-        // Only the quick calc copies a refused schedule (a patient's
-        // Copy waits for `printable`): no interval, and a "!!" line.
-        `    Total ${fmt(calc.enVolTotal, 2)} mL/day (${fmt(calc.enVolPerKg, 0)} mL/kg/d) · ${fmt(feedsPerDay, 1)} feeds/d${feedsIrregular || feedsOverMax ? "" : ` q${fmt(24 / feedsPerDay, 1)}h`}${isMEN ? " [MEN — not counted in fluid or nutrition]" : ""}`
-      ].join("\n") : "",
-      feedsIrregular || feedsOverMax ? `  !! ${feedsIrregular ? "TWO FEEDS OFF A REGULAR SCHEDULE" : `${twoFeeds ? "TWO FEEDS" : "FEEDS"} ABOVE ${D.EN_FEEDS_PER_DAY_MAX} A DAY`} — cannot be ordered` : "",
-      calc.enVolPerKg > 0 ? "" : "EN: None",
-      `──────────────────────────────`,
-      suppVitD > 0 || suppCa > 0 || suppPO4 > 0 || suppMTV || suppFerdek > 0 ? `ENTERAL SUPPLEMENTS:` : `SUPPLEMENTS: None`,
-      suppMTV ? `  Munti-vim Drop: 1 mL/day  (D3 400 IU · Vit A 2000 IU)` : "",
-      suppVitD > 0 && wtKg > 0 ? `  Vit D: ${suppVitD} IU/kg/d = ${fmt(suppVitD * wtKg, 0)} IU/day` : "",
-      suppCa > 0 && wtKg > 0 ? `  Ca oral (${D.SUPP_DB[suppCaType]?.label}): ${suppCa} mg/kg/d = ${fmt(suppCa * wtKg, 0)} mg/day → ${fmt(suppCa * wtKg / (D.SUPP_DB[suppCaType]?.ca_mg_per_unit || 1), 2)} tab/day` : "",
-      suppPO4 > 0 && wtKg > 0 ? `  PO₄ oral (${D.SUPP_DB[suppPO4Type]?.label}): ${suppPO4} mg/kg/d = ${fmt(suppPO4 * wtKg, 1)} mg/day → ${fmt(suppPO4 * wtKg / (D.SUPP_DB[suppPO4Type]?.po4_mg_per_ml || 1), 1)} mL/day` : "",
-      suppFerdek > 0 && wtKg > 0 ? `  Fe oral (${D.SUPP_DB[suppFeType]?.label}): ${suppFerdek} mg/kg/d = ${fmt(suppFerdek * wtKg, 1)} mg/day → ${fmt(suppFerdek * wtKg / (D.SUPP_DB[suppFeType]?.fe_mg_per_ml || 1), 2)} mL/day` : "",
-      mineral.hasOral || mineral.hasIV ? `──────────────────────────────` : "",
-      mineral.hasOral || mineral.hasIV ? `Ca · PO₄ · Ca:P (mg/kg/d elemental):` : "",
-      mineral.tpnCa > 0 || mineral.tpnP > 0 ? `  TPN (IV):         Ca ${fmt(mineral.tpnCa, 0)} | P ${fmt(mineral.tpnP, 0)} | ${mineral.tpnCaP > 0 ? fmt(mineral.tpnCaP, 2) + ":1" : "—"}` : "",
-      mineral.enCa > 0 || mineral.enP > 0 ? `  EN (นม):          Ca ${fmt(mineral.enCa, 0)} | P ${fmt(mineral.enP, 0)}` : "",
-      mineral.hasOral ? `  Oral supplement:  Ca ${fmt(mineral.oralCa, 0)} | P ${fmt(mineral.oralP, 0)} | ${mineral.oralCaP > 0 ? fmt(mineral.oralCaP, 2) + ":1" : "—"}` : "",
-      mineral.hasOral || mineral.hasIV ? `  TOTAL:            Ca ${fmt(mineral.totCa, 0)} | P ${fmt(mineral.totP, 0)} | ${mineral.totCaP > 0 ? fmt(mineral.totCaP, 2) + ":1" : "—"} (target ${tCaP[0]}–${tCaP[1]}:1)` : "",
-      `──────────────────────────────`,
-      `SUMMARY: Protein ${fmt(calc.proteinKg, 1)} g/kg | Energy ${fmt(calc.kcalKg, 0)} kcal/kg | GIR ${fmt(calc.gir, 1)} mg/kg/min`,
-      `Na ${fmt(calc.naTotalDelivered, 1)} mEq/kg | Ca ${fmt(calc.caKg, 0)} mg/kg | P ${fmt(calc.pKg, 0)} mg/kg  (TPN+EN — see Ca·PO₄ block above for total)`,
-      `══ NeoFeed · Calculator · ESPGHAN 2018/2022 · ไม่ได้บันทึก ══`
-    ].filter((l) => l !== "").join("\n");
-    navigator.clipboard.writeText(lines).then(() => showToast("คัดลอกผลคำนวณแล้ว")).catch(() => showToast("Copy failed — try again"));
+    const copy = () => {
+      const lines = [
+        `══ NeoFeed — Calculator (ไม่ใช่คำสั่งการรักษา) ══`,
+        // No bed and no NeoFeed ID — there is no patient behind it —
+        // and it says so on its own second line, because a paste into
+        // LINE arrives without the screen it came from.
+        `⚠ คำนวณจากน้ำหนักที่พิมพ์เอง · ไม่ผูกกับผู้ป่วย · ไม่ได้บันทึกในระบบ — ตรวจกับผู้ป่วยจริงก่อนใช้`,
+        `DOL: ${dol} | Wt: ${curWtG} g${tpnWtManual ? ` (calc. weight ${wtG}g)` : ""}`,
+        `Route: ${route === "central" ? "Central" : route === "peripheral" ? `Peripheral (<${D.OSM_PERIPHERAL_MAX} mOsm/L)` : "—"}`,
+        // Every figure below goes through fmt: at most the decimals
+        // shown, never a trailing zero (Praew, 2026-09-22). The stock
+        // mL in solVol/soluvitVol/peditrace_vol are already rounded
+        // to the mL pharmacy draws up, and print as they are.
+        `Osm: ${fmt(calc.osm, 0)} mOsm/L`,
+        `──────────────────────────────`,
+        `FLUID: Target ${fluidTargetPerKg} mL/kg/d = ${fmt(fluidTargetPerKg * calc.wtKg, 0)} mL/day`,
+        `  TPN aqueous: ${fmt(totalTPN_mL, 1)} mL/day delivered → Rate ${tpnPump ? fmt(tpnPump.rate, 1) : "—"} mL/hr over 24 h`,
+        calc.overfill > 1.001 ? `  PREPARE:     ${fmt(calc.preparedVol, 1)} mL/day (+${fmt(deadVol_mL, 1)} mL ปริมาตรคาสาย, ปัดขึ้นหลักสิบ) · Factor ${fmt(calc.factor, 3)} = ${fmt(calc.wtKg, 2)} kg × ${fmt(calc.overfill, 3)}` : `  PREPARE:     ${fmt(calc.preparedVol, 1)} mL/day (no overfill)`,
+        `  Lipid bag:   ${fmt(calc.lipidBagVol, 1)} mL/day → Rate ${lipidPump ? fmt(lipidPump.rate, 1) : "—"} mL/hr, infusion ${pumpHoursText(lipidPump)}${lipidPerKg > 0 ? ` (${fmt(lipidGkgh, 2)} g/kg/h)` : ""}`,
+        `  Prescribed:  ${fmt(calc.prescribedFluid, 0)} mL/day | Remaining: ${fmt(calc.remaining, 1)} mL`,
+        `──────────────────────────────`,
+        `DEXTROSE: ${dexPct}% → D50W ${calc.d50wVol} mL/day | ${fmt(calc.dexG_bag, 1)} g in bag, ${fmt(calc.dexG, 1)} g delivered = ${fmt(calc.dexGPerKg, 1)} g/kg/d (max ${D.MAX_DEXTROSE_G_KG})`,
+        `  GIR: ${fmt(calc.gir, 1)} mg/kg/min`,
+        `AA (${S[aaStockKey].short}): ${aaPerKg} g/kg/d → ${fmt(calc.aaG_bag, 1)} g in bag = ${calc.solVol.aa} mL/day (${fmt(calc.aaG, 1)} g delivered)`,
+        `Lipid (SMOF 20%): ${lipidPerKg} g/kg/d = ${fmt(calc.lipidG, 1)} g/d → ${calc.solVol.lipidSMOF} mL/day`,
+        `Vitalipid N Infant: ${fmt(calc.vitalipidVol, 1)} mL/day → lipid bag`,
+        `──────────────────────────────`,
+        `ELECTROLYTES (ordered per kg → amount IN BAG → mL of stock):`,
+        naCl > 0 ? `  ${S.naCl.label}:    ${naCl} mEq/kg → ${fmt(naCl * calc.factor, 1)} mEq → ${calc.solVol.naCl} mL` : "",
+        naAcet > 0 ? `  Na Acetate:   ${naAcet} mEq/kg → ${fmt(naAcet * calc.factor, 1)} mEq → ${calc.solVol.naAcet} mL${S.naAcetate.acetateMeqPerMl ? ` (acetate ${fmt(naAcet * calc.factor / S.naAcetate.naMeqPerMl * S.naAcetate.acetateMeqPerMl, 1)} mEq)` : ""}` : "",
+        glycophosP > 0 ? `  Glycophos®:   ${fmt(glycophosP, 4)} mL/kg → ${calc.solVol.glycophos} mL (Na ${fmt(glycophosP * S.glycophos.naMeqPerMl * calc.factor, 1)} mEq | P ${fmt(glycophosP * S.glycophos.pMgPerMl * calc.factor, 0)} mg)` : "",
+        `  Total Na:     ${fmt(calc.bag.na_mEq, 1)} mEq in bag = ${fmt(calc.naKg, 1)} mEq/kg/d delivered`,
+        kCl > 0 ? `  KCl (${S.kCl.kMeqPerMl} mEq/mL): ${kCl} mEq/kg → ${fmt(kCl * calc.factor, 1)} mEq → ${calc.solVol.kCl} mL` : "",
+        k2hpo4 > 0 ? `  K2HPO4:       ${k2hpo4} mEq/kg → ${fmt(k2hpo4 * calc.factor, 1)} mEq → ${calc.solVol.k2hpo4} mL (P ${fmt(k2hpo4 * S.k2hpo4.pMgPerKMeq * calc.factor, 0)} mg)` : "",
+        `  Total K:      ${fmt(calc.bag.k_mEq, 1)} mEq in bag = ${fmt(calc.kKg, 1)} mEq/kg/d delivered (${fmt(calc.kMeqPerL, 0)} mEq/L; ${kBagLimitParts(kLim, "confirm above").join(", ")} ${route ? `on a ${kRouteLabel} line` : "peripheral limits, no route chosen"})`,
+        // The quick calc copies whatever is on screen, so its text says
+        // when K⁺ is over the maximum, as an over-full bag's does.
+        kOverMax ? `  !! K⁺ ${fmt(calc.kMeqPerL, 0)} mEq/L IS ABOVE THE ${kLim.hardMax} mEq/L MAXIMUM — cannot be ordered` : "",
+        caPerKg > 0 ? `  Ca-gluconate: ${caPerKg} mg/kg → ${fmt(caPerKg * calc.factor, 0)} mg → ${calc.solVol.ca} mL` : "",
+        mgPerKg > 0 ? `  MgSO4 10%:    ${fmt(mgMgPerKg, 2)} mg/kg (${fmt(mgPerKg, 2)} mEq) → ${fmt(mgPerKg * D.MG_MG_PER_MEQ * calc.factor, 1)} mg (${fmt(mgPerKg * calc.factor, 2)} mEq) → ${calc.solVol.mg} mL` : "",
+        calc.caP > 0 ? `  Ca:P ratio:   ${isFinite(calc.caP) ? fmt(calc.caP, 2) : "!! (Ca ordered, P = 0)"}:1 (mass, TPN+EN)` : "",
+        `──────────────────────────────`,
+        inclSoluvit ? `Soluvit N:      ${calc.soluvitVol} mL/day → aqueous bag${calc.overfill > 1.001 ? ` (× Factor — delivers ${fmt(calc.soluvitVol * calc.deliveredFrac, 2)} mL)` : ""}` : "",
+        inclPeditrace ? `Peditrace:      ${calc.peditrace_vol} mL/day → aqueous bag${calc.overfill > 1.001 ? ` (× Factor — delivers ${fmt(calc.peditrace_vol * calc.deliveredFrac, 2)} mL)` : ""}` : "",
+        znPerKg > 0 ? `ZnSO₄:          ${znPerKg} mg Zn/kg → ${fmt(calc.znSO4_bag_mg, 2)} mg Zn in bag → ${calc.solVol.znso4} mL of ${S.znso4.znMgPerMl} mg Zn/mL → aqueous bag (elemental Zn)` : "",
+        calc.znTotal_mg > 0 ? `  Zn total ${fmt(calc.znTotal_mg, 2)} mg/day delivered (Peditrace ${fmt(calc.znPeditrace_mg, 2)} + ZnSO₄ ${fmt(calc.znSO4_mg, 2)}) · max ${D.MAX_ZN_MG_DAY} mg/day` : "",
+        `Heparin:        ${heparinUmL} U/mL = ${calc.solVol.heparin} mL of ${S.heparin.unitsPerMl} U/mL`,
+        `──────────────────────────────`,
+        `BAG MAKE-UP:  components ${fmt(calc.componentVol, 1)} mL + WFI q.s. ${fmt(calc.wfiVol, 1)} mL (whole mL) → ${fmt(calc.preparedVol, 1)} mL prepared`,
+        calc.wfiVol < 0 ? `  !! COMPONENTS EXCEED BAG VOLUME by ${fmt(Math.abs(calc.wfiVol), 1)} mL — cannot compound` : "",
+        bagOverBottle ? `  !! ${fmt(calc.preparedVol, 1)} mL IS ABOVE THE ${D.TPN_BOTTLE_MAX_ML} mL LARGEST BOTTLE — cannot be ordered` : "",
+        stockAtZeroMl ? `  !! ${stocksAtZeroMl.join(", ")} ROUNDS TO 0 mL — cannot be measured` : "",
+        `──────────────────────────────`,
+        // One feed given (feed 1, or feed 2 alone): the one line it always had.
+        calc.enVolPerKg > 0 && !twoFeeds ? `EN: ${hasFeed2 ? enCopyLine(enType2, enVol2, enFreq2, calc.enVolTotal) : enCopyLine(enType, enVol, enFreq, calc.enVolTotal)} (${fmt(calc.enVolPerKg, 0)} mL/kg/d)${isMEN ? " [MEN — not counted in fluid or nutrition]" : ""}` : "",
+        // Two feeds (Pp, 2026-10-28): one line each, then the day's total.
+        twoFeeds ? [
+          `EN: Feed 1 ${enCopyLine(enType, enVol, enFreq, enFeeds[0].mlPerDay)}`,
+          `    Feed 2 ${enCopyLine(enType2, enVol2, enFreq2, enFeeds[1].mlPerDay)}`,
+          // Only the quick calc copies a refused schedule (a patient's
+          // Copy waits for `printable`): no interval, and a "!!" line.
+          `    Total ${fmt(calc.enVolTotal, 2)} mL/day (${fmt(calc.enVolPerKg, 0)} mL/kg/d) · ${fmt(feedsPerDay, 1)} feeds/d${feedsIrregular || feedsOverMax ? "" : ` q${fmt(24 / feedsPerDay, 1)}h`}${isMEN ? " [MEN — not counted in fluid or nutrition]" : ""}`
+        ].join("\n") : "",
+        feedsIrregular || feedsOverMax ? `  !! ${feedsIrregular ? "TWO FEEDS OFF A REGULAR SCHEDULE" : `${twoFeeds ? "TWO FEEDS" : "FEEDS"} ABOVE ${D.EN_FEEDS_PER_DAY_MAX} A DAY`} — cannot be ordered` : "",
+        calc.enVolPerKg > 0 ? "" : "EN: None",
+        `──────────────────────────────`,
+        suppVitD > 0 || suppCa > 0 || suppPO4 > 0 || suppMTV || suppFerdek > 0 ? `ENTERAL SUPPLEMENTS:` : `SUPPLEMENTS: None`,
+        suppMTV ? `  Munti-vim Drop: 1 mL/day  (D3 400 IU · Vit A 2000 IU)` : "",
+        suppVitD > 0 && wtKg > 0 ? `  Vit D: ${suppVitD} IU/kg/d = ${fmt(suppVitD * wtKg, 0)} IU/day` : "",
+        suppCa > 0 && wtKg > 0 ? `  Ca oral (${D.SUPP_DB[suppCaType]?.label}): ${suppCa} mg/kg/d = ${fmt(suppCa * wtKg, 0)} mg/day → ${fmt(suppCa * wtKg / (D.SUPP_DB[suppCaType]?.ca_mg_per_unit || 1), 2)} tab/day` : "",
+        suppPO4 > 0 && wtKg > 0 ? `  PO₄ oral (${D.SUPP_DB[suppPO4Type]?.label}): ${suppPO4} mg/kg/d = ${fmt(suppPO4 * wtKg, 1)} mg/day → ${fmt(suppPO4 * wtKg / (D.SUPP_DB[suppPO4Type]?.po4_mg_per_ml || 1), 1)} mL/day` : "",
+        suppFerdek > 0 && wtKg > 0 ? `  Fe oral (${D.SUPP_DB[suppFeType]?.label}): ${suppFerdek} mg/kg/d = ${fmt(suppFerdek * wtKg, 1)} mg/day → ${fmt(suppFerdek * wtKg / (D.SUPP_DB[suppFeType]?.fe_mg_per_ml || 1), 2)} mL/day` : "",
+        mineral.hasOral || mineral.hasIV ? `──────────────────────────────` : "",
+        mineral.hasOral || mineral.hasIV ? `Ca · PO₄ · Ca:P (mg/kg/d elemental):` : "",
+        mineral.tpnCa > 0 || mineral.tpnP > 0 ? `  TPN (IV):         Ca ${fmt(mineral.tpnCa, 0)} | P ${fmt(mineral.tpnP, 0)} | ${mineral.tpnCaP > 0 ? fmt(mineral.tpnCaP, 2) + ":1" : "—"}` : "",
+        mineral.enCa > 0 || mineral.enP > 0 ? `  EN (นม):          Ca ${fmt(mineral.enCa, 0)} | P ${fmt(mineral.enP, 0)}` : "",
+        mineral.hasOral ? `  Oral supplement:  Ca ${fmt(mineral.oralCa, 0)} | P ${fmt(mineral.oralP, 0)} | ${mineral.oralCaP > 0 ? fmt(mineral.oralCaP, 2) + ":1" : "—"}` : "",
+        mineral.hasOral || mineral.hasIV ? `  TOTAL:            Ca ${fmt(mineral.totCa, 0)} | P ${fmt(mineral.totP, 0)} | ${mineral.totCaP > 0 ? fmt(mineral.totCaP, 2) + ":1" : "—"} (target ${tCaP[0]}–${tCaP[1]}:1)` : "",
+        `──────────────────────────────`,
+        `SUMMARY: Protein ${fmt(calc.proteinKg, 1)} g/kg | Energy ${fmt(calc.kcalKg, 0)} kcal/kg | GIR ${fmt(calc.gir, 1)} mg/kg/min`,
+        `Na ${fmt(calc.naTotalDelivered, 1)} mEq/kg | Ca ${fmt(calc.caKg, 0)} mg/kg | P ${fmt(calc.pKg, 0)} mg/kg  (TPN+EN — see Ca·PO₄ block above for total)`,
+        `══ NeoFeed · Calculator · ESPGHAN 2018/2022 · ไม่ได้บันทึก ══`
+      ].filter((l) => l !== "").join("\n");
+      navigator.clipboard.writeText(lines).then(() => showToast("คัดลอกผลคำนวณแล้ว")).catch(() => showToast("Copy failed — try again"));
+    };
+    if (incomplete.length > 0) window.NEOFEED_ASK.askThen(`${incomplete.join(", ")} ยังไม่ได้กรอก
+คัดลอกผลคำนวณต่อไปหรือไม่?`, copy);
+    else copy();
   } }, "คัดลอกผลคำนวณ"), missingFields.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 } }, "ยังกรอกไม่ครบ (", missingFields.length, ") — ต้องกรอกทุกช่องใน Step 1", centerPoint ? "" : " และ Intake / Output", " ก่อน", centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)", ":", /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, missingFields.map((f) => f.label).join(" · "))), routeMissing && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "route-missing-save", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, routeMissingText), noTpnUnticked && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "no-tpn-unticked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, noTpnUntickedText), growthNeed && (growthHeldForPrint && !growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันอาทิตย์ยังไม่มี ", growthMissingText, " — ", nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart" : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit", !nurseAccount && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "growth-reason-input", style: { display: "block", fontWeight: 600, marginBottom: 2 } }, "เหตุผลที่วันนี้วัดไม่ได้ (เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN)"), /* @__PURE__ */ React.createElement(
     "textarea",
     {
