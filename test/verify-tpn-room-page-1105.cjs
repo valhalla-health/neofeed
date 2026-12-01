@@ -374,6 +374,8 @@ const INIT = `
             swiBesideD50w: sw.getBoundingClientRect().left > main.getBoundingClientRect().right && Math.abs(sw.getBoundingClientRect().top - d50.getBoundingClientRect().top) < 12,
             sizes: [...new Set([...part.querySelectorAll('.stock td, .facts-line > span, .part-head > span')].map((e) => getComputedStyle(e).fontSize))],
             weights: [...new Set([...part.querySelectorAll('.lbl, .fig, [data-mapped], [data-date]')].map((e) => getComputedStyle(e).fontWeight))],
+            units: [...new Set([...part.querySelectorAll('.stock .unit, .wfi .lbl:last-child, .prepared .lbl:last-child')].map((e) => e.textContent))],
+            gapAfter: [...main.querySelectorAll('tr')].filter((tr) => tr.nextElementSibling && parseFloat(getComputedStyle(tr.nextElementSibling.querySelector('td')).paddingTop) > 5).map((tr) => tr.querySelector('[data-fig]').dataset.fig),
           };
         })(),
       };
@@ -403,6 +405,8 @@ const INIT = `
     ok('…and prints it to the right of the stocks, level with D50W', sheetCheck.ws.swiBesideD50w);
     eq('…at 14 pt throughout', sheetCheck.ws.sizes, ['18.6667px']);
     eq('…all bold', sheetCheck.ws.weights, ['700']);
+    eq('…writes the unit "ml", as the mock-up does', sheetCheck.ws.units, ['ml']);
+    eq('…and leaves one gap, after the amino acid, before the electrolytes', sheetCheck.ws.gapAfter, ['stockMl.aminoven10']);
     const be = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`;
     eq('Buddhist-era dates; date made comes from the box', sheetCheck.dates, [be(today), be(today), be(made), be(today)]);
     eq('the TPN unit’s three fixed lines print as shipped', sheetCheck.fixed, [SHIPPED.heading, SHIPPED.storage, SHIPPED.extension]);

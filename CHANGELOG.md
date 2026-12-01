@@ -7,6 +7,21 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (3) — The worksheet closer to the mock-up: "ml", a gap after the amino acid, the trace elements lower
+
+`tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js`
+and the room shells' `?v=`. Same PR as (2), not live.
+
+- **Why.** Pp, on (2)'s render: "ทำให้เหมือนตัวอย่าง".
+- **What moved.** The worksheet writes the unit "ml" (Prepare vol., every stock, SWI), as the mock-up does; the PN
+  label keeps "mL". A 2.5 mm gap follows D50W and the amino acid, before the electrolytes (1 mm in the 12 and
+  10.5 pt steps, so the thirteen-stock bag under a long name still prints at 12 pt). ZnSO4 and Addamel N sit
+  lower, about level with KCl and Ca gluconate, 3 mm apart. Stock rows are tighter (line-height 1.02, was 1.1),
+  which pays for the gap: the sample's eleven rows still print at 14 pt.
+- **Not copied from the mock-up.** Its spellings "20%NaCl", "Na Acetate" and "KCL" (only the two names it marked
+  changed), and its "ID......" with a blank: the NeoFeed ID still prints there.
+- **Tests.** §6 adds two checks (every worksheet unit reads "ml"; one gap, after the amino acid). 169/169.
+
 ## Session 2026-12-01 (2) — The TPN unit's worksheet mock-up: D50W and Ca gluconate, 14 pt bold, two columns, no tick boxes
 
 `tpn-room-core.js` (`STOCK_ROWS` labels, `SIDE_STOCK`, `stickerModel` marks each stock `side`), `tpn-room.jsx`

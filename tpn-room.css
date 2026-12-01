@@ -104,7 +104,10 @@ button.google { width: 100%; margin: 14px 0 4px; padding: 9px 14px; font-weight:
 /* Each figure beside its name, not across the part (TPN unit, 2026-11-16); since 2026-11-19
    larger and right up against the longest name, since the name column takes only its own width. */
 .stock { flex: 0 0 auto; border-collapse: collapse; }
-.stock td { padding: 0 .6mm; border-bottom: 1px solid #999; line-height: 1.1; white-space: nowrap; vertical-align: middle; }
+.stock td { padding: 0 .6mm; border-bottom: 1px solid #999; line-height: 1.02; white-space: nowrap; vertical-align: middle; }
+/* The mock-up's gap between D50W and the amino acid and the electrolytes. */
+.stock tr.group-end + tr td { padding-top: 2.5mm; }
+.stock.dense tr.group-end + tr td { padding-top: 1mm; }
 .stock .name { padding-right: 2mm; }
 .stock .num { text-align: right; padding-left: 0; }
 .stock .unit { padding-left: .8mm; }
@@ -113,8 +116,10 @@ button.google { width: 100%; margin: 14px 0 4px; padding: 9px 14px; font-weight:
    so the part still fits instead of the print being refused. */
 .stock.dense td { font-size: 12pt; line-height: 1.05; }
 .stock.denser td { font-size: 10.5pt; line-height: 1; }
-/* SWI beside D50W, no box, a size up; ZnSO4 and Addamel N under it (the mock-up, 2026-12-01). */
-.ws-side { display: flex; flex-direction: column; gap: 8mm; }
+/* SWI beside D50W, no box, a size up; ZnSO4 and Addamel N lower down, about level with KCl and
+   Ca gluconate, a gap between them (the mock-up, 2026-12-01). */
+.ws-side { display: flex; flex-direction: column; gap: 17mm; }
+.stock-side tr + tr td { padding-top: 3mm; }
 .wfi { font-size: 16pt; white-space: nowrap; }
 .fixed-line { min-height: 1.2em; }
 .heading { font-weight: 700; text-align: center; }

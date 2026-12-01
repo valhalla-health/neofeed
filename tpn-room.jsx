@@ -535,17 +535,20 @@ const Lbl = ({ children }) => <span className="lbl" data-lbl="">{children}</span
 // Across each part of a trial sheet (blank fixed lines, design D18), so no part passes for a real one.
 const TrialMark = () => <div className="trial-mark" data-trial="">{Core.PN_TRIAL.mark}</div>;
 
-// One column of the worksheet's stocks: name, figure, unit. Prints nothing when it has no row.
+// One column of the worksheet's stocks: name, figure, unit ("ml", as the unit's mock-up writes
+// it). Prints nothing when it has no row. A gap follows D50W and the amino acid, before the
+// electrolytes, as on the mock-up (2026-12-01).
+const BASE_KEYS = ["d50w", ...Core.AMINO_ROWS.map(([k]) => k)];
 function StockTable({ rows, className }) {
   if (!rows.length) return null;
   return (
     <table className={className}>
       <tbody>
-        {rows.map((r) => (
-          <tr key={r.key}>
+        {rows.map((r, i) => (
+          <tr key={r.key} className={BASE_KEYS.includes(r.key) && rows[i + 1] && !BASE_KEYS.includes(rows[i + 1].key) ? "group-end" : undefined}>
             <td className="name"><Lbl>{r.label}</Lbl></td>
             <td className="num"><Fig of={"stockMl." + r.key}>{r.value}</Fig></td>
-            <td className="unit"><Lbl>mL</Lbl></td>
+            <td className="unit"><Lbl>ml</Lbl></td>
           </tr>
         ))}
       </tbody>
@@ -571,7 +574,7 @@ function StickerSheet({ model: m, step }) {
           <span><Lbl>ID</Lbl> <span data-mapped="id">{m.sessionId}</span></span>
         </div>
         <div className="facts-line">
-          <span className="prepared"><Lbl>Prepare vol.</Lbl> <Fig of="preparedMl">{m.preparedMl}</Fig> <Lbl>mL</Lbl></span>
+          <span className="prepared"><Lbl>Prepare vol.</Lbl> <Fig of="preparedMl">{m.preparedMl}</Fig> <Lbl>ml</Lbl></span>
           <span><Lbl>bw</Lbl> <Fig of="dosingWeightKg">{m.dosingWeightKg}</Fig> <Lbl>kg</Lbl></span>
           <span><Lbl>Factor</Lbl> <Fig of="factor">{m.factor}</Fig></span>
           <span><Lbl>DOL</Lbl> <Fig of="dol">{m.dol}</Fig></span>
@@ -583,7 +586,7 @@ function StickerSheet({ model: m, step }) {
           <StockTable rows={left} className={"stock" + (step >= 2 ? " dense denser" : step >= 1 ? " dense" : "")} />
           <div className="ws-side">
             <div className="wfi">
-              <Lbl>SWI</Lbl> <Fig of="stockMl.wfi">{m.wfiMl}</Fig> <Lbl>mL</Lbl>
+              <Lbl>SWI</Lbl> <Fig of="stockMl.wfi">{m.wfiMl}</Fig> <Lbl>ml</Lbl>
             </div>
             <StockTable rows={m.stock.filter((r) => r.side)} className="stock stock-side" />
           </div>
