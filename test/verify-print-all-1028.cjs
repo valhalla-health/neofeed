@@ -137,9 +137,11 @@ const watchBar = (t) => {
 
 async function popUp(A, answer) {
     console.log(`\n── #4b a red alert with its reason: Print ทั้งหมด asks first (Pp, 2026-11-12): ${answer ? 'yes' : 'no'} ──`);
-    // SS's K 6 with a reason naming every critical alert it raises: printable, so only the ticks hold it.
-    const reasonFor = ['Potassium critically out of range', 'K⁺ concentration too high', 'Osmolarity > peripheral limit'];
-    const withReason = { ...log, 'SS-1': [order('e-ss', {}, { kCl: 6, critOverride: { reason: 'renal loss', alerts: reasonFor, at: TODAY + 'T02:00:00.000Z' } })] };
+    // SS's bag on a peripheral line (osmolarity over 900) with a reason naming every critical alert: printable, so only
+    // the ticks hold it. It was SS's K 6 until 2026-12-01, when Potassium critically out of range became reason-only
+    // (noPrintAck: a reason at Submit, no tick before Print), so the pop-up now needs an alert that still ticks.
+    const reasonFor = ['Osmolarity > peripheral limit', 'K⁺ concentration too high', 'GIR critically high'];
+    const withReason = { ...log, 'SS-1': [order('e-ss', {}, { route: 'peripheral', critOverride: { reason: 'no central line yet', alerts: reasonFor, at: TODAY + 'T02:00:00.000Z' } })] };
     {
       const t = boot({ patients, log: withReason });
       t.quiet(); t.printed = 0; t.printedSheets = [];
@@ -151,7 +153,7 @@ async function popUp(A, answer) {
       await t.click(printAll());
       await runDone(t);
       const popup = asked.find(m => /ค่าวิกฤต/.test(m)) || '';
-      A.ok(`4b.${answer ? 3 : 0} the pop-up names SS's bed and its red alerts`, /SCN 1/.test(popup) && /Potassium critically out of range/.test(popup) && /รับทราบทุกข้อและพิมพ์/.test(popup), asked);
+      A.ok(`4b.${answer ? 3 : 0} the pop-up names SS's bed and its red alerts`, /SCN 1/.test(popup) && /Osmolarity > peripheral limit/.test(popup) && /รับทราบทุกข้อและพิมพ์/.test(popup), asked);
       if (!answer) {
         A.ok('4b.1 no: SS is not in the job', sheetsMatch(['TT-1', 'e-tt']), batchSheets().map(x => x.getAttribute('data-session-id')));
         A.ok('4b.2 …and the page says the ticks are missing', /SCN 1 SS — ติ๊กรับทราบค่าวิกฤตทุกข้อก่อนพิมพ์/.test(skipped()), skipped());

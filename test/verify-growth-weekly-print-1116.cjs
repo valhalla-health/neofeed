@@ -249,7 +249,10 @@ runScenarios(__filename, 'GROWTH: WEEKLY PROMPT + PRINT (2026-11-16)', {
     A.eq('no พิมพ์กราฟ button in it', [...sheet.querySelectorAll('button')].filter(b => /พิมพ์กราฟ/.test(b.textContent)).length, 0);
     const idText = sheet.querySelector('.growth-print-id').textContent;
     A.ok('the patient block names the infant and the NeoFeed ID', /ชื่อ: AA/.test(idText) && /NeoFeed ID: NF-100001/.test(idText));
-    A.ok('…leaves boxes for HN and AN', /HN: _{10,}/.test(idText) && /AN: _{10,}/.test(idText));
+    // The HN/AN sticker box, 62 × 21 mm as on the TPN order, with no ตรวจตัวตน (Pp, 2026-12-01).
+    const stick = sheet.querySelector('.growth-print-id .growth-print-sticker-box');
+    A.ok('…leaves a 62 × 21 mm box for the HN/AN sticker', !!stick && stick.style.width === '62mm' && stick.style.height === '21mm' && /เขียนหรือติดสติกเกอร์/.test(stick.textContent) && /HN · AN/.test(stick.textContent));
+    A.ok('…with no HN/AN blank lines and no ตรวจตัวตน', !/HN: _/.test(idText) && !/AN: _/.test(idText) && !/ตรวจตัวตน/.test(sheet.textContent));
     A.ok('…and carries bed, GA at birth, sex, birth weight and the print date', /ตึก: NICU 1/.test(idText) && /GA แรกเกิด: 30\+1/.test(idText) && /เพศ: Male/.test(idText) && /1200 g/.test(idText) && /วันที่พิมพ์: \d{4}-\d{2}-\d{2}/.test(idText));
 
     // Each printed chart reads what the screen chart reads for that measure.

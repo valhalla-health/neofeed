@@ -306,7 +306,7 @@ function typeOrder(extra = {}) {
     const mEq = r.calls[0]?.[1]?.calcInput?.mgPerKg;
     ok('5 mg/kg/d is stored as its mEq (5 ÷ 12.1525, to 10 decimals)', mEq === Number((5 / MG).toFixed(10)), mEq);
     const pr = printText();
-    ok('the order prints 5 mg/kg with its mEq beside it', /3\. Mg⁺⁺ ☑ MgSO₄5 mg ?\(0\.41 mEq\)/.test(pr), pr.slice(pr.indexOf('3. Mg'), pr.indexOf('3. Mg') + 160));
+    ok('the order prints 5 mg/kg with its mEq beside it', /3\. Mg⁺⁺ ☑ 10% MgSO₄5 mg ?\(0\.41 mEq\)/.test(pr), pr.slice(pr.indexOf('3. Mg'), pr.indexOf('3. Mg') + 160));
     ok('…and the Normal Requirement in mg/kg/day', pr.includes('Mg 5–7.5 mg/kg/day'));
 
     const r2 = recorder();

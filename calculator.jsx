@@ -2531,7 +2531,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // should the two constants ever part. A reason saved under the old title
   // still prints: the check only looks for current titles missing from it.
   const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;
-  if (calc.totalTPN_mL > 0 && (sGir === "crit" || dexOverMax)) alerts.push({ level: "crit", title: "GIR critically high",
+  if (calc.totalTPN_mL > 0 && (sGir === "crit" || dexOverMax)) alerts.push({ level: "crit", noPrintAck: true, title: "GIR critically high",
     body: sGir === "crit"
       ? `${vsLimit(calc.gir, D.GIR_HARD_HI, 1)} mg/kg/min — above ${D.GIR_HARD_HI} (dextrose ${vsLimit(calc.dexGPerKg, D.MAX_DEXTROSE_G_KG, 1)} g/kg/d, max ${D.MAX_DEXTROSE_G_KG} g/kg/d). Lower dextrose % or bag volume.`
       : `Dextrose ${vsLimit(calc.dexGPerKg, D.MAX_DEXTROSE_G_KG, 1)} g/kg/d — above the ${D.MAX_DEXTROSE_G_KG} g/kg/d max (glucose ${fmt(D.MAX_DEXTROSE_G_KG / D.girToGPerKg(1), 1)} mg/kg/min); GIR ${fmt(calc.gir, 2)} mg/kg/min. Lower dextrose % or bag volume.`,
@@ -2549,7 +2549,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // structural: a tile's status and its alert come from the same variable.
   const tileRef = useEN ? "ESPGHAN 2022 (enteral)" : "ESPGHAN 2018 (parenteral)";
   const pushTile = (status, name, value, decimals, target, unit, critNote, ref = tileRef) => {
-    if (status === "crit") alerts.push({ level: "crit", title: `${name} critically out of range`,
+    if (status === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `${name} critically out of range`,
       body: `${fmt(value, decimals)} ${unit} — ${critNote || `target ${target[0]}–${target[1]} ${unit}`}.`, ref });
     else if (status === "warn") alerts.push({ level: "warn", title: `${name} off target`,
       body: `${fmt(value, decimals)} ${unit} — target ${target[0]}–${target[1]} ${unit}.`, ref });
@@ -2559,18 +2559,18 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // One line per nutrient: an IV hard-limit breach replaces the tile's own
   // off-target line (its body carries the total too), as the single critical
   // alert did before the split.
-  if (hardLip) alerts.push({ level: "crit", title: "Lipid critically out of range",
+  if (hardLip) alerts.push({ level: "crit", noPrintAck: true, title: "Lipid critically out of range",
     body: `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}.`, ref: ivRef });
   else pushTile(sLip, "Lipid", calc.lipidKgTotal, 1, tLip, "g/kg/d");
   pushTile(sNa,   "Sodium",    calc.naTotalDelivered, 1, tNa,   "mEq/kg/d");
-  if (hardK) alerts.push({ level: "crit", title: "Potassium critically out of range",
+  if (hardK) alerts.push({ level: "crit", noPrintAck: true, title: "Potassium critically out of range",
     body: `K IV ${vsLimit(ivKKg, D.K_IV_HARD_HI, 1)} mEq/kg/d > ${D.K_IV_HARD_HI} mEq/kg/d hard limit (TPN only)${withTotal(ivKKg, calc.kTotalDelivered, 1, "mEq/kg/d")}.`, ref: ivRef });
   else pushTile(sK, "Potassium", calc.kTotalDelivered, 1, tK, "mEq/kg/d");
   // Mg has only a parenteral reference, so its line never cites the enteral table.
   // Its critical line (below D.MG_MEQ_HABIT_MG) asks about mEq in the title:
   // the Submit prompt lists titles only, and the title prints in the critical
   // box (Vera, 2026-10-29).
-  if (sMg === "crit") alerts.push({ level: "crit", title: `Magnesium below ${D.MG_MEQ_HABIT_MG} mg/kg/d: พิมพ์เป็น mEq หรือเปล่า`,
+  if (sMg === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `Magnesium below ${D.MG_MEQ_HABIT_MG} mg/kg/d: พิมพ์เป็น mEq หรือเปล่า`,
     body: `${fmt(mgMgPerKg, 2)} mg/kg/d — ช่องนี้รับ mg/kg/d (1 mEq = ${fmt(D.MG_MG_PER_MEQ, 2)} mg); target ${tMg[0]}–${tMg[1]} mg/kg/d.`,
     ref: "Pp, 2026-10-29 · ESPGHAN 2018 (parenteral)" });
   else pushTile(sMg, "Magnesium", mgMgPerKg, 2, tMg, "mg/kg/d", null, "ESPGHAN 2018 (parenteral)");
@@ -2612,7 +2612,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const caPScope  = caPTpnOnly ? " (TPN)" : mineral.hasOral ? " (รวม oral supp)" : "";
   // The critical is "no P from any source" (CR-CAP-NO-P) on every DOL, so its
   // title, which a saved reason names, keeps the every-source scope.
-  if (caPStatus === "crit") alerts.push({ level: "crit", title: `Ca:P ratio${mineral.hasOral ? " (รวม oral supp)" : ""} — ไม่มี P`, body: `Ca ${fmt(mineral.hasOral ? mineral.totCa : calc.caKg, 0)} mg/kg/d แต่ P = 0 — เสี่ยง metabolic bone disease / สั่ง phosphate ร่วมด้วย.`, ref: "ESPGHAN 2018" });
+  if (caPStatus === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `Ca:P ratio${mineral.hasOral ? " (รวม oral supp)" : ""} — ไม่มี P`, body: `Ca ${fmt(mineral.hasOral ? mineral.totCa : calc.caKg, 0)} mg/kg/d แต่ P = 0 — เสี่ยง metabolic bone disease / สั่ง phosphate ร่วมด้วย.`, ref: "ESPGHAN 2018" });
   else if (caPStatus === "warn") alerts.push({ level: "warn", title: `Ca:P ratio${caPScope} off target`, body: `Mass ratio ${fmt(caPValue, 2)}:1 — aim ${tCaP[0]}–${tCaP[1]}:1 by mass${dol <= D.FIRST_DAYS_LAST_DOL ? ` on DOL 1–${D.FIRST_DAYS_LAST_DOL} (molar 0.8–1, ESPGHAN 2018 R 8.12)` : ""}.`, ref: "ESPGHAN 2018" });
   // Only on the enteral targets, so never for a MEN feed (its P:E would be the
   // TPN's alone, judged on an enteral target). From the switch itself, at or
@@ -2649,7 +2649,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;
   const noTpnEnBasis = noTpnEnMin < D.NO_TPN_EN_MIN_ML_KG
     ? `fluid requirement DOL ${dol} ${tFluid[0]}–${tFluid[1]} mL/kg/d` : `เกณฑ์ ${D.NO_TPN_EN_MIN_ML_KG} mL/kg/d`;
-  if (noTpnEnLow) alerts.push({ level: "crit", title: D.NO_TPN_FEEDS_LOW_TITLE,
+  if (noTpnEnLow) alerts.push({ level: "crit", noPrintAck: true, title: D.NO_TPN_FEEDS_LOW_TITLE,
     body: `No TPN แต่นมที่นับได้ ${vsLimit(enCountedPerKg, noTpnEnMin, 0)} mL/kg/d ต่ำกว่า ${fmt(noTpnEnMin, 0)} mL/kg/d (${noTpnEnBasis})`
       + `${isMEN && calc.enVolTotal > 0 ? " · นม MEN ไม่นับ" : ""}`
       + ` — ตรวจว่าหยุด TPN ได้แล้ว หรือยังต้องให้ TPN / IV fluid.`,
@@ -2690,7 +2690,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // Zinc from Peditrace and ZnSO₄ together, above the TPN team's ceiling.
   // Critical, so Save asks the prescriber to confirm with a reason (2026-09-22).
   // Graded with float noise stripped (D.gradeNum): 1.6 kg on ZnSO₄ 2.875 is 5 mg on paper (review, 2026-11-19).
-  if (D.gradeNum(calc.znTotal_mg) > D.MAX_ZN_MG_DAY) alerts.push({ level: "crit", title: `Zinc total above ${D.MAX_ZN_MG_DAY} mg/day`, body: `Zn ${fmt(calc.znTotal_mg, 2)} mg/day (Peditrace ${fmt(calc.znPeditrace_mg, 2)} + ZnSO₄ ${fmt(calc.znSO4_mg, 2)}) — max ${D.MAX_ZN_MG_DAY} mg/day.`, ref: "KCMH TPN team" });
+  if (D.gradeNum(calc.znTotal_mg) > D.MAX_ZN_MG_DAY) alerts.push({ level: "crit", noPrintAck: true, title: `Zinc total above ${D.MAX_ZN_MG_DAY} mg/day`, body: `Zn ${fmt(calc.znTotal_mg, 2)} mg/day (Peditrace ${fmt(calc.znPeditrace_mg, 2)} + ZnSO₄ ${fmt(calc.znSO4_mg, 2)}) — max ${D.MAX_ZN_MG_DAY} mg/day.`, ref: "KCMH TPN team" });
   // One title for both limits since 2026-11-01 (Pp). It was "Bag cannot be
   // compounded" (and "Bag larger than the largest bottle"): a reason saved
   // before 2026-10-28 names the old one, and such a row is held all the same,
@@ -2806,14 +2806,23 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     && !dosingWeightChanged && !calcMoved && uncoveredCritical.length === 0 && !isDraftSaved;
   const printable = orderSettled && (!noTpnOn || noTpnSheet);
   // A tick per red alert before Print (BACKLOG C · 9 · 28, Pp, 2026-11-12). Every
-  // red line counts, `noReason` ones too: the reason typed at Submit covers the
-  // order, the tick covers this print. Ticks live only on this screen and are
+  // red line that takes a reason counts: the reason typed at Submit covers the
+  // order, the tick covers this print. A `noReason` red line (NPE:AA below 12) asks
+  // for no tick and prints no acknowledgement box (Pp, 2026-12-01: "ไม่ต้องติ๊กก่อน
+  // พิมพ์"; from 2026-11-12 it counted too, and the box printed on ordinary orders).
+  // It stays red on the Calculator. Nor do the red lines marked `noPrintAck` (Pp,
+  // 2026-12-01: GIR critically high, Potassium, Protein, Energy, Lipid, Zinc, Ca:P
+  // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low): Submit still asks for
+  // a reason, and the reason still prints in the red box with the signature line;
+  // only the tick before Print is gone. Osmolarity, K⁺ concentration, the lipid
+  // rate, a typed weight far from automatic and Glycophos in the other unit keep
+  // their tick. Ticks live only on this screen and are
   // keyed on the saved row and its revision, so a new save, another order or a
   // reload asks again; an alert that appears after ticking is unticked. Submit
   // and Copy do not wait for it. The Print button, the ward's Print list and the
   // sheet itself (a browser Ctrl+P prints nothing) wait (Pp, 2026-11-12). A doctor
   // or a nurse may tick: both may print; only a doctor submits an order.
-  const redAlertTitles = [...new Set(alerts.filter(a => a.level === "crit").map(a => a.title))];
+  const redAlertTitles = [...new Set(alerts.filter(a => a.level === "crit" && !a.noReason && !a.noPrintAck).map(a => a.title))];
   const printAckKey = `${savedEntryId || ""}|${savedMeta?.at || ""}`;
   const [printAcks, setPrintAcks] = useState({ key: "", titles: [] });
   const ackedNow = printAcks.key === printAckKey ? printAcks.titles : [];
@@ -5777,7 +5786,10 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
       )}
 
       {/* ════════════ FRONT — the doctor's order ════════════ */}
-      <div style={{ textAlign:"center", borderBottom:"2px solid #000", paddingBottom:4, marginBottom:6 }}>
+      {/* The gaps between the front's blocks went from 6 or 8 px to 3 px on 2026-12-01, to pay for
+          the 21 mm sticker box: the fullest order (14 alerts, a 300-character reason) measured
+          282.4 mm in CI against a 281 mm page. No text was shrunk or cut. */}
+      <div style={{ textAlign:"center", borderBottom:"2px solid #000", paddingBottom:4, marginBottom:3 }}>
         {/* The short sheet is not a PN order (Vera, fifth review; Pp, 2026-11-01: "Retitle it"). */}
         <div style={{ fontWeight:700, fontSize:13 }}>{noTpnSheet ? "NO TPN — ORAL / STOP ORDER" : "PEDIATRIC PARENTERAL NUTRITION ORDER FORM"}</div>
         <div style={{ fontSize:11 }}>กลุ่มงานเภสัชกรรม ร.พ.จุฬาลงกรณ์</div>
@@ -5799,13 +5811,35 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           </tr>
           {/* NeoFeed deliberately stores no HN/AN (PDPA minimisation), but
               pharmacy needs a chart identifier to dispense against — so the
-              form leaves boxes for it to be written or stickered on. */}
+              form leaves a box for it to be written or stickered on. The
+              hospital's sticker (name, barcode, HN, AN) is 6 × 2 cm; the box is
+              a little larger so a hand-placed sticker fits, under the name and
+              the NeoFeed ID, never over them (Pp, 2026-12-01, with a photo of a
+              sticker over the AN line). Its size is divided by the print zoom
+              (fitPrintSheet), so it prints at this size whatever zoom is picked. */}
           <tr>
-            <td>HN: ______________________</td>
-            <td colSpan={2}>AN: ______________________ <span style={{ fontSize:9, color:"#555" }}>(เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)</span></td>
+            <td rowSpan={3} style={{ verticalAlign:"top" }}>
+              <div className="print-sticker-box" style={{
+                width:"calc(62mm / var(--print-zoom, 1))", height:"calc(21mm / var(--print-zoom, 1))",
+                border:"1px dashed #555", boxSizing:"border-box",
+                display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+                color:"#888", fontSize:10, lineHeight:1.3 }}>
+                <div>เขียนหรือติดสติกเกอร์</div>
+                <div style={{ fontSize:9 }}>HN · AN</div>
+              </div>
+            </td>
+            {/* Age, ward and the dosing weight on one line, beside the sticker box, so the
+                box adds as little height as it can to a sheet that must stay one A4 page. */}
+            <td colSpan={2}>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{patient?.currentBed || "—"}</strong>
+              &nbsp; Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
+              {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
+              {/* A dosing weight that is neither the scale reading nor the
+                  birth-weight floor is a prescribing decision, so it prints
+                  with what the automatic rule would have given — pharmacy can
+                  see the difference without opening the app. */}
+              {tpnWtManual && <span style={{ fontSize:9, color:"#555" }}> (กำหนดเอง — current {curWtG}g, อัตโนมัติ {autoWtG}g)</span>}</td>
           </tr>
           <tr>
-            <td>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{patient?.currentBed || "—"}</strong></td>
             {/* Frontend only (Pp, 2026-11-05): patient.pnIndication,
                 liverDysfunction and renalDysfunction have no Patient_Registry
                 column yet, so an older record reads "—"/undefined here, same
@@ -5819,18 +5853,18 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           <tr>
             {/* No route (null) is a day with no bag, or a draft (which cannot
                 print): neither box is ticked. A No TPN sheet has no route at
-                all, whatever route the order last held. */}
-            <td>Route of Delivery: {noTpnSheet ? <>— (No TPN)</>
-              : route === "central" ? <>☐ Peripheral (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;<strong>☑ Central</strong></>
-              : route === "peripheral" ? <><strong>☑ Peripheral</strong> (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;☐ Central</>
-              : <>☐ Peripheral (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;☐ Central</>}</td>
-            <td colSpan={2}>Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
-              {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
-              {/* A dosing weight that is neither the scale reading nor the
-                  birth-weight floor is a prescribing decision, so it prints
-                  with what the automatic rule would have given — pharmacy can
-                  see the difference without opening the app. */}
-              {tpnWtManual && <span style={{ fontSize:9, color:"#555" }}> (กำหนดเอง — current {curWtG}g, อัตโนมัติ {autoWtG}g)</span>}</td>
+                all, whatever route the order last held. Peripheral and Central
+                each on a line of its own, so the tick reads at a glance (Pp,
+                2026-12-01). */}
+            <td colSpan={2} className="print-route">
+              <div style={{ display:"flex", gap:6 }}>
+                <div>Route of Delivery:</div>{" "}
+                {noTpnSheet ? <div>— (No TPN)</div> : <div>
+                  <div>{route === "peripheral" ? <strong>☑ Peripheral</strong> : <>☐ Peripheral</>} (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L)</div>{" "}
+                  <div>{route === "central" ? <strong>☑ Central</strong> : <>☐ Central</>}</div>
+                </div>}
+              </div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -5870,11 +5904,23 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
                 osm of 300 that is not the bag's (Vera, PR #265). */}
             {totalTPN_mL > 0 && wtKg > 0 && calc.osm > 0 && (
               <span className="print-osm" style={{ fontSize:9, color:"#333" }}> · Bag osm {fmt(calc.osm, 0)} mOsm/L</span>
+            )}
+            {/* The Factor beside it, the same size (Pp, 2026-12-01: pharmacy wrote it in by
+                hand). The back sheet's figure, three decimals; none without a bag or a weight. */}
+            {totalTPN_mL > 0 && wtKg > 0 && calc.factor > 0 && (
+              <span className="print-factor" style={{ fontSize:9, color:"#333" }}> · Factor {f(calc.factor, 3)}</span>
             )}</td>
         </tr>
         <tr>
           <td>Dextrose</td>
-          <td>Final Conc. <strong>{dexPct || "—"}%</strong> = <strong>{f(calc.dexG_bag,1)}</strong> g. (ในถุง) = <strong>{wtKg ? f(calc.dexGPerKg,2) : "—"}</strong> g/kg/d → <strong>{f(calc.d50wVol,1)}</strong> mL (D50W)</td>
+          <td>Final Conc. <strong>{dexPct || "—"}%</strong> = <strong>{f(calc.dexG_bag,1)}</strong> g. (ในถุง) = <strong>{wtKg ? f(calc.dexGPerKg,2) : "—"}</strong> g/kg/d → <strong>{f(calc.d50wVol,1)}</strong> mL (D50W)
+            {/* GIR after D50W (Pp, 2026-12-01): the Calculator tile's figure, one decimal,
+                from the delivered dextrose; none without a bag, a dosing weight or any dextrose
+                (a dextrose-free bag printed "— mL (D50W) (GIR 0 …)"). Two decimals where one would
+                read as the hard limit itself, as the alert does (12.04 next to "GIR critically high"). */}
+            {totalTPN_mL > 0 && wtKg > 0 && calc.gir > 0 && (
+              <span className="print-gir"> (GIR <strong>{fmt(calc.gir, fmt(calc.gir, 1) === fmt(D.GIR_HARD_HI, 1) ? 2 : 1)}</strong> mg/kg/min)</span>
+            )}</td>
         </tr>
         <tr>
           <td style={{ verticalAlign:"top" }}>Amino acid</td>
@@ -5948,15 +5994,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           </tr>
           {/* 2. K⁺ */}
           <tr>
-            {/* The bag's K⁺ concentration in small type on the front, beside the K⁺ group, since K⁺ is a
-                high-alert drug (TPN unit through Pp, 2026-11-19: "K in bag ถ้าพอเติมได้ ตัวเล็กๆ ให้ pharmacy
-                มั่นใจ"). The back sheet's line did not reach paper (.print-back is hidden in print). Same
-                guard as the Bag osm line: no figure without a bag volume and a dosing weight. One decimal,
-                not the tile's whole number: pharmacy reads it against the limits printed beside it, and a
-                central bag graded 120.4 (critical) would print "120" next to "confirm > 120" (Vera). */}
-            <td style={tdGroup} colSpan={3}>2. K⁺{totalTPN_mL > 0 && wtKg > 0 && (
-              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L</span>
-            )}</td>
+            <td style={tdGroup} colSpan={3}>2. K⁺</td>
             <td style={td} rowSpan={3}>K⁺ {rng(targets?.k)} mEq/kg/day<br/>P {rng(targets?.p)} mg/kg/day<br/>K⁺ in bag: {kBagLimitParts(D.kBagLimitsFor(route), "confirm >").join(" · ")} mEq/L ({route === "central" ? "central" : route === "peripheral" ? "peripheral" : "no route"})</td>
           </tr>
           <tr>
@@ -5965,16 +6003,28 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
             <td style={tdr}>{k2hpo4 > 0 ? <><strong>{f(k2hpo4*(calc.factor||0),1)}</strong> mEq = <strong>{f(calc.solVol?.k2hpo4,1)}</strong> mL</> : "—"}</td>
           </tr>
           <tr>
-            <td style={tdRx(kCl > 0)}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL)</td>
+            {/* The bag's K⁺ concentration in small type on the front, since K⁺ is a high-alert drug (TPN
+                unit through Pp, 2026-11-19: "K in bag ถ้าพอเติมได้ ตัวเล็กๆ ให้ pharmacy มั่นใจ"). After KCl
+                since 2026-12-01 (Pp: "KCl ให้เพิ่ม K concentration ตัวเล็กๆ"); it was on the K⁺ group's line,
+                where it went unseen. It is the whole bag's K⁺, K₂HPO₄ included. The back sheet's line does not
+                reach paper (.print-back is hidden in print). Same guard as the Bag osm line: no figure without
+                a bag volume and a dosing weight, and none for a K-free bag ("K⁺ in bag 0"). "K⁺ in bag N mEq/L (KCl + K₂HPO₄)" (the cell is nowrap, as its wrap to two lines cost the
+                fullest order 3.6 mm and its one page) says the
+                figure is the whole bag's K⁺, not the KCl line's alone (Pp, 2026-12-01, after a cold reader). One decimal, not the tile's whole number: pharmacy reads it
+                against the limits printed beside it, and a central bag graded 120.4 (critical) would print
+                "120" next to "confirm > 120" (Vera). */}
+            <td style={{ ...tdRx(kCl > 0), whiteSpace:"nowrap" }}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL){totalTPN_mL > 0 && wtKg > 0 && calc.kMeqPerL > 0 && (<>
+              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L (KCl + K₂HPO₄)</span></>
+            )}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{kCl}</strong> mEq</> : "—"}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{f(kCl*(calc.factor||0),1)}</strong> mEq = <strong>{f(calc.solVol?.kCl,1)}</strong> mL</> : "—"}</td>
           </tr>
           {/* 3. Mg⁺⁺ and 4. Ca⁺⁺ — one product each */}
           <tr>
-            <td style={tdRx(mgPerKg > 0)}>3. Mg⁺⁺ &nbsp;{chk(mgPerKg > 0)} MgSO₄</td>
+            <td style={tdRx(mgPerKg > 0)}>3. Mg⁺⁺ &nbsp;{chk(mgPerKg > 0)} 10% MgSO₄</td>
             {/* Mg in elemental mg first, its mEq beside it (TPN team, 2026-10-28). */}
             <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ,2)}</strong> mg<br/><span style={note}>({f(mgPerKg,2)} mEq)</span></> : "—"}</td>
-            <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ*(calc.factor||0),1)}</strong> mg ({f(mgPerKg*(calc.factor||0),2)} mEq) = <strong>{f(calc.solVol?.mg,1)}</strong> mL (10%)</> : "—"}</td>
+            <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ*(calc.factor||0),1)}</strong> mg ({f(mgPerKg*(calc.factor||0),2)} mEq) = <strong>{f(calc.solVol?.mg,1)}</strong> mL</> : "—"}</td>
             <td style={td}>Mg {rng(targets?.mg)} mg/kg/day</td>
           </tr>
           <tr>
@@ -6047,7 +6097,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           "แพทย์ยืนยันคำสั่ง" above the critical-value heading, whose own text
           is unchanged: Center Point's sheet prints it too, and the parity
           check reads the alerts after it. */}
-      <div className="print-lipid-rate" style={{ marginTop:6, fontSize:10.5 }}>
+      <div className="print-lipid-rate" style={{ marginTop:3, fontSize:10.5 }}>
         {/* The rate at 0.1 mL/hr and the hours the pump actually runs at it
             (Pp, 2026-11-06; D.pumpRate), as Step 3 shows them. */}
         Lipid pump rate: bag total <strong>{f(calc.lipidBagVol,1)}</strong> mL
@@ -6058,7 +6108,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
       </div>
       </>)}
       {inCritBox ? (
-        <div className="print-crit-box" style={{ border:"2px solid #c00", padding:"4px 8px 8px", marginTop:6 }}>
+        <div className="print-crit-box" style={{ border:"2px solid #c00", padding:"4px 8px 8px", marginTop:3 }}>
           <div style={{ color:"#c00", fontSize:10.5, fontWeight:700 }}>
             {(() => {
               // One line for the ticks: a count, folded into the confirmation line when there is
@@ -6257,7 +6307,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           it is for the person reconciling an order after the fact, not for
           the person signing it. The parent only renders this form after a
           successful save, so every printable order has a backing row. */}
-      <div style={{ marginTop:8, paddingTop:4, borderTop:"1px solid #ccc",
+      <div style={{ marginTop:3, paddingTop:2, borderTop:"1px solid #ccc",
         fontSize:8, color:"#555", display:"flex", justifyContent:"space-between" }}>
         <span>NeoFeed · constants {D.CONSTANTS_VERSION} · app {D.appVersion()}</span>
         <span>entry {entryId || "(unsaved)"} · printed {printedAt}</span>

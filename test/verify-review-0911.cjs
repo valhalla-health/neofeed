@@ -351,7 +351,9 @@ const patient = { sessionId: 'CR-900', name: 'CR', bw: 900, currentBed: 'NICU 2'
   ok('…with the alerts it overrode', !!(logged && logged.calcInput.critOverride.alerts.some(a => /Potassium/.test(a))), logged && logged.calcInput.critOverride);
   ok('the saved order is printable and prints the override', !!printForm() && /สั่งทั้งที่มีค่าวิกฤต/.test(printForm().textContent), printForm() && printForm().textContent.slice(0, 200));
   ok('the print form says who saved it', /บันทึกโดย\s*Dr Test/.test(printForm().textContent.replace(/\s+/g, ' ')));
-  ok('the print form carries HN/AN boxes', /HN:/.test(printForm().textContent) && /AN:/.test(printForm().textContent));
+  // One box for the HN/AN sticker or handwriting since 2026-12-01 (Pp), not two "HN:" / "AN:" lines.
+  ok('the print form carries the HN/AN sticker box', !!printForm().querySelector('.print-sticker-box')
+    && /เขียนหรือติดสติกเกอร์/.test(printForm().textContent) && /HN · AN/.test(printForm().textContent));
 
   console.log('\n── F2 · unsaved edits can never reach the print form ──');
   setField('Amino acid', 3.5);

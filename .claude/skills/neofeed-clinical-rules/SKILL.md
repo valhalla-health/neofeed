@@ -62,8 +62,8 @@ Synthetic infants only: this repo is public.
 | kind | on the Calculator | Submit and Print |
 |---|---|---|
 | `stop` | red line in the save panel | refused; a draft may still be kept (weight out of range: no draft either). The backend refuses a submitted row that carries it (`calcInput.stops`) |
-| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it |
-| `red` | red alert | no reason asked. Print waits for a tick on it |
+| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it, unless the line is `noPrintAck` (nine of them since 2026-12-01: a reason only) |
+| `red` | red alert | no reason asked, no tick before Print, nothing printed for it (Pp, 2026-12-01) |
 | `caution` | amber (or blue info) alert | unaffected |
 | `cap` | a ceiling that changes the dose itself | unaffected |
 | `target` | the amber band a tile is graded against | unaffected |
@@ -71,8 +71,8 @@ Synthetic infants only: this repo is public.
 
 A critical alert is one `alerts.push({ level: "crit" … })`; Submit collects every one that is not
 `noReason` and asks once (`calculator.jsx`, `const critical = …`). The Print button, the ward's Print list and the
-sheet itself wait until every red alert, `noReason` ones too, is ticked on screen or confirmed in the print
-list's pop-up (`printReady`, 2026-11-12); the count prints in the red box beside the doctor's signature, and
+sheet itself wait until every red alert that takes a reason is ticked on screen or confirmed in the print
+list's pop-up (`printReady`, 2026-11-12); a `noReason` one asks for no tick since 2026-12-01 (Pp: "ไม่ต้องติ๊กก่อนพิมพ์"); a `noPrintAck` one takes its reason at Submit and asks for no tick either (Pp, 2026-12-01: GIR critically high, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds low, Zinc above 5 mg/day; Osmolarity, K⁺ concentration too high, Lipid rate, TPN calc. weight far from automatic and Glycophos in the other unit keep their tick); the count prints in the red box beside the doctor's signature, and
 the ticks are asked again after every save. Each limit is graded on the figure the
 order prints wherever the code says so; the rule says which.
 
@@ -410,7 +410,7 @@ the supplier's stability data).
 {"case": "central 61 mEq/L: caution", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.05}, "expect": {"alert": "K⁺ concentration high", "level": "warn"}}
 {"case": "central 120 mEq/L (25 mL, KCl 3): amber, not red", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": "K⁺ concentration too high", "alert": "K⁺ concentration high"}}
 {"case": "central 121 mEq/L: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.025}, "expect": {"alert": "K⁺ concentration too high", "level": "crit", "submit": "asks_reason"}}
-{"case": "central 120.4 mEq/L (KCl 3.01): critical, and the front prints 120.4, not 120 beside confirm > 120 (Vera, 2026-11-19)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.01}, "expect": {"alert": "K⁺ concentration too high", "level": "crit", "submit": "asks_reason", "prints": "K⁺ in bag 120.4 mEq/L"}}
+{"case": "central 120.4 mEq/L (KCl 3.01): critical, and the front prints 120.4, not 120 beside confirm > 120 (Vera, 2026-11-19)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.01}, "expect": {"alert": "K⁺ concentration too high", "level": "crit", "submit": "asks_reason", "prints": "K⁺ in bag 120.4 mEq/L (KCl + K₂HPO₄)"}}
 ```
 
 ### CR-PROTEIN-MAX · protein ceiling
@@ -733,7 +733,7 @@ requirement ตามวัน"; asked whether a feed below it blocks Submit or 
 reason" the same day; asked (Q20), she kept "หรือ" as whichever is lower and 80 itself as enough.
 
 ```rule
-{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2611, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2602, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2614, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2470, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
+{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2611, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2602, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2614, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", noPrintAck: true, title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2470, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
 {"case": "DOL 10, 1 kg: 80", "fn": "noTpnEnMinPerKg", "args": [10, 1000], "want": 80}
 {"case": "DOL 1, 999 g (80–100): 80", "fn": "noTpnEnMinPerKg", "args": [1, 999], "want": 80}
 {"case": "DOL 1, 1,600 g (60–80): 60", "fn": "noTpnEnMinPerKg", "args": [1, 1600], "want": 60}
@@ -1610,7 +1610,7 @@ the two D50W exceptions are Pp's, the same day.
 
 ```rule
 {"rule": "CR-R-STOCK-ML", "kind": "round", "where": [{"file": "calculator.jsx", "line": 21, "has": "const roundMl = (n) => Number(D.displayNum(n, 1));"}, {"file": "calculator.jsx", "line": 28, "has": "const roundWholeMl = (n) => Number(D.displayNum(n, 0));"}, {"file": "calculator.jsx", "line": 1929, "has": "d50wVol = Math.floor(d50wExact + 1e-9);"}]}
-{"case": "700 g, no dead space: KCl 0.35 mL prints 0.4, K₂HPO₄ 0.4, MgSO₄ 0.3, ZnSO₄ 0.3", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "KCl": 1, "K₂HPO₄": 0.5, "MgSO₄": 4.861, "ZnSO₄": 0.4, "Heparin": 0.5, "10% Ca gluconate": 40}, "expect": {"prints": ["0.7 mEq = 0.4 mL", "P 7.8 mg0.4 mEq = 0.4 mL", "3.4 mg (0.28 mEq) = 0.3 mL (10%)", "ZnSO₄ (Zn 1 mg/mL)0.28 mg Zn0.3"]}}
+{"case": "700 g, no dead space: KCl 0.35 mL prints 0.4, K₂HPO₄ 0.4, MgSO₄ 0.3, ZnSO₄ 0.3", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "KCl": 1, "K₂HPO₄": 0.5, "MgSO₄": 4.861, "ZnSO₄": 0.4, "Heparin": 0.5, "10% Ca gluconate": 40}, "expect": {"prints": ["0.7 mEq = 0.4 mL", "P 7.8 mg0.4 mEq = 0.4 mL", "3.4 mg (0.28 mEq) = 0.3 mL", "ZnSO₄ (Zn 1 mg/mL)0.28 mg Zn0.3"]}}
 {"case": "1 kg, 100 + 30 → 140 mL of D10.25 % with amino acid 3.35: D50W 28.7 → 29 mL and amino acid 46.9 → 47 mL, whole", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10.25, "Amino acid": 3.35}, "expect": {"prints": ["14.4 g in bag → 29 mL (D50W)", "4.7 g in bag = 47 mL"]}}
 {"case": "2 kg, 130.45 mL of D20 with no dead space: D50W 52.18 → 52.2 mL, one decimal", "infant": {"g": 2000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 130.45, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 20, "Amino acid": 3.5}, "expect": {"prints": "26.1 g in bag → 52.2 mL (D50W)"}}
 {"case": "1 kg, 35 + 30 → 70 mL of D12.5 % peripheral: D50W 17.5 mL is 17, not 18 (12.9 % in the bag)", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 35, "Dextrose final": 12.5, "Amino acid": 0.5}, "expect": {"prints": "8.8 g in bag → 17 mL (D50W)"}}

@@ -110,19 +110,26 @@ Since 2026-09-22 the order prints on **two sheets, meant to go double-sided** (P
   where the paper has it. Oral orders go under "8. Other", and "แพทย์" is a
   blank line the checking doctor writes and signs (Pp, 2026-11-06; it printed the saver's name before). Alerts are settled in the app, where a critical one needs a confirmation with a
   reason at Save; the only alert text on the front is that confirmation, since 2026-10-28, and since 2026-11-12
-  the ticks made before Print ("รับทราบก่อนพิมพ์ ☑ n/m ข้อ", a red line with no reason by name; the sheet
-  does not render until all are ticked) in the same red box, which an order with only such a line now prints too. The "Normal Requirement" column is NeoFeed's targets, not
+  the ticks made before Print ("รับทราบก่อนพิมพ์ ☑ n/m ข้อ"; the sheet does not render until all are ticked) in the
+  same red box. Since 2026-12-01 a red line with no reason (NPE:AA below 12) asks for no tick and prints nothing, and nine
+  that take a reason (GIR, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1, Ca:P with no P,
+  No TPN feeds low, Zinc) print their reason but ask for no tick (Pp). The "Normal Requirement" column is NeoFeed's targets, not
   the paper's printed ranges, which disagree with the app (review F4). **A departure in words (2026-11-10):**
   the route line's "Peripheral (<900 mOsm/L)" prints `OSM_PERIPHERAL_MAX`, so it follows the app's limit if that
   ever moves, not the paper's fixed text (Pp, PR #240: "ตามค่าในแอป"). **An addition (2026-11-15):** the Total
   Volume line ends with the bag's own osmolarity in small grey type, "· Bag osm N mOsm/L", rounded as the
-  Osmolarity tile (Pp, PR #265: "osm เอาขึ้นหน้าแรกตัวเล็กๆ ได้"). **An addition (2026-11-19):** the "2. K⁺" group line ends with the bag's
-  K⁺ concentration in the same small grey type, "· K⁺ in bag N mEq/L", the K⁺ in bag tile's figure at one decimal (TPN unit
+  Osmolarity tile (Pp, PR #265: "osm เอาขึ้นหน้าแรกตัวเล็กๆ ได้"). **An addition (2026-11-19):** the "2. K⁺" group line ended with the bag's
+  K⁺ concentration (on the KCl line since 2026-12-01) in the same small grey type, "· K⁺ in bag N mEq/L", the K⁺ in bag tile's figure at one decimal (TPN unit
   through Pp: K⁺ is a high-alert drug; the back sheet's line never reached paper). **An addition (2026-11-16):** the "7. Heparin" line
   prints the mL of 100 unit/mL stock the prepared bag takes (`calc.solVol.heparin`, the back sheet's figure; ward:
   the paper had no heparin volume), and the amino-acid choices drop the age range after "10% Aminoven infant /
   PED AMINE" and "10% Amiparen" (ward request). Feeds stay off the sheet: the TPN room does not
-  need them (Pp, the same day).
+  need them (Pp, the same day). **The header and four lines (2026-12-01, Pp from printed sheets):** under the name and
+  NeoFeed ID a dashed box, 62 × 21 mm at every fit step, says "เขียนหรือติดสติกเกอร์" for the 2 × 6 cm HN/AN sticker (no
+  "ตรวจตัวตน"); age and ward take AN's old place, with the weight for calculation; Peripheral and Central print on their own
+  lines; "· Factor N" follows Bag osm in the same small type; "(GIR N mg/kg/min)" follows the D50W mL; "10% MgSO₄" carries the
+  strength in front, so the mL stands alone; and "K⁺ in bag N mEq/L (KCl + K₂HPO₄)", the whole bag's K⁺, follows "KCl (2 mEq/mL)", hidden for a K-free bag. The
+  growth chart's print sheet has the same 62 × 21 mm box.
 - **Back: pharmacy.** The Factor, the aqueous bag stock by stock in mL with the WFI q.s., K⁺ in the bag,
   Ca·PO₄, what reaches the infant, changes since the last order, and who saved it.
 
