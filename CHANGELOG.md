@@ -7,6 +7,23 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 — REVIEW.md, the review rubric (VH-13)
+
+`REVIEW.md` (new), `AGENTS.md` (one pointer), `STATUS.md`.
+
+- **Why.** Pp ticked VH-13 on her apply list of 2026-11-30 and chose, on 2026-12-01, to start with the
+  rubric alone. A reviewer from the other model family needs a written standard to check a diff against,
+  and NeoFeed had Vera's prompt and `ci_bans.js` but no list of rules with IDs.
+- **What.** Eleven rules, each with an ID and a severity: eight `block` (a calculation change without a
+  test that drives the calculator, an unasked unit or rounding change, a limit changed without its
+  clinical-rules block, a printed figure moved without a `CONSTANTS_VERSION` bump, patient data in a
+  log, a new external call, a backend action without a server-side role check, a sheet column out of
+  step with its header list), `RV-SCOPE` (block or advise by what the extra change touches), and two
+  `advise`. Then a look-for list from the fix commits and the Vera benchmark, a not-a-finding list, the
+  report shape, and an empty Learned rules section that takes a line only on Pp's tick.
+- **Not in this change.** No job runs a cross-family reviewer, no GitHub Actions workflow, no API key,
+  no eval set of past defect diffs. No code, dose file, constant or harness changed.
+
 ## Session 2026-11-29 (2b) — Vera on (2): NO BLOCK, one 🟡 fixed
 
 `test/verify-growth-gate-1122.cjs`, `test/verify-growth-weekly-print-1116.cjs` (headers only).
