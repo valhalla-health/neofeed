@@ -7,10 +7,10 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-01 (6) — NPE:AA below 12 asks for no tick before Print
+## Session 2026-12-01 (8) — NPE:AA below 12 asks for no tick before Print
 
 `calculator.jsx` (`redAlertTitles`), `compiled/calculator.js`, both shells' `?v=`, `.claude/skills/neofeed-clinical-rules/SKILL.md`
-(What each kind does), `test/verify-tpn-answers-1027.cjs` §3b. Same branch as (5). Pp, 2026-12-01, shown a printed order
+(What each kind does), `test/verify-tpn-answers-1027.cjs` §3b. Same branch as (7). Pp, 2026-12-01, shown a printed order
 whose only red line was NPE:AA: "ไม่ต้องติ๊กก่อนพิมพ์".
 
 - **Before (since 2026-11-12, BACKLOG C · 9 · 28).** Every red alert, `noReason` ones too, needed a tick before Print,
@@ -22,7 +22,7 @@ whose only red line was NPE:AA: "ไม่ต้องติ๊กก่อน�
 - **Test.** §3b: the NPE:AA-only order shows no tick box, prints untouched, with no red box and no "รับทราบก่อนพิมพ์";
   with the old filter put back, the three new checks fail.
 
-## Session 2026-12-01 (5) — The doctor's sheet: a sticker box for HN and AN, the route on two lines, Factor and GIR
+## Session 2026-12-01 (7) — The doctor's sheet: a sticker box for HN and AN, the route on two lines, Factor and GIR
 
 `calculator.jsx` (`PrintOrderForm`: the patient table, Total Volume and Dextrose lines), `compiled/calculator.js`,
 both shells' `?v=` tokens. Pp, 2026-12-01, with photos of printed orders.
@@ -48,6 +48,37 @@ both shells' `?v=` tokens. Pp, 2026-12-01, with photos of printed orders.
   four checks of `verify-print-one-page-1102.cjs` §2 (that order at 281.3 mm on a 281 mm page, and the 3-sheet batch).
 - **Unchanged.** Every dose figure, every alert, the print acknowledgements, Center Point's sheet, the No TPN sheet's
   "Route of Delivery: — (No TPN)".
+
+## Session 2026-12-01 (6) — Glycophos and KCl indented; "ml" bold again; SWI stays 16 pt
+
+`tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js` and
+the room shells' `?v=`. Same branch as (5), not live. It corrects (5)'s units.
+
+- **Why.** Pp, 2026-12-01: "Glycophos กับ KCL ย่อหน้ามาแบบตัวอย่างเลย และทำให้ฟอนต์ไซส์เป็นขนาด 14", then "SWI 16 pt ได้
+  เอา ml เป็นตัวหนาเหมือนเดิมดีกว่า".
+- **What moved.** Glycophos is indented 12 mm and KCl 28 mm in the name column, as on the mock-up; the name keeps
+  its spelling ("KCl", not the mock-up's "KCL"). "ml" is bold again beside Prepare vol., each stock and SWI; "kg"
+  stays regular with the weight. SWI stays 16 pt; everything else on the worksheet is 14 pt, and a sheet that would
+  overflow still steps its left column down.
+- **Tests.** §6: the weight check's units group splits into ml (bold) and kg (regular); a check that Glycophos is
+  indented and KCl further (2, 45 and 106 px from the column's left for D50W, Glycophos, KCl); SWI at 16 pt.
+  171/171.
+
+## Session 2026-12-01 (5) — The worksheet's weights: the infant's details regular, the bag's contents bold, units regular
+
+`tpn-room.jsx` (`Unit`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6 and §7, `compiled/tpn-room.js` and
+the room shells' `?v=`. Not live: frontend only, with the release after PR #322.
+
+- **Why.** Pp, 2026-12-01, after PR #322 made the whole worksheet bold: "ชื่อนามสกุล ตึก AN วันที่ ID น้ำหนัก
+  Factor Day of life ... เป็นตัวธรรมดา ... ส่วนอันอื่นให้เป็นตัวหนา ml ไม่หนา".
+- **What moved.** Regular: the name, ward, AN, TPN date and ID; bw, Factor and DOL; every unit ("ml", "kg").
+  Bold: "Prepare vol." and its figure, each stock's name and figure, "SWI" and its figure. Sizes and places as in
+  (3). The PN label and the bag sticker do not change.
+- **A side effect on the step.** The regular head line is narrower, so the synthetic sixteen-stock sheet now fits
+  at 12 pt and no longer reaches 10.5 pt; §7 now checks only that it stepped down from 14 pt.
+- **Tests.** §6's "all bold" check becomes one check of six groups (head, facts, Prepare vol., stocks, SWI,
+  units), each at its weight; `main` `3d94141` sets the whole worksheet at 700, which it refuses. 169/169;
+  `verify-newborn-unmoved-wards` 21/21 (the sticker model does not change).
 
 ## Session 2026-12-01 (4) — The newborn no-move snapshot records the worksheet's new stickers
 
