@@ -7,6 +7,27 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (1c) — A second cold reader on REVIEW.md: 12 findings, all taken
+
+`REVIEW.md`.
+
+- **RV-CALC-TEST would have held a refactor.** A change that moves no output can never have a test that
+  fails on the old code, and the Vera benchmark keeps exactly that case as a decoy (`wfi-r1`). The rule
+  now covers changes to what a calculation gives; a change that moves no output needs only the existing
+  harnesses. "Hand-checked" is defined as a reviewer can see it: the expected value is a number in the
+  test, not imported from or computed by the app's code.
+- **Stricter than Vera, stated.** One paragraph now names every place the rubric holds where Vera rates
+  🟠 or has no rule (RV-CALC-TEST, RV-CONSTANTS, RV-SCOPE, RV-SHEET-COLUMN, RV-RULE-BLOCK), with the
+  reason. The source citation goes under NOT REVIEWED when Vera did not run (Codex writes `Vera: not run`).
+- **Smaller fixes.** "Same commit" is "same diff", since the reviewer reads one combined diff. The literal
+  clause covers a new literal in a `.jsx` file or `gas-backend.gs` and exempts lines a skill block
+  already anchors (CR-VITALIPID-CAP, CR-WT-RANGE). RV-UNIT-ROUND says what applies with no work order.
+  RV-CONSTANTS names the one exception for a moved figure (the section has four). RV-EXTERNAL covers any
+  CSP directive. The look-for list drops the `//`-in-JSX item and keeps only the rounding forms
+  `ci_bans.js` cannot match. A comment-only edit is no longer exempt from RV-STYLE.
+- **Corrections to the entries below.** The entry headed "(b)" is this repo's "(1b)". It left out that
+  the `AGENTS.md` pointer changed from "your own or another agent's" diff to "a diff another agent wrote".
+
 ## Session 2026-12-01 (b) — A cold reader on REVIEW.md: 13 findings, all taken
 
 `REVIEW.md`, `AGENTS.md`.

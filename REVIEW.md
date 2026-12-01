@@ -28,8 +28,17 @@ only a deterministic test that fails on the old code and passes on the new is. W
 disagree on a finding, that finding goes to Pp first.
 
 The source citation that step 1 of the change protocol (`docs/CLINICAL_CONSTANTS.md`) asks for sits in
-the commit message, which this review does not read. Vera checks it. Here, check that the rule's block in
-`.claude/skills/neofeed-clinical-rules/SKILL.md` names a source.
+the commit message, which this review does not read. Vera checks it when she runs, and an agent that
+cannot start her (Codex) writes `Vera: not run`. Here, check that the rule's block in
+`.claude/skills/neofeed-clinical-rules/SKILL.md` names a source; if you cannot tell that Vera checked the
+citation, list it under NOT REVIEWED for Pp.
+
+**Where this rubric is stricter than Vera.** Vera rates a missing change-protocol step 🟠 for Pp to
+decide; RV-CALC-TEST and RV-CONSTANTS hold the merge on the same gaps. VH-13 makes a calculation change
+without a hand-checked test a `block` rule, and a missed `CONSTANTS_VERSION` bump lets an order saved
+earlier reprint new figures without the re-save hold (`calcMoved`). RV-SCOPE, RV-SHEET-COLUMN and
+RV-RULE-BLOCK have no Vera counterpart: they come from VH-13's scope rule, its look-for list, and
+`AGENTS.md` (NF-04).
 
 ## Rules
 
@@ -38,12 +47,12 @@ the finding in the PR with her reason. `advise` never holds it.
 
 | ID | Severity | The diff fails this rule when it |
 |---|---|---|
-| RV-CALC-TEST | block | changes a calculation, limit, target band, unit, conversion, rounding or printed figure without a hand-checked test that fails on the old code and passes on the new. Hand-checked means the expected value was worked out and written in by hand, never computed by importing the app's own formulas (`test/README.md`). A harness that drives the calculator and reads the screen, printed order, copied text or saved figure counts; so does a case in the rule's block in the clinical-rules skill, a `data.js` function with its `args` and the `want`ed result. A test that only restates the constant it checks, reads the source text, or mocks the calculation module does not count. Source: `docs/CLINICAL_CONSTANTS.md` § The change protocol, step 2. |
-| RV-UNIT-ROUND | block | changes a unit, a conversion or how a figure is rounded where the work order did not ask for it. |
-| RV-RULE-BLOCK | block | changes a limit, band, unit or rounding in `calculator.jsx` or `data.js` without changing its block in `.claude/skills/neofeed-clinical-rules/SKILL.md` in the same commit (`AGENTS.md`, NF-04); or writes a clinical limit (GIR, lipid, K, osmolarity, protein, fluid) as a number literal in a served source file outside `data.js`. Test files, the skill's `coded` values and `docs/` are not served. |
-| RV-CONSTANTS | block | moves a printed figure without bumping `CONSTANTS_VERSION` and adding its row to the register in the same change. Exceptions: the one `docs/CLINICAL_CONSTANTS.md` § When to bump `CONSTANTS_VERSION` names (moved figures only on the bag's lines on a day with no TPN volume), and a version Pp chose to keep, recorded in `CHANGELOG.md`. Vera rates a missing change-protocol step 🟠 for Pp to decide; this rubric holds the merge on it, because a missed bump lets an order saved earlier reprint new figures without the re-save hold (`calcMoved`). |
+| RV-CALC-TEST | block | changes what a calculation, limit, target band, unit, conversion or rounding gives, or a figure a person reads, without a hand-checked test that fails on the old code and passes on the new. Hand-checked, as a reviewer can see it: the expected value is written in the test as a number, not imported from or computed by the app's own code (`test/README.md`). A harness that drives the calculator and reads the screen, printed order, copied text or saved figure counts; so does a case in the rule's block in the clinical-rules skill, a `data.js` function with its `args` and the `want`ed result. A test that only restates the constant it checks, reads the source text, or mocks the calculation module does not count. A change that moves no output, such as a refactor to the same expression (the `wfi-r1` decoy in `test/vera-bench/key.json`), needs only the existing harnesses to pass. Source: `docs/CLINICAL_CONSTANTS.md` § The change protocol, step 2. |
+| RV-UNIT-ROUND | block | changes a unit, a conversion or how a figure is rounded where the work order did not ask for it. With no work order, report each such change as `advise` for Pp to confirm. |
+| RV-RULE-BLOCK | block | changes a limit, band, unit or rounding in `calculator.jsx` or `data.js` without changing its block in `.claude/skills/neofeed-clinical-rules/SKILL.md` in the same diff (`AGENTS.md`, NF-04); or adds a new clinical limit (GIR, lipid, K, osmolarity, protein, fluid, weight) as a number literal in a `.jsx` file or `gas-backend.gs`. A literal the rule's skill block already anchors in its `where` (for example CR-VITALIPID-CAP, CR-WT-RANGE) is exempt, and so are tests, the skill's `coded` values and `docs/`. |
+| RV-CONSTANTS | block | moves a printed figure without bumping `CONSTANTS_VERSION` and adding its row to the register in the same diff. Exceptions: the one exception for a moved figure that `docs/CLINICAL_CONSTANTS.md` § When to bump `CONSTANTS_VERSION` names (moved figures only on the bag's lines on a day with no TPN volume), and a version Pp chose to keep, recorded in `CHANGELOG.md`. |
 | RV-LOG-PATIENT | block | lets a patient identifier, a raw sheet cell or a Script Property reach a log, an `Audit_Log` row, an email, an error message, or a response to a caller who may not see that patient. `tools/ci_bans.js` catches the direct patterns; look for what it cannot see, such as a helper that logs its argument or an error that echoes a row. A registry read that returns names to a signed-in user of that ward is by design. Source: NF-08, `REFERENCE.md` § Thai PDPA compliance posture. |
-| RV-EXTERNAL | block | adds a call that leaves NeoFeed: a new `UrlFetchApp` or `MailApp` call, a `fetch` to a new host, a new host in `connect-src` or `script-src` in `_headers`, or a new third-party script. A new Apps Script deployment URL, changed in `_headers` and in `boot.js`'s `window.NEOFEED_GAS_URL` together, is routine and not a finding. |
+| RV-EXTERNAL | block | adds a call that leaves NeoFeed: a new `UrlFetchApp` or `MailApp` call, a `fetch` to a new host, a new host in any Content-Security-Policy directive in `_headers`, or a new third-party script. A new Apps Script deployment URL, changed in `_headers` and in `boot.js`'s `window.NEOFEED_GAS_URL` together, is routine and not a finding. |
 | RV-ACCESS | block | adds or changes a backend action that reads or writes patient, order or staff data before `gas-backend.gs` checks the caller's role and, for a doctor or nurse, their wards. Sign-in's own read of the Staff sheet, and an admin's unscoped ward list, are by design. |
 | RV-SHEET-COLUMN | block | reads or writes a sheet column by an index that does not match its header list (`PAT_HEADERS`, `LOG_HEADERS`, `NURSING_HEADERS` and the rest in `gas-backend.gs`), or adds a column without adding it to that list. |
 | RV-SCOPE | block / advise | changes behaviour the work order did not ask for. Files the repo's own rules make the asked change touch are in scope: its `CHANGELOG.md` entry and `STATUS.md` line, `compiled/`, the register, the rule's skill block and the harnesses that test it. `block` when the extra change alters behaviour in a dose file (`data.js`, `calculator.jsx`, `gas-backend.gs`, `docs/CLINICAL_CONSTANTS.md`), the printed order, access or patient data; `advise` when it alters behaviour elsewhere. A rename or moved block with no change in behaviour is not a finding. With no work order, skip this rule and say so under NOT REVIEWED. |
@@ -59,13 +68,13 @@ Bug types that reached NeoFeed's fix commits and the Vera benchmark (`test/vera-
   on the wrong weight (birth weight, today's weight, the TPN calculation weight).
 - A limit compared with `>` where its source says `≥`, or the reverse.
 - A figure rounded twice, or rounded before it is graded.
-- A float tie rounded the other way: `toFixed(0)` or `Math.round` on a figure a person reads, in place
-  of `D.displayNum`.
+- A float tie rounded the other way, in a form `tools/ci_bans.js` cannot match: a helper or a variable
+  that rounds with `toFixed(0)` or `Math.round` before the figure reaches the screen, in place of
+  `D.displayNum`.
 - A clinical limit or band written outside `data.js`.
 - A sheet column read by an index that no longer matches its header.
 - A role given a backend action it was not given before.
 - A patient name or date of birth in a log line.
-- A `//` line between two JSX children, which React prints as text.
 - An order saved earlier that should be held for a re-save (`calcMoved`) and is not, after a printed
   figure moves.
 
@@ -75,7 +84,8 @@ Bug types that reached NeoFeed's fix commits and the Vera benchmark (`test/vera-
 - A remark of taste with no rule behind it.
 - A rename, or a moved block, with no change in behaviour.
 - A `compiled/` diff that matches its sources: CI checks that.
-- A comment-only `.jsx` edit that moves no `compiled/` file and no `?v=` token: the build drops comments.
+- A comment-only `.jsx` edit with no `compiled/` change and no `?v=` bump: the build drops comments, so
+  none is needed. What the comment says is still checked under RV-STYLE.
 - A `CHANGELOG.md` entry that corrects an earlier one by a new entry: the file is append-only.
 
 ## Report
