@@ -7,6 +7,31 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (b) — A cold reader on REVIEW.md: 13 findings, all taken
+
+`REVIEW.md`, `AGENTS.md`.
+
+- **Two rules would have held correct PRs.** `RV-SCOPE` blocked the files the repo's own rules make every
+  change touch (its CHANGELOG entry, STATUS line, `compiled/`, the register, the skill block); they are
+  now in scope, a rename is not a finding, and with no work order the rule is skipped. `RV-CONSTANTS`
+  ignored the register's exception (bag lines on a day with no TPN volume) and versions Pp chose to
+  keep, and cited the version history instead of § When to bump; it now names both, and says why it
+  holds the merge where Vera rates the same gap 🟠.
+- **RV-CALC-TEST** now asks for a hand-checked test, as VH-13 does: the expected value written in by
+  hand, never computed from the app's own formulas (`test/README.md`). The clinical-rules skill's
+  `fn` cases count; a mocked calculation module does not. `RV-TEST-PROOF` applies only to an extra
+  weak test beside a valid one, so the same test no longer trips both.
+- **Narrower rules.** The literal-outside-`data.js` clause covers served source only and no longer cites
+  NF-04; `RV-LOG-PATIENT` drops "client response" for a response to a caller who may not see that
+  patient; `RV-ACCESS` leaves sign-in and an admin's unscoped list alone; `RV-EXTERNAL` leaves a new
+  deployment URL alone.
+- **Smaller fixes.** A new `RV-A11Y` (advise) backs the accessibility pass; `RV-STYLE` and "not a
+  finding" no longer contradict; a `block` clears only once the reviewer has checked the fix; the
+  gir-basis benchmark case is described as `key.json` has it (prepared bag against delivered dose); the
+  change protocol's source citation is left to Vera, since this review does not read commit messages;
+  NF-19 is no longer said to come from reviewers; Pat and VH-13 are explained. Twelve rules now: eight
+  `block`, `RV-SCOPE`, three `advise`.
+
 ## Session 2026-12-01 — REVIEW.md, the review rubric (VH-13)
 
 `REVIEW.md` (new), `AGENTS.md` (one pointer), `STATUS.md`.
