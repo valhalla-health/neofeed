@@ -1,6 +1,6 @@
 {
  "about": "The newborn wards' screens and answers before the ward table, read by test/verify-newborn-unmoved-wards.cjs. Made-up infants, a fixed clock.",
- "recordedFrom": "c5b9050",
+ "recordedFrom": "PR #322 head (stickers moved on purpose; rest as c5b9050)",
  "screens": {
   "today": "2026-11-22",
   "gate": [
@@ -1233,58 +1233,69 @@
     "stock": [
      {
       "key": "d50w",
-      "label": "50% Dextrose",
-      "value": "38"
+      "label": "D50W",
+      "value": "38",
+      "side": false
      },
      {
       "key": "aminoven10",
       "label": "10% Aminoven Infant",
-      "value": "37"
+      "value": "37",
+      "side": false
      },
      {
       "key": "nacl20",
       "label": "20% NaCl",
-      "value": "0.7"
+      "value": "0.7",
+      "side": false
      },
      {
       "key": "glycophos",
       "label": "Glycophos",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "naAcetate",
       "label": "Na acetate",
-      "value": "0.2"
+      "value": "0.2",
+      "side": false
      },
      {
       "key": "kcl",
       "label": "KCl",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "mgso4_10",
       "label": "10% MgSO4",
-      "value": "0.5"
+      "value": "0.5",
+      "side": false
      },
      {
       "key": "caGluconate",
-      "label": "10% Ca gluconate",
-      "value": "8.2"
+      "label": "Ca gluconate",
+      "value": "8.2",
+      "side": false
      },
      {
       "key": "soluvit",
       "label": "Soluvit N",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "peditrace",
       "label": "Peditrace",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "heparin",
       "label": "Heparin",
-      "value": "0.8"
+      "value": "0.8",
+      "side": false
      }
     ],
     "dextrosePct": "12.5",
@@ -1405,58 +1416,69 @@
     "stock": [
      {
       "key": "d50w",
-      "label": "50% Dextrose",
-      "value": "38"
+      "label": "D50W",
+      "value": "38",
+      "side": false
      },
      {
       "key": "aminoven10",
       "label": "10% Aminoven Infant",
-      "value": "37"
+      "value": "37",
+      "side": false
      },
      {
       "key": "nacl20",
       "label": "20% NaCl",
-      "value": "0.7"
+      "value": "0.7",
+      "side": false
      },
      {
       "key": "glycophos",
       "label": "Glycophos",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "naAcetate",
       "label": "Na acetate",
-      "value": "0.2"
+      "value": "0.2",
+      "side": false
      },
      {
       "key": "kcl",
       "label": "KCl",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "mgso4_10",
       "label": "10% MgSO4",
-      "value": "0.5"
+      "value": "0.5",
+      "side": false
      },
      {
       "key": "caGluconate",
-      "label": "10% Ca gluconate",
-      "value": "8.2"
+      "label": "Ca gluconate",
+      "value": "8.2",
+      "side": false
      },
      {
       "key": "soluvit",
       "label": "Soluvit N",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "peditrace",
       "label": "Peditrace",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "heparin",
       "label": "Heparin",
-      "value": "0.8"
+      "value": "0.8",
+      "side": false
      }
     ],
     "dextrosePct": "12.5",
@@ -1577,58 +1599,69 @@
     "stock": [
      {
       "key": "d50w",
-      "label": "50% Dextrose",
-      "value": "38"
+      "label": "D50W",
+      "value": "38",
+      "side": false
      },
      {
       "key": "aminoven10",
       "label": "10% Aminoven Infant",
-      "value": "37"
+      "value": "37",
+      "side": false
      },
      {
       "key": "nacl20",
       "label": "20% NaCl",
-      "value": "0.7"
+      "value": "0.7",
+      "side": false
      },
      {
       "key": "glycophos",
       "label": "Glycophos",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "naAcetate",
       "label": "Na acetate",
-      "value": "0.2"
+      "value": "0.2",
+      "side": false
      },
      {
       "key": "kcl",
       "label": "KCl",
-      "value": "0.6"
+      "value": "0.6",
+      "side": false
      },
      {
       "key": "mgso4_10",
       "label": "10% MgSO4",
-      "value": "0.5"
+      "value": "0.5",
+      "side": false
      },
      {
       "key": "caGluconate",
-      "label": "10% Ca gluconate",
-      "value": "8.2"
+      "label": "Ca gluconate",
+      "value": "8.2",
+      "side": false
      },
      {
       "key": "soluvit",
       "label": "Soluvit N",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "peditrace",
       "label": "Peditrace",
-      "value": "1.2"
+      "value": "1.2",
+      "side": false
      },
      {
       "key": "heparin",
       "label": "Heparin",
-      "value": "0.8"
+      "value": "0.8",
+      "side": false
      }
     ],
     "dextrosePct": "12.5",

@@ -7,6 +7,17 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (4) — The newborn no-move snapshot records the worksheet's new stickers
+
+`test/newborn-unmoved-wards.json`. Same PR as (2) and (3).
+
+- **Why.** CI's `verify-newborn-unmoved-wards.cjs` failed on `room.stickers`: the snapshot from `c5b9050` holds the
+  old stock labels and no `side` field. Its header says a change meant to move a screen records the reading again.
+- **What moved in the snapshot.** Only `room.stickers`: "50% Dextrose" → "D50W", "10% Ca gluconate" → "Ca gluconate",
+  and `side: false` on each stock row. Every value, and every other screen, room and backend reading, is as it was
+  (compared field by field against the old file; `--base` on `main` `e964741` differed in `room.stickers` only).
+  `recordedFrom` names PR #322's head.
+
 ## Session 2026-12-01 (3) — The worksheet closer to the mock-up: "ml", a gap after the amino acid, the trace elements lower
 
 `tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js`
