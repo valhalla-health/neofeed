@@ -373,7 +373,17 @@ const INIT = `
             wfiBox: getComputedStyle(wfi).borderTopStyle,
             swiBesideD50w: sw.getBoundingClientRect().left > main.getBoundingClientRect().right && Math.abs(sw.getBoundingClientRect().top - d50.getBoundingClientRect().top) < 12,
             sizes: [...new Set([...part.querySelectorAll('.stock td, .facts-line > span, .part-head > span')].map((e) => getComputedStyle(e).fontSize))],
-            weights: [...new Set([...part.querySelectorAll('.lbl, .fig, [data-mapped], [data-date]')].map((e) => getComputedStyle(e).fontWeight))],
+            weights: (() => {
+              const w = (sel) => [...new Set([...part.querySelectorAll(sel)].map((e) => getComputedStyle(e).fontWeight))];
+              return {
+                head: w('.part-head [data-mapped], .part-head [data-date], .part-head .lbl'),
+                facts: w('.facts-line > span:not(.prepared) .lbl:not(.unit-lbl), .facts-line > span:not(.prepared) .fig'),
+                prepared: w('.prepared .lbl:not(.unit-lbl), .prepared .fig'),
+                stocks: w('.stock .name .lbl, .stock .num .fig'),
+                swi: w('.wfi .lbl:not(.unit-lbl), .wfi .fig'),
+                units: w('.unit-lbl, .stock .unit .lbl'),
+              };
+            })(),
             units: [...new Set([...part.querySelectorAll('.stock .unit, .wfi .lbl:last-child, .prepared .lbl:last-child')].map((e) => e.textContent))],
             gapAfter: [...main.querySelectorAll('tr')].filter((tr) => tr.nextElementSibling && parseFloat(getComputedStyle(tr.nextElementSibling.querySelector('td')).paddingTop) > 5).map((tr) => tr.querySelector('[data-fig]').dataset.fig),
           };
@@ -404,7 +414,10 @@ const INIT = `
     eq('…labels the water SWI, with no box', [sheetCheck.ws.wfiLabel, sheetCheck.ws.wfiBox], ['SWI', 'none']);
     ok('…and prints it to the right of the stocks, level with D50W', sheetCheck.ws.swiBesideD50w);
     eq('…at 14 pt throughout', sheetCheck.ws.sizes, ['18.6667px']);
-    eq('…all bold', sheetCheck.ws.weights, ['700']);
+    // Pp, 2026-12-01: name, ward, AN, date, ID, bw, Factor and DOL regular; Prepare vol., the stocks
+    // and SWI bold; "ml" (and "kg") regular.
+    eq('…name, ward, AN, date and ID regular; bw, Factor and DOL regular; Prepare vol., the stocks and SWI bold; units regular',
+      sheetCheck.ws.weights, { head: ['400'], facts: ['400'], prepared: ['700'], stocks: ['700'], swi: ['700'], units: ['400'] });
     eq('…writes the unit "ml", as the mock-up does', sheetCheck.ws.units, ['ml']);
     eq('…and leaves one gap, after the amino acid, before the electrolytes', sheetCheck.ws.gapAfter, ['stockMl.aminoven10']);
     const be = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`;
@@ -462,10 +475,11 @@ const INIT = `
     const bag = await p2.evaluate(() => document.querySelector('.bag-ward').textContent);
     eq('SCN prints 9B1(SCN) (TPN unit, 2026-11-19)', bag, '9B1(SCN)');
     eq('the fullest worksheet lists all sixteen stocks', await p2.evaluate(() => document.querySelectorAll('#sticker-sheet .stock tr').length), 16);
-    eq('…ZnSO4 and Addamel N in the right column, the other fourteen at the 10.5 pt step (2026-12-01)', await p2.evaluate(() => {
+    // The step is measured (12 or 10.5 pt, whichever fits first), so this pins only that it stepped down.
+    eq('…ZnSO4 and Addamel N in the right column, the other fourteen stepped down from 14 pt (2026-12-01)', await p2.evaluate(() => {
       const main = document.querySelector('#sticker-sheet .stock:not(.stock-side)');
-      return [[...document.querySelectorAll('#sticker-sheet .stock-side [data-fig]')].map((e) => e.dataset.fig), main.querySelectorAll('tr').length, main.classList.contains('denser'), getComputedStyle(main.querySelector('td')).fontSize];
-    }), [['stockMl.znso4', 'stockMl.addamel'], 14, true, '14px']);
+      return [[...document.querySelectorAll('#sticker-sheet .stock-side [data-fig]')].map((e) => e.dataset.fig), main.querySelectorAll('tr').length, main.classList.contains('dense'), parseFloat(getComputedStyle(main.querySelector('td')).fontSize) < 18];
+    }), [['stockMl.znso4', 'stockMl.addamel'], 14, true, true]);
     await p2.emulateMedia({ media: 'print' });
     const fullFits = await p2.evaluate(() => [document.getElementById('sticker-sheet'), ...document.querySelectorAll('#sticker-sheet .part')].map((e) => e.scrollHeight <= e.clientHeight + 1));
     const fullPdf = await p2.pdf({ preferCSSPageSize: true, printBackground: true });
