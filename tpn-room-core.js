@@ -68,9 +68,10 @@
   const WARD_OFFSET_MS = 7 * 3600000;
 
   // Worksheet and label rows, in the unit's order (design, Stickers). WFI has its
-  // own box on the worksheet, so it is not in this list.
+  // own place on the worksheet, so it is not in this list. "D50W" and "Ca gluconate"
+  // are the unit's own names for the stock (TPN unit through Pp, 2026-12-01).
   const STOCK_ROWS = [
-    ["d50w", "50% Dextrose"],
+    ["d50w", "D50W"],
     ["aminoven10", "10% Aminoven Infant"],
     ["amiparen10", "10% Amiparen"],
     ["aminoplasmal15", "15% Aminoplasmal"],
@@ -80,13 +81,16 @@
     ["naAcetate", "Na acetate"],
     ["kcl", "KCl"],
     ["mgso4_10", "10% MgSO4"],
-    ["caGluconate", "10% Ca gluconate"],
+    ["caGluconate", "Ca gluconate"],
     ["soluvit", "Soluvit N"],
     ["peditrace", "Peditrace"],
     ["heparin", "Heparin"],
     ["znso4", "ZnSO4"],
     ["addamel", "Addamel N"],
   ];
+  // The trace elements print in the worksheet's right column, under SWI (the unit's
+  // mock-up, 2026-12-01); every other stock in the left column.
+  const SIDE_STOCK = ["znso4", "addamel"];
   const AMINO_ROWS = [
     ["aminoven10", "Aminoven Infant"],
     ["amiparen10", "Amiparen"],
@@ -463,7 +467,7 @@
       deadMl: pj.deadMl,
       preparedMl: pj.preparedMl,
       wfiMl: pj.stockMl.wfi,
-      stock: STOCK_ROWS.map(([k, label]) => ({ key: k, label, value: pj.stockMl[k] })).filter((r) => !zeroMl(r.value)),
+      stock: STOCK_ROWS.map(([k, label]) => ({ key: k, label, value: pj.stockMl[k], side: SIDE_STOCK.includes(k) })).filter((r) => !zeroMl(r.value)),
       dextrosePct: dl.dextrosePct,
       dextroseG: dl.dextroseG,
       aminoAcidPct: dl.aminoAcidPct,
@@ -479,7 +483,7 @@
   }
 
   const api = {
-    PN_FIXED, PN_BLANK, PN_TRIAL, CONTACTS, STOCK_ROWS, AMINO_ROWS, DELIVERED_ROWS,
+    PN_FIXED, PN_BLANK, PN_TRIAL, CONTACTS, STOCK_ROWS, SIDE_STOCK, AMINO_ROWS, DELIVERED_ROWS,
     wardToday, isRealDate, addDays, dateWindow, buddhistDate, wardTime,
     wardLabel, zeroMl, wardGroup, ordersByWard, twinLabel, currentOrders, anProblem, anUsedBy, mappingSeenOn, namesList, wardDateTime,
     missingFigures, compareVersions, versionsOf, printReasons, fixedLinesReady, trialNote, trialReprintDue,
