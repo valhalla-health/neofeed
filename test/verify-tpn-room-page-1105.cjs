@@ -381,9 +381,12 @@ const INIT = `
                 prepared: w('.prepared .lbl:not(.unit-lbl), .prepared .fig'),
                 stocks: w('.stock .name .lbl, .stock .num .fig'),
                 swi: w('.wfi .lbl:not(.unit-lbl), .wfi .fig'),
-                units: w('.unit-lbl, .stock .unit .lbl'),
+                ml: w('.stock .unit .lbl, .prepared .lbl:last-child, .wfi .lbl:last-child'),
+                kg: w('.unit-lbl'),
               };
             })(),
+            indent: ['d50w', 'glycophos', 'kcl'].map((k) => { const name = part.querySelector(`[data-fig="stockMl.${k}"]`).closest('tr').querySelector('.name .lbl'); return Math.round(name.getBoundingClientRect().left - main.getBoundingClientRect().left); }),
+            swiSize: getComputedStyle(part.querySelector('.wfi')).fontSize,
             units: [...new Set([...part.querySelectorAll('.stock .unit, .wfi .lbl:last-child, .prepared .lbl:last-child')].map((e) => e.textContent))],
             gapAfter: [...main.querySelectorAll('tr')].filter((tr) => tr.nextElementSibling && parseFloat(getComputedStyle(tr.nextElementSibling.querySelector('td')).paddingTop) > 5).map((tr) => tr.querySelector('[data-fig]').dataset.fig),
           };
@@ -415,10 +418,13 @@ const INIT = `
     ok('…and prints it to the right of the stocks, level with D50W', sheetCheck.ws.swiBesideD50w);
     eq('…at 14 pt throughout', sheetCheck.ws.sizes, ['18.6667px']);
     // Pp, 2026-12-01: name, ward, AN, date, ID, bw, Factor and DOL regular; Prepare vol., the stocks
-    // and SWI bold; "ml" (and "kg") regular.
-    eq('…name, ward, AN, date and ID regular; bw, Factor and DOL regular; Prepare vol., the stocks and SWI bold; units regular',
-      sheetCheck.ws.weights, { head: ['400'], facts: ['400'], prepared: ['700'], stocks: ['700'], swi: ['700'], units: ['400'] });
+    // and SWI bold, with their "ml"; "kg" regular, like the weight.
+    eq('…name, ward, AN, date and ID regular; bw, Factor and DOL regular; Prepare vol., the stocks and SWI bold with their ml',
+      sheetCheck.ws.weights, { head: ['400'], facts: ['400'], prepared: ['700'], stocks: ['700'], swi: ['700'], ml: ['700'], kg: ['400'] });
     eq('…writes the unit "ml", as the mock-up does', sheetCheck.ws.units, ['ml']);
+    ok(`…indents Glycophos, and KCl further, as the mock-up does (${sheetCheck.ws.indent.join(', ')} px from the column's left)`,
+      sheetCheck.ws.indent[1] - sheetCheck.ws.indent[0] > 30 && sheetCheck.ws.indent[2] - sheetCheck.ws.indent[1] > 30);
+    eq('…prints SWI a size up, at 16 pt', sheetCheck.ws.swiSize, '21.3333px');
     eq('…and leaves one gap, after the amino acid, before the electrolytes', sheetCheck.ws.gapAfter, ['stockMl.aminoven10']);
     const be = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`;
     eq('Buddhist-era dates; date made comes from the box', sheetCheck.dates, [be(today), be(today), be(made), be(today)]);

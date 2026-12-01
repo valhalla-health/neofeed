@@ -1,6 +1,6 @@
 # NeoFeed — Status
 
-> 📝 **2026-12-01 (5) — The worksheet prints the infant's details (name, ward, AN, date, ID, bw, Factor, DOL) and every "ml" regular, and Prepare vol., the stocks and SWI bold; branch `claude/tpn-sticker-weights`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-01 (5).
+> 📝 **2026-12-01 (5) — The worksheet prints the infant's details (name, ward, AN, date, ID, bw, Factor, DOL) regular, and Prepare vol., the stocks and SWI bold with their "ml"; Glycophos and KCl are indented as on the mock-up; branch `claude/tpn-sticker-weights`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-01 (5) and (6).
 
 > 📝 **2026-12-01 (2) — The TPN room's worksheet follows the TPN unit's mock-up: "D50W" and "Ca gluconate", 14 pt bold, the date on the head line, "Prepare vol." first, no tick boxes, SWI and the trace elements in a right column; branch `claude/tpn-sticker-1201`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. A worksheet that would overflow its 85 mm (twelve or more stocks on the left, or a long name) prints the left column at 12 pt, then 10.5 pt, before the page refuses it. `CHANGELOG.md` 2026-12-01 (2).
 
