@@ -7,6 +7,19 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (1d) — A third cold reader on (1c): two corrections
+
+`REVIEW.md`.
+
+- **(1c) was wrong twice.** `ci_bans.js` does match `toFixed(0)` anywhere (`raw-round-display`), so the
+  look-for item now names only `Math.round` in a helper or variable. And the "stricter than Vera"
+  paragraph did not name every place: it now adds RV-UNIT-ROUND (no Vera counterpart) and RV-EXTERNAL
+  (Vera's 🔴 for data leaving covers patient data only).
+- **Smaller.** The skill calls the weight range "not a clinical threshold", so "weight" leaves the list
+  of clinical limits and CR-WT-RANGE leaves the exempt examples. The look-for line on limits outside
+  `data.js` now matches the rule's exemption. Vera's report is in the PR body, which the reviewer does
+  not read, so the commit-message citation always goes under NOT REVIEWED for Pp.
+
 ## Session 2026-12-01 (1c) — A second cold reader on REVIEW.md: 12 findings, all taken
 
 `REVIEW.md`.
