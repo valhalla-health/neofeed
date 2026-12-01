@@ -1843,7 +1843,7 @@ function Calculator({
   const noTpnSheet = noTpnOn && (D.orderHasOralOrders(liveInputs) || tpnStoppedToday || tpnCancelledToday);
   const orderSettled = !!savedEntryId && !dirty && !pendingSave && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && !dosingWeightChanged && !calcMoved && uncoveredCritical.length === 0 && !isDraftSaved;
   const printable = orderSettled && (!noTpnOn || noTpnSheet);
-  const redAlertTitles = [...new Set(alerts.filter((a) => a.level === "crit").map((a) => a.title))];
+  const redAlertTitles = [...new Set(alerts.filter((a) => a.level === "crit" && !a.noReason).map((a) => a.title))];
   const printAckKey = `${savedEntryId || ""}|${savedMeta?.at || ""}`;
   const [printAcks, setPrintAcks] = useState({ key: "", titles: [] });
   const ackedNow = printAcks.key === printAckKey ? printAcks.titles : [];

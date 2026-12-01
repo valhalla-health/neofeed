@@ -194,7 +194,13 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     eq('Submit asks for no reason', asked, false);
     eq('…and the order is logged', box.calls, 1);
     ok('…with no critical-value override', !box.entry?.calcInput?.critOverride, box.entry?.calcInput?.critOverride);
-    ok('the saved order prints', !!__printFormTicked(container));
+    // No tick before Print and no acknowledgement box on the sheet (Pp, 2026-12-01: "ไม่ต้องติ๊กก่อนพิมพ์").
+    // From 2026-11-12 to 2026-12-01 it asked for a tick and printed "รับทราบก่อนพิมพ์ ☑ 1/1 ข้อ".
+    eq('…and asks for no tick before Print', container.querySelectorAll('.print-ack input[type=checkbox]').length, 0);
+    const sheet = container.querySelector('#print-form');
+    ok('the saved order prints with nothing ticked', !!sheet);
+    ok('…with no red box and no "รับทราบก่อนพิมพ์"', !!sheet && !sheet.querySelector('.print-crit-box') && !/รับทราบก่อนพิมพ์/.test(sheet.textContent),
+      sheet && sheet.textContent.slice(-300));
     window.prompt = () => null;
   });
 

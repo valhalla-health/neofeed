@@ -2806,14 +2806,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     && !dosingWeightChanged && !calcMoved && uncoveredCritical.length === 0 && !isDraftSaved;
   const printable = orderSettled && (!noTpnOn || noTpnSheet);
   // A tick per red alert before Print (BACKLOG C · 9 · 28, Pp, 2026-11-12). Every
-  // red line counts, `noReason` ones too: the reason typed at Submit covers the
-  // order, the tick covers this print. Ticks live only on this screen and are
+  // red line that takes a reason counts: the reason typed at Submit covers the
+  // order, the tick covers this print. A `noReason` red line (NPE:AA below 12) asks
+  // for no tick and prints no acknowledgement box (Pp, 2026-12-01: "ไม่ต้องติ๊กก่อน
+  // พิมพ์"; from 2026-11-12 it counted too, and the box printed on ordinary orders).
+  // It stays red on the Calculator. Ticks live only on this screen and are
   // keyed on the saved row and its revision, so a new save, another order or a
   // reload asks again; an alert that appears after ticking is unticked. Submit
   // and Copy do not wait for it. The Print button, the ward's Print list and the
   // sheet itself (a browser Ctrl+P prints nothing) wait (Pp, 2026-11-12). A doctor
   // or a nurse may tick: both may print; only a doctor submits an order.
-  const redAlertTitles = [...new Set(alerts.filter(a => a.level === "crit").map(a => a.title))];
+  const redAlertTitles = [...new Set(alerts.filter(a => a.level === "crit" && !a.noReason).map(a => a.title))];
   const printAckKey = `${savedEntryId || ""}|${savedMeta?.at || ""}`;
   const [printAcks, setPrintAcks] = useState({ key: "", titles: [] });
   const ackedNow = printAcks.key === printAckKey ? printAcks.titles : [];

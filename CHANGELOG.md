@@ -7,6 +7,21 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (6) — NPE:AA below 12 asks for no tick before Print
+
+`calculator.jsx` (`redAlertTitles`), `compiled/calculator.js`, both shells' `?v=`, `.claude/skills/neofeed-clinical-rules/SKILL.md`
+(What each kind does), `test/verify-tpn-answers-1027.cjs` §3b. Same branch as (5). Pp, 2026-12-01, shown a printed order
+whose only red line was NPE:AA: "ไม่ต้องติ๊กก่อนพิมพ์".
+
+- **Before (since 2026-11-12, BACKLOG C · 9 · 28).** Every red alert, `noReason` ones too, needed a tick before Print,
+  and the sheet printed a red box "รับทราบก่อนพิมพ์ ☑ 1/1 ข้อ ☑ NPE:AA critically low" with a signature line. NPE:AA
+  below 12 is common in the first days, so the box printed on ordinary orders.
+- **Now.** A `noReason` red line (only NPE:AA below 12 today) asks for no tick, holds no Print, is left out of the print
+  list's pop-up, and prints nothing on the sheet. It stays red on the Calculator and in the Alerts panel. Every red
+  line that takes a reason still needs its tick, as before.
+- **Test.** §3b: the NPE:AA-only order shows no tick box, prints untouched, with no red box and no "รับทราบก่อนพิมพ์";
+  with the old filter put back, the three new checks fail.
+
 ## Session 2026-12-01 (5) — The doctor's sheet: a sticker box for HN and AN, the route on two lines, Factor and GIR
 
 `calculator.jsx` (`PrintOrderForm`: the patient table, Total Volume and Dextrose lines), `compiled/calculator.js`,
