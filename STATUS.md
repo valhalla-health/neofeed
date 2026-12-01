@@ -1,6 +1,6 @@
 # NeoFeed — Status
 
-> 📝 **2026-12-01 — `REVIEW.md`: the rules a reviewer checks a NeoFeed diff against, each with an ID and a severity (`block` or `advise`), written for a reviewer from the other model family (VH-13).** Docs only; nothing is served or deployed, and no job runs a cross-family reviewer yet. `CHANGELOG.md` 2026-12-01.
+> 📝 **2026-12-01 — `REVIEW.md`: the rules a reviewer checks a NeoFeed diff against, each with an ID and a severity (`block` or `advise`), written for a reviewer from the other model family (VH-13); branch `claude/review-md`.** Docs only; nothing is served or deployed, and no job runs a cross-family reviewer yet. `CHANGELOG.md` 2026-12-01.
 
 > 📝 **2026-11-29 (2) — The weekly length and HC are asked on Monday, not Sunday: the growth page opens first on Monday, and Monday's TPN order is held until the infant has a length and an HC from the last 6 days (Sunday's after-round values count) or a reason. A Sunday order is no longer held. PR #319; live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-11-29 (2).
 
