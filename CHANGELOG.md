@@ -7,6 +7,82 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (1d) — A third cold reader on (1c): two corrections
+
+`REVIEW.md`.
+
+- **(1c) was wrong twice.** `ci_bans.js` does match `toFixed(0)` anywhere (`raw-round-display`), so the
+  look-for item now names only `Math.round` in a helper or variable. And the "stricter than Vera"
+  paragraph did not name every place: it now adds RV-UNIT-ROUND (no Vera counterpart) and RV-EXTERNAL
+  (Vera's 🔴 for data leaving covers patient data only).
+- **Smaller.** The skill calls the weight range "not a clinical threshold", so "weight" leaves the list
+  of clinical limits and CR-WT-RANGE leaves the exempt examples. The look-for line on limits outside
+  `data.js` now matches the rule's exemption. Vera's report is in the PR body, which the reviewer does
+  not read, so the commit-message citation always goes under NOT REVIEWED for Pp.
+
+## Session 2026-12-01 (1c) — A second cold reader on REVIEW.md: 12 findings, all taken
+
+`REVIEW.md`.
+
+- **RV-CALC-TEST would have held a refactor.** A change that moves no output can never have a test that
+  fails on the old code, and the Vera benchmark keeps exactly that case as a decoy (`wfi-r1`). The rule
+  now covers changes to what a calculation gives; a change that moves no output needs only the existing
+  harnesses. "Hand-checked" is defined as a reviewer can see it: the expected value is a number in the
+  test, not imported from or computed by the app's code.
+- **Stricter than Vera, stated.** One paragraph now names every place the rubric holds where Vera rates
+  🟠 or has no rule (RV-CALC-TEST, RV-CONSTANTS, RV-SCOPE, RV-SHEET-COLUMN, RV-RULE-BLOCK), with the
+  reason. The source citation goes under NOT REVIEWED when Vera did not run (Codex writes `Vera: not run`).
+- **Smaller fixes.** "Same commit" is "same diff", since the reviewer reads one combined diff. The literal
+  clause covers a new literal in a `.jsx` file or `gas-backend.gs` and exempts lines a skill block
+  already anchors (CR-VITALIPID-CAP, CR-WT-RANGE). RV-UNIT-ROUND says what applies with no work order.
+  RV-CONSTANTS names the one exception for a moved figure (the section has four). RV-EXTERNAL covers any
+  CSP directive. The look-for list drops the `//`-in-JSX item and keeps only the rounding forms
+  `ci_bans.js` cannot match. A comment-only edit is no longer exempt from RV-STYLE.
+- **Corrections to the entries below.** The entry headed "(b)" is this repo's "(1b)". It left out that
+  the `AGENTS.md` pointer changed from "your own or another agent's" diff to "a diff another agent wrote".
+
+## Session 2026-12-01 (b) — A cold reader on REVIEW.md: 13 findings, all taken
+
+`REVIEW.md`, `AGENTS.md`.
+
+- **Two rules would have held correct PRs.** `RV-SCOPE` blocked the files the repo's own rules make every
+  change touch (its CHANGELOG entry, STATUS line, `compiled/`, the register, the skill block); they are
+  now in scope, a rename is not a finding, and with no work order the rule is skipped. `RV-CONSTANTS`
+  ignored the register's exception (bag lines on a day with no TPN volume) and versions Pp chose to
+  keep, and cited the version history instead of § When to bump; it now names both, and says why it
+  holds the merge where Vera rates the same gap 🟠.
+- **RV-CALC-TEST** now asks for a hand-checked test, as VH-13 does: the expected value written in by
+  hand, never computed from the app's own formulas (`test/README.md`). The clinical-rules skill's
+  `fn` cases count; a mocked calculation module does not. `RV-TEST-PROOF` applies only to an extra
+  weak test beside a valid one, so the same test no longer trips both.
+- **Narrower rules.** The literal-outside-`data.js` clause covers served source only and no longer cites
+  NF-04; `RV-LOG-PATIENT` drops "client response" for a response to a caller who may not see that
+  patient; `RV-ACCESS` leaves sign-in and an admin's unscoped list alone; `RV-EXTERNAL` leaves a new
+  deployment URL alone.
+- **Smaller fixes.** A new `RV-A11Y` (advise) backs the accessibility pass; `RV-STYLE` and "not a
+  finding" no longer contradict; a `block` clears only once the reviewer has checked the fix; the
+  gir-basis benchmark case is described as `key.json` has it (prepared bag against delivered dose); the
+  change protocol's source citation is left to Vera, since this review does not read commit messages;
+  NF-19 is no longer said to come from reviewers; Pat and VH-13 are explained. Twelve rules now: eight
+  `block`, `RV-SCOPE`, three `advise`.
+
+## Session 2026-12-01 — REVIEW.md, the review rubric (VH-13)
+
+`REVIEW.md` (new), `AGENTS.md` (one pointer), `STATUS.md`.
+
+- **Why.** Pp ticked VH-13 on her apply list of 2026-11-30 and chose, on 2026-12-01, to start with the
+  rubric alone. A reviewer from the other model family needs a written standard to check a diff against,
+  and NeoFeed had Vera's prompt and `ci_bans.js` but no list of rules with IDs.
+- **What.** Eleven rules, each with an ID and a severity: eight `block` (a calculation change without a
+  test that drives the calculator, an unasked unit or rounding change, a limit changed without its
+  clinical-rules block, a printed figure moved without a `CONSTANTS_VERSION` bump, patient data in a
+  log, a new external call, a backend action without a server-side role check, a sheet column out of
+  step with its header list), `RV-SCOPE` (block or advise by what the extra change touches), and two
+  `advise`. Then a look-for list from the fix commits and the Vera benchmark, a not-a-finding list, the
+  report shape, and an empty Learned rules section that takes a line only on Pp's tick.
+- **Not in this change.** No job runs a cross-family reviewer, no GitHub Actions workflow, no API key,
+  no eval set of past defect diffs. No code, dose file, constant or harness changed.
+
 ## Session 2026-11-29 (2b) — Vera on (2): NO BLOCK, one 🟡 fixed
 
 `test/verify-growth-gate-1122.cjs`, `test/verify-growth-weekly-print-1116.cjs` (headers only).

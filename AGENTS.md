@@ -8,6 +8,8 @@ Read before you act:
 
 - **Opening or updating a PR** that touches a dose file, the printed order, auth or patient data:
   `REFERENCE.md` § Pre-PR review (Vera). Run her before the PR and paste her report into it.
+- **Reviewing a diff another agent wrote**: `REVIEW.md`, the rules a reviewer checks, each with an ID
+  and a severity (`block` or `advise`), what to look for and what is not a finding (VH-13).
 - **Touching calculation code** (a limit, target band, unit, conversion or rounding in `calculator.jsx`
   or `data.js`, or a figure on the printed order): load the `neofeed-clinical-rules` skill first. It is
   Pp's list of every rule as coded, with its ID, source and cases; change a rule's block in the same
