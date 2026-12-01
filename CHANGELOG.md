@@ -7,6 +7,37 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (6) — Glycophos and KCl indented; "ml" bold again; SWI stays 16 pt
+
+`tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js` and
+the room shells' `?v=`. Same branch as (5), not live. It corrects (5)'s units.
+
+- **Why.** Pp, 2026-12-01: "Glycophos กับ KCL ย่อหน้ามาแบบตัวอย่างเลย และทำให้ฟอนต์ไซส์เป็นขนาด 14", then "SWI 16 pt ได้
+  เอา ml เป็นตัวหนาเหมือนเดิมดีกว่า".
+- **What moved.** Glycophos is indented 12 mm and KCl 28 mm in the name column, as on the mock-up; the name keeps
+  its spelling ("KCl", not the mock-up's "KCL"). "ml" is bold again beside Prepare vol., each stock and SWI; "kg"
+  stays regular with the weight. SWI stays 16 pt; everything else on the worksheet is 14 pt, and a sheet that would
+  overflow still steps its left column down.
+- **Tests.** §6: the weight check's units group splits into ml (bold) and kg (regular); a check that Glycophos is
+  indented and KCl further (2, 45 and 106 px from the column's left for D50W, Glycophos, KCl); SWI at 16 pt.
+  171/171.
+
+## Session 2026-12-01 (5) — The worksheet's weights: the infant's details regular, the bag's contents bold, units regular
+
+`tpn-room.jsx` (`Unit`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6 and §7, `compiled/tpn-room.js` and
+the room shells' `?v=`. Not live: frontend only, with the release after PR #322.
+
+- **Why.** Pp, 2026-12-01, after PR #322 made the whole worksheet bold: "ชื่อนามสกุล ตึก AN วันที่ ID น้ำหนัก
+  Factor Day of life ... เป็นตัวธรรมดา ... ส่วนอันอื่นให้เป็นตัวหนา ml ไม่หนา".
+- **What moved.** Regular: the name, ward, AN, TPN date and ID; bw, Factor and DOL; every unit ("ml", "kg").
+  Bold: "Prepare vol." and its figure, each stock's name and figure, "SWI" and its figure. Sizes and places as in
+  (3). The PN label and the bag sticker do not change.
+- **A side effect on the step.** The regular head line is narrower, so the synthetic sixteen-stock sheet now fits
+  at 12 pt and no longer reaches 10.5 pt; §7 now checks only that it stepped down from 14 pt.
+- **Tests.** §6's "all bold" check becomes one check of six groups (head, facts, Prepare vol., stocks, SWI,
+  units), each at its weight; `main` `3d94141` sets the whole worksheet at 700, which it refuses. 169/169;
+  `verify-newborn-unmoved-wards` 21/21 (the sticker model does not change).
+
 ## Session 2026-12-01 (4) — The newborn no-move snapshot records the worksheet's new stickers
 
 `test/newborn-unmoved-wards.json`. Same PR as (2) and (3).
