@@ -5980,15 +5980,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           </tr>
           {/* 2. K⁺ */}
           <tr>
-            {/* The bag's K⁺ concentration in small type on the front, beside the K⁺ group, since K⁺ is a
-                high-alert drug (TPN unit through Pp, 2026-11-19: "K in bag ถ้าพอเติมได้ ตัวเล็กๆ ให้ pharmacy
-                มั่นใจ"). The back sheet's line did not reach paper (.print-back is hidden in print). Same
-                guard as the Bag osm line: no figure without a bag volume and a dosing weight. One decimal,
-                not the tile's whole number: pharmacy reads it against the limits printed beside it, and a
-                central bag graded 120.4 (critical) would print "120" next to "confirm > 120" (Vera). */}
-            <td style={tdGroup} colSpan={3}>2. K⁺{totalTPN_mL > 0 && wtKg > 0 && (
-              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L</span>
-            )}</td>
+            <td style={tdGroup} colSpan={3}>2. K⁺</td>
             <td style={td} rowSpan={3}>K⁺ {rng(targets?.k)} mEq/kg/day<br/>P {rng(targets?.p)} mg/kg/day<br/>K⁺ in bag: {kBagLimitParts(D.kBagLimitsFor(route), "confirm >").join(" · ")} mEq/L ({route === "central" ? "central" : route === "peripheral" ? "peripheral" : "no route"})</td>
           </tr>
           <tr>
@@ -5997,16 +5989,26 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
             <td style={tdr}>{k2hpo4 > 0 ? <><strong>{f(k2hpo4*(calc.factor||0),1)}</strong> mEq = <strong>{f(calc.solVol?.k2hpo4,1)}</strong> mL</> : "—"}</td>
           </tr>
           <tr>
-            <td style={tdRx(kCl > 0)}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL)</td>
+            {/* The bag's K⁺ concentration in small type on the front, since K⁺ is a high-alert drug (TPN
+                unit through Pp, 2026-11-19: "K in bag ถ้าพอเติมได้ ตัวเล็กๆ ให้ pharmacy มั่นใจ"). After KCl
+                since 2026-12-01 (Pp: "KCl ให้เพิ่ม K concentration ตัวเล็กๆ"); it was on the K⁺ group's line,
+                where it went unseen. It is the whole bag's K⁺, K₂HPO₄ included. The back sheet's line does not
+                reach paper (.print-back is hidden in print). Same guard as the Bag osm line: no figure without
+                a bag volume and a dosing weight. One decimal, not the tile's whole number: pharmacy reads it
+                against the limits printed beside it, and a central bag graded 120.4 (critical) would print
+                "120" next to "confirm > 120" (Vera). */}
+            <td style={tdRx(kCl > 0)}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL){totalTPN_mL > 0 && wtKg > 0 && (<>
+              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L</span></>
+            )}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{kCl}</strong> mEq</> : "—"}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{f(kCl*(calc.factor||0),1)}</strong> mEq = <strong>{f(calc.solVol?.kCl,1)}</strong> mL</> : "—"}</td>
           </tr>
           {/* 3. Mg⁺⁺ and 4. Ca⁺⁺ — one product each */}
           <tr>
-            <td style={tdRx(mgPerKg > 0)}>3. Mg⁺⁺ &nbsp;{chk(mgPerKg > 0)} MgSO₄</td>
+            <td style={tdRx(mgPerKg > 0)}>3. Mg⁺⁺ &nbsp;{chk(mgPerKg > 0)} 10% MgSO₄</td>
             {/* Mg in elemental mg first, its mEq beside it (TPN team, 2026-10-28). */}
             <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ,2)}</strong> mg<br/><span style={note}>({f(mgPerKg,2)} mEq)</span></> : "—"}</td>
-            <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ*(calc.factor||0),1)}</strong> mg ({f(mgPerKg*(calc.factor||0),2)} mEq) = <strong>{f(calc.solVol?.mg,1)}</strong> mL (10%)</> : "—"}</td>
+            <td style={tdr}>{mgPerKg > 0 ? <><strong>{f(mgPerKg*D.MG_MG_PER_MEQ*(calc.factor||0),1)}</strong> mg ({f(mgPerKg*(calc.factor||0),2)} mEq) = <strong>{f(calc.solVol?.mg,1)}</strong> mL</> : "—"}</td>
             <td style={td}>Mg {rng(targets?.mg)} mg/kg/day</td>
           </tr>
           <tr>

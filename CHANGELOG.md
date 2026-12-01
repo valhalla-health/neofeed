@@ -23,6 +23,11 @@ both shells' `?v=` tokens. Pp, 2026-12-01, with photos of printed orders.
   The Total Volume line ends "· Bag osm … mOsm/L · Factor …", the same 9 px as Bag osm, the back sheet's figure;
   the Dextrose line ends "(GIR … mg/kg/min)", the GIR tile's figure, one decimal. Neither prints without a bag
   volume and a dosing weight.
+- **Then, the same day (Pp):** "10% MgSO₄" on the label and no "(10%)" after the mL; "K⁺ in bag … mEq/L" moves from
+  the K⁺ group's line to KCl's, small, after "KCl (2 mEq/mL)", on the same line (it is still the whole bag's K⁺, K₂HPO₄ included).
+- **Tests.** `verify-review-0917-calc.cjs`: five figure digests recaptured, compared figure by figure with `3d94141`,
+  one figure added to each (the GIR) and nothing else moved. `verify-tpn-team-0922.cjs` and `verify-stock-ml-1027.cjs`
+  read "10% MgSO₄" and an mL with no "(10%)", and so do `verify-nutrition-meeting-1028.cjs`, `verify-calc-oracle.cjs` (its KCl and MgSO₄ readers) and the `CR-R-STOCK-ML` case in the clinical-rules skill. `verify-review-0911.cjs` looks for the sticker box instead of "HN:" and "AN:".
 - **Height.** The box makes the header 1.2 mm taller (headless Chromium 1255, DejaVu Sans: 281.3 → 282.5 mm for 14
   alerts and a 300-character reason; 233.1 → 234.3 mm with no alert). On this PC `main` already fails the same
   four checks of `verify-print-one-page-1102.cjs` §2 (that order at 281.3 mm on a 281 mm page, and the 3-sheet batch).

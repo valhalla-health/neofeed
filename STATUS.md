@@ -1,6 +1,6 @@
 # NeoFeed — Status
 
-> 📝 **2026-12-01 (5) — The doctor's TPN order has a dashed 62 × 21 mm box under the name for the HN/AN sticker ("เขียนหรือติดสติกเกอร์"), age and ward where AN was, Peripheral and Central on separate lines, "Factor" after Bag osm and "(GIR … mg/kg/min)" after D50W; branch `claude/tpn-order-form-1201`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. The header is 1.2 mm taller. `CHANGELOG.md` 2026-12-01 (5).
+> 📝 **2026-12-01 (5) — The doctor's TPN order has a dashed 62 × 21 mm box under the name for the HN/AN sticker ("เขียนหรือติดสติกเกอร์"), age and ward where AN was, Peripheral and Central on separate lines, "Factor" after Bag osm and "(GIR … mg/kg/min)" after D50W, "10% MgSO₄" with the mL alone, "K⁺ in bag" after KCl; branch `claude/tpn-order-form-1201`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. The header is 1.2 mm taller. `CHANGELOG.md` 2026-12-01 (5).
 
 > 📝 **2026-12-01 (2) — The TPN room's worksheet follows the TPN unit's mock-up: "D50W" and "Ca gluconate", 14 pt bold, the date on the head line, "Prepare vol." first, no tick boxes, SWI and the trace elements in a right column; branch `claude/tpn-sticker-1201`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. A worksheet that would overflow its 85 mm (twelve or more stocks on the left, or a long name) prints the left column at 12 pt, then 10.5 pt, before the page refuses it. `CHANGELOG.md` 2026-12-01 (2).
 

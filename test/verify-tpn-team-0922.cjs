@@ -524,13 +524,16 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
       rowOf(frontEl, 'Disodium glycerophosphate')?.firstElementChild?.innerHTML);
     ok('K₂HPO₄: (K 1 mEq/mL, P 15.5 mg/mL) on the next line', secondLine('K₂HPO₄', '(K 1 mEq/mL, P 15.5 mg/mL)'),
       rowOf(frontEl, 'K₂HPO₄')?.firstElementChild?.innerHTML);
-    eq('3. MgSO₄: the name only', cells(frontEl, 'MgSO₄')?.[0], '3. Mg⁺⁺ ☑ MgSO₄');
+    // Since 2026-12-01 the strength is back before the name, "10% MgSO₄", and off the mL (Pp:
+    // "แมกนีเซียมเอา 10% ไปไว้หน้าแมกนีเซียมซัลเฟต ไม่ต้องเอา 10% อยู่ใต้ ml").
+    eq('3. MgSO₄: the strength and the name', cells(frontEl, 'MgSO₄')?.[0], '3. Mg⁺⁺ ☑ 10% MgSO₄');
     eq('4. Ca Gluconate: the name only', cells(frontEl, 'Ca Gluconate')?.[0], '4. Ca⁺⁺ ☑ Ca Gluconate');
     // MgSO₄ is the 10% vial, the only one since 2026-10-27; with the strength
     // off the label it goes beside the mL instead. 1.149 mL printed 1.1 from
     // 2026-10-27 (one decimal; it printed 1.15); since 2026-11-16 the bag is
     // 220 mL, so 0.4 × 2 × 220/180 ÷ 0.812 = 1.204 mL, which prints 1.2.
-    ok('…MgSO₄\'s in-bag mL names the vial it is for', /= 1\.2 mL \(10%\)/.test(cells(frontEl, 'MgSO₄')?.[2] || ''), cells(frontEl, 'MgSO₄'));
+    // Since 2026-12-01 the strength is on the label, so the mL stands alone.
+    ok('…MgSO₄\'s in-bag mL, with no "(10%)" after it', /= 1\.2 mL$/.test((cells(frontEl, 'MgSO₄')?.[2] || '').trim()), cells(frontEl, 'MgSO₄'));
 
     // Every figure on its product's own line. Factor = 2 × 220/180 since
     // 2026-11-16 (180 + 30 = 210, up to the next 10 mL); it was 2 × 210/180.

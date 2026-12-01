@@ -881,9 +881,9 @@ async function run(scIn) {
       if (sc.naCl > 0) near(sc, 'print NaCl mL', g(rx('☑ NaCl[\\d.]+ mEq[\\d.—]+ mEq = # mL')), e.naClMl, 1);
       if (sc.naAc > 0) near(sc, 'print Na acetate mL', g(rx('☑ Na Acetate[\\d.]+ mEq[\\d.—]+ mEq = # mL')), e.naAcMl, 1);
       if (sc.glyNa > 0) near(sc, 'print Glycophos mL (bag)', g(rx('P = 31 mg/mL\\)[\\d.]+ mLNa [\\d.—]+ mEq · P [\\d.—]+ mg# mL')), e.glyMl, 1);
-      if (sc.kCl > 0) near(sc, 'print KCl mL', g(rx('KCl \\(2 mEq/mL\\)[\\d.]+ mEq[\\d.—]+ mEq = # mL')), e.kClMl, 1);
+      if (sc.kCl > 0) near(sc, 'print KCl mL', g(rx('KCl \\(2 mEq/mL\\)(?: · K⁺ in bag [\\d.]+ mEq/L)?[\\d.]+ mEq[\\d.—]+ mEq = # mL')), e.kClMl, 1);
       if (sc.k2 > 0) near(sc, 'print K2HPO4 mL', g(rx('P 15\\.5 mg/mL\\)K [\\d.]+ mEqP [\\d.—]+ mg[\\d.—]+ mEq = # mL')), e.k2Ml, 2);
-      if (sc.mg > 0) near(sc, 'print MgSO4 mL', g(rx('mEq\\) = # mL \\(10%\\)')), e.mgMl, 2);
+      if (sc.mg > 0) near(sc, 'print MgSO4 mL', g(rx('10% MgSO₄[\\d.]+ mg ?\\([\\d.]+ mEq\\)[\\d.]+ mg \\([\\d.]+ mEq\\) = # mL')), e.mgMl, 2);
       if (sc.ca > 0) near(sc, 'print Ca gluconate mL', g(rx('Ca Gluconate[\\d.]+ mg[\\d.—]+ mg = # mL')), e.caMl, 1);
       if (sc.lip > 0) {
         near(sc, 'print SMOF mL', g(rx('20% SMOF = [\\d.]+ g/kg/d = # mL')), e.smof, 1);

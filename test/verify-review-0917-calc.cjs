@@ -384,33 +384,38 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     // total 114 → 116; mixed_pn_en (3.3 g) 76 → 79, 69 → 72, total 116 → 119;
     // lipid48_k4 (4.8 g) 104 → 109, printed twice. Was: 465620d013bf7076,
     // 23e9333b3ea2f2a4, 6497fe44ac0f85d3, e0cb21941dc2b54a, 7d5e2d0e4b73f9a5.
+    // Recaptured 2026-12-01, the GIR printed after D50W on the doctor's sheet
+    // (Pp), compared figure by figure with 3d94141: one figure added to each,
+    // nothing moved or removed: 8.3 (S5_elbw), 9.6 (parity_plain, parity_dead),
+    // 5.7 (mixed_pn_en), 9.5 (lipid48_k4). Was: 3eb080423227856a,
+    // 7b3506d9c4c76f8d, 5bdce7bccce26656, a24d429deafa65d3, 8dd2b8f9986254fe.
     const ORDERS = {
-      S5_elbw: ['3eb080423227856a', { ...P, bw: 500, weights: [{ dol: 1, w: 500 }] }, () => {
+      S5_elbw: ['c47f80ff4ba82099', { ...P, bw: 500, weights: [{ dol: 1, w: 500 }] }, () => {
         setField('Current weight', 500); fillRequired(150);
         setField('Volume(mL/day)', 60); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('Amino acid', 3); setField('20% lipid', 2);
         setField('20% NaCl', 1); setField('Na Acetate', 1); setField('KCl', 1); setField('Glycophos', 1); }],
       // Recaptured 2026-10-27, every stock mL at one decimal (Pp). Exactly 3 of
       // its 105 figures moved: MgSO₄ 0.53 → 0.5 (front and back), heparin
       // 0.69 → 0.7 (was 28dee697feed160b).
-      parity_plain: ['7b3506d9c4c76f8d', P, () => PARITY.forEach(([l, v]) => setField(l, v))],
+      parity_plain: ['50415aa2434d4d93', P, () => PARITY.forEach(([l, v]) => setField(l, v))],
       // Recaptured 2026-09-18 when Soluvit/Peditrace began scaling with the
       // overfill (Praew). Exactly 4 of its 90 figures moved: Soluvit 1.2 → 1.3,
       // Peditrace 1.2 → 1.3, components 93.1 → 93.3, WFI 50.2 → 50 (was aa0510d437c34170).
       // Recaptured 2026-10-27, one decimal: exactly 5 of its 106 moved. K₂HPO₄
       // 1.68 → 1.7 and MgSO₄ 0.56 → 0.6 (front and back), heparin 0.72 → 0.7
       // (was 0db6f59f3b7827db).
-      parity_dead: ['5bdce7bccce26656', P, () => { PARITY.forEach(([l, v]) => setField(l, v)); setField('ปริมาตรคาสาย', 6.3); }],
+      parity_dead: ['029c13ea063ad769', P, () => { PARITY.forEach(([l, v]) => setField(l, v)); setField('ปริมาตรคาสาย', 6.3); }],
       // Recaptured 2026-10-17, when EN_DB was rebuilt from the handbook pages
       // (BM + HMF Ca 115 → 116.05, P 59 → 59.87 mg/100 mL). Exactly 4 of its 86
       // figures moved: EN Ca 67 → 68, EN PO₄ 34 → 35, total Ca 127 → 128,
       // total PO₄ 65 → 66 (was 981b3ea0856ce4b9).
       // Recaptured 2026-10-27, one decimal: exactly 2 of its 86 moved, MgSO₄
       // 0.41 → 0.4 front and back (was 9039368c94184bc9).
-      mixed_pn_en: ['a24d429deafa65d3', P, () => {
+      mixed_pn_en: ['0e8c5097d3a34bbc', P, () => {
         setField('Current weight', 1100); fillRequired(150); selectFeed('BM_HMF_24'); setField('Volume(mL/feed)', 8); setField('Frequency', 8);
         setField('Volume(mL/day)', 90); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('Amino acid', 3.5); setField('20% lipid', 3);
         setField('20% NaCl', 2); setField('KCl', 2); setField('10% Ca gluconate', 60); setField('Glycophos', 2); setField('MgSO₄', 3.64575); }],   // 0.3 mEq, typed in mg since 2026-10-28
-      lipid48_k4: ['8dd2b8f9986254fe', P, () => {
+      lipid48_k4: ['bef848b6f8019ea3', P, () => {
         setField('Current weight', 1000); fillRequired(160);
         setField('Volume(mL/day)', 110); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
         setField('KCl', 4); setField('10% Ca gluconate', 80); setField('Glycophos', 3); }],

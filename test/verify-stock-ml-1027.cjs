@@ -195,7 +195,8 @@ function order700(box, zn, k2 = 0.5) {
     eq('no stock line has two decimals', twoDecimals, []);
     const front = text(__printFormTicked(container));
     ok('front sheet: K₂HPO₄ 0.4 mL', /0\.4 mL/.test(front) && !/= 0\.35 mL/.test(front), front.slice(0, 200));
-    ok('front sheet: MgSO₄ 0.3 mL (10%)', /= 0\.3 mL \(10%\)/.test(front));
+    // "10%" before the name, none after the mL, since 2026-12-01 (Pp).
+    ok('front sheet: 10% MgSO₄ … = 0.3 mL, no "(10%)" after it', /10% MgSO₄/.test(front) && /= 0\.3 mL/.test(front) && !/mL \(10%\)/.test(front));
   });
 
   await section('§2b a 1 mEq/mL stock shows one number twice', async () => {
