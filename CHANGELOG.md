@@ -7,6 +7,44 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (2) — The TPN unit's worksheet mock-up: D50W and Ca gluconate, 14 pt bold, two columns, no tick boxes
+
+`tpn-room-core.js` (`STOCK_ROWS` labels, `SIDE_STOCK`, `stickerModel` marks each stock `side`), `tpn-room.jsx`
+(`StickerSheet`'s worksheet, new `StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, §7 and
+§12e, `openspec/changes/tpn-room-stickers/design.md` (Stickers, part 1), `compiled/tpn-room.js` and the room
+shells' `?v=`. Not live: frontend only, the release waits for Pp.
+
+- **Why.** The TPN unit sent Pp a marked-up worksheet on 2026-12-01 (synthetic infant): "แก้ไข 50%Dextrose >>
+  D50W, 10%Ca gluconate >> Ca gluconate", "เพิ่มขนาดตัวอักษรและทำตัวหนา + ปรับตำแหน่งให้มองง่าย", "font ขนาด 14",
+  and an arrow moving the date up. Pp asked to follow the picture ("ปรับสติกเกอร์ tpn ตามในรูป"), and on two
+  questions chose to drop the tick boxes as the picture does and to take its two columns, in place of her
+  2026-11-19 wish for one.
+- **What the worksheet prints now.** The head line: name, ward, AN, TPN date, ID (the date moves up from the
+  facts line; "Ward" and "TPN date" lose their labels, "NeoFeed ID" reads "ID", as in the picture). The next line
+  starts with "Prepare vol." (was "Prepared"), then bw, Factor, DOL. The stocks: "D50W" and "Ca gluconate"
+  (were "50% Dextrose" and "10% Ca gluconate"), no ☐ column. On the right, "SWI" (was "SWFI") level with D50W,
+  with no box, and under it ZnSO4 and Addamel N. Everything on the worksheet is 14 pt bold (it was 9 pt, the
+  figures 12 pt); SWI is 16 pt. The PN label and the bag sticker do not change.
+- **The 85 mm height sets a step, measured.** At 14 pt the part holds eleven rows in the left column under a
+  two-line head (the sample order has eleven). Before refusing a sheet that overflows (`sheetOverflows`), the page
+  now prints the left column at 12 pt, then 10.5 pt (`printJob.step`), and refuses only if it still does not fit.
+  So twelve or thirteen rows (both phosphate salts), and eleven under a long name that wraps the head to three
+  lines, print at 12 pt; sixteen (no real bag) at 10.5 pt. Vera found that a step counted from the rows would
+  have refused the common eleven-row bag under a long name; with the 14 pt head, it overflows by about 5 mm.
+- **No figure moves.** Labels and layout only; every figure is still the `printJson` string. `STICKER_SCHEMA_VERSION`
+  and `CONSTANTS_VERSION` stay.
+- **Tests.** `verify-tpn-room-page-1105.cjs` §6 adds eight checks on the sample sheet in Chromium (the two names, no
+  ☐, the head line's order, Prepare vol. first, SWI with no box, SWI right of the stocks level with D50W, 14 pt
+  throughout, all bold); §7 checks the sixteen-stock sheet puts ZnSO4 and Addamel N on the right and steps to
+  10.5 pt; §12e now expects the thirteen-stock sheet with a wrapping name to print twelve rows on the left at
+  12 pt and ZnSO4 on the right, and still fit; §12f (Vera) prints the eleven-stock bag under that name, three head
+  lines, at 12 pt, all parts fitting. At 14 pt its worksheet measured 336 px of content in 319, so a counted step
+  fails §12f (the print is refused). 167/167 in the sources pass; `verify-tpn-room-core-1105` 132/132.
+- **Vera** (fresh agent, `.claude/agents/vera.md`): no block. Taken: the measured step and §12f, a stale comment
+  in §12e. Left for Pp: the fullest real bag prints its left column at 12 pt, not 14; the right column has room
+  to move one or two more stocks there if the unit wants 14 pt for it. Not built: the mock-up's blank line
+  between the amino acid and the electrolytes. An 80-character name is still refused by the PN label, as before.
+
 ## Session 2026-12-01 (1d) — A third cold reader on (1c): two corrections
 
 `REVIEW.md`.

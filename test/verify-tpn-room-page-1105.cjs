@@ -355,6 +355,27 @@ const INIT = `
         ids: [...sheet.querySelectorAll('.part')].map((p) => [...p.querySelectorAll('[data-mapped="id"]')].map((e) => e.textContent)),
         ans: [...sheet.querySelectorAll('.part')].map((p) => [...p.querySelectorAll('[data-mapped="an"]')].map((e) => e.textContent)),
         prepared: [...sheet.querySelectorAll('.prepared')].map((s) => [s.closest('.part').classList[1], getComputedStyle(s.querySelector('.lbl')).fontWeight, getComputedStyle(s.querySelector('.fig')).fontWeight]),
+        ws: (() => {
+          const part = sheet.querySelector('.part-worksheet');
+          const head = part.querySelector('.part-head');
+          const facts = part.querySelector('.facts-line');
+          const main = part.querySelector('.stock:not(.stock-side)');
+          const nameOf = (key) => { const f = part.querySelector(`[data-fig="stockMl.${key}"]`); return f ? f.closest('tr').querySelector('.name').textContent : null; };
+          const wfi = part.querySelector('.wfi');
+          const d50 = part.querySelector('[data-fig="stockMl.d50w"]');
+          const sw = part.querySelector('[data-fig="stockMl.wfi"]');
+          return {
+            text: part.textContent,
+            head: [...head.children].map((c) => c.dataset.mapped || (c.hasAttribute('data-date') ? 'date' : c.querySelector('[data-mapped]') ? c.querySelector('[data-mapped]').dataset.mapped : '?')),
+            factsFirst: facts.firstElementChild.className + ' ' + facts.firstElementChild.querySelector('.lbl').textContent,
+            labels: [nameOf('d50w'), nameOf('caGluconate')],
+            wfiLabel: wfi.querySelector('.lbl').textContent,
+            wfiBox: getComputedStyle(wfi).borderTopStyle,
+            swiBesideD50w: sw.getBoundingClientRect().left > main.getBoundingClientRect().right && Math.abs(sw.getBoundingClientRect().top - d50.getBoundingClientRect().top) < 12,
+            sizes: [...new Set([...part.querySelectorAll('.stock td, .facts-line > span, .part-head > span')].map((e) => getComputedStyle(e).fontSize))],
+            weights: [...new Set([...part.querySelectorAll('.lbl, .fig, [data-mapped], [data-date]')].map((e) => getComputedStyle(e).fontWeight))],
+          };
+        })(),
       };
     }, fig);
     // The TPN unit, through Pp, 2026-11-19: a stock the bag does not get prints no row, AN and the
@@ -371,6 +392,17 @@ const INIT = `
     eq('the AN on all three parts', sheetCheck.ans, [[SENTINEL_AN], [SENTINEL_AN], [SENTINEL_AN]]);
     eq('Prepared, label and figure, bold on the worksheet and the PN label', sheetCheck.prepared,
       [['part-worksheet', '700', '700'], ['part-label', '700', '700']]);
+    // The TPN unit's mock-up, through Pp, 2026-12-01: the stock names D50W and Ca gluconate, no tick
+    // boxes, name / ward / AN / TPN date / ID on the head line, Prepare vol. first on the next, SWI
+    // beside D50W with no box, and the whole worksheet 14 pt bold (the sample has eleven rows).
+    eq('the worksheet names D50W and Ca gluconate (2026-12-01)', sheetCheck.ws.labels, ['D50W', 'Ca gluconate']);
+    eq('…prints no tick box', /☐/.test(sheetCheck.ws.text), false);
+    eq('…puts name, ward, AN, TPN date and NeoFeed ID on the head line, in that order', sheetCheck.ws.head, ['name', 'ward', 'an', 'date', 'id']);
+    eq('…starts the next line with Prepare vol., in bold', sheetCheck.ws.factsFirst, 'prepared Prepare vol.');
+    eq('…labels the water SWI, with no box', [sheetCheck.ws.wfiLabel, sheetCheck.ws.wfiBox], ['SWI', 'none']);
+    ok('…and prints it to the right of the stocks, level with D50W', sheetCheck.ws.swiBesideD50w);
+    eq('…at 14 pt throughout', sheetCheck.ws.sizes, ['18.6667px']);
+    eq('…all bold', sheetCheck.ws.weights, ['700']);
     const be = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`;
     eq('Buddhist-era dates; date made comes from the box', sheetCheck.dates, [be(today), be(today), be(made), be(today)]);
     eq('the TPN unit’s three fixed lines print as shipped', sheetCheck.fixed, [SHIPPED.heading, SHIPPED.storage, SHIPPED.extension]);
@@ -426,6 +458,10 @@ const INIT = `
     const bag = await p2.evaluate(() => document.querySelector('.bag-ward').textContent);
     eq('SCN prints 9B1(SCN) (TPN unit, 2026-11-19)', bag, '9B1(SCN)');
     eq('the fullest worksheet lists all sixteen stocks', await p2.evaluate(() => document.querySelectorAll('#sticker-sheet .stock tr').length), 16);
+    eq('…ZnSO4 and Addamel N in the right column, the other fourteen at the 10.5 pt step (2026-12-01)', await p2.evaluate(() => {
+      const main = document.querySelector('#sticker-sheet .stock:not(.stock-side)');
+      return [[...document.querySelectorAll('#sticker-sheet .stock-side [data-fig]')].map((e) => e.dataset.fig), main.querySelectorAll('tr').length, main.classList.contains('denser'), getComputedStyle(main.querySelector('td')).fontSize];
+    }), [['stockMl.znso4', 'stockMl.addamel'], 14, true, '14px']);
     await p2.emulateMedia({ media: 'print' });
     const fullFits = await p2.evaluate(() => [document.getElementById('sticker-sheet'), ...document.querySelectorAll('#sticker-sheet .part')].map((e) => e.scrollHeight <= e.clientHeight + 1));
     const fullPdf = await p2.pdf({ preferCSSPageSize: true, printBackground: true });
@@ -832,7 +868,8 @@ const INIT = `
     section('§12e the fullest real worksheet at full size, under a name that wraps (Vera on the 2026-11-19 stickers)');
     {
       // SS-1 is gone by now, so AA-1 (an iso bed) carries it. Thirteen stocks: one amino acid product, and no Addamel N (it holds the print). That is the most
-      // a real order prints, and it stays at the full 12 pt; a long name wraps beside Ward, AN and ID.
+      // a real order prints. Since 2026-12-01 (14 pt, ZnSO4 on the right) its twelve left rows under a long
+      // name that wraps do not fit at 14 pt, so the page steps that column to 12 pt before printing.
       const aa13 = pjOf('AA-1');
       Core.STOCK_ROWS.forEach(([k]) => { aa13.stockMl[k] = ['amiparen10', 'aminoplasmal15', 'addamel'].includes(k) ? '0' : '188.8'; });
       logRowOf('AA-1')[38] = JSON.stringify(aa13);
@@ -848,10 +885,17 @@ const INIT = `
       const ws = await pg.evaluate(() => {
         const part = document.querySelector('#sticker-sheet .part-worksheet');
         const name = part.querySelector('.big-name');
-        return { rows: part.querySelectorAll('.stock tr').length, dense: part.querySelector('.stock').classList.contains('dense'),
+        const main = part.querySelector('.stock:not(.stock-side)');
+        return { rows: part.querySelectorAll('.stock tr').length, left: main.querySelectorAll('tr').length,
+          side: part.querySelectorAll('.stock-side tr').length,
+          step: [main.classList.contains('dense'), main.classList.contains('denser')],
+          size: getComputedStyle(main.querySelector('td')).fontSize,
           nameLines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight || '0')) };
       });
-      eq('thirteen rows at full size, not the dense step', [ws.rows, ws.dense], [13, false]);
+      // Since the 2026-12-01 mock-up (14 pt, ZnSO4 in the right column): twelve rows on the left,
+      // one past the eleven that fit at 14 pt, so this bag prints its left column at 12 pt.
+      eq('thirteen rows: twelve on the left, ZnSO4 on the right', [ws.rows, ws.left, ws.side], [13, 12, 1]);
+      eq('…the left column steps to 12 pt, not to the 10.5 pt step', [ws.step, ws.size], [[true, false], '16px']);
       ok('the name wraps onto a second line, so the case means something', ws.nameLines >= 2);
       await pg.emulateMedia({ media: 'print' });
       const fit13 = await pg.evaluate(() => [document.getElementById('sticker-sheet'), ...document.querySelectorAll('#sticker-sheet .part')].map((e) => e.scrollHeight <= e.clientHeight + 1));
@@ -859,6 +903,42 @@ const INIT = `
       ok('every part fits, measured under print', fit13.length === 4 && fit13.every(Boolean));
       eq('…on one A4 page', (pdf13.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1);
       if (process.env.TPN_ROOM_13_PDF_OUT) fs.writeFileSync(process.env.TPN_ROOM_13_PDF_OUT, pdf13);
+      await c.close();
+    }
+
+    section('§12f the common eleven-stock bag under a name that wraps the head line (Vera on the 2026-12-01 worksheet)');
+    {
+      // One amino acid product, no K2HPO4, no trace element: eleven rows on the left, which fit at 14 pt
+      // under a two-line head. §12e's long name wraps the head to three lines; counting rows would print
+      // 14 pt and the page would refuse the sheet. The step is measured, so it prints smaller. (A name
+      // near the field's 80 characters is refused by the PN label, as it was before this change.)
+      const eleven = ['d50w', 'aminoven10', 'nacl20', 'glycophos', 'naAcetate', 'kcl', 'mgso4_10', 'caGluconate', 'soluvit', 'peditrace', 'heparin'];
+      const aa11 = pjOf('AA-1');
+      Core.STOCK_ROWS.forEach(([k]) => { aa11.stockMl[k] = eleven.includes(k) ? '18.8' : '0'; });
+      logRowOf('AA-1')[38] = JSON.stringify(aa11);
+      const longName = 'ทารกสังเคราะห์ เอ ชื่อยาวมากสำหรับทดสอบการตัดบรรทัดบนสติกเกอร์ห้อง TPN';
+      const c = await newRoom();
+      const pg = await open(c);
+      await signIn(pg, pharmacy.email, pharmacy.password);
+      await row(pg, 'AA-1').waitFor();
+      await createNameFile(pg);
+      await mapInfant(pg, 'AA-1', longName, '44444/69');
+      await row(pg, 'AA-1').getByText('44444/69').waitFor();
+      await row(pg, 'AA-1').getByRole('button', { name: 'พิมพ์สติกเกอร์' }).click();
+      await pg.waitForFunction(() => window.__prints === 1);
+      const ws11 = await pg.evaluate(() => {
+        const part = document.querySelector('#sticker-sheet .part-worksheet');
+        const head = part.querySelector('.part-head');
+        return { left: part.querySelectorAll('.stock:not(.stock-side) tr').length, side: part.querySelectorAll('.stock-side').length,
+          headLines: Math.round(head.getBoundingClientRect().height / parseFloat(getComputedStyle(head).lineHeight)),
+          size: getComputedStyle(part.querySelector('.stock td')).fontSize };
+      });
+      eq('eleven rows on the left, no right-column table', [ws11.left, ws11.side], [11, 0]);
+      ok(`the head line wraps to three lines (${ws11.headLines}), so the case means something`, ws11.headLines >= 3);
+      eq('…and the left column stepped to 12 pt to fit', ws11.size, '16px');
+      await pg.emulateMedia({ media: 'print' });
+      const fit11 = await pg.evaluate(() => [document.getElementById('sticker-sheet'), ...document.querySelectorAll('#sticker-sheet .part')].map((e) => e.scrollHeight <= e.clientHeight + 1));
+      ok('…it prints, and every part fits, measured under print', fit11.length === 4 && fit11.every(Boolean));
       await c.close();
     }
 
