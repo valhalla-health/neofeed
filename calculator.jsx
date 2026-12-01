@@ -5786,7 +5786,10 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
       )}
 
       {/* ════════════ FRONT — the doctor's order ════════════ */}
-      <div style={{ textAlign:"center", borderBottom:"2px solid #000", paddingBottom:4, marginBottom:6 }}>
+      {/* The gaps between the front's blocks went from 6 or 8 px to 3 px on 2026-12-01, to pay for
+          the 21 mm sticker box: the fullest order (14 alerts, a 300-character reason) measured
+          282.4 mm in CI against a 281 mm page. No text was shrunk or cut. */}
+      <div style={{ textAlign:"center", borderBottom:"2px solid #000", paddingBottom:4, marginBottom:3 }}>
         {/* The short sheet is not a PN order (Vera, fifth review; Pp, 2026-11-01: "Retitle it"). */}
         <div style={{ fontWeight:700, fontSize:13 }}>{noTpnSheet ? "NO TPN — ORAL / STOP ORDER" : "PEDIATRIC PARENTERAL NUTRITION ORDER FORM"}</div>
         <div style={{ fontSize:11 }}>กลุ่มงานเภสัชกรรม ร.พ.จุฬาลงกรณ์</div>
@@ -6092,7 +6095,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           "แพทย์ยืนยันคำสั่ง" above the critical-value heading, whose own text
           is unchanged: Center Point's sheet prints it too, and the parity
           check reads the alerts after it. */}
-      <div className="print-lipid-rate" style={{ marginTop:6, fontSize:10.5 }}>
+      <div className="print-lipid-rate" style={{ marginTop:3, fontSize:10.5 }}>
         {/* The rate at 0.1 mL/hr and the hours the pump actually runs at it
             (Pp, 2026-11-06; D.pumpRate), as Step 3 shows them. */}
         Lipid pump rate: bag total <strong>{f(calc.lipidBagVol,1)}</strong> mL
@@ -6103,7 +6106,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
       </div>
       </>)}
       {inCritBox ? (
-        <div className="print-crit-box" style={{ border:"2px solid #c00", padding:"4px 8px 8px", marginTop:6 }}>
+        <div className="print-crit-box" style={{ border:"2px solid #c00", padding:"4px 8px 8px", marginTop:3 }}>
           <div style={{ color:"#c00", fontSize:10.5, fontWeight:700 }}>
             {(() => {
               // One line for the ticks: a count, folded into the confirmation line when there is
@@ -6302,7 +6305,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           it is for the person reconciling an order after the fact, not for
           the person signing it. The parent only renders this form after a
           successful save, so every printable order has a backing row. */}
-      <div style={{ marginTop:8, paddingTop:4, borderTop:"1px solid #ccc",
+      <div style={{ marginTop:3, paddingTop:2, borderTop:"1px solid #ccc",
         fontSize:8, color:"#555", display:"flex", justifyContent:"space-between" }}>
         <span>NeoFeed · constants {D.CONSTANTS_VERSION} · app {D.appVersion()}</span>
         <span>entry {entryId || "(unsaved)"} · printed {printedAt}</span>

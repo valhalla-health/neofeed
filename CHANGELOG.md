@@ -9,7 +9,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 ## Session 2026-12-01 (9) — Nine red alerts take a reason at Submit but no tick before Print; a cold reader on (7)
 
-`calculator.jsx` (nine `noPrintAck: true` pushes, `redAlertTitles`, the GIR and K⁺ in bag spans), `compiled/calculator.js`,
+`calculator.jsx` (nine `noPrintAck: true` pushes, `redAlertTitles`, the GIR and K⁺ in bag spans, four block gaps), `compiled/calculator.js`,
 both shells' `?v=`, `REFERENCE.md` (The printed order), `.claude/skills/neofeed-clinical-rules/SKILL.md` (What each kind
 does, the `CR-NO-TPN-EN` anchor), six tests. Same branch as (7). Pp, 2026-12-01: "GIR critically high, potassium, protein,
 energy, lipid, zinc, ca:p, mg, no tpn feed low เอาออกจาก ที่ต้องติ๊กรับทราบ เหลือแค่ submit ต้องพิมพ์เหตุผล".
@@ -34,8 +34,10 @@ energy, lipid, zinc, ca:p, mg, no tpn feed low เอาออกจาก ท�
   - for Pp: K⁺ in bag is the whole bag's K⁺ (K₂HPO₄ included) on the KCl line; the growth chart's print sheet still
     has the old HN/AN lines with "ตรวจตัวตน".
   - not taken: a 22–23 mm box (the sticker is 2 × 6 cm as Pp gave it, and the fullest order already runs 1.2 mm over one page).
-  - to read in CI: the fullest order (14 alerts, 300-character reason) measures 282.5 mm on this PC, 281.3 on `main`; both
-    are two pages here, and CI's Chromium decides.
+  - fixed after CI: the fullest order (14 alerts, 300-character reason) measured 282.4 mm in CI on (7), 277.4 on `main`,
+    against a 281 mm page, so it printed on two. The 21 mm box sets the header's height by itself (name row + 21.5 mm,
+    whatever sits beside it), so the front's block gaps went from 6 or 8 px to 3 px (title, lipid rate line, red box,
+    provenance footer). Measured here in Verdana: 282.5 → 278.3 mm, one page at zoom 1; no text shrunk or cut.
 - **Tests.** `verify-tpn-answers-1027.cjs` §3d2: a GIR-only order asks a reason, no tick, and prints the reason; an
   osmolarity order still waits for its tick. `verify-print-one-page-1102.cjs` §1t runs the ticks on HEAVY's alerts that
   keep one and checks ONE's Potassium prints with no tick; `verify-print-all-1028.cjs` 4b uses a peripheral bag
