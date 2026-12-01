@@ -7,6 +7,104 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
+
+`calculator.jsx` (the KCl label cell), `fenton.jsx` (`GrowthPrintSheet`), `compiled/`, both shells' `?v=`, `REFERENCE.md`,
+the clinical-rules skill's `CR-K-BAG-RED` `prints` case, six tests. Same branch as (7). Pp, 2026-12-01, on the two
+questions (9) left: "Add (KCl + K₂HPO₄)" and "change it and make ช่องแปะ sticker ขนาดเท่า tpn 2*6 cm".
+
+- **K⁺ on the KCl line.** It read "· K⁺ in bag N mEq/L", the whole bag's K⁺ beside KCl alone. Now
+  "· K⁺ in bag N mEq/L (KCl + K₂HPO₄)". The cell is `nowrap`: in Verdana it wrapped to two lines (63.3 mm cell, 66.1 mm
+  of text), which took the fullest order (14 alerts, a 300-character reason) to 281.9 mm, two pages. Nowrap: 278.3 mm,
+  one page, and no cell on the sheet overflows (all four test orders checked in Chromium). A shorter "K⁺ N mEq/L" was
+  tried and dropped: `verify-kcmh-factor.cjs` read it as the delivered "K⁺ 3.6 mEq" (36 against 3.6), as a reader could.
+- **Growth chart sheet.** The "HN: ____" and "AN: ____ (เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)" lines are gone. A
+  dashed 62 × 21 mm box says "เขียนหรือติดสติกเกอร์ / HN · AN" under the name, as on the TPN order, with age, ward, GA
+  at birth, sex and birth weight beside it. This sheet has no print zoom, so the size is plain mm. Each of its three pages
+  measures 245 mm in Chromium (281 mm page): still three pages.
+- **Tests.** `verify-growth-weekly-print-1116.cjs` checks the box's 62 × 21 mm, its words, and no "HN: _" or "ตรวจตัวตน";
+  `verify-calc-sum.cjs`, `verify-calc-oracle.cjs` and `verify-review-0917-calc.cjs` read the new K⁺ wording.
+  `verify-calc-clicks.cjs`, which CI ran and (9) missed, still waited for a tick on Potassium after (9); it now prints
+  on the first press with no tick box.
+
+## Session 2026-12-01 (9) — Nine red alerts take a reason at Submit but no tick before Print; a cold reader on (7)
+
+`calculator.jsx` (nine `noPrintAck: true` pushes, `redAlertTitles`, the GIR and K⁺ in bag spans, four block gaps), `compiled/calculator.js`,
+both shells' `?v=`, `REFERENCE.md` (The printed order), `.claude/skills/neofeed-clinical-rules/SKILL.md` (What each kind
+does, the `CR-NO-TPN-EN` anchor), six tests. Same branch as (7). Pp, 2026-12-01: "GIR critically high, potassium, protein,
+energy, lipid, zinc, ca:p, mg, no tpn feed low เอาออกจาก ที่ต้องติ๊กรับทราบ เหลือแค่ submit ต้องพิมพ์เหตุผล".
+
+- **Before.** Every red alert that takes a reason needed a tick before Print (2026-11-12, BACKLOG C · 9 · 28).
+- **Now.** Nine carry `noPrintAck`: GIR critically high, Protein and Energy critically out of range (the tile line),
+  Lipid critically out of range, Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds
+  below the minimum, and Zinc above 5 mg/day. Submit still asks the reason, the reason still prints in the red box with the
+  signature, and Print no longer waits on them. Five keep their tick, read by their titles: Osmolarity > peripheral limit,
+  K⁺ concentration too high, Lipid rate above the ceiling, TPN calc. weight far from automatic, and Glycophos typed in the
+  other unit (both ways). "Potassium" and "lipid" in Pp's list were read as the two "critically out of range" lines, not
+  as K⁺ in the bag or the lipid rate.
+- **A cold reader on (7)** (commit cc5bae2), eight findings:
+  - fixed: the GIR span printed "(GIR 0 mg/kg/min)" on a dextrose-free bag and "12" for 12.04 beside "GIR critically high";
+    it is now hidden without dextrose and takes two decimals where one would read as the limit, as the alert does.
+  - fixed: "K⁺ in bag 0 mEq/L" printed on a K-free bag; the span is now hidden at 0.
+  - fixed: no hand-worked test for the new figures. `verify-review-0917-calc.cjs` checks parity_dead's Factor 1.351,
+    GIR 9.6 (137 mL × 12.5 % ÷ 1.234 kg ÷ 1.44), K⁺ in bag 39.6 mEq/L in the KCl cell, the two route lines, and the
+    box's 62 × 21 mm.
+  - fixed: `REFERENCE.md` still said NPE:AA printed its tick and that K⁺ in bag ends the "2. K⁺" line; STATUS cited only
+    (7); BACKLOG C · 9 · 28 read garbled; a `verify-calc-sum.cjs` comment still said "beside the K⁺ group".
+  - for Pp: K⁺ in bag is the whole bag's K⁺ (K₂HPO₄ included) on the KCl line; the growth chart's print sheet still
+    has the old HN/AN lines with "ตรวจตัวตน".
+  - not taken: a 22–23 mm box (the sticker is 2 × 6 cm as Pp gave it, and the fullest order already runs 1.2 mm over one page).
+  - fixed after CI: the fullest order (14 alerts, 300-character reason) measured 282.4 mm in CI on (7), 277.4 on `main`,
+    against a 281 mm page, so it printed on two. The 21 mm box sets the header's height by itself (name row + 21.5 mm,
+    whatever sits beside it), so the front's block gaps went from 6 or 8 px to 3 px (title, lipid rate line, red box,
+    provenance footer). Measured here in Verdana: 282.5 → 278.3 mm, one page at zoom 1; no text shrunk or cut.
+- **Tests.** `verify-tpn-answers-1027.cjs` §3d2: a GIR-only order asks a reason, no tick, and prints the reason; an
+  osmolarity order still waits for its tick. `verify-print-one-page-1102.cjs` §1t runs the ticks on HEAVY's alerts that
+  keep one and checks ONE's Potassium prints with no tick; `verify-print-all-1028.cjs` 4b uses a peripheral bag
+  (osmolarity) for the pop-up; `verify-review-0917-calc.cjs` §10 prints the K 6 order once its reason names every alert; `verify-calc-sum.cjs` wants no K⁺ figure for a K-free bag.
+
+## Session 2026-12-01 (8) — NPE:AA below 12 asks for no tick before Print
+
+`calculator.jsx` (`redAlertTitles`), `compiled/calculator.js`, both shells' `?v=`, `.claude/skills/neofeed-clinical-rules/SKILL.md`
+(What each kind does), `test/verify-tpn-answers-1027.cjs` §3b. Same branch as (7). Pp, 2026-12-01, shown a printed order
+whose only red line was NPE:AA: "ไม่ต้องติ๊กก่อนพิมพ์".
+
+- **Before (since 2026-11-12, BACKLOG C · 9 · 28).** Every red alert, `noReason` ones too, needed a tick before Print,
+  and the sheet printed a red box "รับทราบก่อนพิมพ์ ☑ 1/1 ข้อ ☑ NPE:AA critically low" with a signature line. NPE:AA
+  below 12 is common in the first days, so the box printed on ordinary orders.
+- **Now.** A `noReason` red line (only NPE:AA below 12 today) asks for no tick, holds no Print, is left out of the print
+  list's pop-up, and prints nothing on the sheet. It stays red on the Calculator and in the Alerts panel. Every red
+  line that takes a reason still needs its tick, as before.
+- **Test.** §3b: the NPE:AA-only order shows no tick box, prints untouched, with no red box and no "รับทราบก่อนพิมพ์";
+  with the old filter put back, the three new checks fail.
+
+## Session 2026-12-01 (7) — The doctor's sheet: a sticker box for HN and AN, the route on two lines, Factor and GIR
+
+`calculator.jsx` (`PrintOrderForm`: the patient table, Total Volume and Dextrose lines), `compiled/calculator.js`,
+both shells' `?v=` tokens. Pp, 2026-12-01, with photos of printed orders.
+
+- **Before.** An "HN: ____" line and an "AN: ____ (เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)" line. The ward's
+  6 × 2 cm sticker (name, barcode, HN, AN) was stuck across the AN line and over the age and ward. Route printed
+  "☐ Peripheral (<900 mOsm/L) ☑ Central" on one line. Pharmacy wrote the Factor by hand after "Bag osm", and a
+  doctor wrote "(GIR __)" after D50W.
+- **Now.** Under the name, a dashed box 62 × 21 mm (the sticker with 1 mm to spare across, 0.5 mm down), reading
+  "เขียนหรือติดสติกเกอร์" and "HN · AN"; "ตรวจตัวตน" is gone. Its size is divided by the print zoom, so it prints at
+  that size at every fit step. Beside it: age (DOL) and ward, where AN was, with the dosing weight on the same line;
+  then diagnosis and liver / renal; then Route of Delivery with Peripheral and Central each on a line of its own.
+  The Total Volume line ends "· Bag osm … mOsm/L · Factor …", the same 9 px as Bag osm, the back sheet's figure;
+  the Dextrose line ends "(GIR … mg/kg/min)", the GIR tile's figure, one decimal. Neither prints without a bag
+  volume and a dosing weight.
+- **Then, the same day (Pp):** "10% MgSO₄" on the label and no "(10%)" after the mL; "K⁺ in bag … mEq/L" moves from
+  the K⁺ group's line to KCl's, small, after "KCl (2 mEq/mL)", on the same line (it is still the whole bag's K⁺, K₂HPO₄ included).
+- **Tests.** `verify-review-0917-calc.cjs`: five figure digests recaptured, compared figure by figure with `3d94141`,
+  one figure added to each (the GIR) and nothing else moved. `verify-tpn-team-0922.cjs` and `verify-stock-ml-1027.cjs`
+  read "10% MgSO₄" and an mL with no "(10%)", and so do `verify-nutrition-meeting-1028.cjs`, `verify-calc-oracle.cjs` (its KCl and MgSO₄ readers) and the `CR-R-STOCK-ML` case in the clinical-rules skill. `verify-review-0911.cjs` looks for the sticker box instead of "HN:" and "AN:".
+- **Height.** The box makes the header 1.2 mm taller (headless Chromium 1255, DejaVu Sans: 281.3 → 282.5 mm for 14
+  alerts and a 300-character reason; 233.1 → 234.3 mm with no alert). On this PC `main` already fails the same
+  four checks of `verify-print-one-page-1102.cjs` §2 (that order at 281.3 mm on a 281 mm page, and the 3-sheet batch).
+- **Unchanged.** Every dose figure, every alert, the print acknowledgements, Center Point's sheet, the No TPN sheet's
+  "Route of Delivery: — (No TPN)".
+
 ## Session 2026-12-01 (6) — Glycophos and KCl indented; "ml" bold again; SWI stays 16 pt
 
 `tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js` and

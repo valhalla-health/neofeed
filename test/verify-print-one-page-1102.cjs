@@ -181,6 +181,8 @@ const ALERTS_15 = ['TPN calc. weight far from automatic', 'GIR critically high',
   'Osmolarity > peripheral limit', 'K⁺ concentration too high',
   'Lipid rate above the ceiling', 'Zinc total above 5 mg/day',
   'Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า', 'Glycophos below 10 mg P/kg/d: พิมพ์เป็น mEq Na หรือเปล่า'];
+// Red alerts that take a reason at Submit but no tick before Print (noPrintAck, Pp 2026-12-01).
+const REASON_ONLY = /^(GIR critically high|Protein critically|Energy critically|Lipid critically|Potassium critically|Magnesium below|Ca:P ratio|Zinc total above|No TPN)/;
 const CRIT_LINES_IN_SOURCE = 22;   // `level: "crit"` pushes in calculator.jsx: 14 above + NPE:AA + No TPN feeds + 6 stops
 const UUID = '2d0b8f3a-7c1e-4b5a-9f66-1a2b3c4d5e6f';   // the longest NeoFeed ID the sheet could carry
 const DIAG_600 = ('Preterm 27 wk, BPD, NEC stage IIB post bowel resection, short bowel syndrome, cholestasis, PDA ligation, '
@@ -300,9 +302,12 @@ const topStrings = (form) => {
   });
 
   // A tick per red alert before Print (Pp, 2026-11-12, BACKLOG C · 9 · 28).
+  // Since 2026-12-01 nine red alerts take a reason at Submit but no tick (noPrintAck; Pp: "เหลือแค่ submit ต้องพิมพ์เหตุผล"):
+  // ONE's Potassium is one of them, so the ticks are checked on HEAVY's alerts that still take one.
   await section('§1t Print waits for a tick per red alert; the ticks print in the red box', async () => {
-    const titles = one.alerts;
-    mount({ ...recorder(), editEntry: reopened(one.row, { reason: REASON_40, alerts: titles }) });
+    const titles = heavy.alerts.filter(t => !REASON_ONLY.test(t));
+    ok('HEAVY raises at least one alert that still takes a tick', titles.length >= 1, heavy.alerts);
+    mount({ ...recorder(), editEntry: reopened(heavy.row, { reason: REASON_300, alerts: heavy.alerts }) });
     const boxes = () => [...container.querySelectorAll('.print-ack input[type=checkbox]')];
     eq('one tick box per red alert on screen', boxes().length, titles.length);
     const rawForm = () => container.querySelector('#print-form');
@@ -320,9 +325,13 @@ const topStrings = (form) => {
     ok('…inside the red box, above the signature', !!rawForm()?.querySelector('.print-crit-box .print-acks') && !!rawForm()?.querySelector('.print-crit-box .print-sign'));
     await press();
     eq('ticked, Print goes to the browser', printed, 1);
-    mount({ ...recorder(), editEntry: { ...reopened(one.row, { reason: REASON_40, alerts: titles }), lastModified: 'lm2', published: '2026-11-02T04:00:00Z' } });
+    mount({ ...recorder(), editEntry: { ...reopened(heavy.row, { reason: REASON_300, alerts: heavy.alerts }), lastModified: 'lm2', published: '2026-11-02T04:00:00Z' } });
     ok('another save asks again (the ticks are not kept)', boxes().length === titles.length && boxes().every(b => !b.checked));
     window.print = () => {}; global.showToast = () => {};
+    // ONE: Potassium critically out of range only. Reason at Submit, no tick, the red box still prints the reason.
+    mount({ ...recorder(), editEntry: reopened(one.row, { reason: REASON_40, alerts: one.alerts }) });
+    ok('a reason-only alert (Potassium) asks for no tick and prints at once', boxes().length === 0 && !!rawForm(), one.alerts);
+    ok('…its red box carries the reason, with no acknowledgement line', !!rawForm()?.querySelector('.print-crit-box') && !rawForm()?.querySelector('.print-acks'));
   });
 
   await section('§1c nothing printed is cut or shrunk to make room', async () => {

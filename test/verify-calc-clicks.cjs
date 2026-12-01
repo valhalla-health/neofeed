@@ -332,11 +332,10 @@ const openAll = () => click(btnExact('Open all'));
   printed = 0;
   act(() => { document.dispatchEvent(new window.CustomEvent('__neofeed_print')); });
   await act(async () => { await new Promise(r => setTimeout(r, 30)); });
-  ok('Print waits for a tick per red alert (2026-11-12)', printed === 0 && toasts.some(t => /ติ๊กรับทราบค่าวิกฤตทุกข้อก่อนพิมพ์/.test(t.msg)));
-  act(() => { container.querySelectorAll('.print-ack input[type=checkbox]').forEach(b => b.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))); });
-  act(() => { document.dispatchEvent(new window.CustomEvent('__neofeed_print')); });
-  await act(async () => { await new Promise(r => setTimeout(r, 30)); });
-  ok('Print after saving and ticking prints', printed === 1);
+  // Potassium critically out of range takes its reason at Submit and no tick before Print since
+  // 2026-12-01 (noPrintAck, Pp); the ticks are checked on alerts that keep one in verify-tpn-answers-1027 §3d2.
+  ok('Print after saving prints at once: Potassium asks for no tick (2026-12-01)',
+    printed === 1 && container.querySelectorAll('.print-ack input[type=checkbox]').length === 0);
   ok('print form carries the override', /สั่งทั้งที่มีค่าวิกฤต: .*Potassium critically out of range/.test(__printFormTicked(container)?.textContent || ''));
   ok('…nor once it is saved and printable', !copyBtn(), copyBtn()?.textContent);
   // edit after save → dirty → print refused, second save updates the same row

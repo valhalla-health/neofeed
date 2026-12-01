@@ -429,8 +429,8 @@ const screenFigures = () => ({
   // The K⁺ in bag tile's value (2026-11-19: the front sheet prints it too, for the TPN unit).
   kBag: (() => { const m = [...container.querySelectorAll('.metric')].find(d => d.querySelector('.lbl')?.textContent.trim() === 'K⁺ in bag'); return m ? numOrDash(m.querySelector('.val')?.firstChild?.textContent) : null; })(),
 });
-// The front sheet's small "K⁺ in bag N mEq/L" beside the K⁺ group (null when it is not printed).
-const printedKBag = () => { const t = __printFormTicked(container)?.querySelector('.print-kbag')?.textContent; const m = t && t.match(/K⁺ in bag (-?[\d.]+) mEq\/L/); return m ? Number(m[1]) : null; };
+// The front sheet's small "K⁺ in bag N mEq/L (KCl + K₂HPO₄)" after KCl since 2026-12-01 (null when it is not printed, a K-free bag included).
+const printedKBag = () => { const t = __printFormTicked(container)?.querySelector('.print-kbag')?.textContent; const m = t && t.match(/K⁺ in bag (-?[\d.]+) mEq\/L \(KCl \+ K₂HPO₄\)/); return m ? Number(m[1]) : null; };
 // The front sheet's small "Bag osm N mOsm/L" on the Total Volume line (null when it is not printed).
 // The front sheet's heparin line: its mL (null when it prints "—" or is missing). Ward, 2026-11-16.
 const printedFrontHeparinMl = () => { const t = __printFormTicked(container)?.querySelector('.print-heparin')?.textContent.replace(/\s+/g, ' '); const m = t && t.match(/unit\/mL ?(-?[\d.]+) mL/); return m ? Number(m[1]) : null; };
@@ -612,12 +612,14 @@ function sumCheck(sc, label, Vd) {
     // A bag with no dextrose, amino acid or electrolyte estimates 0: the sheet prints no figure for it.
     ok(sc, `${label}: front sheet's Bag osm = on-screen Osmolarity tile (none when it reads 0)`,
       scr.osm !== null && (scr.osm === 0 ? printedOsm() === null : printedOsm() === scr.osm), { ...detail, printedOsm: printedOsm() });
-    // K⁺ in bag on the front (TPN unit, 2026-11-19): the tile's figure at one decimal, 0 included.
+    // K⁺ in bag on the front (TPN unit, 2026-11-19): the tile's figure at one decimal; since 2026-12-01
+    // none for a K-free bag (it printed "K⁺ in bag 0 mEq/L" on an unticked KCl line; cold reader on (7)).
     // The tile shows the same value as a whole number, so the two sit within half a unit (rounding twice
     // can move the tile's side by 0.05: 44.46 prints 44.5, the tile 44).
     const pk = printedKBag();
-    ok(sc, `${label}: front sheet's K⁺ in bag, one decimal, agrees with the on-screen K⁺ in bag tile`,
-      scr.kBag !== null && pk !== null && /^-?\d+(\.\d)?$/.test(String(pk)) && Math.abs(pk - scr.kBag) <= 0.55,
+    ok(sc, `${label}: front sheet's K⁺ in bag, one decimal, agrees with the on-screen K⁺ in bag tile (none when it reads 0)`,
+      scr.kBag !== null && (scr.kBag === 0 ? pk === null
+        : pk !== null && /^-?\d+(\.\d)?$/.test(String(pk)) && Math.abs(pk - scr.kBag) <= 0.55),
       { ...detail, tileKBag: scr.kBag, printedKBag: pk });
     // The heparin mL reached paper only on the back sheet, which does not print (ward, 2026-11-16):
     // the front's heparin line now prints it, and it must be the back's stock line, mL for mL.
