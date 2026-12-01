@@ -531,53 +531,71 @@ function sheetOverflows() {
 //    harness checks that nothing else on the sheet holds a number. ──
 const Fig = ({ of, children }) => <span className="fig" data-fig={of}>{children}</span>;
 const Lbl = ({ children }) => <span className="lbl" data-lbl="">{children}</span>;
+// The weight's unit on the worksheet: a fixed label, printed regular like the weight (Pp, 2026-12-01).
+// "ml" stays bold with its figure (Pp, 2026-12-01, after first asking for it regular).
+const Unit = ({ children }) => <span className="lbl unit-lbl" data-lbl="">{children}</span>;
 
 // Across each part of a trial sheet (blank fixed lines, design D18), so no part passes for a real one.
 const TrialMark = () => <div className="trial-mark" data-trial="">{Core.PN_TRIAL.mark}</div>;
 
-function StickerSheet({ model: m }) {
+// One column of the worksheet's stocks: name, figure, unit ("ml", as the unit's mock-up writes
+// it). Prints nothing when it has no row. A gap follows D50W and the amino acid, before the
+// electrolytes, as on the mock-up (2026-12-01).
+const BASE_KEYS = ["d50w", ...Core.AMINO_ROWS.map(([k]) => k)];
+// Glycophos and KCl are indented, KCl further, as on the mock-up (Pp, 2026-12-01: "ย่อหน้ามาแบบตัวอย่าง").
+const INDENT = { glycophos: "indent-1", kcl: "indent-2" };
+function StockTable({ rows, className }) {
+  if (!rows.length) return null;
+  return (
+    <table className={className}>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.key} className={BASE_KEYS.includes(r.key) && rows[i + 1] && !BASE_KEYS.includes(rows[i + 1].key) ? "group-end" : undefined}>
+            <td className={"name" + (INDENT[r.key] ? " " + INDENT[r.key] : "")}><Lbl>{r.label}</Lbl></td>
+            <td className="num"><Fig of={"stockMl." + r.key}>{r.value}</Fig></td>
+            <td className="unit"><Lbl>ml</Lbl></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function StickerSheet({ model: m, step }) {
+  const left = m.stock.filter((r) => !r.side);
   return (
     <div className="sheet" id="sticker-sheet">
       <section className={"part part-worksheet" + (m.trial ? " part-trial" : "")}>
         {m.trial && <TrialMark />}
-        {/* AN and the NeoFeed ID beside the name, so the room can check the bag against the
-            paper order (TPN unit through Pp, 2026-11-19). */}
+        {/* The unit's mock-up of 2026-12-01 (TPN unit through Pp): name, ward, AN, TPN date
+            and NeoFeed ID on the first line; Prepare vol. first on the second; no tick boxes;
+            SWI and the trace elements in a right column; 14 pt. The head and facts lines are
+            regular weight; Prepare vol., the stocks and SWI bold, with their "ml" (Pp,
+            2026-12-01). AN and the ID
+            stay so the room can check the bag against the paper order (2026-11-19). */}
         <div className="part-head">
-          <div className="big-name" data-mapped="name">{m.name}</div>
-          <div className="head-ids">
-            <span><Lbl>Ward</Lbl> <span data-mapped="ward">{m.ward}</span></span>
-            <span><Lbl>AN</Lbl> <span data-mapped="an">{m.an}</span></span>
-            <span><Lbl>NeoFeed ID</Lbl> <span data-mapped="id">{m.sessionId}</span></span>
-          </div>
+          <span className="big-name" data-mapped="name">{m.name}</span>
+          <span data-mapped="ward">{m.ward}</span>
+          <span><Lbl>AN</Lbl> <span data-mapped="an">{m.an}</span></span>
+          <span data-date="">{m.orderDate}</span>
+          <span><Lbl>ID</Lbl> <span data-mapped="id">{m.sessionId}</span></span>
         </div>
         <div className="facts-line">
-          <span><Lbl>bw</Lbl> <Fig of="dosingWeightKg">{m.dosingWeightKg}</Fig> <Lbl>kg</Lbl></span>
-          <span><Lbl>DOL</Lbl> <Fig of="dol">{m.dol}</Fig></span>
-          <span><Lbl>TPN date</Lbl> <span data-date="">{m.orderDate}</span></span>
+          <span className="prepared"><Lbl>Prepare vol.</Lbl> <Fig of="preparedMl">{m.preparedMl}</Fig> <Lbl>ml</Lbl></span>
+          <span><Lbl>bw</Lbl> <Fig of="dosingWeightKg">{m.dosingWeightKg}</Fig> <Unit>kg</Unit></span>
           <span><Lbl>Factor</Lbl> <Fig of="factor">{m.factor}</Fig></span>
-          <span className="prepared"><Lbl>Prepared</Lbl> <Fig of="preparedMl">{m.preparedMl}</Fig> <Lbl>mL</Lbl></span>
+          <span><Lbl>DOL</Lbl> <Fig of="dol">{m.dol}</Fig></span>
         </div>
         <div className="worksheet-body">
-          {/* One column as before, zero rows left off (Core.zeroMl), each figure large and
-              right beside its name (TPN unit through Pp, 2026-11-19). */}
-          <table className={"stock" + (m.stock.length > 13 ? " dense" : "")}>
-            <tbody>
-              {m.stock.map((r) => (
-                <tr key={r.key}>
-                  <td className="tick"><Lbl>☐</Lbl></td>
-                  <td className="name"><Lbl>{r.label}</Lbl></td>
-                  <td className="num"><Fig of={"stockMl." + r.key}>{r.value}</Fig></td>
-                  <td className="unit"><Lbl>mL</Lbl></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="wfi-col">
+          {/* Zero rows left off (Core.zeroMl), each figure right beside its name (2026-11-19).
+              14 pt; a sheet that does not fit steps the left column to 12 pt (`dense`), then
+              10.5 pt (`denser`), before the print is refused (Room's print effect). */}
+          <StockTable rows={left} className={"stock" + (step >= 2 ? " dense denser" : step >= 1 ? " dense" : "")} />
+          <div className="ws-side">
             <div className="wfi">
-              <Lbl>SWFI</Lbl>
-              <div className="wfi-value"><Fig of="stockMl.wfi">{m.wfiMl}</Fig></div>
-              <Lbl>mL</Lbl>
+              <Lbl>SWI</Lbl> <Fig of="stockMl.wfi">{m.wfiMl}</Fig> <Lbl>ml</Lbl>
             </div>
+            <StockTable rows={m.stock.filter((r) => r.side)} className="stock stock-side" />
           </div>
         </div>
       </section>
@@ -693,7 +711,9 @@ function Room({ user, store, onLogout, onExpired, onMustChange, onChangePassword
 
   // Once the sheet is laid out and its font is ready: measure it, log it, print it. The
   // sheet hides what overflows, so a sheet that does not fit is refused here and never
-  // printed with its bag label cut off. The log goes before the print: a print the log
+  // printed with its bag label cut off. Before refusing, the worksheet's left column steps
+  // down, 14 → 12 → 10.5 pt (`printJob.step`), measured, not counted: a long name that wraps
+  // takes a row's height (Vera on the 2026-12-01 worksheet). The log goes before the print: a print the log
   // missed is the one the warning cannot see. The sheet leaves the page after the dialog
   // closes, so no name stays in the DOM for nothing.
   React.useEffect(() => {
@@ -705,6 +725,8 @@ function Room({ user, store, onLogout, onExpired, onMustChange, onChangePassword
     ready.then(async () => {
       if (!live) return;
       if (sheetOverflows()) {
+        const step = printJob.step || 0;
+        if (step < 2) { setPrintJob({ ...printJob, step: step + 1 }); return; }
         setError("ที่ว่างบนแผ่นสติกเกอร์ไม่พอ ชื่อหรือข้อความยาวเกินไป ย่อชื่อแล้วลองใหม่");
         setPrintJob(null);
         return;
@@ -858,7 +880,7 @@ function Room({ user, store, onLogout, onExpired, onMustChange, onChangePassword
       {mappingFor && file && (
         <MappingDialog order={mappingFor} infants={file.state.infants} onSave={saveMapping} onClose={() => setMappingFor(null)} />
       )}
-      {printJob && <StickerSheet model={printJob.model} />}
+      {printJob && <StickerSheet model={printJob.model} step={printJob.step || 0} />}
     </>
   );
 }

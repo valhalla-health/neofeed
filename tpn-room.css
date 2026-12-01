@@ -88,34 +88,48 @@ button.google { width: 100%; margin: 14px 0 4px; padding: 9px 14px; font-weight:
 @page { size: A4; margin: 0; }
 .sheet { position: fixed; left: -400mm; top: 0; visibility: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 4mm; width: 210mm; height: 296mm; overflow: hidden; padding: 10mm 5mm 5mm; background: #fff; color: #000; font-size: 10pt; line-height: 1.35; }
 .part { position: relative; border: 1px dashed #000; padding: 1.5mm 3mm; min-height: 0; overflow: hidden; }
-.part-worksheet { flex: 0 0 85mm; width: 150mm; font-size: 9pt; line-height: 1.2; }
+/* The worksheet: 14 pt (the TPN unit's mock-up, 2026-12-01: "font ขนาด 14"). Name, ward, AN, date, ID,
+   bw, Factor and DOL regular; Prepare vol., each stock's name and figure, and SWI bold, with their
+   "ml" (Pp, 2026-12-01). The weights are set at the end of this block. */
+.part-worksheet { flex: 0 0 85mm; width: 150mm; font-size: 14pt; font-weight: 400; line-height: 1.1; }
 .part-label { flex: 0 0 80mm; width: 200mm; font-size: 11pt; }
 .part-bag { flex: 1 1 auto; width: 200mm; }
-.part-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; }
-.head-ids { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 4mm; }
+.part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4mm; }
 .an-line { display: flex; justify-content: center; gap: 8mm; }
 /* Prepared volume in bold on the worksheet and the PN label (TPN unit through Pp, 2026-11-19). */
 .prepared, .prepared .lbl { font-weight: 700; }
 .big-name { font-size: 15pt; font-weight: 700; overflow-wrap: anywhere; }
-.part-worksheet .big-name { font-size: 13pt; }
+.part-worksheet .big-name { font-size: 14pt; }
 .facts-line { display: flex; flex-wrap: wrap; gap: .5mm 6mm; margin: .5mm 0; }
 .fig { font-weight: 700; }
-.worksheet-body { display: flex; align-items: flex-start; gap: 10mm; margin-top: .5mm; }
+.worksheet-body { display: flex; align-items: flex-start; gap: 12mm; margin-top: 1mm; }
 /* Each figure beside its name, not across the part (TPN unit, 2026-11-16); since 2026-11-19
    larger and right up against the longest name, since the name column takes only its own width. */
 .stock { flex: 0 0 auto; border-collapse: collapse; }
-.stock td { padding: 0 .6mm; border-bottom: 1px solid #999; line-height: 1.1; white-space: nowrap; vertical-align: middle; }
-.stock .tick { width: 4mm; }
+.stock td { padding: 0 .6mm; border-bottom: 1px solid #999; line-height: 1.02; white-space: nowrap; vertical-align: middle; }
+/* The mock-up's gap between D50W and the amino acid and the electrolytes. */
+.stock tr.group-end + tr td { padding-top: 2.5mm; }
+.stock.dense tr.group-end + tr td { padding-top: 1mm; }
 .stock .name { padding-right: 2mm; }
-.stock .num { text-align: right; font-size: 12pt; padding-left: 0; }
+.stock .num { text-align: right; padding-left: 0; }
 .stock .unit { padding-left: .8mm; }
-/* Fourteen rows or more (no order so far: one amino acid product per bag, and Addamel N holds the
-   print) step the figures down a size, so the part still fits instead of the print being refused. */
-.stock.dense td { line-height: 1.05; }
-.stock.dense .num { font-size: 10.5pt; }
-.wfi-col { flex: 0 0 34mm; }
-.wfi { border: 2px solid #000; padding: 1.5mm; text-align: center; }
-.wfi-value { font-size: 22pt; line-height: 1.15; }
+/* At 14 pt the part holds about eleven rows on the left under a two-line head. A sheet that does
+   not fit steps the left column to 12 pt, then 10.5 pt, measured before printing (tpn-room.jsx),
+   so the part still fits instead of the print being refused. */
+.stock.dense td { font-size: 12pt; line-height: 1.05; }
+.stock.denser td { font-size: 10.5pt; line-height: 1; }
+/* SWI beside D50W, no box, a size up (16 pt; Pp, 2026-12-01: "SWI 16 pt ได้"); ZnSO4 and Addamel N lower down, about level with KCl and
+   Ca gluconate, a gap between them (the mock-up, 2026-12-01). */
+.ws-side { display: flex; flex-direction: column; gap: 17mm; }
+.stock-side tr + tr td { padding-top: 3mm; }
+.wfi { font-size: 16pt; white-space: nowrap; }
+/* Glycophos indented, KCl further, as on the mock-up (Pp, 2026-12-01). */
+.stock td.name.indent-1 { padding-left: 12mm; }
+.stock td.name.indent-2 { padding-left: 28mm; }
+.part-worksheet .big-name, .part-worksheet .fig { font-weight: 400; }
+.part-worksheet .prepared .lbl, .part-worksheet .prepared .fig, .part-worksheet .stock .name,
+.part-worksheet .stock .num .fig, .part-worksheet .stock .unit, .part-worksheet .wfi .lbl, .part-worksheet .wfi .fig { font-weight: 700; }
+.part-worksheet .lbl.unit-lbl { font-weight: 400; }
 .fixed-line { min-height: 1.2em; }
 .heading { font-weight: 700; text-align: center; }
 /* A trial sheet (blank fixed lines): a mark across each part, so none passes for a real one. */

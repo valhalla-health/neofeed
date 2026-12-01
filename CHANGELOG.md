@@ -7,6 +7,177 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (6) — Glycophos and KCl indented; "ml" bold again; SWI stays 16 pt
+
+`tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js` and
+the room shells' `?v=`. Same branch as (5), not live. It corrects (5)'s units.
+
+- **Why.** Pp, 2026-12-01: "Glycophos กับ KCL ย่อหน้ามาแบบตัวอย่างเลย และทำให้ฟอนต์ไซส์เป็นขนาด 14", then "SWI 16 pt ได้
+  เอา ml เป็นตัวหนาเหมือนเดิมดีกว่า".
+- **What moved.** Glycophos is indented 12 mm and KCl 28 mm in the name column, as on the mock-up; the name keeps
+  its spelling ("KCl", not the mock-up's "KCL"). "ml" is bold again beside Prepare vol., each stock and SWI; "kg"
+  stays regular with the weight. SWI stays 16 pt; everything else on the worksheet is 14 pt, and a sheet that would
+  overflow still steps its left column down.
+- **Tests.** §6: the weight check's units group splits into ml (bold) and kg (regular); a check that Glycophos is
+  indented and KCl further (2, 45 and 106 px from the column's left for D50W, Glycophos, KCl); SWI at 16 pt.
+  171/171.
+
+## Session 2026-12-01 (5) — The worksheet's weights: the infant's details regular, the bag's contents bold, units regular
+
+`tpn-room.jsx` (`Unit`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6 and §7, `compiled/tpn-room.js` and
+the room shells' `?v=`. Not live: frontend only, with the release after PR #322.
+
+- **Why.** Pp, 2026-12-01, after PR #322 made the whole worksheet bold: "ชื่อนามสกุล ตึก AN วันที่ ID น้ำหนัก
+  Factor Day of life ... เป็นตัวธรรมดา ... ส่วนอันอื่นให้เป็นตัวหนา ml ไม่หนา".
+- **What moved.** Regular: the name, ward, AN, TPN date and ID; bw, Factor and DOL; every unit ("ml", "kg").
+  Bold: "Prepare vol." and its figure, each stock's name and figure, "SWI" and its figure. Sizes and places as in
+  (3). The PN label and the bag sticker do not change.
+- **A side effect on the step.** The regular head line is narrower, so the synthetic sixteen-stock sheet now fits
+  at 12 pt and no longer reaches 10.5 pt; §7 now checks only that it stepped down from 14 pt.
+- **Tests.** §6's "all bold" check becomes one check of six groups (head, facts, Prepare vol., stocks, SWI,
+  units), each at its weight; `main` `3d94141` sets the whole worksheet at 700, which it refuses. 169/169;
+  `verify-newborn-unmoved-wards` 21/21 (the sticker model does not change).
+
+## Session 2026-12-01 (4) — The newborn no-move snapshot records the worksheet's new stickers
+
+`test/newborn-unmoved-wards.json`. Same PR as (2) and (3).
+
+- **Why.** CI's `verify-newborn-unmoved-wards.cjs` failed on `room.stickers`: the snapshot from `c5b9050` holds the
+  old stock labels and no `side` field. Its header says a change meant to move a screen records the reading again.
+- **What moved in the snapshot.** Only `room.stickers`: "50% Dextrose" → "D50W", "10% Ca gluconate" → "Ca gluconate",
+  and `side: false` on each stock row. Every value, and every other screen, room and backend reading, is as it was
+  (compared field by field against the old file; `--base` on `main` `e964741` differed in `room.stickers` only).
+  `recordedFrom` names PR #322's head.
+
+## Session 2026-12-01 (3) — The worksheet closer to the mock-up: "ml", a gap after the amino acid, the trace elements lower
+
+`tpn-room.jsx` (`StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, `compiled/tpn-room.js`
+and the room shells' `?v=`. Same PR as (2), not live.
+
+- **Why.** Pp, on (2)'s render: "ทำให้เหมือนตัวอย่าง".
+- **What moved.** The worksheet writes the unit "ml" (Prepare vol., every stock, SWI), as the mock-up does; the PN
+  label keeps "mL". A 2.5 mm gap follows D50W and the amino acid, before the electrolytes (1 mm in the 12 and
+  10.5 pt steps, so the thirteen-stock bag under a long name still prints at 12 pt). ZnSO4 and Addamel N sit
+  lower, about level with KCl and Ca gluconate, 3 mm apart. Stock rows are tighter (line-height 1.02, was 1.1),
+  which pays for the gap: the sample's eleven rows still print at 14 pt.
+- **Not copied from the mock-up.** Its spellings "20%NaCl", "Na Acetate" and "KCL" (only the two names it marked
+  changed), and its "ID......" with a blank: the NeoFeed ID still prints there.
+- **Tests.** §6 adds two checks (every worksheet unit reads "ml"; one gap, after the amino acid). 169/169.
+
+## Session 2026-12-01 (2) — The TPN unit's worksheet mock-up: D50W and Ca gluconate, 14 pt bold, two columns, no tick boxes
+
+`tpn-room-core.js` (`STOCK_ROWS` labels, `SIDE_STOCK`, `stickerModel` marks each stock `side`), `tpn-room.jsx`
+(`StickerSheet`'s worksheet, new `StockTable`), `tpn-room.css`, `test/verify-tpn-room-page-1105.cjs` §6, §7 and
+§12e, `openspec/changes/tpn-room-stickers/design.md` (Stickers, part 1), `compiled/tpn-room.js` and the room
+shells' `?v=`. Not live: frontend only, the release waits for Pp.
+
+- **Why.** The TPN unit sent Pp a marked-up worksheet on 2026-12-01 (synthetic infant): "แก้ไข 50%Dextrose >>
+  D50W, 10%Ca gluconate >> Ca gluconate", "เพิ่มขนาดตัวอักษรและทำตัวหนา + ปรับตำแหน่งให้มองง่าย", "font ขนาด 14",
+  and an arrow moving the date up. Pp asked to follow the picture ("ปรับสติกเกอร์ tpn ตามในรูป"), and on two
+  questions chose to drop the tick boxes as the picture does and to take its two columns, in place of her
+  2026-11-19 wish for one.
+- **What the worksheet prints now.** The head line: name, ward, AN, TPN date, ID (the date moves up from the
+  facts line; "Ward" and "TPN date" lose their labels, "NeoFeed ID" reads "ID", as in the picture). The next line
+  starts with "Prepare vol." (was "Prepared"), then bw, Factor, DOL. The stocks: "D50W" and "Ca gluconate"
+  (were "50% Dextrose" and "10% Ca gluconate"), no ☐ column. On the right, "SWI" (was "SWFI") level with D50W,
+  with no box, and under it ZnSO4 and Addamel N. Everything on the worksheet is 14 pt bold (it was 9 pt, the
+  figures 12 pt); SWI is 16 pt. The PN label and the bag sticker do not change.
+- **The 85 mm height sets a step, measured.** At 14 pt the part holds eleven rows in the left column under a
+  two-line head (the sample order has eleven). Before refusing a sheet that overflows (`sheetOverflows`), the page
+  now prints the left column at 12 pt, then 10.5 pt (`printJob.step`), and refuses only if it still does not fit.
+  So twelve or thirteen rows (both phosphate salts), and eleven under a long name that wraps the head to three
+  lines, print at 12 pt; sixteen (no real bag) at 10.5 pt. Vera found that a step counted from the rows would
+  have refused the common eleven-row bag under a long name; with the 14 pt head, it overflows by about 5 mm.
+- **No figure moves.** Labels and layout only; every figure is still the `printJson` string. `STICKER_SCHEMA_VERSION`
+  and `CONSTANTS_VERSION` stay.
+- **Tests.** `verify-tpn-room-page-1105.cjs` §6 adds eight checks on the sample sheet in Chromium (the two names, no
+  ☐, the head line's order, Prepare vol. first, SWI with no box, SWI right of the stocks level with D50W, 14 pt
+  throughout, all bold); §7 checks the sixteen-stock sheet puts ZnSO4 and Addamel N on the right and steps to
+  10.5 pt; §12e now expects the thirteen-stock sheet with a wrapping name to print twelve rows on the left at
+  12 pt and ZnSO4 on the right, and still fit; §12f (Vera) prints the eleven-stock bag under that name, three head
+  lines, at 12 pt, all parts fitting. At 14 pt its worksheet measured 336 px of content in 319, so a counted step
+  fails §12f (the print is refused). 167/167 in the sources pass; `verify-tpn-room-core-1105` 132/132.
+- **Vera** (fresh agent, `.claude/agents/vera.md`): no block. Taken: the measured step and §12f, a stale comment
+  in §12e. Left for Pp: the fullest real bag prints its left column at 12 pt, not 14; the right column has room
+  to move one or two more stocks there if the unit wants 14 pt for it. Not built: the mock-up's blank line
+  between the amino acid and the electrolytes. An 80-character name is still refused by the PN label, as before.
+
+## Session 2026-12-01 (1d) — A third cold reader on (1c): two corrections
+
+`REVIEW.md`.
+
+- **(1c) was wrong twice.** `ci_bans.js` does match `toFixed(0)` anywhere (`raw-round-display`), so the
+  look-for item now names only `Math.round` in a helper or variable. And the "stricter than Vera"
+  paragraph did not name every place: it now adds RV-UNIT-ROUND (no Vera counterpart) and RV-EXTERNAL
+  (Vera's 🔴 for data leaving covers patient data only).
+- **Smaller.** The skill calls the weight range "not a clinical threshold", so "weight" leaves the list
+  of clinical limits and CR-WT-RANGE leaves the exempt examples. The look-for line on limits outside
+  `data.js` now matches the rule's exemption. Vera's report is in the PR body, which the reviewer does
+  not read, so the commit-message citation always goes under NOT REVIEWED for Pp.
+
+## Session 2026-12-01 (1c) — A second cold reader on REVIEW.md: 12 findings, all taken
+
+`REVIEW.md`.
+
+- **RV-CALC-TEST would have held a refactor.** A change that moves no output can never have a test that
+  fails on the old code, and the Vera benchmark keeps exactly that case as a decoy (`wfi-r1`). The rule
+  now covers changes to what a calculation gives; a change that moves no output needs only the existing
+  harnesses. "Hand-checked" is defined as a reviewer can see it: the expected value is a number in the
+  test, not imported from or computed by the app's code.
+- **Stricter than Vera, stated.** One paragraph now names every place the rubric holds where Vera rates
+  🟠 or has no rule (RV-CALC-TEST, RV-CONSTANTS, RV-SCOPE, RV-SHEET-COLUMN, RV-RULE-BLOCK), with the
+  reason. The source citation goes under NOT REVIEWED when Vera did not run (Codex writes `Vera: not run`).
+- **Smaller fixes.** "Same commit" is "same diff", since the reviewer reads one combined diff. The literal
+  clause covers a new literal in a `.jsx` file or `gas-backend.gs` and exempts lines a skill block
+  already anchors (CR-VITALIPID-CAP, CR-WT-RANGE). RV-UNIT-ROUND says what applies with no work order.
+  RV-CONSTANTS names the one exception for a moved figure (the section has four). RV-EXTERNAL covers any
+  CSP directive. The look-for list drops the `//`-in-JSX item and keeps only the rounding forms
+  `ci_bans.js` cannot match. A comment-only edit is no longer exempt from RV-STYLE.
+- **Corrections to the entries below.** The entry headed "(b)" is this repo's "(1b)". It left out that
+  the `AGENTS.md` pointer changed from "your own or another agent's" diff to "a diff another agent wrote".
+
+## Session 2026-12-01 (b) — A cold reader on REVIEW.md: 13 findings, all taken
+
+`REVIEW.md`, `AGENTS.md`.
+
+- **Two rules would have held correct PRs.** `RV-SCOPE` blocked the files the repo's own rules make every
+  change touch (its CHANGELOG entry, STATUS line, `compiled/`, the register, the skill block); they are
+  now in scope, a rename is not a finding, and with no work order the rule is skipped. `RV-CONSTANTS`
+  ignored the register's exception (bag lines on a day with no TPN volume) and versions Pp chose to
+  keep, and cited the version history instead of § When to bump; it now names both, and says why it
+  holds the merge where Vera rates the same gap 🟠.
+- **RV-CALC-TEST** now asks for a hand-checked test, as VH-13 does: the expected value written in by
+  hand, never computed from the app's own formulas (`test/README.md`). The clinical-rules skill's
+  `fn` cases count; a mocked calculation module does not. `RV-TEST-PROOF` applies only to an extra
+  weak test beside a valid one, so the same test no longer trips both.
+- **Narrower rules.** The literal-outside-`data.js` clause covers served source only and no longer cites
+  NF-04; `RV-LOG-PATIENT` drops "client response" for a response to a caller who may not see that
+  patient; `RV-ACCESS` leaves sign-in and an admin's unscoped list alone; `RV-EXTERNAL` leaves a new
+  deployment URL alone.
+- **Smaller fixes.** A new `RV-A11Y` (advise) backs the accessibility pass; `RV-STYLE` and "not a
+  finding" no longer contradict; a `block` clears only once the reviewer has checked the fix; the
+  gir-basis benchmark case is described as `key.json` has it (prepared bag against delivered dose); the
+  change protocol's source citation is left to Vera, since this review does not read commit messages;
+  NF-19 is no longer said to come from reviewers; Pat and VH-13 are explained. Twelve rules now: eight
+  `block`, `RV-SCOPE`, three `advise`.
+
+## Session 2026-12-01 — REVIEW.md, the review rubric (VH-13)
+
+`REVIEW.md` (new), `AGENTS.md` (one pointer), `STATUS.md`.
+
+- **Why.** Pp ticked VH-13 on her apply list of 2026-11-30 and chose, on 2026-12-01, to start with the
+  rubric alone. A reviewer from the other model family needs a written standard to check a diff against,
+  and NeoFeed had Vera's prompt and `ci_bans.js` but no list of rules with IDs.
+- **What.** Eleven rules, each with an ID and a severity: eight `block` (a calculation change without a
+  test that drives the calculator, an unasked unit or rounding change, a limit changed without its
+  clinical-rules block, a printed figure moved without a `CONSTANTS_VERSION` bump, patient data in a
+  log, a new external call, a backend action without a server-side role check, a sheet column out of
+  step with its header list), `RV-SCOPE` (block or advise by what the extra change touches), and two
+  `advise`. Then a look-for list from the fix commits and the Vera benchmark, a not-a-finding list, the
+  report shape, and an empty Learned rules section that takes a line only on Pp's tick.
+- **Not in this change.** No job runs a cross-family reviewer, no GitHub Actions workflow, no API key,
+  no eval set of past defect diffs. No code, dose file, constant or harness changed.
+
 ## Session 2026-11-29 (2b) — Vera on (2): NO BLOCK, one 🟡 fixed
 
 `test/verify-growth-gate-1122.cjs`, `test/verify-growth-weekly-print-1116.cjs` (headers only).
