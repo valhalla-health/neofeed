@@ -5799,13 +5799,35 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           </tr>
           {/* NeoFeed deliberately stores no HN/AN (PDPA minimisation), but
               pharmacy needs a chart identifier to dispense against — so the
-              form leaves boxes for it to be written or stickered on. */}
+              form leaves a box for it to be written or stickered on. The
+              hospital's sticker (name, barcode, HN, AN) is 6 × 2 cm; the box is
+              a little larger so a hand-placed sticker fits, under the name and
+              the NeoFeed ID, never over them (Pp, 2026-12-01, with a photo of a
+              sticker over the AN line). Its size is divided by the print zoom
+              (fitPrintSheet), so it prints at this size whatever zoom is picked. */}
           <tr>
-            <td>HN: ______________________</td>
-            <td colSpan={2}>AN: ______________________ <span style={{ fontSize:9, color:"#555" }}>(เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)</span></td>
+            <td rowSpan={3} style={{ verticalAlign:"top" }}>
+              <div className="print-sticker-box" style={{
+                width:"calc(62mm / var(--print-zoom, 1))", height:"calc(21mm / var(--print-zoom, 1))",
+                border:"1px dashed #555", boxSizing:"border-box",
+                display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+                color:"#888", fontSize:10, lineHeight:1.3 }}>
+                <div>เขียนหรือติดสติกเกอร์</div>
+                <div style={{ fontSize:9 }}>HN · AN</div>
+              </div>
+            </td>
+            {/* Age, ward and the dosing weight on one line, beside the sticker box, so the
+                box adds as little height as it can to a sheet that must stay one A4 page. */}
+            <td colSpan={2}>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{patient?.currentBed || "—"}</strong>
+              &nbsp; Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
+              {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
+              {/* A dosing weight that is neither the scale reading nor the
+                  birth-weight floor is a prescribing decision, so it prints
+                  with what the automatic rule would have given — pharmacy can
+                  see the difference without opening the app. */}
+              {tpnWtManual && <span style={{ fontSize:9, color:"#555" }}> (กำหนดเอง — current {curWtG}g, อัตโนมัติ {autoWtG}g)</span>}</td>
           </tr>
           <tr>
-            <td>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{patient?.currentBed || "—"}</strong></td>
             {/* Frontend only (Pp, 2026-11-05): patient.pnIndication,
                 liverDysfunction and renalDysfunction have no Patient_Registry
                 column yet, so an older record reads "—"/undefined here, same
@@ -5819,18 +5841,18 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           <tr>
             {/* No route (null) is a day with no bag, or a draft (which cannot
                 print): neither box is ticked. A No TPN sheet has no route at
-                all, whatever route the order last held. */}
-            <td>Route of Delivery: {noTpnSheet ? <>— (No TPN)</>
-              : route === "central" ? <>☐ Peripheral (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;<strong>☑ Central</strong></>
-              : route === "peripheral" ? <><strong>☑ Peripheral</strong> (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;☐ Central</>
-              : <>☐ Peripheral (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L) &nbsp;☐ Central</>}</td>
-            <td colSpan={2}>Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
-              {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
-              {/* A dosing weight that is neither the scale reading nor the
-                  birth-weight floor is a prescribing decision, so it prints
-                  with what the automatic rule would have given — pharmacy can
-                  see the difference without opening the app. */}
-              {tpnWtManual && <span style={{ fontSize:9, color:"#555" }}> (กำหนดเอง — current {curWtG}g, อัตโนมัติ {autoWtG}g)</span>}</td>
+                all, whatever route the order last held. Peripheral and Central
+                each on a line of its own, so the tick reads at a glance (Pp,
+                2026-12-01). */}
+            <td colSpan={2} className="print-route">
+              <div style={{ display:"flex", gap:6 }}>
+                <div>Route of Delivery:</div>{" "}
+                {noTpnSheet ? <div>— (No TPN)</div> : <div>
+                  <div>{route === "peripheral" ? <strong>☑ Peripheral</strong> : <>☐ Peripheral</>} (&lt;{D.OSM_PERIPHERAL_MAX} mOsm/L)</div>{" "}
+                  <div>{route === "central" ? <strong>☑ Central</strong> : <>☐ Central</>}</div>
+                </div>}
+              </div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -5870,11 +5892,21 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
                 osm of 300 that is not the bag's (Vera, PR #265). */}
             {totalTPN_mL > 0 && wtKg > 0 && calc.osm > 0 && (
               <span className="print-osm" style={{ fontSize:9, color:"#333" }}> · Bag osm {fmt(calc.osm, 0)} mOsm/L</span>
+            )}
+            {/* The Factor beside it, the same size (Pp, 2026-12-01: pharmacy wrote it in by
+                hand). The back sheet's figure, three decimals; none without a bag or a weight. */}
+            {totalTPN_mL > 0 && wtKg > 0 && calc.factor > 0 && (
+              <span className="print-factor" style={{ fontSize:9, color:"#333" }}> · Factor {f(calc.factor, 3)}</span>
             )}</td>
         </tr>
         <tr>
           <td>Dextrose</td>
-          <td>Final Conc. <strong>{dexPct || "—"}%</strong> = <strong>{f(calc.dexG_bag,1)}</strong> g. (ในถุง) = <strong>{wtKg ? f(calc.dexGPerKg,2) : "—"}</strong> g/kg/d → <strong>{f(calc.d50wVol,1)}</strong> mL (D50W)</td>
+          <td>Final Conc. <strong>{dexPct || "—"}%</strong> = <strong>{f(calc.dexG_bag,1)}</strong> g. (ในถุง) = <strong>{wtKg ? f(calc.dexGPerKg,2) : "—"}</strong> g/kg/d → <strong>{f(calc.d50wVol,1)}</strong> mL (D50W)
+            {/* GIR after D50W (Pp, 2026-12-01): the Calculator tile's figure, one decimal,
+                from the delivered dextrose; none without a bag or a dosing weight. */}
+            {totalTPN_mL > 0 && wtKg > 0 && (
+              <span className="print-gir"> (GIR <strong>{fmt(calc.gir, 1)}</strong> mg/kg/min)</span>
+            )}</td>
         </tr>
         <tr>
           <td style={{ verticalAlign:"top" }}>Amino acid</td>

@@ -7,6 +7,28 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (5) — The doctor's sheet: a sticker box for HN and AN, the route on two lines, Factor and GIR
+
+`calculator.jsx` (`PrintOrderForm`: the patient table, Total Volume and Dextrose lines), `compiled/calculator.js`,
+both shells' `?v=` tokens. Pp, 2026-12-01, with photos of printed orders.
+
+- **Before.** An "HN: ____" line and an "AN: ____ (เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)" line. The ward's
+  6 × 2 cm sticker (name, barcode, HN, AN) was stuck across the AN line and over the age and ward. Route printed
+  "☐ Peripheral (<900 mOsm/L) ☑ Central" on one line. Pharmacy wrote the Factor by hand after "Bag osm", and a
+  doctor wrote "(GIR __)" after D50W.
+- **Now.** Under the name, a dashed box 62 × 21 mm (the sticker with 1 mm to spare across, 0.5 mm down), reading
+  "เขียนหรือติดสติกเกอร์" and "HN · AN"; "ตรวจตัวตน" is gone. Its size is divided by the print zoom, so it prints at
+  that size at every fit step. Beside it: age (DOL) and ward, where AN was, with the dosing weight on the same line;
+  then diagnosis and liver / renal; then Route of Delivery with Peripheral and Central each on a line of its own.
+  The Total Volume line ends "· Bag osm … mOsm/L · Factor …", the same 9 px as Bag osm, the back sheet's figure;
+  the Dextrose line ends "(GIR … mg/kg/min)", the GIR tile's figure, one decimal. Neither prints without a bag
+  volume and a dosing weight.
+- **Height.** The box makes the header 1.2 mm taller (headless Chromium 1255, DejaVu Sans: 281.3 → 282.5 mm for 14
+  alerts and a 300-character reason; 233.1 → 234.3 mm with no alert). On this PC `main` already fails the same
+  four checks of `verify-print-one-page-1102.cjs` §2 (that order at 281.3 mm on a 281 mm page, and the 3-sheet batch).
+- **Unchanged.** Every dose figure, every alert, the print acknowledgements, Center Point's sheet, the No TPN sheet's
+  "Route of Delivery: — (No TPN)".
+
 ## Session 2026-12-01 (4) — The newborn no-move snapshot records the worksheet's new stickers
 
 `test/newborn-unmoved-wards.json`. Same PR as (2) and (3).
