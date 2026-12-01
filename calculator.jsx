@@ -6008,11 +6008,13 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
                 since 2026-12-01 (Pp: "KCl ให้เพิ่ม K concentration ตัวเล็กๆ"); it was on the K⁺ group's line,
                 where it went unseen. It is the whole bag's K⁺, K₂HPO₄ included. The back sheet's line does not
                 reach paper (.print-back is hidden in print). Same guard as the Bag osm line: no figure without
-                a bag volume and a dosing weight, and none for a K-free bag ("K⁺ in bag 0"). One decimal, not the tile's whole number: pharmacy reads it
+                a bag volume and a dosing weight, and none for a K-free bag ("K⁺ in bag 0"). "K⁺ in bag N mEq/L (KCl + K₂HPO₄)" (the cell is nowrap, as its wrap to two lines cost the
+                fullest order 3.6 mm and its one page) says the
+                figure is the whole bag's K⁺, not the KCl line's alone (Pp, 2026-12-01, after a cold reader). One decimal, not the tile's whole number: pharmacy reads it
                 against the limits printed beside it, and a central bag graded 120.4 (critical) would print
                 "120" next to "confirm > 120" (Vera). */}
-            <td style={tdRx(kCl > 0)}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL){totalTPN_mL > 0 && wtKg > 0 && calc.kMeqPerL > 0 && (<>
-              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L</span></>
+            <td style={{ ...tdRx(kCl > 0), whiteSpace:"nowrap" }}>{chk(kCl > 0)} KCl ({S.kCl.kMeqPerMl} mEq/mL){totalTPN_mL > 0 && wtKg > 0 && calc.kMeqPerL > 0 && (<>
+              <span className="print-kbag" style={{ fontSize:9, color:"#333", fontWeight:400 }}> · K⁺ in bag {fmt(calc.kMeqPerL, 1)} mEq/L (KCl + K₂HPO₄)</span></>
             )}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{kCl}</strong> mEq</> : "—"}</td>
             <td style={tdr}>{kCl > 0 ? <><strong>{f(kCl*(calc.factor||0),1)}</strong> mEq = <strong>{f(calc.solVol?.kCl,1)}</strong> mL</> : "—"}</td>

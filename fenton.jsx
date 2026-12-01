@@ -822,7 +822,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
   const sexOk = !!(patient.sex && D_F.FENTON_WEIGHT[patient.sex]);
   const cell = { padding: "1px 4px 1px 0", verticalAlign: "top" };
   // The identity block of the printed order (calculator.jsx #print-form): name,
-  // NeoFeed ID, and boxes for the HN and AN that NeoFeed does not hold.
+  // NeoFeed ID, and a box for the HN/AN sticker NeoFeed does not hold.
   const idBlock = () => (
     <>
       <div style={{ textAlign: "center", borderBottom: "2px solid #000", paddingBottom: 4, marginBottom: 6 }}>
@@ -837,13 +837,20 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
             <td style={{ ...cell, width: "30%" }}>NeoFeed ID: <strong>{patient.sessionId || "—"}</strong></td>
             <td style={cell}>วันที่พิมพ์: <strong>{D_F.todayLocal()}</strong></td>
           </tr>
+          {/* The HN/AN sticker box, as on the TPN order (calculator.jsx PrintOrderForm): 62 × 21 mm for
+              the hospital's 6 × 2 cm sticker, under the name and NeoFeed ID, never over them (Pp, 2026-12-01:
+              "ช่องแปะ sticker ขนาดเท่า tpn 2*6 cm"). This sheet has no print zoom, so the size is plain mm. */}
           <tr>
-            <td style={cell}>HN: ______________________</td>
-            <td style={cell} colSpan={2}>AN: ______________________ <span style={{ fontSize: 9, color: "#555" }}>(เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)</span></td>
-          </tr>
-          <tr>
-            <td style={cell}>อายุ: DOL <strong>{currentDol || "—"}</strong> &nbsp; ตึก: <strong>{patient.currentBed || "—"}</strong></td>
-            <td style={cell} colSpan={2}>GA แรกเกิด: <strong>{D_F.fmtGA(patient.ga)}</strong> &nbsp;
+            <td style={cell}>
+              <div className="growth-print-sticker-box" style={{ width: "62mm", height: "21mm", border: "1px dashed #555",
+                boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center",
+                justifyContent: "center", color: "#888", fontSize: 10, lineHeight: 1.3 }}>
+                <div>เขียนหรือติดสติกเกอร์</div>
+                <div style={{ fontSize: 9 }}>HN · AN</div>
+              </div>
+            </td>
+            <td style={cell} colSpan={2}>อายุ: DOL <strong>{currentDol || "—"}</strong> &nbsp; ตึก: <strong>{patient.currentBed || "—"}</strong>
+              <br />GA แรกเกิด: <strong>{D_F.fmtGA(patient.ga)}</strong> &nbsp;
               เพศ: <strong>{patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—"}</strong> &nbsp;
               น้ำหนักแรกเกิด: <strong>{!String(patient.bw == null ? "" : patient.bw).trim() || Number(patient.bw) === 0 ? "—" : Number.isFinite(Number(patient.bw)) ? `${D_F.displayNum(patient.bw, 0)} g` : String(patient.bw)}</strong></td>
           </tr>

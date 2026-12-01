@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
+
+`calculator.jsx` (the KCl label cell), `fenton.jsx` (`GrowthPrintSheet`), `compiled/`, both shells' `?v=`, `REFERENCE.md`,
+the clinical-rules skill's `CR-K-BAG-RED` `prints` case, six tests. Same branch as (7). Pp, 2026-12-01, on the two
+questions (9) left: "Add (KCl + K₂HPO₄)" and "change it and make ช่องแปะ sticker ขนาดเท่า tpn 2*6 cm".
+
+- **K⁺ on the KCl line.** It read "· K⁺ in bag N mEq/L", the whole bag's K⁺ beside KCl alone. Now
+  "· K⁺ in bag N mEq/L (KCl + K₂HPO₄)". The cell is `nowrap`: in Verdana it wrapped to two lines (63.3 mm cell, 66.1 mm
+  of text), which took the fullest order (14 alerts, a 300-character reason) to 281.9 mm, two pages. Nowrap: 278.3 mm,
+  one page, and no cell on the sheet overflows (all four test orders checked in Chromium). A shorter "K⁺ N mEq/L" was
+  tried and dropped: `verify-kcmh-factor.cjs` read it as the delivered "K⁺ 3.6 mEq" (36 against 3.6), as a reader could.
+- **Growth chart sheet.** The "HN: ____" and "AN: ____ (เขียน/ติดสติกเกอร์ — ตรวจตัวตนกับแฟ้มผู้ป่วย)" lines are gone. A
+  dashed 62 × 21 mm box says "เขียนหรือติดสติกเกอร์ / HN · AN" under the name, as on the TPN order, with age, ward, GA
+  at birth, sex and birth weight beside it. This sheet has no print zoom, so the size is plain mm. Each of its three pages
+  measures 245 mm in Chromium (281 mm page): still three pages.
+- **Tests.** `verify-growth-weekly-print-1116.cjs` checks the box's 62 × 21 mm, its words, and no "HN: _" or "ตรวจตัวตน";
+  `verify-calc-sum.cjs`, `verify-calc-oracle.cjs` and `verify-review-0917-calc.cjs` read the new K⁺ wording.
+  `verify-calc-clicks.cjs`, which CI ran and (9) missed, still waited for a tick on Potassium after (9); it now prints
+  on the first press with no tick box.
+
 ## Session 2026-12-01 (9) — Nine red alerts take a reason at Submit but no tick before Print; a cold reader on (7)
 
 `calculator.jsx` (nine `noPrintAck: true` pushes, `redAlertTitles`, the GIR and K⁺ in bag spans, four block gaps), `compiled/calculator.js`,

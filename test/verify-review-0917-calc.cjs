@@ -461,7 +461,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
         eq('parity_dead: Factor after Bag osm, 9 px', [sq(form?.querySelector('.print-factor')), form?.querySelector('.print-factor')?.style.fontSize], ['· Factor 1.351', '9px']);
         eq('parity_dead: GIR after D50W, from the delivered volume', sq(form?.querySelector('.print-gir')), '(GIR 9.6 mg/kg/min)');
         const kcl = form?.querySelector('.print-kbag')?.closest('td');
-        ok('parity_dead: K⁺ in bag 39.6 mEq/L sits in the KCl cell', /^☑ KCl \(2 mEq\/mL\) · K⁺ in bag 39\.6 mEq\/L$/.test(sq(kcl)), sq(kcl));
+        ok('parity_dead: K⁺ in bag 39.6 mEq/L (KCl + K₂HPO₄) sits in the KCl cell', /^☑ KCl \(2 mEq\/mL\) · K⁺ in bag 39\.6 mEq\/L \(KCl \+ K₂HPO₄\)$/.test(sq(kcl)), sq(kcl));
         eq('parity_dead: Peripheral and Central on their own lines', [...(form?.querySelectorAll('.print-route div div div') || [])].map(sq), ['☐ Peripheral (<900 mOsm/L)', '☑ Central']);
         const box = form?.querySelector('.print-sticker-box');
         eq('parity_dead: the sticker box is 62 × 21 mm at any fit step', [box?.style.width, box?.style.height], ['calc(62mm / var(--print-zoom, 1))', 'calc(21mm / var(--print-zoom, 1))']);

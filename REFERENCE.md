@@ -128,7 +128,8 @@ Since 2026-09-22 the order prints on **two sheets, meant to go double-sided** (P
   NeoFeed ID a dashed box, 62 × 21 mm at every fit step, says "เขียนหรือติดสติกเกอร์" for the 2 × 6 cm HN/AN sticker (no
   "ตรวจตัวตน"); age and ward take AN's old place, with the weight for calculation; Peripheral and Central print on their own
   lines; "· Factor N" follows Bag osm in the same small type; "(GIR N mg/kg/min)" follows the D50W mL; "10% MgSO₄" carries the
-  strength in front, so the mL stands alone; and "K⁺ in bag N mEq/L" follows "KCl (2 mEq/mL)", hidden for a K-free bag.
+  strength in front, so the mL stands alone; and "K⁺ in bag N mEq/L (KCl + K₂HPO₄)", the whole bag's K⁺, follows "KCl (2 mEq/mL)", hidden for a K-free bag. The
+  growth chart's print sheet has the same 62 × 21 mm box.
 - **Back: pharmacy.** The Factor, the aqueous bag stock by stock in mL with the WFI q.s., K⁺ in the bag,
   Ca·PO₄, what reaches the infant, changes since the last order, and who saved it.
 

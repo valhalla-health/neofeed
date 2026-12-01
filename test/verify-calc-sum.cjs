@@ -429,8 +429,8 @@ const screenFigures = () => ({
   // The K⁺ in bag tile's value (2026-11-19: the front sheet prints it too, for the TPN unit).
   kBag: (() => { const m = [...container.querySelectorAll('.metric')].find(d => d.querySelector('.lbl')?.textContent.trim() === 'K⁺ in bag'); return m ? numOrDash(m.querySelector('.val')?.firstChild?.textContent) : null; })(),
 });
-// The front sheet's small "K⁺ in bag N mEq/L" after KCl since 2026-12-01 (null when it is not printed, a K-free bag included).
-const printedKBag = () => { const t = __printFormTicked(container)?.querySelector('.print-kbag')?.textContent; const m = t && t.match(/K⁺ in bag (-?[\d.]+) mEq\/L/); return m ? Number(m[1]) : null; };
+// The front sheet's small "K⁺ in bag N mEq/L (KCl + K₂HPO₄)" after KCl since 2026-12-01 (null when it is not printed, a K-free bag included).
+const printedKBag = () => { const t = __printFormTicked(container)?.querySelector('.print-kbag')?.textContent; const m = t && t.match(/K⁺ in bag (-?[\d.]+) mEq\/L \(KCl \+ K₂HPO₄\)/); return m ? Number(m[1]) : null; };
 // The front sheet's small "Bag osm N mOsm/L" on the Total Volume line (null when it is not printed).
 // The front sheet's heparin line: its mL (null when it prints "—" or is missing). Ward, 2026-11-16.
 const printedFrontHeparinMl = () => { const t = __printFormTicked(container)?.querySelector('.print-heparin')?.textContent.replace(/\s+/g, ' '); const m = t && t.match(/unit\/mL ?(-?[\d.]+) mL/); return m ? Number(m[1]) : null; };
