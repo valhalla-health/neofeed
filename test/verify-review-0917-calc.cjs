@@ -452,6 +452,21 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
           ['0.5 mEq = 0.1 mL', '0.5 mEq = 0.2 mL', '0.5 mEq = 0.3 mL'].every(s => t.includes(s)), t.match(/[\d.]+ mEq = [\d.]+ mL/g));
         ok('S5: delivered Na⁺ 1.5 mEq = 3 mEq/kg · K⁺ 0.5 mEq = 1 mEq/kg', /Na⁺ 1\.5 mEq = 3 mEq\/kg/.test(t) && /K⁺ 0\.5 mEq = 1 mEq\/kg/.test(t));
       }
+      if (name === 'parity_dead') {
+        // The front sheet's additions of 2026-12-01, worked by hand (RV-CALC-TEST): 137 mL ordered + 6.3 mL dead
+        // volume, prepared at 150 mL; Factor 1.351, the same f(calc.factor, 3) the back sheet prints;
+        // GIR from the delivered 137 mL: 137 × 12.5% = 17.1 g ÷ 1.234 kg ÷ 1.44 = 9.6 (the prepared 150 mL would give 10.6);
+        // K⁺ in bag = (3.1 KCl + 1.3 K₂HPO₄) mEq/kg × 1.234 kg ÷ 0.137 L = 39.6 mEq/L, on the KCl line.
+        const form = printForm(), sq = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+        eq('parity_dead: Factor after Bag osm, 9 px', [sq(form?.querySelector('.print-factor')), form?.querySelector('.print-factor')?.style.fontSize], ['· Factor 1.351', '9px']);
+        eq('parity_dead: GIR after D50W, from the delivered volume', sq(form?.querySelector('.print-gir')), '(GIR 9.6 mg/kg/min)');
+        const kcl = form?.querySelector('.print-kbag')?.closest('td');
+        ok('parity_dead: K⁺ in bag 39.6 mEq/L sits in the KCl cell', /^☑ KCl \(2 mEq\/mL\) · K⁺ in bag 39\.6 mEq\/L$/.test(sq(kcl)), sq(kcl));
+        eq('parity_dead: Peripheral and Central on their own lines', [...(form?.querySelectorAll('.print-route div div div') || [])].map(sq), ['☐ Peripheral (<900 mOsm/L)', '☑ Central']);
+        const box = form?.querySelector('.print-sticker-box');
+        eq('parity_dead: the sticker box is 62 × 21 mm at any fit step', [box?.style.width, box?.style.height], ['calc(62mm / var(--print-zoom, 1))', 'calc(21mm / var(--print-zoom, 1))']);
+        ok('…and says เขียนหรือติดสติกเกอร์, with no ตรวจตัวตน', /เขียนหรือติดสติกเกอร์/.test(sq(box)) && !/ตรวจตัวตน/.test(sq(form)), sq(box));
+      }
     }
   });
 
@@ -613,12 +628,11 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     mount({ patient: P, editEntry: row({ critOverride: { reason: 'r', alerts: [titles[0]], at: 'x' } }), logDate: null });
     ok(`a reason naming only "${titles[0]}" of ${titles.length}: still withheld`, titles.length < 2 || !printForm(), titles);
     mount({ patient: P, editEntry: row({ critOverride: { reason: 'hyperkalaemia treated', alerts: titles, at: 'x' } }), logDate: null });
-    ok('a reason naming every critical alert: printable, once ticked (2026-11-12)',
-      !container.querySelector('#print-form') && container.querySelectorAll('.print-ack input').length === titles.length);
-    eq('…but Print order waits for the ticks (2026-11-12)', (await tryPrint()).printed, 0);
-    act(() => { container.querySelectorAll('.print-ack input[type=checkbox]').forEach(b => b.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))); });
+    // Potassium critically out of range takes a reason at Submit but no tick before Print (Pp, 2026-12-01).
+    ok('a reason naming every critical alert: printable with no tick (2026-12-01)',
+      !!printForm() && container.querySelectorAll('.print-ack input').length === 0, titles);
     const p2 = await tryPrint();
-    eq('…and, ticked, Print order prints', p2.printed, 1);
+    eq('…and Print order prints', p2.printed, 1);
   });
 
   // ═══════════════════════ UP-C9 · optimistic tmp_ rows ═════════════════════

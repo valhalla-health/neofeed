@@ -250,6 +250,44 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     eq('an estimate that prints 899: no osmolarity alert', alertNamed('Osmolarity > peripheral limit'), null);
   });
 
+  // Pp, 2026-12-01: GIR critically high, Potassium, Protein, Energy, Lipid, Zinc, Ca:P with no P,
+  // Magnesium below 1 mg/kg/d and No TPN feeds low keep the reason at Submit but ask for no tick
+  // before Print (`noPrintAck`). Osmolarity, K⁺ concentration, the lipid rate, a typed weight far
+  // from automatic and Glycophos in the other unit keep their tick.
+  await section('§3d2 GIR critically high: a reason at Submit, no tick before Print; osmolarity keeps its tick', async () => {
+    const tickBoxes = () => [...container.querySelectorAll('.print-ack')].map(l => text(l));
+    let box = logger();
+    mount({ patient: pt('GT-1200', 1200), onLog: box.onLog });
+    click(routeBtn('Central'));
+    setField('Current weight', 1200); fillRequired(150);
+    setField('Volume(mL/day)', 173); setField('Dextrose final', 12); setField('Amino acid', 3); setField('20% lipid', 2);
+    eq('GIR 12.01 is the order\'s only red line', alertRows().filter(a => a.level === 'crit').map(a => a.title), ['GIR critically high']);
+    let asked = false;
+    window.prompt = () => { asked = true; return 'GIR reason for the test'; };
+    await clickAsync(submitBtn());
+    eq('Submit asks for a reason', asked, true);
+    eq('…and with one the order is logged', box.calls, 1);
+    eq('no tick box before Print', tickBoxes(), []);
+    let sheet = container.querySelector('#print-form');
+    ok('the sheet prints with nothing ticked', !!sheet);
+    ok('…its red box carries the reason and the alert', !!sheet && !!sheet.querySelector('.print-crit-box')
+      && /GIR reason for the test/.test(sheet.textContent) && /GIR critically high/.test(sheet.textContent), sheet && text(sheet).slice(-400));
+    ok('…and no "รับทราบก่อนพิมพ์" count', !!sheet && !/รับทราบก่อนพิมพ์/.test(sheet.textContent));
+
+    box = logger();
+    mount({ patient: pt('OT-1000', 1000), onLog: box.onLog });
+    click(routeBtn('Peripheral'));
+    setField('Current weight', 1000); fillRequired(150);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 15); setField('Amino acid', 1.496);
+    ok('osmolarity 900 on a peripheral line is red', !!alertNamed('Osmolarity > peripheral limit'));
+    window.prompt = () => 'osm reason for the test';
+    await clickAsync(submitBtn());
+    eq('…the order is logged with its reason', box.calls, 1);
+    ok('…and Print waits for its tick', tickBoxes().some(t => /Osmolarity > peripheral limit/.test(t)) && !container.querySelector('#print-form'), tickBoxes());
+    ok('…while GIR, if red too, has no tick box', !tickBoxes().some(t => /GIR critically high/.test(t)), tickBoxes());
+    window.prompt = () => null;
+  });
+
   // Vera's second review: the front sheet's Normal Requirement prints the bands
   // that moved; no other harness reads them.
   await section('§3e the printed Normal Requirement follows the new bands', async () => {

@@ -62,7 +62,7 @@ Synthetic infants only: this repo is public.
 | kind | on the Calculator | Submit and Print |
 |---|---|---|
 | `stop` | red line in the save panel | refused; a draft may still be kept (weight out of range: no draft either). The backend refuses a submitted row that carries it (`calcInput.stops`) |
-| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it |
+| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it, unless the line is `noPrintAck` (nine of them since 2026-12-01: a reason only) |
 | `red` | red alert | no reason asked, no tick before Print, nothing printed for it (Pp, 2026-12-01) |
 | `caution` | amber (or blue info) alert | unaffected |
 | `cap` | a ceiling that changes the dose itself | unaffected |
@@ -72,7 +72,7 @@ Synthetic infants only: this repo is public.
 A critical alert is one `alerts.push({ level: "crit" … })`; Submit collects every one that is not
 `noReason` and asks once (`calculator.jsx`, `const critical = …`). The Print button, the ward's Print list and the
 sheet itself wait until every red alert that takes a reason is ticked on screen or confirmed in the print
-list's pop-up (`printReady`, 2026-11-12); a `noReason` one asks for no tick since 2026-12-01 (Pp: "ไม่ต้องติ๊กก่อนพิมพ์"); the count prints in the red box beside the doctor's signature, and
+list's pop-up (`printReady`, 2026-11-12); a `noReason` one asks for no tick since 2026-12-01 (Pp: "ไม่ต้องติ๊กก่อนพิมพ์"); a `noPrintAck` one takes its reason at Submit and asks for no tick either (Pp, 2026-12-01: GIR critically high, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds low, Zinc above 5 mg/day; Osmolarity, K⁺ concentration too high, Lipid rate, TPN calc. weight far from automatic and Glycophos in the other unit keep their tick); the count prints in the red box beside the doctor's signature, and
 the ticks are asked again after every save. Each limit is graded on the figure the
 order prints wherever the code says so; the rule says which.
 
@@ -733,7 +733,7 @@ requirement ตามวัน"; asked whether a feed below it blocks Submit or 
 reason" the same day; asked (Q20), she kept "หรือ" as whichever is lower and 80 itself as enough.
 
 ```rule
-{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2611, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2602, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2614, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2470, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
+{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2611, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2602, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2614, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", noPrintAck: true, title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2470, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
 {"case": "DOL 10, 1 kg: 80", "fn": "noTpnEnMinPerKg", "args": [10, 1000], "want": 80}
 {"case": "DOL 1, 999 g (80–100): 80", "fn": "noTpnEnMinPerKg", "args": [1, 999], "want": 80}
 {"case": "DOL 1, 1,600 g (60–80): 60", "fn": "noTpnEnMinPerKg", "args": [1, 1600], "want": 60}

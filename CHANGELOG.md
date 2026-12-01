@@ -7,6 +7,40 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-01 (9) — Nine red alerts take a reason at Submit but no tick before Print; a cold reader on (7)
+
+`calculator.jsx` (nine `noPrintAck: true` pushes, `redAlertTitles`, the GIR and K⁺ in bag spans), `compiled/calculator.js`,
+both shells' `?v=`, `REFERENCE.md` (The printed order), `.claude/skills/neofeed-clinical-rules/SKILL.md` (What each kind
+does, the `CR-NO-TPN-EN` anchor), six tests. Same branch as (7). Pp, 2026-12-01: "GIR critically high, potassium, protein,
+energy, lipid, zinc, ca:p, mg, no tpn feed low เอาออกจาก ที่ต้องติ๊กรับทราบ เหลือแค่ submit ต้องพิมพ์เหตุผล".
+
+- **Before.** Every red alert that takes a reason needed a tick before Print (2026-11-12, BACKLOG C · 9 · 28).
+- **Now.** Nine carry `noPrintAck`: GIR critically high, Protein and Energy critically out of range (the tile line),
+  Lipid critically out of range, Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds
+  below the minimum, and Zinc above 5 mg/day. Submit still asks the reason, the reason still prints in the red box with the
+  signature, and Print no longer waits on them. Five keep their tick, read by their titles: Osmolarity > peripheral limit,
+  K⁺ concentration too high, Lipid rate above the ceiling, TPN calc. weight far from automatic, and Glycophos typed in the
+  other unit (both ways). "Potassium" and "lipid" in Pp's list were read as the two "critically out of range" lines, not
+  as K⁺ in the bag or the lipid rate.
+- **A cold reader on (7)** (commit cc5bae2), eight findings:
+  - fixed: the GIR span printed "(GIR 0 mg/kg/min)" on a dextrose-free bag and "12" for 12.04 beside "GIR critically high";
+    it is now hidden without dextrose and takes two decimals where one would read as the limit, as the alert does.
+  - fixed: "K⁺ in bag 0 mEq/L" printed on a K-free bag; the span is now hidden at 0.
+  - fixed: no hand-worked test for the new figures. `verify-review-0917-calc.cjs` checks parity_dead's Factor 1.351,
+    GIR 9.6 (137 mL × 12.5 % ÷ 1.234 kg ÷ 1.44), K⁺ in bag 39.6 mEq/L in the KCl cell, the two route lines, and the
+    box's 62 × 21 mm.
+  - fixed: `REFERENCE.md` still said NPE:AA printed its tick and that K⁺ in bag ends the "2. K⁺" line; STATUS cited only
+    (7); BACKLOG C · 9 · 28 read garbled; a `verify-calc-sum.cjs` comment still said "beside the K⁺ group".
+  - for Pp: K⁺ in bag is the whole bag's K⁺ (K₂HPO₄ included) on the KCl line; the growth chart's print sheet still
+    has the old HN/AN lines with "ตรวจตัวตน".
+  - not taken: a 22–23 mm box (the sticker is 2 × 6 cm as Pp gave it, and the fullest order already runs 1.2 mm over one page).
+  - to read in CI: the fullest order (14 alerts, 300-character reason) measures 282.5 mm on this PC, 281.3 on `main`; both
+    are two pages here, and CI's Chromium decides.
+- **Tests.** `verify-tpn-answers-1027.cjs` §3d2: a GIR-only order asks a reason, no tick, and prints the reason; an
+  osmolarity order still waits for its tick. `verify-print-one-page-1102.cjs` §1t runs the ticks on HEAVY's alerts that
+  keep one and checks ONE's Potassium prints with no tick; `verify-print-all-1028.cjs` 4b uses a peripheral bag
+  (osmolarity) for the pop-up; `verify-review-0917-calc.cjs` §10 prints the K 6 order once its reason names every alert; `verify-calc-sum.cjs` wants no K⁺ figure for a K-free bag.
+
 ## Session 2026-12-01 (8) — NPE:AA below 12 asks for no tick before Print
 
 `calculator.jsx` (`redAlertTitles`), `compiled/calculator.js`, both shells' `?v=`, `.claude/skills/neofeed-clinical-rules/SKILL.md`
