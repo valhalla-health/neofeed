@@ -33,9 +33,17 @@ import { createHash, randomBytes } from "node:crypto";
 const REPO = "valhalla-health/neofeed";
 const HOSTS = [
   { base: "https://neofeed.valhalla-health.workers.dev/", csp: true },
+  // Publishes only what sends an old bookmark to moved.html (_config.yml, 2026-12-03).
   // Cannot set response headers, so no CSP here (REFERENCE.md § Frontend, `_headers`).
-  { base: "https://valhalla-health.github.io/neofeed/", csp: false },
+  { base: "https://valhalla-health.github.io/neofeed/", csp: false, movedOnly: true },
 ];
+const MOVED = ["boot.js", "moved.html", "manifest.json", "tpn-room.html", "tpn-room-check.html"];
+// Files a host must answer 404 for: the sources and the deploy's config on both
+// hosts, and on GitHub Pages the app's code and data too.
+const HIDDEN = ["app.jsx", "calculator.jsx", "fenton.jsx", "icons.jsx", "log.jsx", "registry.jsx", "tpn-room.jsx",
+  "wrangler.jsonc", "gas-backend.gs", "REFERENCE.md"];
+const HIDDEN_MOVED = ["data.js", "compiled/app.js", "compiled/calculator.js", "compiled/tpn-room.js", "tpn-room-core.js",
+  "tpn-room-store.js", "tpn-room-check.js", "tpn-room.css"];
 const ALWAYS = ["manifest.json", "moved.html", // plus every file under icons/
   // The TPN room's page. index.html does not link it, so it is named here.
   "tpn-room.html", "tpn-room-check.html", "tpn-room-check.js", "tpn-room-core.js", "tpn-room-store.js", "tpn-room.css",
@@ -77,7 +85,7 @@ async function get(url, init = {}) {
       continue;
     }
     if (res.status >= 500) { why = `HTTP ${res.status}`; continue; }
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
     return { buf, headers: res.headers };
   }
   throw new Error(`${why} (3 tries)`);
@@ -164,7 +172,7 @@ async function main() {
   process.exitCode = failures ? 1 : 0;
 
   async function checkHosts() {
-    for (const { base, csp } of HOSTS) {
+    for (const { base, csp, movedOnly } of HOSTS) {
       out(`=== ${base}`);
       const basePath = new URL(base).pathname;
       let shell;
@@ -173,7 +181,7 @@ async function main() {
       await compare("index.html", shell.buf);
 
       const seen = new Set(["index.html"]);
-      const html = shell.buf.toString("utf8");
+      const html = movedOnly ? "" : shell.buf.toString("utf8");
       for (const [, attr, value] of html.matchAll(/\s(src|href)="([^"]+)"/g)) {
         const url = new URL(value, base);
         if (!/^https?:$/.test(url.protocol)) continue;
@@ -199,13 +207,21 @@ async function main() {
         else fail(`${path} ?v=${token} but the served file hashes to ${got}`);
       }
 
-      for (const path of [...ALWAYS, ...iconPaths]) {
+      for (const path of [...(movedOnly ? MOVED : ALWAYS), ...iconPaths]) {
         if (seen.has(path)) continue;
         seen.add(path);
         let served;
         try { served = (await get(fresh(new URL(path, base).href))).buf; }
         catch (e) { fail(`${path}: ${e.message} from host`); continue; }
         await compare(path, served);
+      }
+
+      for (const path of [...HIDDEN, ...(movedOnly ? HIDDEN_MOVED : [])]) {
+        try { await get(fresh(new URL(path, base).href)); fail(`${path} is published, and must not be`); }
+        catch (e) {
+          if (e.status === 404) pass(`${path} is not published`);
+          else fail(`${path}: expected 404, got ${e.message}`);
+        }
       }
 
       if (!csp) { note("no CSP check: this host cannot set response headers"); continue; }

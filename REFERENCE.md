@@ -9,7 +9,15 @@ Split out of `HANDOFF.md` on 2026-08-21.
 
 ## Architecture and file inventory
 
-**Deliberately not duplicated here.** `app-walkthrough.md` § 2 holds the authoritative
+**Documents kept off GitHub (Pp, 2026-12-03).** `app-walkthrough.md`, `TDD.md`, `AI_SDLC.md`,
+`CODE_REVIEW_2026-08-08.md`, `CODE_REVIEW_2026-08-18.md`, `IMPROVEMENT_SPEC_2026-09-04.md`,
+`SESSION_HANDOFF_2026-09-04.md`, `docs/architecture/`, `docs/NURSING_FORM_SPEC.md`,
+`docs/WEIGHT_DOL_SINGLE_SOURCE_{PLAN,SPEC}.md`, `docs/neofeed_validation_ranges.xlsx` and `openspec/changes/` are in
+Pp's private folder, `~\OneDrive\Desktop\PraewPP\NeoFeed\Product\Business Secret\repo-docs\`, under the same paths.
+A comment or document here that names one of them means that copy. They stay in this repo's history, which is
+public. A machine without the folder asks Pp for the file.
+
+**Deliberately not duplicated here.** `app-walkthrough.md` § 2 (private folder, above) holds the authoritative
 architecture table and the script load order. The old `HANDOFF.md` kept a third copy and
 it rotted — by 2026-08-21 it still described `fenton.jsx` as *"Fenton 2013"* (it has been
 2025 data since 2026-08-10), `gas-backend.gs` as *"Daily_Log schema extended A–P"* (it
@@ -487,11 +495,12 @@ asked why nothing had changed. So:
   they cannot drift; that property is preserved, the branch just changed.
 - **Cloudflare publishes only the files the app loads**, per `.assetsignore`: since the
   2026-09-17 build step that is `index.html`, `manifest.json`, `moved.html`, `boot.js`, `data.js`,
-  `compiled/`, `vendor/` and `icons/` — plus the six `.jsx` sources, kept for that one release so a
-  browser still holding the previous shell can finish loading (drop them in a later release).
-  GitHub Pages had no equivalent until `_config.yml` shipped 2026-09-11 (`5bfdb70`) — Jekyll now
-  excludes the same set (internal docs, `gas-backend.gs`, `docs/`, `test/`, `tools/`). See
-  `STATUS.md` for the verification.
+  `compiled/`, `vendor/` and `icons/`, and for the TPN room `tpn-room.html`, `tpn-room-check.html`, its
+  `.js` and `.css` files and `fonts/`. The `.jsx` sources and `wrangler.jsonc` are excluded since 2026-12-03.
+- **GitHub Pages publishes only the move** (`_config.yml`, Pp 2026-12-03): the three pages whose first
+  script is `boot.js` (`index.html`, `tpn-room.html`, `tpn-room-check.html`), `boot.js`, `moved.html`,
+  `manifest.json` and `icons/`. A new file that Pages would publish fails `verify-build-shells.cjs` 5.4
+  until `_config.yml` lists it. This hides nothing from someone who reads the public repo.
 - **`_headers` sets CSP and other security headers, Cloudflare only.** GitHub Pages has no
   equivalent, so the legacy host is unprotected by it regardless of what ships. See `STATUS.md`
   § Response headers for what it covers and what still needs a live-page check before it ships.
@@ -519,8 +528,10 @@ asked why nothing had changed. So:
   report of the last attempt. It refuses a commit that is not the tip of `release`, since the hosts
   would never serve it.
 
-  On **both** hosts it compares with git at that commit, byte for byte: the shell, every script and
-  link the shell names, `manifest.json`, `moved.html` and every file under `icons/`. Every `?v=`
+  On **Cloudflare** it compares with git at that commit, byte for byte: the shell, every script and
+  link the shell names, the TPN room's files, `manifest.json`, `moved.html` and every file under `icons/`. On
+  **GitHub Pages** it compares the files that make the move (above). On both it checks that the sources
+  and `wrangler.jsonc` answer 404, and on Pages that the app's code and data do too. Every `?v=`
   token must equal the first 10 hex of its file's sha256. `vendor/` is checked by bytes instead: its
   files carry the React version in their name, and the build refuses other bytes under them. On
   Cloudflare the CSP's **`script-src`** must allow no `'unsafe-inline'` and no `'unsafe-eval'`.

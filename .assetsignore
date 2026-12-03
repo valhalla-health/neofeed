@@ -11,10 +11,9 @@
 # silently runs in LOCAL MOCK MODE, without the other two it is a blank page.
 # test/verify-build-shells.cjs fails if any of them is excluded here.
 #
-# The six .jsx sources are no longer loaded by the shells (2026-09-17 build
-# step) but stay published for that release: a browser still holding the
-# previous index.html asks for them until it revalidates. Exclude them in a
-# later release, not this one.
+# The .jsx sources are excluded since 2026-12-03 (Pp): no page has loaded them
+# since the 2026-09-17 build step, and they are the commented source.
+# wrangler.jsonc is the deploy's own config, read from disk, never an asset.
 
 .git/
 .githooks/
@@ -71,3 +70,5 @@ openspec/
 # The local editing copy of index.html, byte-identical to it. Publishing a
 # second copy of the whole app at a second URL only creates a stale twin.
 NeoFeed.html
+*.jsx
+wrangler.jsonc

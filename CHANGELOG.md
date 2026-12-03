@@ -7,6 +7,27 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-03 — Documents no test reads leave GitHub; neither host serves the `.jsx`; Pages keeps only the move
+
+`.assetsignore`, `_config.yml`, `tools/verify-release.mjs`, `test/verify-build-shells.cjs`, `.gitignore`, `AGENTS.md`,
+`REFERENCE.md`, `HANDOFF.md`, the app-walkthrough skill, and 52 files removed. Branch `claude/trim-public-files`. Pp,
+2026-12-03: "ให้บน github มีเฉพาะของที่จำเป็นในการ deploy and live app เท่านั้น ที่เหลืออยากให้เก็บใน local", then
+"ทำ A กับ C ยังไม่แยก 2 repo … ทำ PR 1,3 เลย". Tests, sources and the backend stay: CI needs them, and it is free while
+the repo is public.
+
+- **Documents.** The list is in `REFERENCE.md` § Architecture and file inventory. Every file was copied to Pp's private
+  folder first and its git blob hash compared. `openspec/changes/` is among them, so OpenSpec runs from that folder.
+  History is kept (Pp), so old commits still show them.
+- **Sources.** `.assetsignore` and `_config.yml` exclude `*.jsx` and `wrangler.jsonc`. The shells stopped loading
+  `.jsx` on 2026-09-17; `.assetsignore` had kept them for that one release.
+- **GitHub Pages** publishes only `index.html`, `tpn-room.html`, `tpn-room-check.html`, `boot.js`, `moved.html`,
+  `manifest.json` and `icons/`. `verify-build-shells.cjs` 5.4 fails when a tracked file outside that list would be
+  published, and 5.6 is the reverse of what it was (it pinned the sources as published).
+- **`verify-release.mjs`** compares only those files on Pages, and checks that the sources, and on Pages the app's code
+  and data, answer 404. Run against the hosts before the release it fails on exactly those 23 files and nothing else.
+- **What this does not do.** `data.js` and `compiled/` are still public on Cloudflare and in this repo.
+- No dose file, no `.jsx`, no `compiled/`; `CONSTANTS_VERSION` stays; no `clasp` step.
+
 ## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
 
 `calculator.jsx` (the KCl label cell), `fenton.jsx` (`GrowthPrintSheet`), `compiled/`, both shells' `?v=`, `REFERENCE.md`,

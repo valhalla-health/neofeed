@@ -31,9 +31,15 @@ Read before you act:
   `.github/PULL_REQUEST_TEMPLATE/release.md`: a release that changes a calculation records its
   before-and-after numbers from dev local there, and every one names its rollback target (NF-05).
 - **Editing a `.jsx` file**: `REFERENCE.md` § The frontend build (rebuild, commit `compiled/` with it).
-- **Writing down agreed behaviour before building it**: `openspec/` (OpenSpec, PR #146). `/opsx:propose`
+- **Keep what outsiders need not read off GitHub** (Pp, 2026-12-03): this repo is public and holds what deploys,
+  what CI runs and the documents those read. A plan, spec, review, validation table or new formula goes in
+  Pp's private folder, `~\OneDrive\Desktop\PraewPP\NeoFeed\Product\Business Secret\repo-docs\`; `REFERENCE.md`
+  § Architecture and file inventory lists what moved there. Keep PR bodies to what changed and how it was tested.
+- **Writing down agreed behaviour before building it**: OpenSpec (PR #146), run from the private folder above, where
+  `openspec/changes/` lives. `.gitignore` keeps it out of this repo, so a change written here would be lost with
+  its worktree. `/opsx:propose`
   starts a change; `explore`, `apply`, `verify`, `sync`, `update` and `archive` follow. Specs live in
-  `openspec/specs/`, this repo's rules in `openspec/config.yaml`. Neither host serves `openspec/` or `.agents/`.
+  `openspec/specs/`, this repo's rules in `openspec/config.yaml` (copy a change to it into the private folder too). Neither host serves `openspec/` or `.agents/`.
 - **Clinical rules, GA/PMA, the printed order, PDPA**: the matching section of `REFERENCE.md`.
 - **What is live now, and rollback**: `STATUS.md`. **Open work**: `BACKLOG.md`.
 - **Product work stays out of this repo.** It is public. Product decisions and bets, ward requests, ward

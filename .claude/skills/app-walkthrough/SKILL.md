@@ -8,8 +8,10 @@ description: Use at the start of any session working on the NeoFeed codebase, or
 NeoFeed is a NICU nutrition-management app (React 18 `.jsx` precompiled by a
 committed build, `tools/build.mjs`, since 2026-09-17 — no in-browser Babel,
 nothing builds on a host; Google Apps Script + Google Sheets backend). Before
-making non-trivial changes, read `app-walkthrough.md` at the repo root — it
-covers:
+making non-trivial changes, read `app-walkthrough.md`. Since 2026-12-03 it is
+not in this public repo but in Pp's private folder,
+`~\OneDrive\Desktop\PraewPP\NeoFeed\Product\Business Secret\repo-docs\`; on a machine without
+that folder, read `REFERENCE.md` and the code instead and tell Pp. It covers:
 
 1. How to run it (`NeoFeed.html` is canonical, not `index.html`) and how to
    build: after editing a `.jsx`, run `node tools/build.mjs` and commit the
@@ -46,5 +48,5 @@ covers:
    things before.
 4. When you learn something new and durable about the app while working
    (a new convention, a new gotcha, a new view), update
-   `app-walkthrough.md` in the same change so the next session starts from
+   the private `app-walkthrough.md` in the same session so the next one starts from
    accurate knowledge — don't let it drift out of date.
