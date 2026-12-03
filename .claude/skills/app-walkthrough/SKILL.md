@@ -1,6 +1,6 @@
 ---
 name: app-walkthrough
-description: Use at the start of any session working on the NeoFeed codebase, or whenever the user asks "how does this app work", "give me a walkthrough/tour", "orient me in this repo", or before making changes to auth, patient identifiers (sessionId/GA/DOL), the Daily_Log schema, or anything PDPA/compliance-related. Loads app-walkthrough.md, the canonical map of NeoFeed's architecture, data model, and conventions, so changes don't violate them.
+description: Use at the start of any session working on the NeoFeed codebase, or whenever the user asks "how does this app work", "give me a walkthrough/tour", "orient me in this repo", or before making changes to auth, patient identifiers (sessionId/GA/DOL), the Daily_Log schema, or anything PDPA/compliance-related. Loads app-walkthrough.md (kept in Pp's private folder), the canonical map of NeoFeed's architecture, data model, and conventions, so changes don't violate them.
 ---
 
 # NeoFeed app walkthrough
@@ -34,7 +34,8 @@ that folder, read `REFERENCE.md` and the code instead and tell Pp. It covers:
 
 ## How to use this skill
 
-1. Read `app-walkthrough.md` in full before starting work that touches
+1. If the private folder is there, read `app-walkthrough.md` in full (otherwise
+   `REFERENCE.md` and the code) before starting work that touches
    more than a single isolated UI tweak.
 2. For the current state of in-flight work, open/known caveats, and the
    session-by-session change log, also read `HANDOFF.md` — it's updated

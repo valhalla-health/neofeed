@@ -48,8 +48,8 @@ sessions being appended above them:
   `REFERENCE.md`.
 
 A third, **`## File inventory`**, was dropped as a duplicate: it still described
-`fenton.jsx` as *"Fenton 2013"* and the schema as *"A-P"*. `app-walkthrough.md` § 2 is the
-one copy.
+`fenton.jsx` as *"Fenton 2013"* and the schema as *"A-P"*. `app-walkthrough.md` § 2
+(Pp's private folder since 2026-12-03) is the one copy.
 
 The rest of the old tail — GA/PMA convention, PDPA posture, and the May-era "Known
 caveats" (kept, but flagged unverified, in `BACKLOG.md` § 5) — was carried over.

@@ -402,7 +402,8 @@ deployment's version.
   *Deployments* tab → the version built from the rollback-target commit → *Rollback*. It acts in
   seconds and changes nothing in git, so revert the change on `main` next and release the revert,
   or the following release ships the bad change again. `node tools/verify-release.mjs <rollback
-  commit>` then passes on Cloudflare, and GitHub Pages differs until the revert reaches `release`.
+  commit>` then passes on Cloudflare, and GitHub Pages differs until the revert reaches `release`. The files that must
+  answer 404 come from that commit, so this holds for a release before 2026-12-03 too.
 - **GitHub Pages:** it has no rollback of its own; it changes only when that revert reaches `release`.
 - **The build step:** for a release that crosses the 2026-09-17 build step, revert the whole
   `main → release` merge rather than single files: `_headers`, both shells, `boot.js`, `compiled/` and

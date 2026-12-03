@@ -35,11 +35,13 @@ Read before you act:
   what CI runs and the documents those read. A plan, spec, review, validation table or new formula goes in
   Pp's private folder, `~\OneDrive\Desktop\PraewPP\NeoFeed\Product\Business Secret\repo-docs\`; `REFERENCE.md`
   § Architecture and file inventory lists what moved there. Keep PR bodies to what changed and how it was tested.
-- **Writing down agreed behaviour before building it**: OpenSpec (PR #146), run from the private folder above, where
-  `openspec/changes/` lives. `.gitignore` keeps it out of this repo, so a change written here would be lost with
-  its worktree. `/opsx:propose`
-  starts a change; `explore`, `apply`, `verify`, `sync`, `update` and `archive` follow. Specs live in
-  `openspec/specs/`, this repo's rules in `openspec/config.yaml` (copy a change to it into the private folder too). Neither host serves `openspec/` or `.agents/`.
+- **Writing down agreed behaviour before building it**: OpenSpec (PR #146). `/opsx:propose` starts a change; `explore`,
+  `apply`, `verify`, `sync`, `update` and `archive` follow. **Its files live in the private folder above, not here:**
+  `.gitignore` hides `openspec/changes/`, so a change written in this repo disappears with its worktree. Start the
+  session here for the commands, and put `cd "<private folder>" &&` in front of every `openspec` command, so it
+  reads and writes that folder's `openspec/changes/` and `openspec/specs/`. This repo's `openspec/specs/` is empty.
+  The rules are `openspec/config.yaml`; copy a change to it into both. A session without that folder (cloud, phone)
+  asks Pp first. Neither host serves `openspec/` or `.agents/`.
 - **Clinical rules, GA/PMA, the printed order, PDPA**: the matching section of `REFERENCE.md`.
 - **What is live now, and rollback**: `STATUS.md`. **Open work**: `BACKLOG.md`.
 - **Product work stays out of this repo.** It is public. Product decisions and bets, ward requests, ward

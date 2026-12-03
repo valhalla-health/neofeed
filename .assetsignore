@@ -13,7 +13,9 @@
 #
 # The .jsx sources are excluded since 2026-12-03 (Pp): no page has loaded them
 # since the 2026-09-17 build step, and they are the commented source.
-# wrangler.jsonc is the deploy's own config, read from disk, never an asset.
+# wrangler.jsonc is the deploy's own config, read from disk, never an asset. A
+# 2026-08-23 note here said wrangler force-includes it whatever this file says;
+# on 2026-12-03 the branch's own Workers preview answered 404 for it.
 
 .git/
 .githooks/
@@ -59,13 +61,6 @@ center-point/
 # marker files.
 openspec/
 .agents/
-
-# NOTE: wrangler.jsonc cannot be listed here. Wrangler force-includes its own
-# config file when it sits inside the assets directory, so it IS served at
-# /wrangler.jsonc. Verified 2026-08-23: adding it here changes nothing, and
-# moving it out of the repo is the only thing that hides it. It holds no
-# secrets (name, compatibility_date, assets directory), so it is left public
-# rather than moved somewhere Workers Builds would not find it.
 
 # The local editing copy of index.html, byte-identical to it. Publishing a
 # second copy of the whole app at a second URL only creates a stale twin.

@@ -138,8 +138,16 @@ console.log('\n── #5 both hosts publish what the app loads, and not tools/ o
   eq('5.1 Cloudflare publishes every file the shell loads', NEEDED.filter(f => ignored(f, assetsignore)), []);
   ok('5.2 Cloudflare does not publish tools/', ignored('tools/build.mjs', assetsignore) && ignored('tools/package.json', assetsignore));
   // _config.yml: Jekyll's exclude list, one "- entry" per line.
-  const excludes = [...lf(read('_config.yml')).matchAll(/^\s*-\s*"?([^"\n#]+?)"?\s*$/gm)].map(m => m[1]);
-  const jekyllDrops = (f) => excludes.some(e => globRe(e).test(f));
+  // Quotes and a trailing comment are allowed, so an entry cannot hide from the checks below.
+  const excludesOf = (text) => [...(lf(text).split(/^exclude:/m)[1] || '').matchAll(/^\s*-\s*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"'#][^\n#]*?))\s*(?:#.*)?$/gm)].map(m => m[1] || m[2] || m[3]);
+  const excludes = excludesOf(read('_config.yml'));
+  // Jekyll's own matching, not gitignore's: File.fnmatch from the site root ("*" crosses "/"), or a plain prefix.
+  const jekyllMatch = (e, f) => f.startsWith(e) || new RegExp('^' + e.split(/(\*+|\?)/).map(t => /^\*+$/.test(t) ? '.*' : t === '?' ? '.' : t.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('') + '$').test(f);
+  const jekyllDrops = (f) => excludes.some(e => jekyllMatch(e, f));
+  ok('5.3 a prefix, a quoted and a commented entry count; a nested name does not',
+    jekyllMatch('tpn-room', 'tpn-room.html') && jekyllMatch('*.jsx', 'x/a.jsx') && !jekyllMatch('data.js', 'x/data.js')
+    && excludesOf("exclude:\n  - boot.js # x\n  - 'moved'\n  - \"*.md\"\n").join() === 'boot.js,moved,*.md');
+  eq('5.3 every "- " line of _config.yml is read as an entry', excludes.length, (lf(read('_config.yml')).split(/^exclude:/m)[1] || '').split('\n').filter(l => /^\s*-/.test(l)).length);
   ok('5.3 _config.yml has an exclude list', excludes.length > 0);
   // GitHub Pages sends old bookmarks to moved.html and publishes nothing else (Pp, 2026-12-03).
   const PAGES = ['index.html', 'tpn-room.html', 'tpn-room-check.html', 'boot.js', 'moved.html', 'manifest.json'];
@@ -147,6 +155,7 @@ console.log('\n── #5 both hosts publish what the app loads, and not tools/ o
   eq('5.4 GitHub Pages publishes what the move needs', [...PAGES, 'icons/icon.svg'].filter(jekyllDrops), []);
   for (const f of PAGES.filter(f => f.endsWith('.html') && f !== 'moved.html')) ok(`5.4 ${f}'s first script is boot.js, so it leaves for moved.html`, /^boot\.js\?v=/.test((read(f).match(/<script\b[^>]*\bsrc="([^"]+)"/) || [])[1] || '') && !/<link\b/.test(read(f).split('boot.js?v=')[0].replace(/<!--[\s\S]*?-->/g, '')));
   const tracked = require('child_process').execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+  ok('5.4 git lists the tree this harness is reading', tracked.includes('app.jsx') && tracked.includes('data.js'));
   // Jekyll never publishes a path with a part that starts with "." or "_".
   eq('5.4 GitHub Pages publishes no other tracked file', tracked.filter(f => !f.split('/').some(p => /^[._]/.test(p)) && !jekyllDrops(f) && !pagesKeeps(f)), []);
   ok('5.5 GitHub Pages does not publish tools/', jekyllDrops('tools/build.mjs'));

@@ -24,7 +24,12 @@ the repo is public.
   `manifest.json` and `icons/`. `verify-build-shells.cjs` 5.4 fails when a tracked file outside that list would be
   published, and 5.6 is the reverse of what it was (it pinned the sources as published).
 - **`verify-release.mjs`** compares only those files on Pages, and checks that the sources, and on Pages the app's code
-  and data, answer 404. Run against the hosts before the release it fails on exactly those 23 files and nothing else.
+  and data, answer 404. Which files those are comes from the commit being checked (its `.assetsignore` and tree), so a
+  rollback to an earlier release still passes on Cloudflare. Run against the hosts before the release it fails on exactly
+  the files that should be gone and nothing else.
+- **Cold review** (an agent that had not seen the work) found 8 things, all fixed here: the old note that wrangler always
+  serves `wrangler.jsonc`, a test that matched Pages exclusions by gitignore rules instead of Jekyll's, OpenSpec
+  instructions that would have lost a change with its worktree, and stale lines in five documents.
 - **What this does not do.** `data.js` and `compiled/` are still public on Cloudflare and in this repo.
 - No dose file, no `.jsx`, no `compiled/`; `CONSTANTS_VERSION` stays; no `clasp` step.
 

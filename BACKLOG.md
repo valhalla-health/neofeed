@@ -809,11 +809,11 @@ clinical judgement. Everything else is engineering sequencing.
       that is acceptable under the medical-necessity basis, or what else an erasure must change. Found on
       2026-09-24 while fixing the dob refill (#116); the only residual risk recorded before was the
       `sessionId`.
-- [ ] 🧹 **chore · Stop publishing the six `.jsx` sources in the next release.** `.assetsignore` and
+- [x] 🧹 **chore · Stop publishing the `.jsx` sources.** Done 2026-12-03 (`CHANGELOG.md`). It read: `.assetsignore` and
       `_config.yml` kept them for the release that introduced the build step only, so that a browser
       still holding the previous shell could finish loading. That release has been live since
       2026-09-18 (`STATUS.md`). Exclude them on both hosts in the same change that flips
-      `test/verify-build-shells.cjs` 5.6, which today requires them to be published.
+      `test/verify-build-shells.cjs` 5.6, which then required them to be published.
 
 ## 🕓 Later
 

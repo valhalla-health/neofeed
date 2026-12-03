@@ -3,13 +3,16 @@
 //
 // Neither host builds anything: tools/build.mjs runs on a developer machine and
 // in CI, and its output is committed. So after a `main` → `release` merge, every
-// file the app needs must be byte-identical, on BOTH hosts, to git at the
-// release commit. Per host, this checks:
+// file a host publishes must be byte-identical to git at the release commit.
+// Cloudflare serves the app; GitHub Pages, since 2026-12-03, serves only what
+// sends an old bookmark to moved.html. Per host, this checks:
 //   - the shell (`/` is index.html)
-//   - every same-origin script and link the shell names, and every ?v= token
+//   - Cloudflare only: every same-origin script and link the shell names, and every ?v= token
 //     against the first 10 hex of its file's sha256. vendor/ carries its React
 //     version in the file name instead of a token, so it is checked by bytes.
-//   - manifest.json, moved.html and every file under icons/ at that commit
+//   - manifest.json, moved.html and every file under icons/ at that commit, and
+//     on Pages boot.js and the two TPN-room pages
+//   - the files that must not be published answer 404 (see hiddenFor)
 //   - Cloudflare only: the CSP's script-src allows no 'unsafe-inline' and no
 //     'unsafe-eval'. style-src keeps 'unsafe-inline' on purpose, for the
 //     shell's own <style> block, so the header as a whole is not the test.
@@ -38,12 +41,16 @@ const HOSTS = [
   { base: "https://valhalla-health.github.io/neofeed/", csp: false, movedOnly: true },
 ];
 const MOVED = ["boot.js", "moved.html", "manifest.json", "tpn-room.html", "tpn-room-check.html"];
-// Files a host must answer 404 for: the sources and the deploy's config on both
-// hosts, and on GitHub Pages the app's code and data too.
-const HIDDEN = ["app.jsx", "calculator.jsx", "fenton.jsx", "icons.jsx", "log.jsx", "registry.jsx", "tpn-room.jsx",
-  "wrangler.jsonc", "gas-backend.gs", "REFERENCE.md"];
-const HIDDEN_MOVED = ["data.js", "compiled/app.js", "compiled/calculator.js", "compiled/tpn-room.js", "tpn-room-core.js",
-  "tpn-room-store.js", "tpn-room-check.js", "tpn-room.css"];
+// Files a host must answer 404 for, from the commit's own tree. A commit from
+// before 2026-12-03 published the sources and put the app on Pages too, so a
+// rollback to one is checked by the rules that commit shipped with.
+function hiddenFor(paths, trimmed, movedOnly) {
+  const always = ["gas-backend.gs", "REFERENCE.md"];
+  if (!trimmed) return always;
+  const sources = paths.filter((p) => p.endsWith(".jsx"));
+  const app = movedOnly ? paths.filter((p) => /^(compiled|vendor|fonts)\//.test(p) || /^(data\.js|tpn-room[^/]*\.(js|css))$/.test(p)) : [];
+  return [...always, "wrangler.jsonc", ...sources, ...app];
+}
 const ALWAYS = ["manifest.json", "moved.html", // plus every file under icons/
   // The TPN room's page. index.html does not link it, so it is named here.
   "tpn-room.html", "tpn-room-check.html", "tpn-room-check.js", "tpn-room-core.js", "tpn-room-store.js", "tpn-room.css",
@@ -129,6 +136,7 @@ async function main() {
   const iconPaths = tree.tree
     .filter((e) => e.type === "blob" && e.path.startsWith("icons/"))
     .map((e) => e.path);
+  const blobs = tree.tree.filter((e) => e.type === "blob").map((e) => e.path);
 
   const gitCache = new Map();
   const gitBytes = (path) => {
@@ -146,6 +154,9 @@ async function main() {
     if (served.equals(git)) pass(`${path} == git`);
     else fail(`${path} differs from git (served ${served.length} B, git ${git.length} B)`);
   }
+
+  const trimmed = /^\*\.jsx\s*$/m.test((await gitBytes(".assetsignore")).toString("utf8"));
+  if (trimmed && !blobs.some((p) => p.endsWith(".jsx"))) throw new Error("no .jsx in the git tree: nothing to check as hidden");
 
   const start = Date.now();
   const deadline = start + WAIT_MIN * 60_000;
@@ -172,7 +183,9 @@ async function main() {
   process.exitCode = failures ? 1 : 0;
 
   async function checkHosts() {
-    for (const { base, csp, movedOnly } of HOSTS) {
+    for (const host of HOSTS) {
+      const { base, csp } = host;
+      const movedOnly = !!host.movedOnly && trimmed;
       out(`=== ${base}`);
       const basePath = new URL(base).pathname;
       let shell;
@@ -216,7 +229,7 @@ async function main() {
         await compare(path, served);
       }
 
-      for (const path of [...HIDDEN, ...(movedOnly ? HIDDEN_MOVED : [])]) {
+      for (const path of hiddenFor(blobs, trimmed, movedOnly)) {
         try { await get(fresh(new URL(path, base).href)); fail(`${path} is published, and must not be`); }
         catch (e) {
           if (e.status === 404) pass(`${path} is not published`);
