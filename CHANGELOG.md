@@ -7,6 +7,13 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-03 — Q28 answered: enteral phosphorus stays at 70 mg/kg/d
+
+`.claude/skills/neofeed-clinical-rules/SKILL.md` (Q28), `STATUS.md`. Pp, 2026-11-22: "enteral phosphorus stays at 70".
+`CR-TGT-P` keeps its enteral band of 70–115 mg/kg/d, so an enteral phosphorus of 68–69.9 mg/kg/d still shows amber,
+although Embleton 2023 prints 68. No dose file, no `.jsx`, no `CONSTANTS_VERSION`; nothing to release. The edit sat
+uncommitted in a worktree since 22 November. `STATUS.md` catches up on #312, #318, #319, #321, #322, #323 and #325.
+
 ## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
 
 `calculator.jsx` (the KCl label cell), `fenton.jsx` (`GrowthPrintSheet`), `compiled/`, both shells' `?v=`, `REFERENCE.md`,
