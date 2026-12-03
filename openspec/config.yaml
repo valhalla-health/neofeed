@@ -1,6 +1,9 @@
 schema: spec-driven
 
 context: |
+  STOP before writing: changes and specs live in Pp's private folder, not in this public repo (AGENTS.md,
+  2026-12-03). Run every openspec command after `cd` to
+  ~/OneDrive/Desktop/PraewPP/NeoFeed/Product/Business Secret/repo-docs, or ask Pp if this machine lacks it.
   NeoFeed is a NICU nutrition/TPN calculator in use at KCMH; its orders print for pharmacy.
   Specs, proposals and examples use synthetic infants only: never a real name, HN or bed history.
   A change that can move a dose names its source (TPN team decision, guideline) and bumps

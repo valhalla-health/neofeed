@@ -4,13 +4,13 @@ Run this before every deploy. Since 2026-09-17 NeoFeed has a **committed
 build step**: `tools/build.mjs` compiles the `.jsx` modules to
 `compiled/*.js` (JSX → `React.createElement` only, not minified), React and
 ReactDOM are self-hosted in `vendor/`, and the `NEOFEED_*` config lives in
-`boot.js` (`app-walkthrough.md` §1, `REFERENCE.md` § The frontend build).
+`boot.js` (`app-walkthrough.md` §1 in Pp's private folder, `REFERENCE.md` § The frontend build).
 No build runs on a host: both serve the bytes in git. That shapes this
 checklist in two ways:
 
 - **What ships to the browser is still the source, near enough.** `boot.js`,
-  `data.js` and both shells are served verbatim, and the six `.jsx` sources
-  stay published for the 2026-09-17 release. `compiled/` drops comments
+  `data.js` and both shells are served verbatim, and the `.jsx` sources
+  left both hosts on 2026-12-03 (they are still in this public repo). `compiled/` drops comments
   but keeps every string literal and every line of logic — the build
   translates, it does not redact. Treat every comment and every
   commented-out block in `.html`/`.jsx`/`.js` as public, and audit
@@ -92,9 +92,9 @@ re-scope" for arrived (`tools/build.mjs`). The build's only output is
       no `'unsafe-inline'`/`'unsafe-eval'`.
 - [ ] `tools/` is not published: `.assetsignore` and `_config.yml` both
       exclude it (§5 of the same harness).
-- [ ] After the deploy, the served bytes are the committed ones on **both**
-      hosts — the `curl` loop in `REFERENCE.md` § Deploying compares each
-      served file's hash with its `?v=` token. GitHub Pages serves
+- [ ] After the deploy, the served bytes are the committed ones: run
+      `node tools/verify-release.mjs` (both hosts; GitHub Pages serves only
+      the move to Cloudflare since 2026-12-03). Pages serves
       `index.html` (`NeoFeed.html` is the edited twin; the build refuses to
       run while they differ).
 
@@ -107,7 +107,7 @@ returns against what the corresponding frontend view actually reads/renders:
       staff rows.
 - [ ] `getActivePatients` → `{patients: [...], log: {...}, ts}`. Every
       field in the `patients[]`/`log[sessionId][]` shape (see
-      `app-walkthrough.md` §3) should map to something `registry.jsx`,
+      `app-walkthrough.md` §3, private folder) should map to something `registry.jsx`,
       `log.jsx`, `fenton.jsx`, or the Calculator's edit-prefill
       (`calcInputJson`) actually uses. If a new column is added to
       `Patient_Registry`/`Daily_Log` and echoed back here, confirm it's

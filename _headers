@@ -7,7 +7,7 @@
 # home-screen installs point. Same asymmetry as `.assetsignore`. See STATUS.md.
 #
 # Wrangler consumes `_headers` as configuration rather than publishing it, so
-# unlike `wrangler.jsonc` it is not served back. Verified 2026-08-23.
+# it is not served back. Verified 2026-08-23.
 #
 # ── What the CSP below can and cannot do ─────────────────────────────────────
 #

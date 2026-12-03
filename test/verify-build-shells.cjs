@@ -19,8 +19,9 @@
 //   #2 every ?v= token is the content hash of the file it loads
 //   #3 vendor/ holds the exact React builds the old SRI hashes pinned
 //   #4 _headers: script-src has no 'unsafe-*' and no unpkg
-//   #5 .assetsignore / _config.yml publish boot.js, data.js, compiled/, vendor/
-//      and keep tools/, openspec/ and .agents/ private
+//   #5 .assetsignore publishes boot.js, data.js, compiled/, vendor/; _config.yml
+//      (Pages) publishes only the move to Cloudflare; both keep the .jsx
+//      sources, tools/, openspec/ and .agents/ private
 //   #6 the Google Fonts stylesheet comes after the last script
 //   #7 appVersion() still derives the provenance stamp from the loaded tokens
 //   #8 the TPN room's two shells: same rules, no data.js, nothing third-party
@@ -137,13 +138,31 @@ console.log('\n── #5 both hosts publish what the app loads, and not tools/ o
   eq('5.1 Cloudflare publishes every file the shell loads', NEEDED.filter(f => ignored(f, assetsignore)), []);
   ok('5.2 Cloudflare does not publish tools/', ignored('tools/build.mjs', assetsignore) && ignored('tools/package.json', assetsignore));
   // _config.yml: Jekyll's exclude list, one "- entry" per line.
-  const excludes = [...lf(read('_config.yml')).matchAll(/^\s*-\s*"?([^"\n#]+?)"?\s*$/gm)].map(m => m[1]);
-  const jekyllDrops = (f) => excludes.some(e => globRe(e).test(f));
+  // Quotes and a trailing comment are allowed, so an entry cannot hide from the checks below.
+  const excludesOf = (text) => [...(lf(text).split(/^exclude:/m)[1] || '').matchAll(/^\s*-\s*(?:"([^"\n]+)"|'([^'\n]+)'|([^\s"'#][^\n#]*?))\s*(?:#.*)?$/gm)].map(m => m[1] || m[2] || m[3]);
+  const excludes = excludesOf(read('_config.yml'));
+  // Jekyll's own matching, not gitignore's: File.fnmatch from the site root ("*" crosses "/"), or a plain prefix.
+  const jekyllMatch = (e, f) => f.startsWith(e) || new RegExp('^' + e.split(/(\*+|\?)/).map(t => /^\*+$/.test(t) ? '.*' : t === '?' ? '.' : t.replace(/[.+^${}()|[\]\\]/g, '\\$&')).join('') + '$').test(f);
+  const jekyllDrops = (f) => excludes.some(e => jekyllMatch(e, f));
+  ok('5.3 a prefix, a quoted and a commented entry count; a nested name does not',
+    jekyllMatch('tpn-room', 'tpn-room.html') && jekyllMatch('*.jsx', 'x/a.jsx') && !jekyllMatch('data.js', 'x/data.js')
+    && excludesOf("exclude:\n  - boot.js # x\n  - 'moved'\n  - \"*.md\"\n").join() === 'boot.js,moved,*.md');
+  eq('5.3 every "- " line of _config.yml is read as an entry', excludes.length, (lf(read('_config.yml')).split(/^exclude:/m)[1] || '').split('\n').filter(l => /^\s*-/.test(l)).length);
   ok('5.3 _config.yml has an exclude list', excludes.length > 0);
-  eq('5.4 GitHub Pages publishes every file the shell loads', NEEDED.filter(jekyllDrops), []);
+  // GitHub Pages sends old bookmarks to moved.html and publishes nothing else (Pp, 2026-12-03).
+  const PAGES = ['index.html', 'tpn-room.html', 'tpn-room-check.html', 'boot.js', 'moved.html', 'manifest.json'];
+  const pagesKeeps = (f) => PAGES.includes(f) || f.startsWith('icons/');
+  eq('5.4 GitHub Pages publishes what the move needs', [...PAGES, 'icons/icon.svg'].filter(jekyllDrops), []);
+  for (const f of PAGES.filter(f => f.endsWith('.html') && f !== 'moved.html')) ok(`5.4 ${f}'s first script is boot.js, so it leaves for moved.html`, /^boot\.js\?v=/.test((read(f).match(/<script\b[^>]*\bsrc="([^"]+)"/) || [])[1] || '') && !/<link\b/.test(read(f).split('boot.js?v=')[0].replace(/<!--[\s\S]*?-->/g, '')));
+  const tracked = require('child_process').execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
+  ok('5.4 git lists the tree this harness is reading', tracked.includes('app.jsx') && tracked.includes('data.js'));
+  // Jekyll never publishes a path with a part that starts with "." or "_".
+  eq('5.4 GitHub Pages publishes no other tracked file', tracked.filter(f => !f.split('/').some(p => /^[._]/.test(p)) && !jekyllDrops(f) && !pagesKeeps(f)), []);
   ok('5.5 GitHub Pages does not publish tools/', jekyllDrops('tools/build.mjs'));
-  // Old clients mid-deploy may still hold a cached shell that asks for .jsx.
-  eq('5.6 the .jsx sources stay published for this release', MODULES.map(m => `${m}.jsx`).filter(f => ignored(f, assetsignore) || jekyllDrops(f)), []);
+  // No page has loaded a .jsx since 2026-09-17; the sources left both hosts on 2026-12-03 (Pp).
+  eq('5.6 neither host publishes a .jsx source', tracked.filter(f => f.endsWith('.jsx') && (!ignored(f, assetsignore) || !jekyllDrops(f))), []);
+  ok('5.6 neither host publishes wrangler.jsonc', ignored('wrangler.jsonc', assetsignore) && jekyllDrops('wrangler.jsonc'));
+  ok('5.6 no shell or TPN-room page loads a .jsx', !['index.html', 'NeoFeed.html', 'tpn-room.html', 'tpn-room-check.html'].some(f => /(?:src|href)="[^"]*\.jsx/.test(read(f))));
   // OpenSpec (2026-10-11): `*.md` already hides the specs and skills, but not
   // openspec/config.yaml or the .gitkeep / .openspec-target markers.
   ok('5.7 Cloudflare does not publish openspec/ or .agents/', ignored('openspec/config.yaml', assetsignore) && ignored('.agents/skills/.openspec-target', assetsignore));
@@ -199,7 +218,9 @@ console.log('\n── #8 the TPN room\'s two shells ──');
     'fonts/sarabun/sarabun-latin-400-normal.woff2', 'fonts/sarabun/sarabun-latin-700-normal.woff2', 'fonts/sarabun/OFL.txt']) ok(`8.7 ${f} exists`, has(f));
   const ignore = read('.assetsignore').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
   for (const bad of ['tpn-room*', 'fonts/', 'tpn-room.html', '*.css']) ok(`8.8 .assetsignore does not list ${bad}`, !ignore.includes(bad));
-  ok('8.9 _config.yml does not exclude them from Pages either', !/tpn-room|fonts\//.test(read('_config.yml').split('exclude:')[1] || ''));
+  // Pages keeps the two pages, whose boot.js leaves for moved.html, and none of their code (2026-12-03).
+  const pagesList = (lf(read('_config.yml')).split('exclude:')[1] || '').split('\n').map(l => l.trim());
+  ok('8.9 _config.yml keeps the two TPN-room pages on Pages', !pagesList.some(l => /^- "?tpn-room(-check)?\.html/.test(l) || /^- "?(tpn-room\*|\*\.html)/.test(l)));
   for (const f of ['tpn-room.html', 'tpn-room-core.js', 'compiled/tpn-room.js', 'fonts/sarabun/sarabun-thai-400-normal.woff2']) {
     ok(`8.10 tools/verify-release.mjs checks ${f}`, read('tools/verify-release.mjs').includes(`"${f}"`));
   }
