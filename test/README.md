@@ -196,9 +196,9 @@ both shells load nothing but `boot.js`, `vendor/` React, `data.js`, `compiled/*.
 Sign-In, with no inline `<script>`, no `text/babel` and no unpkg, in the exact load order with
 `boot.js` first in `<head>`; every `?v=` token is the SHA-256 prefix of the file it loads;
 `vendor/` is byte-identical to the React builds the shells used to pin by SRI; `_headers`'
-`script-src` is `'self'` plus Google Sign-In and nothing looser; `.assetsignore` and `_config.yml`
-publish every file the shell loads (a missing `boot.js` silently drops the app into LOCAL MOCK
-MODE) and keep `tools/` private; the Google Fonts stylesheet sits after the last script; and
+`script-src` is `'self'` plus Google Sign-In and nothing looser; `.assetsignore`
+publishes every file the shell loads (a missing `boot.js` silently drops the app into LOCAL MOCK
+MODE) and no `.jsx`; `_config.yml` publishes only the pages that send an old address to `moved.html`; the Google Fonts stylesheet sits after the last script; and
 `appVersion()` still turns the new script list into the provenance stamp. The CSP and the shells
 only work as a pair — the new CSP renders the old shells blank — so it checks both halves. It fails
 33 of 43 assertions against `claude/review-0917` (the tree before the build step), and each of the
