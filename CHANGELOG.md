@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-04 — The infant's card starts collapsed to one line on a phone
+## Session 2026-12-04 (2) — The infant's card starts collapsed to one line on a phone
 
 `app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
 both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อชื่อผู้ป่วยที่เป็นการ์ดด้านบน ... ให้เป็นแบบกด
@@ -31,6 +31,39 @@ both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อช�
   no difference in 16,291 figures. Two thirds of the saving is `data.js`, which no build touches today. Pp, 2026-12-04:
   "ยังไม่ทำ". Measure the ward's GAS sync time (the Sync pill's tooltip) before any speed work.
 - No dose file, no figure, no printed field; `CONSTANTS_VERSION` stays; no backend change.
+
+## Session 2026-12-04 — No low-GIR flag when feeds are over half the day's fluid; "flag", not "ธง"; every admin number opens its list
+
+`data.js`, `registry.jsx`, `app.jsx`, both shells' CSS, `compiled/`, `REFERENCE.md`, the clinical-rules skill's notes,
+`test/verify-ward-requests-1204.cjs` (new), `test/verify-ward-tpn-page-1115.cjs`, `test/ward-screens.cjs`,
+`test/verify-newborn-unmoved-wards.cjs`, `test/newborn-unmoved-wards.json`, `test/README.md`. Branch
+`ccr-a79835bd-2hz405`. Pp, 2026-12-04, from two ward screenshots: "1. ถ้าเด็กกินนมมากกว่า 50% ของวันนั้นๆ ก็ไม่ต้อง flag
+GIR น้อยกว่า 2.5 2. เปลี่ยนคำว่า ธง เป็น flag 3. หน้าจอของแอดมินให้สามารถกดเข้าไปแต่ละช่องได้เลยเพื่อดูแต่ละล็อก เช่น Need
+Entry มีใครบ้าง Critical มีใครบ้างและ Critical ว่าอะไร สามารถกดได้ทุกช่องและลิงก์เข้าไปเลย". Display only: no figure
+that is saved, printed or dosed moves, and `CONSTANTS_VERSION` stays.
+
+- **Low GIR and feeds.** `D.girLowExemptByFeeds(entry)`: the saved order's counted feed (`countedEnPerKg`, so a MEN
+  feed counts nothing) over its prescribed fluid (the saved `fluid`, `CR-U-FLUID`), more than 0.5
+  (`GIR_LOW_EN_SHARE_ABOVE`). Then TPN ทั้งหอ raises no GIR < 2.5 flag and the Alerts page no "GIR off target", so the
+  admin census's Caution agrees with both. Exactly half still flags; a row with no fluid saved still flags; GIR above 12
+  is critical whatever the feeds. The Alerts page (and so its badge and the census's
+  Caution) follows the ward page: Pp, 2026-12-04, asked after Vera raised it, "ใน alert page ด้วย เอาออกได้เลย", and
+  the three requests stay one PR ("1PR"). Still the agent's reading, for Pp to change: "of that day" is that order's
+  own feed and fluid; the Calculator's own amber "GIR off target" on the order is unchanged. In the first screenshot this takes the GIR flag
+  off both NICU 10 (2.32 at EN 80) and iso 1-2 (1.94 at EN 80) if their fluid is under 160 mL/kg/d.
+- **"flag".** TPN ทั้งหอ's tile ("มี flag อย่างน้อย 1 ข้อ"), its table head, an unflagged row ("ไม่มี flag") and the
+  legend, which also names the feed rule.
+- **Admin page.** Every census number (Active, Logged today, Needs entry, รอเตียง, Critical, Caution, per ward and for
+  the unit) and every top tile is a button. A tap lists the infants behind it under the census, by bed: the bed, the
+  short name the ward list shows every role, a draft mark on Needs entry, the bed left on รอเตียง, and on Critical and
+  Caution each finding with its figures, critical first. A tap on a row opens that infant's Dashboard, as a ward-list
+  row does. "Infants with alerts" lists Critical then Caution, "Total patients" every record this device holds (with
+  the status of one who has left), and "Logged entries" scrolls to Recent log entries. Before a tap the census names no
+  infant, as since 2026-09-24. `buildCensus` keeps the infants behind each count (`who`), so a number and its list
+  cannot disagree.
+- **Tests.** `verify-ward-requests-1204.cjs`, 40 assertions, red against `2bfe040`. `newborn-unmoved-wards.json`
+  re-recorded from this tree (only the TPN ทั้งหอ text moved); its census reading leaves out `who`. Its diff printer no
+  longer throws on a field one reading lacks.
 
 ## Session 2026-12-03 — Documents no test reads leave GitHub; neither host serves the `.jsx`; Pages keeps only the move
 

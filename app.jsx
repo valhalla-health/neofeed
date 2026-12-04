@@ -287,7 +287,9 @@ function computeAlerts(patient, allEntries) {
     const nA = (v, d = 1) => D_A.displayNum(v, d);
     const girS = D_A.girStatus(last.gir);
     if (girS === "crit") alerts.push({ id: "gir-high", level: "crit", title: "GIR critically high", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — above the ${D_A.GIR_HARD_HI} hard limit; reduce dextrose concentration.`, dol: lastDol, ref: "ESPGHAN 2018" });else
-    if (girS === "warn") alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
+    // A low GIR is not raised while feeds are above half the day's fluid
+    // (D_A.girLowExemptByFeeds; Pp, 2026-12-04), as on TPN ทั้งหอ.
+    if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
     if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
     if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
   }
@@ -2785,7 +2787,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
           {/* Role-checked here as well as in the rail: `view` is plain state,
               and before sessions remounted App an admin's "admin" view was
               still selected for the next user of the tab (SEC-F2). */}
+          {/* A tap on an infant in a census list opens their Dashboard, as a
+              ward-list row does (Pp, 2026-12-04). */}
           {view === "admin" && role === "admin" && <AdminDashboard patients={patients.filter(p => !D_A.isTestSession(p.sessionId))} log={log} lastSync={lastSync}
+            onSelect={(id) => { setEditEntry(null); setActiveId(id); setView(growthDueFor(id) ? "fenton" : "log"); }}
             signInTiming={signInTiming} loadUsage={GAS_ON ? loadUsage : null} staffWards={GAS_ON ? staffWardsApi : null}
             includeArchived={includeArchived}
             onToggleArchived={() => {
@@ -4115,9 +4120,13 @@ function LoginScreen({ onLogin, notice = null }) {
 // ============================================================
 // What an admin opens this page to find out, ward by ward: how full it is,
 // whether today's orders are in, who is waiting for a bed, and how many
-// infants carry a critical or a caution finding. Aggregates only: the census
-// names beds, never babies. An admin who needs a name opens Patients, which
-// already shows it to every role.
+// infants carry a critical or a caution finding. The cards are aggregates and
+// name no baby. A tap on any number lists the infants behind it under the
+// census, with the findings for Critical and Caution, and a tap on a row opens
+// that infant (Pp, 2026-12-04: "กดเข้าไปแต่ละช่องได้เลย … Critical มีใครบ้างและ
+// Critical ว่าอะไร"). The list shows the bed and the short name the ward list
+// already shows every role, and is drawn only after the tap; the page is the
+// admin's alone.
 //
 // Every count reads the helpers the ward screens read, so the census and the
 // ward gate cannot disagree about who is where:
@@ -4144,20 +4153,27 @@ const CENSUS_WINDOW_DAYS = 7;
 function buildCensus(patients, log, today) {
   const all = patients || [];
   const onUnit = all.filter(D_A.isOnUnit);
-  const blank = () => ({ active: 0, logged: 0, needs: 0, draft: 0, parked: 0, crit: 0, warn: 0, beds: new Set() });
+  // `who` holds the infants behind each count, for the list a tap opens; the
+  // counts are its lengths, so a number and its list cannot disagree.
+  const blank = () => ({ active: 0, logged: 0, needs: 0, draft: 0, parked: 0, crit: 0, warn: 0, beds: new Set(),
+    who: { active: [], logged: [], needs: [], parked: [], crit: [], warn: [] } });
   const by = Object.fromEntries(CENSUS_WARDS.map(({ ward }) => [ward, blank()]));
   const holders = new Map();   // canonical bed → infants on the unit recorded in it
   let unbedded = 0, offList = 0;
   for (const p of onUnit) {
     const w = by[D_A.patientWard(p)] || by.other;
     const entries = (log && log[p.sessionId]) || [];
-    w.active++;
-    if (D_A.hasLogOnDate(entries, today)) w.logged++;
-    else if (D_A.needsEntryOn(entries, today)) { w.needs++; if (D_A.hasDraftOnDate(entries, today)) w.draft++; }
-    const alerts = computeAlerts(p, entries);
-    if (alerts.some(a => a.level === "crit")) w.crit++;
-    else if (alerts.some(a => a.level === "warn")) w.warn++;
-    if (D_A.isParked(p)) { w.parked++; continue; }
+    // Critical first, then caution, for the list's reasons.
+    const alerts = computeAlerts(p, entries).filter(isActionableAlert)
+      .sort((a, b) => ALERT_LEVEL_RANK[a.level] - ALERT_LEVEL_RANK[b.level]);
+    const draft = D_A.hasDraftOnDate(entries, today);
+    const item = { p, alerts, draft };
+    w.active++; w.who.active.push(item);
+    if (D_A.hasLogOnDate(entries, today)) { w.logged++; w.who.logged.push(item); }
+    else if (D_A.needsEntryOn(entries, today)) { w.needs++; w.who.needs.push(item); if (draft) w.draft++; }
+    if (alerts.some(a => a.level === "crit")) { w.crit++; w.who.crit.push(item); }
+    else if (alerts.length) { w.warn++; w.who.warn.push(item); }
+    if (D_A.isParked(p)) { w.parked++; w.who.parked.push(item); continue; }
     const bed = D_A.normalizeBed(p.currentBed);
     if (!bed) { unbedded++; continue; }
     if (!D_A.BED_OPTIONS.includes(bed)) { offList++; continue; }
@@ -4175,6 +4191,7 @@ function buildCensus(patients, log, today) {
   const sum = (k) => wards.reduce((s, w) => s + w[k], 0);
   const total = { ward: "total", label: "ทั้ง unit", capacity: D_A.BED_OPTIONS.length };
   ["occupied", "active", "logged", "needs", "draft", "parked", "crit", "warn"].forEach(k => { total[k] = sum(k); });
+  total.who = Object.fromEntries(Object.keys(blank().who).map(k => [k, wards.flatMap(w => w.who[k])]));
 
   // Admissions and departures inside the window, today included. The window
   // sits well inside the 30 days of departures every device syncs, so the
@@ -4198,16 +4215,22 @@ function buildCensus(patients, log, today) {
 
 // One ward's card. Module level, not nested in AdminDashboard: a component
 // defined inside another is a new type on every render and remounts.
-function CensusWard({ w }) {
+// Each number is a button that lists the infants behind it (CensusList).
+function CensusWard({ w, open = null, onOpen = null }) {
   const pct = w.capacity ? Math.round(w.occupied / w.capacity * 100) : null;
   // Status colours only where a number is a finding — the -ink cut, since
   // each is a word, not a stripe. A count is otherwise plain ink.
-  const stat = (label, value, tone, sub) => (
-    <div className={`census-stat${tone ? " " + tone : ""}`}>
-      <div className="v num">{value}</div>
-      <div className="l">{label}{sub ? <span className="s"> · {sub}</span> : null}</div>
-    </div>
-  );
+  const stat = (label, value, tone, sub, key) => {
+    const on = !!open && open.ward === w.ward && open.key === key;
+    return (
+      <button type="button" className={`census-stat${tone ? " " + tone : ""}${on ? " is-on" : ""}`}
+        data-stat={key} aria-pressed={on} aria-label={`${w.label} · ${label} ${value} ราย — ดูรายชื่อ`}
+        onClick={() => onOpen && onOpen(on ? null : { ward: w.ward, key })}>
+        <div className="v num">{value}</div>
+        <div className="l">{label}{sub ? <span className="s"> · {sub}</span> : null}</div>
+      </button>
+    );
+  };
   return (
     <div className={`census-ward${w.ward === "total" ? " total" : ""}`} data-ward={w.ward}>
       <div className="census-ward-h">
@@ -4219,13 +4242,78 @@ function CensusWard({ w }) {
       {pct != null &&
         <div className="census-bar" role="img" aria-label={`ครองเตียง ${pct}%`}><span style={{ width: `${pct}%` }} /></div>}
       <div className="census-stats">
-        {stat("Active", w.active)}
-        {stat("Logged today", w.logged, w.active > 0 && w.needs === 0 ? "ok" : "")}
-        {stat("Needs entry", w.needs, w.needs ? "warn" : "", w.draft ? `draft ${w.draft}` : null)}
-        {stat("รอเตียง", w.parked, w.parked ? "warn" : "")}
-        {stat("Critical", w.crit, w.crit ? "crit" : "")}
-        {stat("Caution", w.warn, w.warn ? "warn" : "")}
+        {stat("Active", w.active, "", null, "active")}
+        {stat("Logged today", w.logged, w.active > 0 && w.needs === 0 ? "ok" : "", null, "logged")}
+        {stat("Needs entry", w.needs, w.needs ? "warn" : "", w.draft ? `draft ${w.draft}` : null, "needs")}
+        {stat("รอเตียง", w.parked, w.parked ? "warn" : "", null, "parked")}
+        {stat("Critical", w.crit, w.crit ? "crit" : "", null, "crit")}
+        {stat("Caution", w.warn, w.warn ? "warn" : "", null, "warn")}
       </div>
+    </div>
+  );
+}
+
+// The infants behind one tapped number (Pp, 2026-12-04). `open` is
+// { ward, key }: a census card's ward ("total" for ทั้ง unit) and one of its
+// counts, or one of the top tiles' lists ("alerts": Critical and Caution
+// together; "all": every record this device holds). Critical and Caution rows
+// name their findings, worst first; a tap on a row opens the infant, as a ward
+// list row does.
+const CENSUS_LIST_LABEL = {
+  active: "Active", logged: "Logged today", needs: "Needs entry", parked: "รอเตียง",
+  crit: "Critical", warn: "Caution", alerts: "Infants with alerts", all: "Total patients",
+};
+function censusListRows(census, patients, open) {
+  if (!open) return [];
+  if (open.key === "all") return (patients || []).map(p => ({ p, alerts: [], draft: false }));
+  const w = open.ward === "total" ? census.total : census.wards.find(x => x.ward === open.ward);
+  if (!w) return [];
+  return open.key === "alerts" ? [...w.who.crit, ...w.who.warn] : (w.who[open.key] || []);
+}
+function censusBedOrder(p) {
+  const i = D_A.BED_OPTIONS.indexOf(D_A.normalizeBed(p.currentBed));
+  return i < 0 ? D_A.BED_OPTIONS.length : i;
+}
+function CensusList({ census, patients, open, onClose, onSelect }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (open && ref.current && ref.current.scrollIntoView) ref.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open && open.ward, open && open.key]);
+  if (!open) return null;
+  const worst = (r) => r.alerts.some(a => a.level === "crit") ? 0 : r.alerts.length ? 1 : 2;
+  const rows = censusListRows(census, patients, open).slice()
+    .sort((a, b) => (open.key === "alerts" ? worst(a) - worst(b) : 0) || censusBedOrder(a.p) - censusBedOrder(b.p));
+  const wardLabel = open.ward === "total" ? "ทั้ง unit" : (census.wards.find(x => x.ward === open.ward) || {}).label || open.ward;
+  const showFindings = open.key === "crit" || open.key === "warn" || open.key === "alerts";
+  return (
+    <div className="census-list" ref={ref} data-open={`${open.ward}:${open.key}`}>
+      <div className="census-list-h">
+        <span><b>{wardLabel} · {CENSUS_LIST_LABEL[open.key] || open.key}</b> · <span className="num">{rows.length}</span> ราย</span>
+        <button type="button" className="btn sm" onClick={onClose}>ปิด</button>
+      </div>
+      {rows.length === 0 ? (
+        <div className="census-list-empty">ไม่มีผู้ป่วยในช่องนี้</div>
+      ) : rows.map(({ p, alerts, draft }) => (
+        <button type="button" key={p.sessionId} className="census-row" data-sid={p.sessionId}
+          onClick={() => onSelect && onSelect(p.sessionId)} disabled={!onSelect}>
+          <div className="census-row-top">
+            <span className="chip">{D_A.isParked(p) ? `รอเตียง · จาก ${D_A.lastBed(p) || "—"}` : (p.currentBed || "ไม่มีเตียง")}</span>
+            <span className="census-row-name">{D_A.patientName(p) || "—"}</span>
+            {open.key === "all" && !D_A.isOnUnit(p) && <span className="chip">{p.status}</span>}
+            {open.key === "needs" && draft && <span className="chip warn">draft</span>}
+          </div>
+          {showFindings && alerts.length > 0 && (
+            <ul className="census-row-findings">
+              {alerts.map(a => (
+                <li key={a.id} className={a.level}>
+                  <b>{a.level === "crit" ? "Critical" : "Caution"} · {a.title}</b>
+                  {a.body ? <span> — {a.body}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </button>
+      ))}
     </div>
   );
 }
@@ -4468,11 +4556,14 @@ function StaffWardsCard({ api }) {
 // ============================================================
 // Admin dashboard — read-only oversight, syncs from GAS
 // ============================================================
-function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeArchived = false, onToggleArchived, loadUsage = null, staffWards = null }) {
+function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeArchived = false, onToggleArchived, loadUsage = null, staffWards = null, onSelect = null }) {
   // Re-renders at midnight, so a workstation left on this page rolls the
   // census over to the new day's "Logged today" on its own.
   const today = D_A.useTodayLocal();
   const census = buildCensus(patients, log, today);
+  // Which number's list is open (CensusList), or null.
+  const [open, setOpen] = React.useState(null);
+  const recentRef = React.useRef(null);
   const totalLogs = Object.values(log).reduce((a, l) => a + l.length, 0);
   // Same "still on the unit" test the registry uses (registry.jsx's
   // isActivePatient): a blank status counts as Active, because the backend
@@ -4547,27 +4638,37 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
           </button>
         </div>
       )}
+      {/* Each tile opens its list under the census, as the census numbers do;
+          Logged entries goes to Recent log entries below (Pp, 2026-12-04). */}
       <div className="admin-stat-tiles">
         {[
-          ["Active sessions", active, "var(--brand)"],
-          ["Total patients", patients.length, "var(--ink)"],
-          ["Logged entries", totalLogs, "var(--ok)"],
-          ["Infants with alerts", withAlerts, census.total.crit ? "var(--crit-ink)" : withAlerts ? "var(--warn-ink)" : "var(--ink)"]
-        ].map(([l, v, c]) =>
-          <div key={l} className="card" style={{ padding: 14 }}>
-            <div style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.06 }}>{l}</div>
-            <div className="num" style={{ fontSize: 30, fontWeight: 500, color: c }}>{v}</div>
-          </div>
-        )}
+          ["Active sessions", active, "var(--brand)", "active"],
+          ["Total patients", patients.length, "var(--ink)", "all"],
+          ["Logged entries", totalLogs, "var(--ok)", "log"],
+          ["Infants with alerts", withAlerts, census.total.crit ? "var(--crit-ink)" : withAlerts ? "var(--warn-ink)" : "var(--ink)", "alerts"]
+        ].map(([l, v, c, key]) => {
+          const on = !!open && open.ward === "total" && open.key === key;
+          const tap = key === "log"
+            ? () => recentRef.current && recentRef.current.scrollIntoView && recentRef.current.scrollIntoView({ behavior: "smooth", block: "start" })
+            : () => setOpen(on ? null : { ward: "total", key });
+          return (
+            <button key={l} type="button" className={`card admin-stat-tile${on ? " is-on" : ""}`} data-tile={key}
+              aria-pressed={key === "log" ? undefined : on} onClick={tap} style={{ padding: 14 }}>
+              <div style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.06 }}>{l}</div>
+              <div className="num" style={{ fontSize: 30, fontWeight: 500, color: c }}>{v}</div>
+            </button>
+          );
+        })}
       </div>
       <div className="card census-card" style={{ marginBottom: 14 }}>
         <div className="card-h"><Icon name="dashboard" size={14} color="var(--brand)" /> Census
           <span className="h-meta">{fmtDate(today)} · เฉพาะผู้ป่วยที่ยังอยู่ใน unit</span></div>
         <div className="card-b">
           <div className="census-grid">
-            {census.wards.map(w => <CensusWard key={w.ward} w={w} />)}
-            <CensusWard w={census.total} />
+            {census.wards.map(w => <CensusWard key={w.ward} w={w} open={open} onOpen={setOpen} />)}
+            <CensusWard w={census.total} open={open} onOpen={setOpen} />
           </div>
+          <CensusList census={census} patients={patients} open={open} onClose={() => setOpen(null)} onSelect={onSelect} />
           <div className="census-note census-movement">
             ความเคลื่อนไหว {census.windowDays} วัน · รับใหม่ <span className="num">{m.admitted}</span>
             {" · "}Discharged <span className="num">{m.Discharged}</span>
@@ -4582,13 +4683,13 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
             </div>
           )}
           <div className="census-note">
-            Critical / Caution นับเป็นจำนวนทารก ตามระดับที่รุนแรงที่สุดของแต่ละราย และไม่หักการ Acknowledge ของเครื่องใด
+            Critical / Caution นับเป็นจำนวนทารก ตามระดับที่รุนแรงที่สุดของแต่ละราย และไม่หักการ Acknowledge ของเครื่องใด · กดตัวเลขเพื่อดูรายชื่อ กดชื่อเพื่อเปิดผู้ป่วย
           </div>
         </div>
       </div>
       {loadUsage && <UsageCard load={loadUsage} />}
       {staffWards && <StaffWardsCard api={staffWards} />}
-      <div className="card">
+      <div className="card admin-recent-log" ref={recentRef}>
         <div className="card-h"><Icon name="log" size={14} color="var(--brand)" /> Recent log entries<span className="h-meta">{allEntries.length} total</span></div>
         {/* Scrolls inside its card on a phone rather than widening the page
             (reachable there since the Admin tab, 2026-09-24). */}

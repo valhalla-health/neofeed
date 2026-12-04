@@ -187,7 +187,7 @@ function computeAlerts(patient, allEntries) {
     const nA = (v, d = 1) => D_A.displayNum(v, d);
     const girS = D_A.girStatus(last.gir);
     if (girS === "crit") alerts.push({ id: "gir-high", level: "crit", title: "GIR critically high", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — above the ${D_A.GIR_HARD_HI} hard limit; reduce dextrose concentration.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    else if (girS === "warn") alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
+    else if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
     if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
     if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
   }
@@ -1795,6 +1795,11 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       patients: patients.filter((p) => !D_A.isTestSession(p.sessionId)),
       log,
       lastSync,
+      onSelect: (id) => {
+        setEditEntry(null);
+        setActiveId(id);
+        setView(growthDueFor(id) ? "fenton" : "log");
+      },
       signInTiming,
       loadUsage: GAS_ON ? loadUsage : null,
       staffWards: GAS_ON ? staffWardsApi : null,
@@ -2639,24 +2644,46 @@ const CENSUS_WINDOW_DAYS = 7;
 function buildCensus(patients, log, today) {
   const all = patients || [];
   const onUnit = all.filter(D_A.isOnUnit);
-  const blank = () => ({ active: 0, logged: 0, needs: 0, draft: 0, parked: 0, crit: 0, warn: 0, beds: /* @__PURE__ */ new Set() });
+  const blank = () => ({
+    active: 0,
+    logged: 0,
+    needs: 0,
+    draft: 0,
+    parked: 0,
+    crit: 0,
+    warn: 0,
+    beds: /* @__PURE__ */ new Set(),
+    who: { active: [], logged: [], needs: [], parked: [], crit: [], warn: [] }
+  });
   const by = Object.fromEntries(CENSUS_WARDS.map(({ ward }) => [ward, blank()]));
   const holders = /* @__PURE__ */ new Map();
   let unbedded = 0, offList = 0;
   for (const p of onUnit) {
     const w = by[D_A.patientWard(p)] || by.other;
     const entries = log && log[p.sessionId] || [];
+    const alerts = computeAlerts(p, entries).filter(isActionableAlert).sort((a, b) => ALERT_LEVEL_RANK[a.level] - ALERT_LEVEL_RANK[b.level]);
+    const draft = D_A.hasDraftOnDate(entries, today);
+    const item = { p, alerts, draft };
     w.active++;
-    if (D_A.hasLogOnDate(entries, today)) w.logged++;
-    else if (D_A.needsEntryOn(entries, today)) {
+    w.who.active.push(item);
+    if (D_A.hasLogOnDate(entries, today)) {
+      w.logged++;
+      w.who.logged.push(item);
+    } else if (D_A.needsEntryOn(entries, today)) {
       w.needs++;
-      if (D_A.hasDraftOnDate(entries, today)) w.draft++;
+      w.who.needs.push(item);
+      if (draft) w.draft++;
     }
-    const alerts = computeAlerts(p, entries);
-    if (alerts.some((a) => a.level === "crit")) w.crit++;
-    else if (alerts.some((a) => a.level === "warn")) w.warn++;
+    if (alerts.some((a) => a.level === "crit")) {
+      w.crit++;
+      w.who.crit.push(item);
+    } else if (alerts.length) {
+      w.warn++;
+      w.who.warn.push(item);
+    }
     if (D_A.isParked(p)) {
       w.parked++;
+      w.who.parked.push(item);
       continue;
     }
     const bed = D_A.normalizeBed(p.currentBed);
@@ -2681,6 +2708,7 @@ function buildCensus(patients, log, today) {
   ["occupied", "active", "logged", "needs", "draft", "parked", "crit", "warn"].forEach((k) => {
     total[k] = sum(k);
   });
+  total.who = Object.fromEntries(Object.keys(blank().who).map((k) => [k, wards.flatMap((w) => w.who[k])]));
   const since = D_A.addDaysToDateStr(today, -(CENSUS_WINDOW_DAYS - 1));
   const inWindow = (d) => {
     const s = D_A.normalizeDateStr(d);
@@ -2694,10 +2722,70 @@ function buildCensus(patients, log, today) {
   const doubleBooked = [...holders].filter(([, n]) => n > 1).map(([bed, n]) => ({ bed, n })).sort((a, b) => D_A.BED_OPTIONS.indexOf(a.bed) - D_A.BED_OPTIONS.indexOf(b.bed));
   return { wards, total, movement, doubleBooked, unbedded, offList, windowDays: CENSUS_WINDOW_DAYS };
 }
-function CensusWard({ w }) {
+function CensusWard({ w, open = null, onOpen = null }) {
   const pct = w.capacity ? Math.round(w.occupied / w.capacity * 100) : null;
-  const stat = (label, value, tone, sub) => /* @__PURE__ */ React.createElement("div", { className: `census-stat${tone ? " " + tone : ""}` }, /* @__PURE__ */ React.createElement("div", { className: "v num" }, value), /* @__PURE__ */ React.createElement("div", { className: "l" }, label, sub ? /* @__PURE__ */ React.createElement("span", { className: "s" }, " · ", sub) : null));
-  return /* @__PURE__ */ React.createElement("div", { className: `census-ward${w.ward === "total" ? " total" : ""}`, "data-ward": w.ward }, /* @__PURE__ */ React.createElement("div", { className: "census-ward-h" }, /* @__PURE__ */ React.createElement("span", { className: "census-ward-name" }, w.label), w.capacity != null ? /* @__PURE__ */ React.createElement("span", { className: "census-beds" }, "เตียง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, w.occupied, "/", w.capacity), " · ว่าง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, w.capacity - w.occupied)) : /* @__PURE__ */ React.createElement("span", { className: "census-beds" }, "ไม่มีเตียงในรายการ")), pct != null && /* @__PURE__ */ React.createElement("div", { className: "census-bar", role: "img", "aria-label": `ครองเตียง ${pct}%` }, /* @__PURE__ */ React.createElement("span", { style: { width: `${pct}%` } })), /* @__PURE__ */ React.createElement("div", { className: "census-stats" }, stat("Active", w.active), stat("Logged today", w.logged, w.active > 0 && w.needs === 0 ? "ok" : ""), stat("Needs entry", w.needs, w.needs ? "warn" : "", w.draft ? `draft ${w.draft}` : null), stat("รอเตียง", w.parked, w.parked ? "warn" : ""), stat("Critical", w.crit, w.crit ? "crit" : ""), stat("Caution", w.warn, w.warn ? "warn" : "")));
+  const stat = (label, value, tone, sub, key) => {
+    const on = !!open && open.ward === w.ward && open.key === key;
+    return /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: `census-stat${tone ? " " + tone : ""}${on ? " is-on" : ""}`,
+        "data-stat": key,
+        "aria-pressed": on,
+        "aria-label": `${w.label} · ${label} ${value} ราย — ดูรายชื่อ`,
+        onClick: () => onOpen && onOpen(on ? null : { ward: w.ward, key })
+      },
+      /* @__PURE__ */ React.createElement("div", { className: "v num" }, value),
+      /* @__PURE__ */ React.createElement("div", { className: "l" }, label, sub ? /* @__PURE__ */ React.createElement("span", { className: "s" }, " · ", sub) : null)
+    );
+  };
+  return /* @__PURE__ */ React.createElement("div", { className: `census-ward${w.ward === "total" ? " total" : ""}`, "data-ward": w.ward }, /* @__PURE__ */ React.createElement("div", { className: "census-ward-h" }, /* @__PURE__ */ React.createElement("span", { className: "census-ward-name" }, w.label), w.capacity != null ? /* @__PURE__ */ React.createElement("span", { className: "census-beds" }, "เตียง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, w.occupied, "/", w.capacity), " · ว่าง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, w.capacity - w.occupied)) : /* @__PURE__ */ React.createElement("span", { className: "census-beds" }, "ไม่มีเตียงในรายการ")), pct != null && /* @__PURE__ */ React.createElement("div", { className: "census-bar", role: "img", "aria-label": `ครองเตียง ${pct}%` }, /* @__PURE__ */ React.createElement("span", { style: { width: `${pct}%` } })), /* @__PURE__ */ React.createElement("div", { className: "census-stats" }, stat("Active", w.active, "", null, "active"), stat("Logged today", w.logged, w.active > 0 && w.needs === 0 ? "ok" : "", null, "logged"), stat("Needs entry", w.needs, w.needs ? "warn" : "", w.draft ? `draft ${w.draft}` : null, "needs"), stat("รอเตียง", w.parked, w.parked ? "warn" : "", null, "parked"), stat("Critical", w.crit, w.crit ? "crit" : "", null, "crit"), stat("Caution", w.warn, w.warn ? "warn" : "", null, "warn")));
+}
+const CENSUS_LIST_LABEL = {
+  active: "Active",
+  logged: "Logged today",
+  needs: "Needs entry",
+  parked: "รอเตียง",
+  crit: "Critical",
+  warn: "Caution",
+  alerts: "Infants with alerts",
+  all: "Total patients"
+};
+function censusListRows(census, patients, open) {
+  if (!open) return [];
+  if (open.key === "all") return (patients || []).map((p) => ({ p, alerts: [], draft: false }));
+  const w = open.ward === "total" ? census.total : census.wards.find((x) => x.ward === open.ward);
+  if (!w) return [];
+  return open.key === "alerts" ? [...w.who.crit, ...w.who.warn] : w.who[open.key] || [];
+}
+function censusBedOrder(p) {
+  const i = D_A.BED_OPTIONS.indexOf(D_A.normalizeBed(p.currentBed));
+  return i < 0 ? D_A.BED_OPTIONS.length : i;
+}
+function CensusList({ census, patients, open, onClose, onSelect }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (open && ref.current && ref.current.scrollIntoView) ref.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open && open.ward, open && open.key]);
+  if (!open) return null;
+  const worst = (r) => r.alerts.some((a) => a.level === "crit") ? 0 : r.alerts.length ? 1 : 2;
+  const rows = censusListRows(census, patients, open).slice().sort((a, b) => (open.key === "alerts" ? worst(a) - worst(b) : 0) || censusBedOrder(a.p) - censusBedOrder(b.p));
+  const wardLabel = open.ward === "total" ? "ทั้ง unit" : (census.wards.find((x) => x.ward === open.ward) || {}).label || open.ward;
+  const showFindings = open.key === "crit" || open.key === "warn" || open.key === "alerts";
+  return /* @__PURE__ */ React.createElement("div", { className: "census-list", ref, "data-open": `${open.ward}:${open.key}` }, /* @__PURE__ */ React.createElement("div", { className: "census-list-h" }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("b", null, wardLabel, " · ", CENSUS_LIST_LABEL[open.key] || open.key), " · ", /* @__PURE__ */ React.createElement("span", { className: "num" }, rows.length), " ราย"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm", onClick: onClose }, "ปิด")), rows.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "census-list-empty" }, "ไม่มีผู้ป่วยในช่องนี้") : rows.map(({ p, alerts, draft }) => /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      key: p.sessionId,
+      className: "census-row",
+      "data-sid": p.sessionId,
+      onClick: () => onSelect && onSelect(p.sessionId),
+      disabled: !onSelect
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "census-row-top" }, /* @__PURE__ */ React.createElement("span", { className: "chip" }, D_A.isParked(p) ? `รอเตียง · จาก ${D_A.lastBed(p) || "—"}` : p.currentBed || "ไม่มีเตียง"), /* @__PURE__ */ React.createElement("span", { className: "census-row-name" }, D_A.patientName(p) || "—"), open.key === "all" && !D_A.isOnUnit(p) && /* @__PURE__ */ React.createElement("span", { className: "chip" }, p.status), open.key === "needs" && draft && /* @__PURE__ */ React.createElement("span", { className: "chip warn" }, "draft")),
+    showFindings && alerts.length > 0 && /* @__PURE__ */ React.createElement("ul", { className: "census-row-findings" }, alerts.map((a) => /* @__PURE__ */ React.createElement("li", { key: a.id, className: a.level }, /* @__PURE__ */ React.createElement("b", null, a.level === "crit" ? "Critical" : "Caution", " · ", a.title), a.body ? /* @__PURE__ */ React.createElement("span", null, " — ", a.body) : null)))
+  )));
 }
 const USAGE_WEEKS_SHOWN = 12;
 const USAGE_TYPE_STYLE = [
@@ -2877,9 +2965,11 @@ function StaffWardsCard({ api }) {
     busy === s.email ? "กำลังบันทึก…" : "บันทึก"
   ), note && note.email === s.email && /* @__PURE__ */ React.createElement("div", { role: "status", style: { flexBasis: "100%", fontSize: 12.5, color: note.ok ? "var(--ok)" : "var(--crit-ink)" } }, note.text))), admins.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "census-note", style: { marginTop: 0 } }, "admin ดูแลทุกหอโดยตำแหน่ง (", admins.length, " บัญชี) · บัญชีเภสัชไม่เห็นรายชื่อผู้ป่วย ใช้หน้าห้อง TPN อย่างเดียว"))));
 }
-function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeArchived = false, onToggleArchived, loadUsage = null, staffWards = null }) {
+function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeArchived = false, onToggleArchived, loadUsage = null, staffWards = null, onSelect = null }) {
   const today = D_A.useTodayLocal();
   const census = buildCensus(patients, log, today);
+  const [open, setOpen] = React.useState(null);
+  const recentRef = React.useRef(null);
   const totalLogs = Object.values(log).reduce((a, l) => a + l.length, 0);
   const active = patients.filter(D_A.isOnUnit).length;
   const allEntries = patients.flatMap((p) => (log[p.sessionId] || []).map((e) => ({ ...e, sid: p.sessionId, bed: p.currentBed, showDol: D_A.entryDol(p, e) }))).sort((a, b) => String(a.ts || "").localeCompare(String(b.ts || "")));
@@ -2903,13 +2993,28 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
     },
     includeArchived ? "ปิด" : "เปิด"
   )), /* @__PURE__ */ React.createElement("div", { className: "admin-stat-tiles" }, [
-    ["Active sessions", active, "var(--brand)"],
-    ["Total patients", patients.length, "var(--ink)"],
-    ["Logged entries", totalLogs, "var(--ok)"],
-    ["Infants with alerts", withAlerts, census.total.crit ? "var(--crit-ink)" : withAlerts ? "var(--warn-ink)" : "var(--ink)"]
-  ].map(
-    ([l, v, c]) => /* @__PURE__ */ React.createElement("div", { key: l, className: "card", style: { padding: 14 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.06 } }, l), /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 30, fontWeight: 500, color: c } }, v))
-  )), /* @__PURE__ */ React.createElement("div", { className: "card census-card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "dashboard", size: 14, color: "var(--brand)" }), " Census", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, fmtDate(today), " · เฉพาะผู้ป่วยที่ยังอยู่ใน unit")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "census-grid" }, census.wards.map((w) => /* @__PURE__ */ React.createElement(CensusWard, { key: w.ward, w })), /* @__PURE__ */ React.createElement(CensusWard, { w: census.total })), /* @__PURE__ */ React.createElement("div", { className: "census-note census-movement" }, "ความเคลื่อนไหว ", census.windowDays, " วัน · รับใหม่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.admitted), " · ", "Discharged ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Discharged), " · ", "Transferred ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Transferred), " · ", "Expired ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Expired)), flags.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "census-flags", role: "note" }, /* @__PURE__ */ React.createElement("strong", null, "ต้องตรวจสอบ"), " · ", flags.join(" · "), " — ค้นหาเลขเตียงในหน้า Patients เพื่อแก้"), /* @__PURE__ */ React.createElement("div", { className: "census-note" }, "Critical / Caution นับเป็นจำนวนทารก ตามระดับที่รุนแรงที่สุดของแต่ละราย และไม่หักการ Acknowledge ของเครื่องใด"))), loadUsage && /* @__PURE__ */ React.createElement(UsageCard, { load: loadUsage }), staffWards && /* @__PURE__ */ React.createElement(StaffWardsCard, { api: staffWards }), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "log", size: 14, color: "var(--brand)" }), " Recent log entries", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, allEntries.length, " total")), /* @__PURE__ */ React.createElement("div", { className: "card-b admin-recent", style: { padding: 0 } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12.5 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "var(--bg-2)", textAlign: "left" } }, /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Session"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Bed"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "DOL"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Wt (g)"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "kcal"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Protein"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Route"))), /* @__PURE__ */ React.createElement("tbody", null, allEntries.slice(-20).reverse().map(
+    ["Active sessions", active, "var(--brand)", "active"],
+    ["Total patients", patients.length, "var(--ink)", "all"],
+    ["Logged entries", totalLogs, "var(--ok)", "log"],
+    ["Infants with alerts", withAlerts, census.total.crit ? "var(--crit-ink)" : withAlerts ? "var(--warn-ink)" : "var(--ink)", "alerts"]
+  ].map(([l, v, c, key]) => {
+    const on = !!open && open.ward === "total" && open.key === key;
+    const tap = key === "log" ? () => recentRef.current && recentRef.current.scrollIntoView && recentRef.current.scrollIntoView({ behavior: "smooth", block: "start" }) : () => setOpen(on ? null : { ward: "total", key });
+    return /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        key: l,
+        type: "button",
+        className: `card admin-stat-tile${on ? " is-on" : ""}`,
+        "data-tile": key,
+        "aria-pressed": key === "log" ? void 0 : on,
+        onClick: tap,
+        style: { padding: 14 }
+      },
+      /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.06 } }, l),
+      /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 30, fontWeight: 500, color: c } }, v)
+    );
+  })), /* @__PURE__ */ React.createElement("div", { className: "card census-card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "dashboard", size: 14, color: "var(--brand)" }), " Census", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, fmtDate(today), " · เฉพาะผู้ป่วยที่ยังอยู่ใน unit")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "census-grid" }, census.wards.map((w) => /* @__PURE__ */ React.createElement(CensusWard, { key: w.ward, w, open, onOpen: setOpen })), /* @__PURE__ */ React.createElement(CensusWard, { w: census.total, open, onOpen: setOpen })), /* @__PURE__ */ React.createElement(CensusList, { census, patients, open, onClose: () => setOpen(null), onSelect }), /* @__PURE__ */ React.createElement("div", { className: "census-note census-movement" }, "ความเคลื่อนไหว ", census.windowDays, " วัน · รับใหม่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.admitted), " · ", "Discharged ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Discharged), " · ", "Transferred ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Transferred), " · ", "Expired ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Expired)), flags.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "census-flags", role: "note" }, /* @__PURE__ */ React.createElement("strong", null, "ต้องตรวจสอบ"), " · ", flags.join(" · "), " — ค้นหาเลขเตียงในหน้า Patients เพื่อแก้"), /* @__PURE__ */ React.createElement("div", { className: "census-note" }, "Critical / Caution นับเป็นจำนวนทารก ตามระดับที่รุนแรงที่สุดของแต่ละราย และไม่หักการ Acknowledge ของเครื่องใด · กดตัวเลขเพื่อดูรายชื่อ กดชื่อเพื่อเปิดผู้ป่วย"))), loadUsage && /* @__PURE__ */ React.createElement(UsageCard, { load: loadUsage }), staffWards && /* @__PURE__ */ React.createElement(StaffWardsCard, { api: staffWards }), /* @__PURE__ */ React.createElement("div", { className: "card admin-recent-log", ref: recentRef }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "log", size: 14, color: "var(--brand)" }), " Recent log entries", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, allEntries.length, " total")), /* @__PURE__ */ React.createElement("div", { className: "card-b admin-recent", style: { padding: 0 } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12.5 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "var(--bg-2)", textAlign: "left" } }, /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Session"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Bed"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "DOL"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Wt (g)"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "kcal"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Protein"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Route"))), /* @__PURE__ */ React.createElement("tbody", null, allEntries.slice(-20).reverse().map(
     (e, i) => /* @__PURE__ */ React.createElement("tr", { key: i, style: { borderTop: "1px solid var(--line-2)" } }, /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.sid), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.bed), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.showDol), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.weight, 2)), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.kcal, 2)), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.pro, 2)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--ink-2)" } }, e.route))
   ))))));
 }

@@ -1,6 +1,8 @@
 # NeoFeed — Status
 
-> 📝 **2026-12-04 — On a phone the infant's card at the top of a patient page starts collapsed to one line (name, bed, DOL, weight, PMA) and expands on a tap; branch `ccr-da111d3f-4jllqm`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04.
+> 📝 **2026-12-04 — On a phone the infant's card at the top of a patient page starts collapsed to one line (name, bed, DOL, weight, PMA) and expands on a tap; branch `ccr-da111d3f-4jllqm`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04 (2).
+
+> 📝 **2026-12-04 — Ward screens, from Pp's two screenshots: TPN ทั้งหอ and the Alerts page raise no low-GIR flag while the order's counted feed is more than half its prescribed fluid; TPN ทั้งหอ says "flag", not "ธง"; on the admin page every census number and top tile opens the list of infants behind it (Critical and Caution with their findings), and a tap on a row opens the infant; branch `ccr-a79835bd-2hz405`, live with the release after it.** Frontend only; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04.
 
 > 📝 **2026-12-03 — 52 files no test reads are out of this repo (Pp's private folder; `REFERENCE.md` § Architecture and file inventory), neither host publishes the `.jsx` sources, and GitHub Pages publishes only the move to Cloudflare; branch `claude/trim-public-files`, live on the hosts with the release after it.** No served app file, figure or rule changes; `CONSTANTS_VERSION` stays. Until that release `node tools/verify-release.mjs` from `main` fails on the files it now expects to be gone, and on nothing else. `CHANGELOG.md` 2026-12-03.
 
