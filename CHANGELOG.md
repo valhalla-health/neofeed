@@ -26,7 +26,10 @@ both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อช�
   Pp: "ไม่ชอบปุ่มเลย เก็บเรื่องปุ่มไปก่อน". None of it is in this change; `goBack` is as it was.
 - **Speed analysis, not built.** `defer` gains nothing (the scripts already sit at the end of `<body>`), and the Google
   fonts use `display=swap`, so they do not hold the login screen. The cost is about 1.1 MB of unminified JS
-  (`tools/build.mjs` `minify: false`); minifying is Pp's decision.
+  (`tools/build.mjs` `minify: false`). Tried in a scratch copy: brotli 206 → 137 KB, the login screen on a 1.6 Mbps
+  link 1.97 → 1.60 s on a first open after a release, no change once cached or on a fast network; `calc-compare` found
+  no difference in 16,291 figures. Two thirds of the saving is `data.js`, which no build touches today. Pp, 2026-12-04:
+  "ยังไม่ทำ". Measure the ward's GAS sync time (the Sync pill's tooltip) before any speed work.
 - No dose file, no figure, no printed field; `CONSTANTS_VERSION` stays; no backend change.
 
 ## Session 2026-12-03 — Documents no test reads leave GitHub; neither host serves the `.jsx`; Pages keeps only the move
