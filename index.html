@@ -2122,6 +2122,24 @@
   .census-stat.ok   .v { color: var(--ok-ink); }
   .census-stat.warn .v { color: var(--warn-ink); }
   .census-stat.crit .v { color: var(--crit-ink); }
+  /* Every census number and top tile opens a list (Pp, 2026-12-04). */
+  button.census-stat { appearance: none; display: block; width: 100%; min-height: 44px; margin: 0; padding: 4px 6px; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer; }
+  button.census-stat:hover { background: var(--bg-2); }
+  button.census-stat.is-on { background: var(--bg-2); border-color: var(--brand-3); }
+  button.census-stat:focus-visible, button.admin-stat-tile:focus-visible, button.census-row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  button.admin-stat-tile { appearance: none; display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  button.admin-stat-tile.is-on { border-color: var(--brand-3); box-shadow: 0 0 0 1px var(--brand-3); }
+  .census-list { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); overflow: hidden; }
+  .census-list-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-size: 13px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+  .census-list-empty { padding: 12px; font-size: 13px; color: var(--ink-3); }
+  button.census-row { appearance: none; display: block; width: 100%; min-height: 44px; margin: 0; padding: 10px 12px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line-2); cursor: pointer; }
+  button.census-row:first-of-type { border-top: 0; }
+  button.census-row:hover { background: var(--bg-2); }
+  .census-row-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+  .census-row-name { font-weight: 600; overflow-wrap: anywhere; }
+  .census-row-findings { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+  .census-row-findings li.crit b { color: var(--crit-ink); }
+  .census-row-findings li.warn b { color: var(--warn-ink); }
   .census-note  { margin-top: 10px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
   .census-flags { margin-top: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: var(--r-sm); }
   /* ── Nursing I/O (UX roadmap #4, 2026-09-24) — the Dashboard's daily-totals
@@ -2271,13 +2289,13 @@
   <!-- App data and modules. The .jsx sources are precompiled to compiled/ by
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
-  <script src="data.js?v=db2656f5fe"></script>
+  <script src="data.js?v=3b03f6818a"></script>
   <script src="compiled/icons.js?v=95d9732284"></script>
   <script src="compiled/calculator.js?v=bf5b7305e7"></script>
   <script src="compiled/fenton.js?v=09bfeeed16"></script>
-  <script src="compiled/registry.js?v=6a59f233e1"></script>
+  <script src="compiled/registry.js?v=84f9e7cd36"></script>
   <script src="compiled/log.js?v=5a09e03efc"></script>
-  <script src="compiled/app.js?v=c6869ee290"></script>
+  <script src="compiled/app.js?v=364da6ebb0"></script>
 
   <!-- Google Fonts, deliberately after every script. In <head> a slow fonts
        request held back all of them (measured up to 3.6 s); here it only

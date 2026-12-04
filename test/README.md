@@ -2420,3 +2420,17 @@ and rewritten whole, plain-text times, no patient field, yesterday as the last d
 schema fault throws; a sticker-only revision read as the TPN room reads it (the run reads AM), and a grid grown past
 1000 rows. No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 18 planted rule changes each turn it
 red.
+
+## Pp's ward requests, 2026-12-04 — one harness added, one fixture re-recorded
+
+`verify-ward-requests-1204.cjs` (40 assertions; the jsdom set). § 1: a low GIR is not flagged while the saved order's
+counted feed is more than half its prescribed fluid (`D.girLowExemptByFeeds`): exactly half, a MEN feed and a row with
+no fluid still flag, and a GIR above 12 stays critical, on TPN ทั้งหอ (`D.wardTpnRow`) and the Alerts page
+(`computeAlerts`). § 2: TPN ทั้งหอ says "flag", not "ธง". § 3: on the admin page every census number and top tile is a
+button; a tap lists the infants behind it under the census (Critical and Caution with their findings), a tap on a row
+opens the infant, a second tap or ปิด closes it, and before a tap the page names no infant. Red against `2bfe040`
+(10 of 11).
+
+`newborn-unmoved-wards.json` is recorded again from this change's tree: its three TPN ทั้งหอ pages say "flag" and carry
+the legend's new clause, and nothing else moved. The census reading leaves out `who`, the lists behind each count,
+which § 3 above pins.
