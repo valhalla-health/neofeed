@@ -30,6 +30,9 @@ const Icon = ({ name, size = 16, color = "currentColor", stroke = 1.6 }) => {
     swap:      "M7 4l-4 4 4 4V9h14V7H7V4zm10 16l4-4-4-4v3H3v2h14v3z",
     save:      "M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm3-10H5V5h10v4z",
     arrow:     "M5 12h14M13 6l6 6-6 6",
+    // The patient card's expand / collapse (app.jsx PatientStrip).
+    chevronDown:  "M5 9l7 7 7-7",
+    chevronUp:    "M5 15l7-7 7 7",
     check:     "M5 13l4 4L19 7",
     x:         "M6 6l12 12M18 6l-12 12",
     info:      "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z",

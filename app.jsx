@@ -796,6 +796,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const ordersReadOnly = role === "nurse" && nursingLive;
   const [activeId, setActiveId] = React.useState(null);
   const [view, setView] = React.useState("registry");
+  // Whether the infant's card at the top of a patient page is expanded on a
+  // phone (PatientStrip). Collapsed until tapped (Pp, 2026-12-04: "ตั้งต้นให้
+  // เป็นแบบย่อก่อน"), and kept while moving between that infant's pages.
+  const [stripOpen, setStripOpen] = React.useState(false);
   // Which ward the registry is showing. null = show the ward gate, which is
   // deliberately the state every session starts in: the unit runs NICU and
   // SCN as two censuses, and the first thing a shift does is say which one it
@@ -2757,7 +2761,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
               (2026-09-23). Any future non-patient view is covered by the same
               rule rather than needing another exception. */}
           {PATIENT_VIEWS.includes(view) && active &&
-          <PatientStrip patient={active} entries={log[activeId] || []} onSwitch={() => setPickerOpen(true)} currentDol={dol} onEdit={() => setEditingPatient(active)} />
+          <PatientStrip patient={active} entries={log[activeId] || []} onSwitch={() => setPickerOpen(true)} currentDol={dol} onEdit={() => setEditingPatient(active)}
+            open={stripOpen} onToggle={() => setStripOpen(o => !o)} />
           }
           {/* The modal waits for the server and closes itself on success (UP-S9). */}
           {editingPatient && <EditPatientModal patient={editingPatient} patients={patients} onClose={() => setEditingPatient(null)}
@@ -3367,7 +3372,7 @@ function RailItem({ icon, label, active, count, crit, warn, onClick }) {
 
 }
 
-function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
+function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
   // The infant's weight from the one place every screen reads it
   // (D_A.currentWeight with the log — Praew, 2026-09-24): the latest recorded
   // weight, from the growth chart or a saved order. It used to prefer the
@@ -3391,8 +3396,32 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
     : patient.bw < 2500 ? ["LBW", "var(--ink-3)"]
     : [null, null];
   const deltaColor = deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)";
+  const bedText = patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—");
   return (
-    <div className="patient-strip">
+    <div className={`patient-head${open ? " open" : ""}`}>
+    {/* On a phone the card below starts collapsed to this one line (Pp,
+        2026-12-04: "ย่อ ... ให้เป็นแบบกดมินิไมซ์หรือขยายได้ โดยตั้งต้นให้เป็นแบบ
+        ย่อก่อน"): name, bed, DOL, the current weight and PMA, the figures an
+        order is written against. A tap expands it. A wider screen never shows
+        this line and always shows the card (index.html .ps-compact). */}
+    <button type="button" className="ps-compact" onClick={onToggle || undefined}
+      aria-expanded={open} aria-controls="patient-strip-full"
+      aria-label={open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"}>
+      <span className="psc-name">
+        {D_A.patientName(patient) || "—"}
+        {D_A.isTestSession(patient.sessionId) && <span className="chip warn" style={{ marginLeft: 6, fontSize: 10.5 }}>TEST</span>}
+      </span>
+      <span className="psc-meta">
+        <span className="num">{bedText}</span>
+        <span className="psc-sep">·</span>DOL <span className="num psc-dol">{displayDol}</span>
+        <span className="psc-sep">·</span><span className="num">{currentW.toLocaleString()} g</span>
+        <span className="psc-sep">·</span>PMA <span className="num">{fmtGA(D_A.pmaShort(patient.ga, displayDol))}</span>
+      </span>
+      <span className="psc-toggle" aria-hidden="true">
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={18} stroke={2.2} />
+      </span>
+    </button>
+    <div className="patient-strip" id="patient-strip-full">
 
       {/* ── Identity ── */}
       <div className="lead">
@@ -3493,6 +3522,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
         </div>
       </div>
 
+    </div>
     </div>);
 }
 

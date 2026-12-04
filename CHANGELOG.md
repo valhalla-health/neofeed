@@ -7,6 +7,23 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-04 — The infant's card starts collapsed to one line on a phone
+
+`app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
+both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อชื่อผู้ป่วยที่เป็นการ์ดด้านบน ... ให้เป็นแบบกด
+มินิไมซ์หรือขยายได้ โดยตั้งต้นให้เป็นแบบย่อก่อน".
+
+- **What changes.** At 767 px and below, the card above every patient page (Dashboard, Calc, Growth, Alerts) shows one
+  line: name, bed, DOL, current weight and PMA, with a chevron. A tap expands the full card under that line; another
+  collapses it. It opens collapsed on every sign-in, and stays as left while moving between pages. Wider screens
+  never show the line and always show the full card. The line is not printed.
+- **Tried and dropped the same day.** A Back/Forward pill bar above the bottom tabs was built and shown on dev local.
+  Pp: "ไม่ชอบปุ่มเลย เก็บเรื่องปุ่มไปก่อน". None of it is in this change; `goBack` is as it was.
+- **Speed analysis, not built.** `defer` gains nothing (the scripts already sit at the end of `<body>`), and the Google
+  fonts use `display=swap`, so they do not hold the login screen. The cost is about 1.1 MB of unminified JS
+  (`tools/build.mjs` `minify: false`); minifying is Pp's decision.
+- No dose file, no figure, no printed field; `CONSTANTS_VERSION` stays; no backend change.
+
 ## Session 2026-12-03 — Documents no test reads leave GitHub; neither host serves the `.jsx`; Pages keeps only the move
 
 `.assetsignore`, `_config.yml`, `tools/verify-release.mjs`, `test/verify-build-shells.cjs`, `.gitignore`, `AGENTS.md`,

@@ -1047,6 +1047,9 @@
 
   /* ============ BOTTOM NAV (mobile) ============ */
   .bottom-nav { display: none; }
+  /* The patient card's one-line form (app.jsx PatientStrip) is phone-only;
+     the ≤767px block shows it. */
+  .ps-compact { display: none; }
 
   /* ============ QUICK-CALC FLOATING BUTTON ============ */
   /* Bottom-right on every screen size (ward request 2026-09-21). A direct
@@ -1838,6 +1841,40 @@
       gap: 8px;
     }
 
+    /* ── Patient card, one line until tapped (app.jsx PatientStrip; Pp,
+       2026-12-04: "ตั้งต้นให้เป็นแบบย่อก่อน"). Expanded, the line stays on
+       top as the card's header, with the chevron to collapse it again. ── */
+    .ps-compact {
+      display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap;
+      width: 100%; min-height: 52px;
+      padding: 8px 44px 8px 14px; position: relative;
+      background: linear-gradient(165deg, var(--brand-bg-2) 0%, var(--brand-bg) 55%, #fff 100%);
+      border: 1px solid var(--line); border-radius: var(--r);
+      box-shadow: inset 3px 0 0 var(--brand), var(--shadow-card);
+      margin-bottom: 12px;
+      font-family: inherit; color: var(--ink); text-align: left; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ps-compact:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--brand), var(--ring); }
+    .ps-compact .psc-name { font-family: "IBM Plex Mono", monospace; font-size: 15px; font-weight: 600; }
+    .ps-compact .psc-meta { font-size: 12.5px; color: var(--ink-2); display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; }
+    .ps-compact .psc-meta .num { font-weight: 600; color: var(--ink); }
+    .ps-compact .psc-meta .psc-dol { color: var(--brand-2); font-weight: 700; }
+    .ps-compact .psc-sep { color: var(--ink-4); }
+    .ps-compact .psc-toggle {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 32px; height: 32px; border-radius: 999px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+    }
+    .patient-head:not(.open) .patient-strip { display: none; }
+    .patient-head.open .ps-compact {
+      margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+    }
+    .patient-head.open .patient-strip {
+      border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0;
+    }
+
     .bnav-badge {
       position: absolute;
       top: 6px;
@@ -2203,7 +2240,7 @@
     /* Everything in the workspace except the order form itself — the edit/
        back-fill/prefill/lock/draft banners and the staleness banner sit
        outside .card and used to print above the pharmacy form. */
-    .work-inner > :not(#print-form):not(.print-batch):not(.growth-print), .bottom-nav, .quick-fab, .app > [role="status"] { display: none !important; }
+    .work-inner > :not(#print-form):not(.print-batch):not(.growth-print), .bottom-nav, .quick-fab, .ps-compact, .app > [role="status"] { display: none !important; }
 
     /* พิมพ์กราฟ (fenton.jsx GrowthPrintSheet): the three Fenton charts in
        place of the growth page, one to an A4 page, each page under its own
@@ -2272,12 +2309,12 @@
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
   <script src="data.js?v=db2656f5fe"></script>
-  <script src="compiled/icons.js?v=95d9732284"></script>
+  <script src="compiled/icons.js?v=ca5ba93ec4"></script>
   <script src="compiled/calculator.js?v=bf5b7305e7"></script>
   <script src="compiled/fenton.js?v=09bfeeed16"></script>
   <script src="compiled/registry.js?v=6a59f233e1"></script>
   <script src="compiled/log.js?v=5a09e03efc"></script>
-  <script src="compiled/app.js?v=c6869ee290"></script>
+  <script src="compiled/app.js?v=be8c72c0aa"></script>
 
   <!-- Google Fonts, deliberately after every script. In <head> a slow fonts
        request held back all of them (measured up to 3.6 s); here it only
