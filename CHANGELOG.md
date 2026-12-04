@@ -21,9 +21,10 @@ that is saved, printed or dosed moves, and `CONSTANTS_VERSION` stays.
   feed counts nothing) over its prescribed fluid (the saved `fluid`, `CR-U-FLUID`), more than 0.5
   (`GIR_LOW_EN_SHARE_ABOVE`). Then TPN ทั้งหอ raises no GIR < 2.5 flag and the Alerts page no "GIR off target", so the
   admin census's Caution agrees with both. Exactly half still flags; a row with no fluid saved still flags; GIR above 12
-  is critical whatever the feeds. Read as the agent's choices, for Pp to change: "of that day" is that order's own
-  feed and fluid; the Alerts page follows the ward page (it grades the same saved GIR, Vera 2026-11-18); the
-  Calculator's own amber "GIR off target" on the order is unchanged. In the first screenshot this takes the GIR flag
+  is critical whatever the feeds. The Alerts page (and so its badge and the census's
+  Caution) follows the ward page: Pp, 2026-12-04, asked after Vera raised it, "ใน alert page ด้วย เอาออกได้เลย", and
+  the three requests stay one PR ("1PR"). Still the agent's reading, for Pp to change: "of that day" is that order's
+  own feed and fluid; the Calculator's own amber "GIR off target" on the order is unchanged. In the first screenshot this takes the GIR flag
   off both NICU 10 (2.32 at EN 80) and iso 1-2 (1.94 at EN 80) if their fluid is under 160 mL/kg/d.
 - **"flag".** TPN ทั้งหอ's tile ("มี flag อย่างน้อย 1 ข้อ"), its table head, an unflagged row ("ไม่มี flag") and the
   legend, which also names the feed rule.
