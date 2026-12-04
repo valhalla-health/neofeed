@@ -62,7 +62,7 @@ function differences(got, want, at = '') {
   if (got && want && typeof got === 'object' && typeof want === 'object' && !Array.isArray(got) && !Array.isArray(want)) {
     return [...new Set([...Object.keys(want), ...Object.keys(got)])].flatMap(k => differences(got[k], want[k], at ? `${at}.${k}` : k));
   }
-  return [`${at}: got ${JSON.stringify(got).slice(0, 240)} · was ${JSON.stringify(want).slice(0, 240)}`];
+  return [`${at}: got ${String(JSON.stringify(got)).slice(0, 240)} · was ${String(JSON.stringify(want)).slice(0, 240)}`];
 }
 
 // --record <tree> [<sha>]: take the reading from that tree, one part per process.

@@ -2543,6 +2543,28 @@ const WARD_LIPID_FLAG_DOL = 2;
 // record with no usable GA takes the lower line, so the flag comes no later.
 const PN_STOP_EN_ML_KG = { belowGaWk: 28, below: 140, atOrAbove: 120 };
 
+// A low GIR is not flagged on the ward's screens when feeds are more than half
+// the day's fluid (Pp, 2026-12-04: "ถ้าเด็กกินนมมากกว่า 50% ของวันนั้นๆ ก็ไม่ต้อง
+// flag GIR น้อยกว่า 2.5"): the glucose then comes mostly from the milk, and GIR
+// counts IV dextrose only. "Of that day" is the saved order's own counted feed
+// (countedEnPerKg: a MEN feed counts nothing) over its prescribed fluid (the
+// saved `fluid`, CR-U-FLUID: TPN + lipid + other IV + drugs + counted feed),
+// both per kg on the same weight. More than half, so exactly 50 % still flags.
+// A row with no fluid saved is never exempt, so a missing figure keeps the flag.
+// Display only: TPN ทั้งหอ and the Alerts page (so the admin census's Caution
+// too). The Calculator's own "GIR off target" line on the order is unchanged,
+// and GIR above GIR_HARD_HI is critical whatever the feeds.
+const GIR_LOW_EN_SHARE_ABOVE = 0.5;
+function enShareOfFluid(entry) {
+  const fluid = Number(entry && entry.fluid);
+  if (!(isFinite(fluid) && fluid > 0)) return null;
+  return Number((countedEnPerKg(entry) / fluid).toPrecision(12));
+}
+function girLowExemptByFeeds(entry) {
+  const share = enShareOfFluid(entry);
+  return share != null && share > GIR_LOW_EN_SHARE_ABOVE;
+}
+
 function isPretermGa(ga) {
   const td = gaTotalDays(Number(ga));
   return !(td > 0) || td < PRETERM_GA_WK * 7;
@@ -2578,7 +2600,9 @@ function orderSubmittedAt(entry) {
 //   aa         warn  WARD_AA_FLAG, preterm; a No TPN order counts as AA 0
 //   lipid      warn  no lipid on WARD_LIPID_FLAG_DOL, preterm; No TPN as well,
 //                    while counted EN is below WARD_AA_FLAG's line
-//   gir        crit above GIR_HARD_HI, warn below the band (girStatus)
+//   gir        crit above GIR_HARD_HI, warn below the band (girStatus), not
+//                    below it while feeds are above half the day's fluid
+//                    (girLowExemptByFeeds; Pp, 2026-12-04)
 //   pnAfterEn  warn  PN (dextrose, AA or lipid) with counted EN at the NICE line
 // gir and pnAfterEn read only an order with TPN. AA and lipid flag a No TPN
 // order too (Pp, 2026-11-17: a preterm infant off PN on DOL 2–7 with EN < 50
@@ -2630,7 +2654,11 @@ function wardTpnRow(p, entries, today) {
   }
   if (onTpn) {
     const gs = girStatus(gir);
-    if (gs === "crit" || gs === "warn") flags.push({ key: "gir", level: gs, low: gir < TARGETS.gir()[0] });
+    const girLow = gir < TARGETS.gir()[0];
+    // A low GIR with feeds above half the day's fluid is not flagged
+    // (GIR_LOW_EN_SHARE_ABOVE; Pp, 2026-12-04). A high one always is.
+    if ((gs === "crit" || gs === "warn") && !(gs === "warn" && girLow && girLowExemptByFeeds(latest)))
+      flags.push({ key: "gir", level: gs, low: girLow });
     const stopAt = pnStopEnFor(p.ga);
     if ((num(ci.dexPct) > 0 || aa > 0 || lipid > 0) && en >= stopAt)
       flags.push({ key: "pnAfterEn", level: "warn", stopAt });
@@ -4233,6 +4261,7 @@ window.NEOFEED_DATA = {
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,
+  GIR_LOW_EN_SHARE_ABOVE, enShareOfFluid, girLowExemptByFeeds,
   savedCalcVersionOf, orderHeldForResubmit, resubmitDue,
   // THE current weight — every screen calls it with the patient's Daily_Log
   // (see currentWeight) — and the joined series it reads.
