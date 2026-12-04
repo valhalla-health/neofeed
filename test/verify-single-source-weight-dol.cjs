@@ -67,6 +67,10 @@ const stripWeight = () => {
   return lbl ? digits(lbl.parentElement.querySelector('span.num')?.textContent) : null;
 };
 const stripDol = () => digits((document.querySelector('.patient-strip .bed')?.textContent || '').split('DOL')[1]);
+// The card's one-line form, which is all a phone shows until it is tapped
+// (app.jsx PatientStrip .ps-compact, 2026-12-04): the same weight and DOL.
+const compactWeight = () => digits(document.querySelector('.ps-compact .psc-wt')?.textContent);
+const compactDol = () => digits(document.querySelector('.ps-compact .psc-dol')?.textContent);
 const fieldValue = (t, label) => t.fieldInput(label)?.value ?? null;
 const fieldText = (label) => [...document.querySelectorAll('.field')]
   .find(f => f.querySelector('label')?.textContent.trim().startsWith(label))?.textContent || '';
@@ -142,14 +146,19 @@ runScenarios(__filename, 'SINGLE SOURCE — WEIGHT AND DOL', {
     const restore = t.quiet();
     await openInfant(t);
     A.eq('2.1 strip weight on the Dashboard', stripWeight(), WEIGHT_NOW);
+    A.eq('2.1a …and the one-line card\'s', compactWeight(), WEIGHT_NOW);
     A.eq('2.2 strip DOL', stripDol(), DOL_NOW);
+    A.eq('2.2a …and the one-line card\'s', compactDol(), DOL_NOW);
     await newLog(t);
     await t.typeInto(t.fieldInput('Current weight'), 1650);
     A.eq('2.3 typing 1,650 in the Calculator leaves the strip on the recorded weight', stripWeight(), WEIGHT_NOW);
+    A.eq('2.3a …and the one-line card', compactWeight(), WEIGHT_NOW);
     await t.rail(/^Dashboard/);
     A.eq('2.4 …and on the Dashboard afterwards', stripWeight(), WEIGHT_NOW);
+    A.eq('2.4a …the one-line card too', compactWeight(), WEIGHT_NOW);
     await t.rail(/^Alerts/);
     A.eq('2.5 …and on the Alerts page', stripWeight(), WEIGHT_NOW);
+    A.eq('2.5a …the one-line card too', compactWeight(), WEIGHT_NOW);
     restore();
   },
 

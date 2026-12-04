@@ -3414,7 +3414,10 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = f
       <span className="psc-meta">
         <span className="num">{bedText}</span>
         <span className="psc-sep">·</span>DOL <span className="num psc-dol">{displayDol}</span>
-        <span className="psc-sep">·</span><span className="num">{currentW.toLocaleString()} g</span>
+        {/* Red when more than 10 % under birth weight, the full card's own
+            red line for its weight change (deltaColor), so collapsing the card
+            never hides that flag (Vera, 2026-12-04). */}
+        <span className="psc-sep">·</span><span className="num psc-wt" style={deltaPct < -10 ? { color: "var(--crit)" } : undefined}>{currentW.toLocaleString()} g</span>
         <span className="psc-sep">·</span>PMA <span className="num">{fmtGA(D_A.pmaShort(patient.ga, displayDol))}</span>
       </span>
       <span className="psc-toggle" aria-hidden="true">

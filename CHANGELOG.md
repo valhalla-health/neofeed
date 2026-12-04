@@ -17,6 +17,11 @@ both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อช�
   line: name, bed, DOL, current weight and PMA, with a chevron. A tap expands the full card under that line; another
   collapses it. It opens collapsed on every sign-in, and stays as left while moving between pages. Wider screens
   never show the line and always show the full card. The line is not printed.
+- **Vera's pre-PR review: NO BLOCK, three findings, all fixed here.** The line's weight turns red below −10 % of birth
+  weight, the full card's own threshold, so collapsing it hides no red flag. `verify-single-source-weight-dol.cjs` §2
+  reads the line's weight and DOL beside the card's (2.1a–2.5a), and `verify-phone-sweep.cjs` taps the line open on
+  every phone and sweeps the expanded card. Still Pp's call: whether the line should also carry the ELBW/VLBW label
+  and a status chip for an infant no longer on the unit.
 - **Tried and dropped the same day.** A Back/Forward pill bar above the bottom tabs was built and shown on dev local.
   Pp: "ไม่ชอบปุ่มเลย เก็บเรื่องปุ่มไปก่อน". None of it is in this change; `goBack` is as it was.
 - **Speed analysis, not built.** `defer` gains nothing (the scripts already sit at the end of `<body>`), and the Google
