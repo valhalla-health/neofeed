@@ -285,6 +285,14 @@ async function sweepDevice(browser, BASE, [name, W, H, largeText], extraCss) {
     await (W < 768 ? page.locator('.patient-mc').first().locator('button', { hasText: 'Open' })
                    : page.locator('tr button', { hasText: 'Open' }).first()).click({ timeout: 5000 });
     await check('dashboard', '.work');
+    if (W < 768) {
+      // A phone shows the infant's card as one line until it is tapped
+      // (app.jsx PatientStrip, 2026-12-04): sweep the full card open too,
+      // which is the box this sweep once caught cutting off the weight.
+      await page.locator('.ps-compact').click({ timeout: 5000 });
+      await check('dashboard, card open', '.work');
+      await page.locator('.ps-compact').click({ timeout: 5000 });
+    }
     await nav('Growth', 'Growth chart');
     await check('growth', '.work');
     await nav('Alerts', 'Alerts');

@@ -461,6 +461,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const ordersReadOnly = role === "nurse" && nursingLive;
   const [activeId, setActiveId] = React.useState(null);
   const [view, setView] = React.useState("registry");
+  const [stripOpen, setStripOpen] = React.useState(false);
   const [ward, setWard] = React.useState(null);
   const [printWard, setPrintWard] = React.useState(null);
   const [printJob, setPrintJob] = React.useState(null);
@@ -1728,7 +1729,18 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     display: "flex",
     alignItems: "center",
     gap: 10
-  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "ยังไม่มีผู้ป่วยในระบบ — ไปที่ ", /* @__PURE__ */ React.createElement("strong", null, "Patients"), " เพื่อลงทะเบียนผู้ป่วยใหม่"), PATIENT_VIEWS.includes(view) && active && /* @__PURE__ */ React.createElement(PatientStrip, { patient: active, entries: log[activeId] || [], onSwitch: () => setPickerOpen(true), currentDol: dol, onEdit: () => setEditingPatient(active) }), editingPatient && /* @__PURE__ */ React.createElement(
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "ยังไม่มีผู้ป่วยในระบบ — ไปที่ ", /* @__PURE__ */ React.createElement("strong", null, "Patients"), " เพื่อลงทะเบียนผู้ป่วยใหม่"), PATIENT_VIEWS.includes(view) && active && /* @__PURE__ */ React.createElement(
+    PatientStrip,
+    {
+      patient: active,
+      entries: log[activeId] || [],
+      onSwitch: () => setPickerOpen(true),
+      currentDol: dol,
+      onEdit: () => setEditingPatient(active),
+      open: stripOpen,
+      onToggle: () => setStripOpen((o) => !o)
+    }
+  ), editingPatient && /* @__PURE__ */ React.createElement(
     EditPatientModal,
     {
       patient: editingPatient,
@@ -2175,7 +2187,7 @@ function fmtGA(ga) {
 function RailItem({ icon, label, active, count, crit, warn, onClick }) {
   return /* @__PURE__ */ React.createElement("div", { className: `rail-item ${active ? "active" : ""} ${crit ? "crit" : warn ? "warn" : ""}`, onClick }, /* @__PURE__ */ React.createElement(Icon, { name: icon, size: 15 }), /* @__PURE__ */ React.createElement("span", null, label), count && /* @__PURE__ */ React.createElement("span", { className: "count" }, count));
 }
-function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
+function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
   const last = D_A.currentWeight(patient, entries);
   const currentW = last?.w ?? patient.bw;
   const displayDol = currentDol;
@@ -2183,7 +2195,21 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
   const deltaPct = delta / patient.bw * 100;
   const [wtLabel, wtColor] = patient.bw < 1e3 ? ["ELBW", "var(--crit)"] : patient.bw < 1500 ? ["VLBW", "var(--warn)"] : patient.bw < 2500 ? ["LBW", "var(--ink-3)"] : [null, null];
   const deltaColor = deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)";
-  return /* @__PURE__ */ React.createElement("div", { className: "patient-strip" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—")), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--brand-2)", fontWeight: 700 } }, displayDol)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement(
+  const bedText = patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  return /* @__PURE__ */ React.createElement("div", { className: `patient-head${open ? " open" : ""}` }, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ps-compact",
+      onClick: onToggle || void 0,
+      "aria-expanded": open,
+      "aria-controls": "patient-strip-full",
+      "aria-label": open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"
+    },
+    /* @__PURE__ */ React.createElement("span", { className: "psc-name" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-meta" }, /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), "DOL ", /* @__PURE__ */ React.createElement("span", { className: "num psc-dol" }, displayDol), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-wt", style: deltaPct < -10 ? { color: "var(--crit)" } : void 0 }, currentW.toLocaleString(), " g"), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmtGA(D_A.pmaShort(patient.ga, displayDol)))),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-toggle", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(Icon, { name: open ? "chevronUp" : "chevronDown", size: 18, stroke: 2.2 }))
+  ), /* @__PURE__ */ React.createElement("div", { className: "patient-strip", id: "patient-strip-full" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—")), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--brand-2)", fontWeight: 700 } }, displayDol)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn sm",
@@ -2196,7 +2222,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit }) {
     const caDays = D_A.correctedAge(patient.ga, displayDol);
     const caLabel = caDays >= 0 ? `CA ${Math.floor(caDays / 7)}+${caDays % 7} wk` : null;
     return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "PMA"), /* @__PURE__ */ React.createElement("div", { className: "val num", style: { color: "var(--brand-2)" } }, fmtGA(D_A.pmaShort(patient.ga, displayDol)), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4 } }, "wk")), caLabel && /* @__PURE__ */ React.createElement("div", { className: "sub", style: { color: "var(--ok)", fontWeight: 600 } }, caLabel));
-  })(), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Diagnosis"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("div", { className: "val", style: { fontSize: 13, lineHeight: 1.3, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" } }, patient.diagnosis), /* @__PURE__ */ React.createElement("span", { className: "chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : ""), style: { fontSize: 11 } }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_A.patientStatus(patient)))));
+  })(), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Diagnosis"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("div", { className: "val", style: { fontSize: 13, lineHeight: 1.3, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" } }, patient.diagnosis), /* @__PURE__ */ React.createElement("span", { className: "chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : ""), style: { fontSize: 11 } }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_A.patientStatus(patient))))));
 }
 function AlertCenter({ patient, log, onAckChange }) {
   const entries = log[patient.sessionId] || [];
