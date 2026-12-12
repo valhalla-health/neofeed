@@ -7,6 +7,32 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-12 — QI_SubmitTimes: admission-day orders and the midnight split
+
+`gas-backend.gs` (`qiSubmitDays`, `qiSubmitTimesRefresh`, `QI_SUBMIT_HEADERS`), `test/verify-qi-submit-times-1118.cjs`
+§10, `REFERENCE.md` § QI: submit times. Branch `claude/qi-submit-admit-midnight`. For Pp's QI award entry (her
+analysis plan of 2026-12-12, decisions 8.9 and 8.10, in her private folder).
+
+- **Why.** T3 (percent of orders whose final version came after 14:00) and T4 (weekly median of the day's last
+  Submit) blamed the TPN process for late admissions: an infant admitted at 16:00 needs an order after the cut-off.
+  Pp decided, 2026-12-12, to leave orders dated the admission day out of T3 and T4 and report how many there were.
+  The admission day is the record's Admit date (Patient_Registry H, read with `_fmtDate` because Sheets may hand
+  back a Date), not DOL 1; a blank H is never an admission day; a readmission reuses the record and counts as an
+  ordinary day. She also asked why some submit minutes cross midnight; three counts answer that.
+- **Six columns after `updated_at`,** so anything reading the first 15 reads what it read before:
+  `admit_day_timed`, `admit_day_after_cutoff` (the same minute-floor test as `after_cutoff`),
+  `last_submit_min_excl_admit` (blank when the day has no other timed order), `next_day_revised` (final version after
+  midnight, first Submit before it), `next_day_late` (first Submit already after midnight; the two add up to
+  `next_day`) and `prev_day` (final Submit before the order's own date). Timed orders only, in the same ward row and
+  `ALL` bucket as `after_cutoff`. The names are the ones `qi_submit_charts.py` reads, and §10 checks every row
+  against the sums that script refuses to break.
+- **An existing tab is 15 columns wide** (trimmed when it was made), and a write past the grid throws, so the run
+  widens it to 21 before it clears anything. The six columns are numbers, for a chart.
+- **Tests.** §10: admission-day orders before and after 14:00, H as a Date and as text, a blank H, a ward-day of
+  only admission-day orders (blank), an untimed admission-day order, "other" and a move on the admission day, a
+  revision after midnight against a first Submit after midnight, a Submit before the order's date, and a 15-column
+  tab. Red against `origin/main` (18 failures); red with the widen step removed (3).
+
 ## Session 2026-12-04 (2) — The infant's card starts collapsed to one line on a phone
 
 `app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
