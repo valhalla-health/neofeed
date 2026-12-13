@@ -7,12 +7,97 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-04 (2) — The infant's card starts collapsed to one line on a phone
+
+`app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
+both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อชื่อผู้ป่วยที่เป็นการ์ดด้านบน ... ให้เป็นแบบกด
+มินิไมซ์หรือขยายได้ โดยตั้งต้นให้เป็นแบบย่อก่อน".
+
+- **What changes.** At 767 px and below, the card above every patient page (Dashboard, Calc, Growth, Alerts) shows one
+  line: name, bed, DOL, current weight and PMA, with a chevron. A tap expands the full card under that line; another
+  collapses it. It opens collapsed on every sign-in, and stays as left while moving between pages. Wider screens
+  never show the line and always show the full card. The line is not printed.
+- **Vera's pre-PR review: NO BLOCK, three findings, all fixed here.** The line's weight turns red below −10 % of birth
+  weight, the full card's own threshold, so collapsing it hides no red flag. `verify-single-source-weight-dol.cjs` §2
+  reads the line's weight and DOL beside the card's (2.1a–2.5a), and `verify-phone-sweep.cjs` taps the line open on
+  every phone and sweeps the expanded card. Still Pp's call: whether the line should also carry the ELBW/VLBW label
+  and a status chip for an infant no longer on the unit.
+- **Tried and dropped the same day.** A Back/Forward pill bar above the bottom tabs was built and shown on dev local.
+  Pp: "ไม่ชอบปุ่มเลย เก็บเรื่องปุ่มไปก่อน". None of it is in this change; `goBack` is as it was.
+- **Speed analysis, not built.** `defer` gains nothing (the scripts already sit at the end of `<body>`), and the Google
+  fonts use `display=swap`, so they do not hold the login screen. The cost is about 1.1 MB of unminified JS
+  (`tools/build.mjs` `minify: false`). Tried in a scratch copy: brotli 206 → 137 KB, the login screen on a 1.6 Mbps
+  link 1.97 → 1.60 s on a first open after a release, no change once cached or on a fast network; `calc-compare` found
+  no difference in 16,291 figures. Two thirds of the saving is `data.js`, which no build touches today. Pp, 2026-12-04:
+  "ยังไม่ทำ". Measure the ward's GAS sync time (the Sync pill's tooltip) before any speed work.
+- No dose file, no figure, no printed field; `CONSTANTS_VERSION` stays; no backend change.
+
+## Session 2026-12-04 — No low-GIR flag when feeds are over half the day's fluid; "flag", not "ธง"; every admin number opens its list
+
+`data.js`, `registry.jsx`, `app.jsx`, both shells' CSS, `compiled/`, `REFERENCE.md`, the clinical-rules skill's notes,
+`test/verify-ward-requests-1204.cjs` (new), `test/verify-ward-tpn-page-1115.cjs`, `test/ward-screens.cjs`,
+`test/verify-newborn-unmoved-wards.cjs`, `test/newborn-unmoved-wards.json`, `test/README.md`. Branch
+`ccr-a79835bd-2hz405`. Pp, 2026-12-04, from two ward screenshots: "1. ถ้าเด็กกินนมมากกว่า 50% ของวันนั้นๆ ก็ไม่ต้อง flag
+GIR น้อยกว่า 2.5 2. เปลี่ยนคำว่า ธง เป็น flag 3. หน้าจอของแอดมินให้สามารถกดเข้าไปแต่ละช่องได้เลยเพื่อดูแต่ละล็อก เช่น Need
+Entry มีใครบ้าง Critical มีใครบ้างและ Critical ว่าอะไร สามารถกดได้ทุกช่องและลิงก์เข้าไปเลย". Display only: no figure
+that is saved, printed or dosed moves, and `CONSTANTS_VERSION` stays.
+
+- **Low GIR and feeds.** `D.girLowExemptByFeeds(entry)`: the saved order's counted feed (`countedEnPerKg`, so a MEN
+  feed counts nothing) over its prescribed fluid (the saved `fluid`, `CR-U-FLUID`), more than 0.5
+  (`GIR_LOW_EN_SHARE_ABOVE`). Then TPN ทั้งหอ raises no GIR < 2.5 flag and the Alerts page no "GIR off target", so the
+  admin census's Caution agrees with both. Exactly half still flags; a row with no fluid saved still flags; GIR above 12
+  is critical whatever the feeds. The Alerts page (and so its badge and the census's
+  Caution) follows the ward page: Pp, 2026-12-04, asked after Vera raised it, "ใน alert page ด้วย เอาออกได้เลย", and
+  the three requests stay one PR ("1PR"). Still the agent's reading, for Pp to change: "of that day" is that order's
+  own feed and fluid; the Calculator's own amber "GIR off target" on the order is unchanged. In the first screenshot this takes the GIR flag
+  off both NICU 10 (2.32 at EN 80) and iso 1-2 (1.94 at EN 80) if their fluid is under 160 mL/kg/d.
+- **"flag".** TPN ทั้งหอ's tile ("มี flag อย่างน้อย 1 ข้อ"), its table head, an unflagged row ("ไม่มี flag") and the
+  legend, which also names the feed rule.
+- **Admin page.** Every census number (Active, Logged today, Needs entry, รอเตียง, Critical, Caution, per ward and for
+  the unit) and every top tile is a button. A tap lists the infants behind it under the census, by bed: the bed, the
+  short name the ward list shows every role, a draft mark on Needs entry, the bed left on รอเตียง, and on Critical and
+  Caution each finding with its figures, critical first. A tap on a row opens that infant's Dashboard, as a ward-list
+  row does. "Infants with alerts" lists Critical then Caution, "Total patients" every record this device holds (with
+  the status of one who has left), and "Logged entries" scrolls to Recent log entries. Before a tap the census names no
+  infant, as since 2026-09-24. `buildCensus` keeps the infants behind each count (`who`), so a number and its list
+  cannot disagree.
+- **Tests.** `verify-ward-requests-1204.cjs`, 40 assertions, red against `2bfe040`. `newborn-unmoved-wards.json`
+  re-recorded from this tree (only the TPN ทั้งหอ text moved); its census reading leaves out `who`. Its diff printer no
+  longer throws on a field one reading lacks.
+
+## Session 2026-12-03 — Documents no test reads leave GitHub; neither host serves the `.jsx`; Pages keeps only the move
+
+`.assetsignore`, `_config.yml`, `tools/verify-release.mjs`, `test/verify-build-shells.cjs`, `.gitignore`, `AGENTS.md`,
+`REFERENCE.md`, `HANDOFF.md`, the app-walkthrough skill, and 52 files removed. Branch `claude/trim-public-files`. Pp,
+2026-12-03: "ให้บน github มีเฉพาะของที่จำเป็นในการ deploy and live app เท่านั้น ที่เหลืออยากให้เก็บใน local", then
+"ทำ A กับ C ยังไม่แยก 2 repo … ทำ PR 1,3 เลย". Tests, sources and the backend stay: CI needs them, and it is free while
+the repo is public.
+
+- **Documents.** The list is in `REFERENCE.md` § Architecture and file inventory. Every file was copied to Pp's private
+  folder first and its git blob hash compared. `openspec/changes/` is among them, so OpenSpec runs from that folder.
+  History is kept (Pp), so old commits still show them.
+- **Sources.** `.assetsignore` and `_config.yml` exclude `*.jsx` and `wrangler.jsonc`. The shells stopped loading
+  `.jsx` on 2026-09-17; `.assetsignore` had kept them for that one release.
+- **GitHub Pages** publishes only `index.html`, `tpn-room.html`, `tpn-room-check.html`, `boot.js`, `moved.html`,
+  `manifest.json` and `icons/`. `verify-build-shells.cjs` 5.4 fails when a tracked file outside that list would be
+  published, and 5.6 is the reverse of what it was (it pinned the sources as published).
+- **`verify-release.mjs`** compares only those files on Pages, and checks that the sources, and on Pages the app's code
+  and data, answer 404. Which files those are comes from the commit being checked (its `.assetsignore` and tree), so a
+  rollback to an earlier release still passes on Cloudflare. Run against the hosts before the release it fails on exactly
+  the files that should be gone and nothing else.
+- **Cold review** (an agent that had not seen the work) found 8 things, all fixed here: the old note that wrangler always
+  serves `wrangler.jsonc`, a test that matched Pages exclusions by gitignore rules instead of Jekyll's, OpenSpec
+  instructions that would have lost a change with its worktree, and stale lines in five documents.
+- **What this does not do.** `data.js` and `compiled/` are still public on Cloudflare and in this repo.
+- No dose file, no `.jsx`, no `compiled/`; `CONSTANTS_VERSION` stays; no `clasp` step.
+
 ## Session 2026-12-03 — Q28 answered: enteral phosphorus stays at 70 mg/kg/d
 
 `.claude/skills/neofeed-clinical-rules/SKILL.md` (Q28), `STATUS.md`. Pp, 2026-11-22: "enteral phosphorus stays at 70".
 `CR-TGT-P` keeps its enteral band of 70–115 mg/kg/d, so an enteral phosphorus of 68–69.9 mg/kg/d still shows amber,
 although Embleton 2023 prints 68. No dose file, no `.jsx`, no `CONSTANTS_VERSION`; nothing to release. The edit sat
 uncommitted in a worktree since 22 November. `STATUS.md` catches up on #312, #318, #319, #321, #322, #323 and #325.
+
 
 ## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
 

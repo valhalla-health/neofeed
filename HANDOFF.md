@@ -9,7 +9,7 @@ them again. Each job now has its own file and its own update trigger:
 | **`STATUS.md`** | what is deployed **right now**, and how to roll it back | every deploy |
 | **`BACKLOG.md`** | everything known-but-not-done, ordered Now / Next / Later | weekly |
 | **`PRD.md`** | what the product is *for* — users, jobs, non-goals, success metrics | rarely |
-| **`AI_SDLC.md`** | what an AI agent may and may not do to a live clinical tool, and who decides | rarely |
+| **`AI_SDLC.md`** (private folder, see `REFERENCE.md` § Architecture and file inventory) | what an AI agent may and may not do to a live clinical tool, and who decides | rarely |
 | **`REFERENCE.md`** | GA/PMA convention, hand-synced shells, deploy procedure, PDPA posture | rarely |
 | **`CHANGELOG.md`** | session-by-session history, newest first | append-only |
 | **`docs/MAINTAINER_SETUP.md`** | setting up a new maintainer's computer; `node tools/maintainer-doctor.mjs` checks it | when a tool or sign-in changes |
@@ -18,7 +18,8 @@ them again. Each job now has its own file and its own update trigger:
 `CHANGELOG.md` is a change log, not a product definition."* Its § 6 is the first place NeoFeed has
 ever defined what "working" would mean.
 
-Architecture and file inventory live in **`app-walkthrough.md` § 2** — one copy, not three.
+Architecture and file inventory live in **`app-walkthrough.md` § 2**, in the private folder that
+`REFERENCE.md` § Architecture and file inventory names — one copy, not three.
 Code-review write-ups keep their own dated files (`CODE_REVIEW_YYYY-MM-DD.md`); their
 *unfixed* findings are carried into `BACKLOG.md` so they cannot go quiet.
 
@@ -47,8 +48,8 @@ sessions being appended above them:
   `REFERENCE.md`.
 
 A third, **`## File inventory`**, was dropped as a duplicate: it still described
-`fenton.jsx` as *"Fenton 2013"* and the schema as *"A-P"*. `app-walkthrough.md` § 2 is the
-one copy.
+`fenton.jsx` as *"Fenton 2013"* and the schema as *"A-P"*. `app-walkthrough.md` § 2
+(Pp's private folder since 2026-12-03) is the one copy.
 
 The rest of the old tail — GA/PMA convention, PDPA posture, and the May-era "Known
 caveats" (kept, but flagged unverified, in `BACKLOG.md` § 5) — was carried over.

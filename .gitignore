@@ -31,3 +31,18 @@ center-point/dist/
 
 # clasp credentials: never in this repo (clasp pushes from here since 2026-11-11)
 .clasprc.json
+
+# Kept in Pp's private folder since 2026-12-03 (REFERENCE.md § Architecture and file inventory)
+/AI_SDLC.md
+/CODE_REVIEW_2026-08-08.md
+/CODE_REVIEW_2026-08-18.md
+/IMPROVEMENT_SPEC_2026-09-04.md
+/SESSION_HANDOFF_2026-09-04.md
+/TDD.md
+/app-walkthrough.md
+/docs/NURSING_FORM_SPEC.md
+/docs/WEIGHT_DOL_SINGLE_SOURCE_PLAN.md
+/docs/WEIGHT_DOL_SINGLE_SOURCE_SPEC.md
+/docs/architecture/
+/docs/neofeed_validation_ranges.xlsx
+/openspec/changes/

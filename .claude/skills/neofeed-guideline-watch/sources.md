@@ -68,7 +68,7 @@ table; they are not copied into the tables below. Next quarterly run: January 20
 
 ## Candidates, not cited by a coded number yet
 
-Read for the paediatric rule set (`openspec/changes/paediatric-wards/guideline-values.md`). They join
+Read for the paediatric rule set (`openspec/changes/paediatric-wards/guideline-values.md`, in Pp's private folder: `REFERENCE.md` § Architecture and file inventory). They join
 the tables above when a signed rule cites them.
 
 | Source | Watch point |

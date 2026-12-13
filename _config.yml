@@ -1,17 +1,15 @@
 # GitHub Pages (legacy "deploy from a branch" mode, no .nojekyll) runs Jekyll
-# on every deploy. Cloudflare already has an allow-list equivalent in
-# .assetsignore ("Everything the running app needs is index.html,
-# manifest.json, moved.html, boot.js, data.js, compiled/, vendor/ and icons/.
-# Anything not on that list belongs below."); this file gives GitHub Pages the
-# same exclusions so it stops publishing internal docs, backend source and
-# dev-only files. Jekyll already skips dotfiles/dot-directories by default
-# (.git, .claude, .wrangler, .gitleaks.toml, etc.) — only non-dotfile paths
-# need listing here.
+# on every deploy. Since 2026-12-03 (Pp) this host publishes only what sends an
+# old bookmark to the moved page: index.html, tpn-room.html and
+# tpn-room-check.html (the three pages whose first script is boot.js), boot.js,
+# moved.html, manifest.json and icons/. The app itself runs on Cloudflare, so
+# its code and data are excluded below. Jekyll already skips dotfiles and
+# names starting with "_" (.git, .claude, _headers); only other paths need
+# listing here.
 #
 # Never list boot.js here: on this host it is the retirement guard that sends
-# visitors to moved.html. compiled/ and vendor/ stay published too, and so do
-# the .jsx sources for the 2026-09-17 release (see .assetsignore).
-# test/verify-build-shells.cjs checks all of this.
+# visitors to moved.html. test/verify-build-shells.cjs checks all of this, and
+# fails when a tracked file that is not on the list above would be published.
 exclude:
   - "*.md"
   - gas-backend.gs
@@ -29,3 +27,13 @@ exclude:
   - graphify-out/
   - NeoFeed.html
   - wrangler.jsonc
+  # The app's code and data (2026-12-03): Cloudflare serves them.
+  - "*.jsx"
+  - data.js
+  - compiled/
+  - vendor/
+  - fonts/
+  - tpn-room-check.js
+  - tpn-room-core.js
+  - tpn-room-store.js
+  - tpn-room.css

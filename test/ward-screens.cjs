@@ -209,7 +209,10 @@ async function screenViews(m, { extraBeds = [] } = {}) {
   }
 
   const c = G.buildCensus(P, LOG, today);
-  v.census = { wards: c.wards, total: c.total, doubleBooked: c.doubleBooked, unbedded: c.unbedded, offList: c.offList };
+  // The counts only: `who` (the infants behind each count, 2026-12-04) is the admin's tap-to-list,
+  // pinned by verify-admin-census.cjs, and is not a ward or a bed.
+  const counts = ({ who, ...rest }) => rest;
+  v.census = { wards: c.wards.map(counts), total: counts(c.total), doubleBooked: c.doubleBooked, unbedded: c.unbedded, offList: c.offList };
   v.censusCards = [];
   for (const w of c.wards) {
     await render(h(G.CensusWard, { w }));

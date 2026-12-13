@@ -1,5 +1,11 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-04 — On a phone the infant's card at the top of a patient page starts collapsed to one line (name, bed, DOL, weight, PMA) and expands on a tap; branch `ccr-da111d3f-4jllqm`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04 (2).
+
+> 📝 **2026-12-04 — Ward screens, from Pp's two screenshots: TPN ทั้งหอ and the Alerts page raise no low-GIR flag while the order's counted feed is more than half its prescribed fluid; TPN ทั้งหอ says "flag", not "ธง"; on the admin page every census number and top tile opens the list of infants behind it (Critical and Caution with their findings), and a tap on a row opens the infant; branch `ccr-a79835bd-2hz405`, live with the release after it.** Frontend only; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04.
+
+> 📝 **2026-12-03 — 52 files no test reads are out of this repo (Pp's private folder; `REFERENCE.md` § Architecture and file inventory), neither host publishes the `.jsx` sources, and GitHub Pages publishes only the move to Cloudflare; branch `claude/trim-public-files`, live on the hosts with the release after it.** No served app file, figure or rule changes; `CONSTANTS_VERSION` stays. Until that release `node tools/verify-release.mjs` from `main` fails on the files it now expects to be gone, and on nothing else. `CHANGELOG.md` 2026-12-03.
+
 > 📝 **2026-12-01 (7) — The doctor's TPN order has a dashed 62 × 21 mm box under the name for the HN/AN sticker ("เขียนหรือติดสติกเกอร์"), age and ward where AN was, Peripheral and Central on separate lines, "Factor" after Bag osm and "(GIR … mg/kg/min)" after D50W, "10% MgSO₄" with the mL alone, "K⁺ in bag N mEq/L (KCl + K₂HPO₄)" after KCl, and only five red alerts still ask for a tick before Print (Osmolarity, K⁺ concentration, Lipid rate, TPN weight far from automatic, Glycophos unit): NPE:AA asks for nothing, and nine others ask a reason at Submit only; PR #325, live via release #326 (`release-2026-12-01-pr326`, `5f2d882`; `verify-release` 0 failures on both hosts).** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. The box makes the header about 4.4 mm taller; tighter gaps between the front's blocks pay for it (fullest order 278.3 mm here). The growth chart sheet has the same sticker box. `CHANGELOG.md` 2026-12-01 (7) to (10).
 
 > 📝 **2026-12-01 (5) — The worksheet prints the infant's details (name, ward, AN, date, ID, bw, Factor, DOL) regular, and Prepare vol., the stocks and SWI bold with their "ml"; Glycophos and KCl are indented as on the mock-up; PR #323, live via release #324 (`release-2026-12-01-pr324`).** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-01 (5) and (6).
@@ -1950,9 +1956,8 @@ or ruled out in a real browser. Low risk (the CSP was derived from an exhaustive
 `_headers` alone reverts in one commit with no backend involvement), but load the live app once
 with dev tools open before treating this as fully closed.
 
-`wrangler.jsonc` is the one exception on Cloudflare: wrangler force-includes its own config when
-it sits inside the assets directory, so it is served and cannot be hidden from `.assetsignore`.
-It holds no secrets. Reasoning recorded in `.assetsignore` itself.
+`wrangler.jsonc` was served on Cloudflare until `.assetsignore` listed it on 2026-12-03 (the note here said it
+could not be hidden). It holds no secrets.
 
 ## What has been exercised by a real human
 

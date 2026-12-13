@@ -275,7 +275,7 @@ ok('PN-after-EN chip reads "EN ≥ 120 ยังมี PN"', chips('n06').join()
 ok('No TPN chip, no colour', chips('n05').join() === 'No TPN' && !tr('n05')?.querySelector('.chip.warn, .chip.crit'), chips('n05'));
 ok('No TPN on DOL 5 at EN 20: "No TPN" then "หยุด PN ตอน EN < 50", amber',
   chips('n09').join() === 'No TPN,หยุด PN ตอน EN < 50' && !!tr('n09')?.querySelector('.chip.warn'), chips('n09'));
-ok('a row with nothing flagged says so', chips('n02').join() === 'ไม่มีธง', chips('n02'));
+ok('a row with nothing flagged says so', chips('n02').join() === 'ไม่มี flag', chips('n02'));
 ok('the No TPN chip says when the infant leaves the page',
   new RegExp(`อยู่ในหน้านี้ถึง ${day(11).slice(8, 10)}/${day(11).slice(5, 7)}`).test(tr('n05')?.querySelector('.wtpn-flags .chip')?.title || ''), tr('n05')?.querySelector('.wtpn-flags .chip')?.title);
 const cells = (sid) => [...(tr(sid)?.querySelectorAll('td') || [])].map(td => td.textContent.trim());

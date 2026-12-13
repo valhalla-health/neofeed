@@ -9,7 +9,15 @@ Split out of `HANDOFF.md` on 2026-08-21.
 
 ## Architecture and file inventory
 
-**Deliberately not duplicated here.** `app-walkthrough.md` § 2 holds the authoritative
+**Documents kept off GitHub (Pp, 2026-12-03).** `app-walkthrough.md`, `TDD.md`, `AI_SDLC.md`,
+`CODE_REVIEW_2026-08-08.md`, `CODE_REVIEW_2026-08-18.md`, `IMPROVEMENT_SPEC_2026-09-04.md`,
+`SESSION_HANDOFF_2026-09-04.md`, `docs/architecture/`, `docs/NURSING_FORM_SPEC.md`,
+`docs/WEIGHT_DOL_SINGLE_SOURCE_{PLAN,SPEC}.md`, `docs/neofeed_validation_ranges.xlsx` and `openspec/changes/` are in
+Pp's private folder, `~\OneDrive\Desktop\PraewPP\NeoFeed\Product\Business Secret\repo-docs\`, under the same paths.
+A comment or document here that names one of them means that copy. They stay in this repo's history, which is
+public. A machine without the folder asks Pp for the file.
+
+**Deliberately not duplicated here.** `app-walkthrough.md` § 2 (private folder, above) holds the authoritative
 architecture table and the script load order. The old `HANDOFF.md` kept a third copy and
 it rotted — by 2026-08-21 it still described `fenton.jsx` as *"Fenton 2013"* (it has been
 2025 data since 2026-08-10), `gas-backend.gs` as *"Daily_Log schema extended A–P"* (it
@@ -213,7 +221,8 @@ GIR and `enVolPerKg`. DOL and the day of PN are today's; the day of PN counts fr
 which a No TPN order ends. AA, lipid and EN are graded as the page prints them (`displayNum`: AA and lipid to 2
 decimals, EN to 1), so a float tail never puts one on the other side of a line, and EN 49.96, printed "50", is not
 "EN < 50" (2026-11-18). GIR is graded raw by `girStatus`, as the Calculator and the Alerts page grade the same saved
-number: one GIR, one grading on every screen (Vera, 2026-11-18).
+number: one GIR, one grading on every screen (Vera, 2026-11-18). This page and the Alerts page then leave out a low GIR
+when feeds are above half the day's fluid (2026-12-04, the flag table). The page says "flag", not "ธง" (Pp, 2026-12-04).
 
 **"Submit ล่าสุด"** is `D.orderSubmittedAt`: `calcInput.orderAt`, which the server stamps on every save that changes
 the order and keeps on an I/O-only save (a nurse's, or a doctor's since 2026-11-15), so a later I/O save never moves
@@ -228,7 +237,7 @@ back end, admin only, until the indicators are chosen).
 |---|---|---|
 | AA < 2.5 (amber) | preterm, today's DOL 2–7, counted EN < 50 mL/kg/d, AA < 2.5 g/kg/d. By DOL, also for an infant admitted after birth, and today's DOL when the latest order is older (Pp, 2026-11-14, 2026-11-15). A No TPN order counts as AA 0 and its chip reads "หยุด PN ตอน EN < 50" (Pp, 2026-11-17) | van Goudoever 2018 R 3.2; EN < 50 is NeoFeed's own (`pn_aa_ge_2_5`) |
 | DOL 2 ยังไม่มี lipid (amber) | preterm, today's DOL 2, no lipid; a No TPN order too while counted EN < 50 mL/kg/d (Pp, 2026-11-17, asked about EN < 50) | Lapillonne 2018 R 4.2 |
-| GIR > 12 (red), GIR < 2.5 (amber; 4 until 2026-11-18) | `girStatus`, every GA; a GIR of 0 (no dextrose) is not flagged | `CR-GIR-MAX` |
+| GIR > 12 (red), GIR < 2.5 (amber; 4 until 2026-11-18) | `girStatus`, every GA; a GIR of 0 (no dextrose) is not flagged. No amber while the order's counted feed is more than half its prescribed fluid (`D.girLowExemptByFeeds`: `countedEnPerKg` ÷ the saved `fluid`, a MEN feed counts nothing, exactly half still flags, no fluid saved still flags; Pp, 2026-12-04). The Alerts page skips its "GIR off target" the same way, so the admin census's Caution agrees; the Calculator's own line is unchanged | `CR-GIR-MAX` |
 | EN ≥ 140 / 120 ยังมี PN (amber) | dextrose, AA or lipid still ordered once counted EN reaches 140 mL/kg/d below 28 wk, 120 from 28 wk and at term; every GA (Pp, 2026-11-15) | NICE NG154 rec 1.8.2 (born before 28+0 wk, 140–150) and rec 1.8.3 (28+0 wk or later and term, 120–140), the lower end of each; not `FULL_EN_ML_KG` |
 | No TPN (no colour) | the latest order is No TPN (`orderIsNoTpn`); the AA and lipid flags above may come with it, never the GIR or PN-after-EN flag | — |
 
@@ -394,7 +403,8 @@ deployment's version.
   *Deployments* tab → the version built from the rollback-target commit → *Rollback*. It acts in
   seconds and changes nothing in git, so revert the change on `main` next and release the revert,
   or the following release ships the bad change again. `node tools/verify-release.mjs <rollback
-  commit>` then passes on Cloudflare, and GitHub Pages differs until the revert reaches `release`.
+  commit>` then passes on Cloudflare, and GitHub Pages differs until the revert reaches `release`. The files that must
+  answer 404 come from that commit, so this holds for a release before 2026-12-03 too.
 - **GitHub Pages:** it has no rollback of its own; it changes only when that revert reaches `release`.
 - **The build step:** for a release that crosses the 2026-09-17 build step, revert the whole
   `main → release` merge rather than single files: `_headers`, both shells, `boot.js`, `compiled/` and
@@ -487,11 +497,12 @@ asked why nothing had changed. So:
   they cannot drift; that property is preserved, the branch just changed.
 - **Cloudflare publishes only the files the app loads**, per `.assetsignore`: since the
   2026-09-17 build step that is `index.html`, `manifest.json`, `moved.html`, `boot.js`, `data.js`,
-  `compiled/`, `vendor/` and `icons/` — plus the six `.jsx` sources, kept for that one release so a
-  browser still holding the previous shell can finish loading (drop them in a later release).
-  GitHub Pages had no equivalent until `_config.yml` shipped 2026-09-11 (`5bfdb70`) — Jekyll now
-  excludes the same set (internal docs, `gas-backend.gs`, `docs/`, `test/`, `tools/`). See
-  `STATUS.md` for the verification.
+  `compiled/`, `vendor/` and `icons/`, and for the TPN room `tpn-room.html`, `tpn-room-check.html`, its
+  `.js` and `.css` files and `fonts/`. The `.jsx` sources and `wrangler.jsonc` are excluded since 2026-12-03.
+- **GitHub Pages publishes only the move** (`_config.yml`, Pp 2026-12-03): the three pages whose first
+  script is `boot.js` (`index.html`, `tpn-room.html`, `tpn-room-check.html`), `boot.js`, `moved.html`,
+  `manifest.json` and `icons/`. A new file that Pages would publish fails `verify-build-shells.cjs` 5.4
+  until `_config.yml` lists it. This hides nothing from someone who reads the public repo.
 - **`_headers` sets CSP and other security headers, Cloudflare only.** GitHub Pages has no
   equivalent, so the legacy host is unprotected by it regardless of what ships. See `STATUS.md`
   § Response headers for what it covers and what still needs a live-page check before it ships.
@@ -519,8 +530,10 @@ asked why nothing had changed. So:
   report of the last attempt. It refuses a commit that is not the tip of `release`, since the hosts
   would never serve it.
 
-  On **both** hosts it compares with git at that commit, byte for byte: the shell, every script and
-  link the shell names, `manifest.json`, `moved.html` and every file under `icons/`. Every `?v=`
+  On **Cloudflare** it compares with git at that commit, byte for byte: the shell, every script and
+  link the shell names, the TPN room's files, `manifest.json`, `moved.html` and every file under `icons/`. On
+  **GitHub Pages** it compares the files that make the move (above). On both it checks that the sources
+  and `wrangler.jsonc` answer 404, and on Pages that the app's code and data do too. Every `?v=`
   token must equal the first 10 hex of its file's sha256. `vendor/` is checked by bytes instead: its
   files carry the React version in their name, and the build refuses other bytes under them. On
   Cloudflare the CSP's **`script-src`** must allow no `'unsafe-inline'` and no `'unsafe-eval'`.

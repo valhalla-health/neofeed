@@ -333,7 +333,7 @@ function wardTpnFlagText(f, r) {
   }
 }
 function WardTpnFlags({ r }) {
-  if (!r.flags.length) return <span className="chip">ไม่มีธง</span>;
+  if (!r.flags.length) return <span className="chip">ไม่มี flag</span>;
   return r.flags.map(f => {
     const { text, title } = wardTpnFlagText(f, r);
     return <span key={f.key} className={`chip${f.level === "crit" ? " crit" : f.level === "warn" ? " warn" : ""}`}
@@ -405,7 +405,7 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
         </div>
         <div className={"wtpn-tile" + (toLook > 0 ? " is-warn" : "")}>
           <div className="v num">{toLook}</div>
-          <div className="l">ต้องดูวันนี้<br />มีธงอย่างน้อย 1 ข้อ</div>
+          <div className="l">ต้องดูวันนี้<br />มี flag อย่างน้อย 1 ข้อ</div>
         </div>
       </div>
 
@@ -422,7 +422,7 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
                   <th className="r">Lipid<span className="th-unit">g/kg/d</span></th>
                   <th className="r">GIR<span className="th-unit">mg/kg/min</span></th>
                   <th className="r">EN<span className="th-unit">mL/kg/d</span></th>
-                  <th>ธง</th><th>Submit ล่าสุด</th>
+                  <th>Flag</th><th>Submit ล่าสุด</th>
                 </tr></thead>
                 <tbody>
                   {rows.map(r => (
@@ -466,11 +466,11 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
             </div>
           </>)}
           <div className="wtpn-legend">
-            <b>ธง</b> บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ ·
+            <b>Flag</b> บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ ·
             AA &lt; {wtpnNum(A.belowGPerKg)}: preterm (GA &lt; {D_R.PRETERM_GA_WK} wk) DOL {A.fromDol}–{A.toDol} ที่ EN &lt; {A.enBelowMlKg} mL/kg/d
             นับตาม DOL ของวันนี้ แม้ทารก admit ทีหลัง และนับคำสั่ง No TPN เป็น AA 0 (ESPGHAN 2018 PN, R 3.2) ·
             DOL {D_R.WARD_LIPID_FLAG_DOL} ยังไม่มี lipid: preterm รวมคำสั่ง No TPN (ESPGHAN 2018 PN, R 4.2) ·
-            GIR เกิน {D_R.GIR_HARD_HI} แดง ต่ำกว่า {D_R.TARGETS.gir()[0]} เหลือง ตามแถบ GIR ของแอป ·
+            GIR เกิน {D_R.GIR_HARD_HI} แดง ต่ำกว่า {D_R.TARGETS.gir()[0]} เหลือง ตามแถบ GIR ของแอป ไม่ขึ้น flag GIR ต่ำเมื่อนมที่นับได้เกินครึ่งของ fluid ทั้งวัน ·
             EN ≥ เกณฑ์หยุด PN แต่ยังมี PN: {S.below} mL/kg/d ใน GA &lt; {S.belowGaWk} wk และ {S.atOrAbove} ตั้งแต่ {S.belowGaWk} wk (NICE NG154 rec 1.8.2–1.8.3) ·
             No TPN: คำสั่งล่าสุดไม่มี TPN อยู่ในหน้านี้ {D_R.WARD_TPN_RECENT_DAYS} วันนับจากคำสั่งล่าสุดที่มี TPN
           </div>
