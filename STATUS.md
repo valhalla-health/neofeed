@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-12 — `QI_SubmitTimes` gains six count columns after `updated_at` (21 wide): admission-day orders timed and after the cut-off, the last Submit without them, and why a Submit crosses midnight (`next_day_revised`, `next_day_late`, `prev_day`); branch `claude/qi-submit-admit-midnight`, live once Pp runs `clasp push` and then `qiSubmitTimesRefresh` once.** Backend only, editor-run; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-12.
+
 > 📝 **2026-12-04 — On a phone the infant's card at the top of a patient page starts collapsed to one line (name, bed, DOL, weight, PMA) and expands on a tap; branch `ccr-da111d3f-4jllqm`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04 (2).
 
 > 📝 **2026-12-04 — Ward screens, from Pp's two screenshots: TPN ทั้งหอ and the Alerts page raise no low-GIR flag while the order's counted feed is more than half its prescribed fluid; TPN ทั้งหอ says "flag", not "ธง"; on the admin page every census number and top tile opens the list of infants behind it (Critical and Caution with their findings), and a tap on a row opens the infant; branch `ccr-a79835bd-2hz405`, live with the release after it.** Frontend only; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-04.
