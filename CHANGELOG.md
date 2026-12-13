@@ -7,6 +7,31 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-04 (2) — The infant's card starts collapsed to one line on a phone
+
+`app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
+both shells' `?v=`. Branch `ccr-da111d3f-4jllqm`. Pp, 2026-12-04: "ย่อชื่อผู้ป่วยที่เป็นการ์ดด้านบน ... ให้เป็นแบบกด
+มินิไมซ์หรือขยายได้ โดยตั้งต้นให้เป็นแบบย่อก่อน".
+
+- **What changes.** At 767 px and below, the card above every patient page (Dashboard, Calc, Growth, Alerts) shows one
+  line: name, bed, DOL, current weight and PMA, with a chevron. A tap expands the full card under that line; another
+  collapses it. It opens collapsed on every sign-in, and stays as left while moving between pages. Wider screens
+  never show the line and always show the full card. The line is not printed.
+- **Vera's pre-PR review: NO BLOCK, three findings, all fixed here.** The line's weight turns red below −10 % of birth
+  weight, the full card's own threshold, so collapsing it hides no red flag. `verify-single-source-weight-dol.cjs` §2
+  reads the line's weight and DOL beside the card's (2.1a–2.5a), and `verify-phone-sweep.cjs` taps the line open on
+  every phone and sweeps the expanded card. Still Pp's call: whether the line should also carry the ELBW/VLBW label
+  and a status chip for an infant no longer on the unit.
+- **Tried and dropped the same day.** A Back/Forward pill bar above the bottom tabs was built and shown on dev local.
+  Pp: "ไม่ชอบปุ่มเลย เก็บเรื่องปุ่มไปก่อน". None of it is in this change; `goBack` is as it was.
+- **Speed analysis, not built.** `defer` gains nothing (the scripts already sit at the end of `<body>`), and the Google
+  fonts use `display=swap`, so they do not hold the login screen. The cost is about 1.1 MB of unminified JS
+  (`tools/build.mjs` `minify: false`). Tried in a scratch copy: brotli 206 → 137 KB, the login screen on a 1.6 Mbps
+  link 1.97 → 1.60 s on a first open after a release, no change once cached or on a fast network; `calc-compare` found
+  no difference in 16,291 figures. Two thirds of the saving is `data.js`, which no build touches today. Pp, 2026-12-04:
+  "ยังไม่ทำ". Measure the ward's GAS sync time (the Sync pill's tooltip) before any speed work.
+- No dose file, no figure, no printed field; `CONSTANTS_VERSION` stays; no backend change.
+
 ## Session 2026-12-04 — No low-GIR flag when feeds are over half the day's fluid; "flag", not "ธง"; every admin number opens its list
 
 `data.js`, `registry.jsx`, `app.jsx`, both shells' CSS, `compiled/`, `REFERENCE.md`, the clinical-rules skill's notes,
