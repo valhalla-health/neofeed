@@ -7,6 +7,28 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
+
+`data.js` (`FENTON_WEIGHT`, rows 22–42), `test/verify-fenton-v2-cutoffs-1218.cjs` (new),
+`docs/CLINICAL_CONSTANTS.md` (the `FENTON_WEIGHT` row). Branch `claude/fenton2025-v2-cutoffs-d38d69`.
+
+- **Why.** Pp's thesis code copied this table, and on 2026-12-17 its session checked it against the official
+  one-page *Fenton 2025 meta-analysis for size for gestational age … at birth. V2* (ucalgary.ca/fenton;
+  doi:10.1111/ppe.70035, PMID 40534585) and found rows off by a few grams. Pp asked for NeoFeed to be fixed too.
+- **What was off.** A script compared every p3/p10/p90/p97 cell for weeks 22–42, both sexes (168 cells): 37
+  differed by 1–4 g, in 22 rows (girls 23, 25, 28, 30–35, 37–39; boys 23–25, 30–35, 42). The 2026-09-05
+  re-check against the same v2 table corrected only the cells more than 4 g off and passed the rest as
+  "within ±4 g"; this one takes every cell to the PDF. The largest moves: girls 38 p97 3912 → 3916, girls 38 p3
+  2407 → 2410, girls 39 p3/p10 2593/2804 → 2590/2801, boys 35 p97 3320 → 3317, boys 42 p3 2970 → 2973.
+- **What it changes on screen.** The Growth tab's size-at-birth curves and a DOL-1 weight's centile move by at
+  most 4 g at a cutoff (1–2 g in 31 of the 37 cells, 3 g in 5, 4 g in 1). A birth weight within those 4 g of a 10th or 90th line can
+  now read on the other side of it, which is the point: SGA and LGA follow Fenton's own cutoffs exactly.
+- **Not changed.** p50 (not in the v2 table), the rows past 42 wk, and the growth-monitoring LMS. Nothing
+  printed, saved or dosed reads `FENTON_WEIGHT`, so `CONSTANTS_VERSION` stays (`docs/CLINICAL_CONSTANTS.md`
+  § When to bump). Frontend only; no `clasp` step.
+- **Test.** `test/verify-fenton-v2-cutoffs-1218.cjs` carries the PDF table and fails on any cell that differs,
+  and checks p3 < p10 < p50 < p90 < p97 in every row 22–42. On the commit before the fix it reports 37 cells.
+
 ## Session 2026-12-12 — QI_SubmitTimes: admission-day orders and the midnight split
 
 `gas-backend.gs` (`qiSubmitDays`, `qiSubmitTimesRefresh`, `QI_SUBMIT_HEADERS`), `test/verify-qi-submit-times-1118.cjs`
