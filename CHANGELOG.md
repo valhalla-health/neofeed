@@ -28,6 +28,9 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   § When to bump). Frontend only; no `clasp` step.
 - **Test.** `test/verify-fenton-v2-cutoffs-1218.cjs` carries the PDF table and fails on any cell that differs,
   and checks p3 < p10 < p50 < p90 < p97 in every row 22–42. On the commit before the fix it reports 37 cells.
+- **Who checked.** A Claude session at Pp's request did the compare and the fix. A second agent that had not
+  seen the work read the PDF page itself and compared all 168 cells of `data.js` and of the harness's copy: 0
+  differ, and only the 37 cells moved. No second clinician has checked it.
 
 ## Session 2026-12-12 — QI_SubmitTimes: admission-day orders and the midnight split
 
