@@ -62,6 +62,13 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     // Intake/Output per kg on the TPN calc. weight (Pp, 2026-11-15). Absent
     // from every row saved before then, which used the usual divisor.
     ioUseTpnWt: src.ioUseTpnWt === true,
+    // "ไม่มี drain" ticked (Pp, 2026-12-18): today's drain is 0 by choice, for an
+    // infant who has had a drain entered before. I/O, like ioUseTpnWt, not the
+    // order. Absent from every row saved before then: unticked.
+    // Written only when true: a save that carries `noDrain: false` would look like a
+    // changed order to a backend that does not know the key yet (gas-backend.gs
+    // IO_FREE_CALC_KEYS), and every row saved before today lacks it.
+    ...src.noDrain === true ? { noDrain: true } : {},
     // null = no route chosen yet: an infant's first order starts that way and
     // cannot be submitted with a bag until Peripheral or Central is pressed
     // (Pp, 2026-10-21). Only a row saved before then has no route key at all,
@@ -194,7 +201,7 @@ function diffOrderInputs(prev, cur) {
   return out;
 }
 const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แพทย์ตรวจและกด Submit ใหม่ พยาบาลบันทึกได้เฉพาะ I/O";
-const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false });
+const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
 const PRINTED_FIGURES = [
   ["wtKg", "Weight for calculation", "kg", 2, (x) => x.wtKg],
   ["deliveredMl", "TPN delivered", "mL/day", 1, (x) => x.totalTPN_mL],
@@ -300,6 +307,7 @@ function storedOrderWithIo(saved, e) {
     ioOutput: ci.ioOutput,
     drainContent: ci.drainContent,
     ioUseTpnWt: ci.ioUseTpnWt === true ? true : void 0,
+    noDrain: ci.noDrain === true ? true : void 0,
     savedAt: ci.savedAt,
     orderBy: ci.orderBy,
     orderRev: ci.orderRev,
@@ -612,7 +620,14 @@ function Calculator({
       return next;
     });
   }, []);
-  const missingFields = REQUIRED_FIELDS.filter((f) => blankFields.has(f.key));
+  const [noDrain, setNoDrain] = useState(false);
+  const [drainGen, setDrainGen] = useState(0);
+  const drainHistory = React.useMemo(
+    () => D.drainEverEntered([...Array.isArray(entries) ? entries : [], editEntry, baselineEntry, previousEntry].filter(Boolean), orderDateKey),
+    [entries, editEntry, baselineEntry, previousEntry, orderDateKey]
+  );
+  const drainRequired = drainHistory && !noDrain;
+  const missingFields = REQUIRED_FIELDS.filter((f) => blankFields.has(f.key) && !(f.key === "drainContent" && !drainRequired));
   const seededZeros = React.useMemo(() => {
     const keys = /* @__PURE__ */ new Set();
     if (!editEntry) return keys;
@@ -632,6 +647,7 @@ function Calculator({
     });
     ["ioInput", "ioOutput", "drainContent"].forEach((k) => {
       if (draftBlank.has(k)) return;
+      if (k === "drainContent" && ci.noDrain === true) return;
       if (recorded(ci[k]) || recorded(editEntry[k]) && Number(editEntry[k]) !== 0) keys.add(k);
     });
     return keys;
@@ -841,6 +857,7 @@ function Calculator({
     setRoute(n.route);
     setNoTpn(n.noTpn);
     setIoUseTpnWt(n.ioUseTpnWt);
+    setNoDrain(n.noDrain === true);
     noTpnStash.current = null;
     setTotalTPN_mL(n.totalTPN_mL);
     setDeadVol_mL(n.deadVol_mL);
@@ -907,6 +924,7 @@ function Calculator({
     if (rec?.drainMl != null) {
       setDrainContent(Number(rec.drainMl));
       keys.add("drainContent");
+      if (Number(rec.drainMl) > 0) setNoDrain(false);
     } else if (dropped("drainContent")) setDrainContent(0);
     if (!keys.size) {
       setNursingApplied(null);
@@ -995,7 +1013,7 @@ function Calculator({
     }
     setSavedKey(null);
     setSavedOrderKey(null);
-    const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0 };
+    const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
     if (baselineEntry) {
       const base = { ...withEntryIO(baselineEntry), ...NEW_DAY_IO };
       const src = {
@@ -1049,6 +1067,7 @@ function Calculator({
     ioOutput,
     drainContent,
     ioUseTpnWt,
+    noDrain,
     route,
     noTpn: noTpnOn,
     totalTPN_mL,
@@ -2337,7 +2356,7 @@ function Calculator({
         // growthSkip: why the weekly length or HC is not in (growthStop). Not an input.
         ...growthSkipSent ? { growthSkip: growthSkipSent } : {},
         // Which required boxes were blank — they reopen blank (seededZeros).
-        ...asDraft ? { blankFields: missingFields.map((f) => f.key) } : {}
+        ...asDraft ? { blankFields: [.../* @__PURE__ */ new Set([...missingFields.map((f) => f.key), ...blankFields.has("drainContent") && !noDrain && REQUIRED_FIELDS.some((f) => f.key === "drainContent") ? ["drainContent"] : []])] } : {}
       },
       // The sticker figures — kept out of calcInput on purpose: the doctor's
       // order carries no copy of what the TPN room prints.
@@ -2535,7 +2554,7 @@ function Calculator({
       onClick: () => setPrefilledFrom(null)
     },
     "Dismiss"
-  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginBottom: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set([1, 2, 3, 4, 5, 6])) }, "Open all"), /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set()) }, "Close all")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(1) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 1 · Fluid plan", !openSteps.has(1) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fluidTargetPerKg, " mL/kg/d"), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(fluidTargetPerKg * wtKg, 0), " mL/day"), Math.abs(calc.remaining) > 5 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--warn)" } }, fmt(Math.abs(calc.remaining), 0), " mL ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[1]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(1) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(1) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "s1-grid", style: { display: "grid", gridTemplateColumns: "repeat(5, 1fr) 1.4fr", gap: 12, alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginBottom: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set([1, 2, 3, 4, 5, 6])) }, "Open all"), /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set()) }, "Close all")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(1) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 1 · Fluid plan", !openSteps.has(1) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fluidTargetPerKg, " mL/kg/d"), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(fluidTargetPerKg * wtKg, 0), " mL/day"), Math.abs(calc.remaining) > 5 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--warn)" } }, fmt(Math.abs(calc.remaining), 0), " mL ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[1]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(1) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(1) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "s1-grid", style: { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Target fluid",
@@ -2609,21 +2628,7 @@ function Calculator({
       onChange: (v) => setTpnWtOverrideG(v === autoWtG ? 0 : v),
       hint: tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(autoWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : curWtG > 0 ? weightSourceHint : "—"
     }
-  ), /* @__PURE__ */ React.createElement("div", { style: {
-    padding: "10px 14px",
-    borderRadius: 8,
-    background: FLUID_TONE[fluidTone].bg,
-    border: `1px solid ${FLUID_TONE[fluidTone].line}`,
-    boxShadow: FLUID_TONE[fluidTone].stripe ? `inset 3px 0 0 ${FLUID_TONE[fluidTone].stripe}` : void 0,
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "center"
-  } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 } }, fluidTone === "warn" || fluidTone === "crit" ? "สารน้ำเกินแผน" : "Remaining"), /* @__PURE__ */ React.createElement("div", { className: "num", style: {
-    fontSize: 26,
-    fontWeight: 500,
-    color: FLUID_TONE[fluidTone].ink,
-    letterSpacing: "-0.02em"
-  } }, calc.remaining >= 0 ? "" : "+", fmt(Math.abs(calc.remaining), 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--ink-3)", marginLeft: 4 } }, "mL/d ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, "Plan ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(fluidTargetPerKg * wtKg, 0)), " · Prescribed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.prescribedFluid, 0)), " mL/d"))), tpnWtManual && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(autoWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
+  )), tpnWtManual && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(autoWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
@@ -2678,15 +2683,42 @@ function Calculator({
       onChange: (v) => {
         releaseNursingKey("drainContent");
         setDrainContent(v);
+        if (v > 0) setNoDrain(false);
       },
-      key: `${formIdentity}·drainContent·${ioGen}`,
+      key: `${formIdentity}·drainContent·${ioGen}·${drainGen}`,
       name: "drainContent",
       required: true,
-      seedZero: seedsZero("drainContent"),
+      seedZero: seedsZero("drainContent") || noDrain,
       onBlankChange: reportBlank,
       hint: `(${fmt(ioDrainPerKg, 1)} mL/kg/d)`
     }
-  )), (ioInput > 0 || ioOutput > 0 || drainContent > 0) && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, color: "var(--ink-3)" } }, "Balance ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600, color: "var(--ink-2)" } }, ioBalance >= 0 ? "+" : "", fmt(ioBalance, 0)), " mL/d", ioDivisorGVal != null && /* @__PURE__ */ React.createElement(React.Fragment, null, " · divisor ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(ioDivisorGVal, 0)), " g", ioDivisor.source === "tpn" ? " (TPN calc. weight)" : ioDivisor.source === "birth" ? " (birth weight)" : ioDivisor.source === "today" ? " (today)" : " (previous day)")), /* @__PURE__ */ React.createElement("label", { className: "io-tpn-wt", style: {
+  )), drainHistory && !ordersReadOnly && /* @__PURE__ */ React.createElement("label", { className: "no-drain-tick", style: {
+    marginTop: 8,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 11.5,
+    color: "var(--ink-3)",
+    cursor: "pointer",
+    justifyContent: "flex-end"
+  } }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      type: "checkbox",
+      name: "noDrain",
+      checked: noDrain,
+      style: { width: 15, height: 15 },
+      onChange: (e) => {
+        const on = e.target.checked;
+        setNoDrain(on);
+        if (on) {
+          releaseNursingKey("drainContent");
+          setDrainContent(0);
+        }
+        setDrainGen((g) => g + 1);
+      }
+    }
+  ), "ไม่มี drain วันนี้"), (ioInput > 0 || ioOutput > 0 || drainContent > 0) && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, color: "var(--ink-3)" } }, "Balance ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600, color: "var(--ink-2)" } }, ioBalance >= 0 ? "+" : "", fmt(ioBalance, 0)), " mL/d", ioDivisorGVal != null && /* @__PURE__ */ React.createElement(React.Fragment, null, " · divisor ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(ioDivisorGVal, 0)), " g", ioDivisor.source === "tpn" ? " (TPN calc. weight)" : ioDivisor.source === "birth" ? " (birth weight)" : ioDivisor.source === "today" ? " (today)" : " (previous day)")), /* @__PURE__ */ React.createElement("label", { className: "io-tpn-wt", style: {
     marginTop: 10,
     display: "flex",
     alignItems: "center",
@@ -3257,7 +3289,24 @@ function Calculator({
     color: "var(--ink-3)",
     fontWeight: 600,
     letterSpacing: "0.03em"
-  } }, /* @__PURE__ */ React.createElement("span", null, "แหล่ง"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "Ca"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "PO₄"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "Ca:P")), /* @__PURE__ */ React.createElement(CaPRow, { label: "TPN (IV)", ca: mineral.tpnCa, p: mineral.tpnP, ratio: mineral.tpnCaP }), (mineral.enCa > 0 || mineral.enP > 0) && /* @__PURE__ */ React.createElement(CaPRow, { label: "EN (นม)", ca: mineral.enCa, p: mineral.enP, ratio: null }), /* @__PURE__ */ React.createElement(CaPRow, { label: "Oral supplement", ca: mineral.oralCa, p: mineral.oralP, ratio: mineral.oralCaP, highlight: true }), /* @__PURE__ */ React.createElement(CaPRow, { label: "รวมทั้งหมด", ca: mineral.totCa, p: mineral.totP, ratio: mineral.totCaP, total: true }), /* @__PURE__ */ React.createElement("div", { style: { padding: "6px 10px", fontSize: 10, color: "var(--ink-4)", background: "var(--bg-2)" } }, "หน่วย mg/kg/day (elemental) · Ca:P = mass ratio", !mineral.hasIV && " · ยังไม่มี Ca/PO₄ จาก TPN หรือนม")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, marginBottom: 6 } }, "รวม TPN + EN + oral supplement · เทียบเป้าหมาย", /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 400, color: "var(--ink-4)" } }, " ", "(", calc.useEnteralTargets ? "ESPGHAN 2022 enteral" : "ESPGHAN 2018 parenteral", ")")), /* @__PURE__ */ React.createElement("div", { className: "capo4-tiles" }, /* @__PURE__ */ React.createElement(Tile, { label: "Calcium (total)", value: mineral.totCa, unit: " mg/kg/d", target: tCa, status: sTotCa, decimals: 0, max: 220 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphate (total)", value: mineral.totP, unit: " mg/kg/d", target: tP, status: sTotP, decimals: 0, max: 130 }), /* @__PURE__ */ React.createElement(Tile, { label: "Ca:P ratio (total)", value: mineral.totCaP, unit: ":1 (mass)", target: caPTpnOnly ? null : tCaP, status: sTotCaP, decimals: 2, max: 2.5, exact: true })), mineral.oralCa > 0 && mineral.oralP === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--warn)", marginTop: 8, display: "flex", alignItems: "flex-start", gap: 4 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-flex", marginTop: 1 } }, /* @__PURE__ */ React.createElement(Icon, { name: "warn", size: 12, stroke: 2.2 })), "ให้ Ca ทางปากโดยไม่มี PO₄ — ตรวจสอบ ratio รวมก่อนสั่ง"))))), /* @__PURE__ */ React.createElement("div", { className: "calc-bottom", style: { display: "grid", gridTemplateColumns: "1fr 1fr 280px", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Energy distribution", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, fmt(calc.kcalKg, 0), " kcal/kg/d")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(KcalBar, { cho: calc.kcalChoPct, pro: calc.kcalProtPct, fat: calc.kcalFatPct }), /* @__PURE__ */ React.createElement("div", { className: "kcal-legend", style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", marginTop: 14, gap: 10 } }, /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(75% 0.13 80)", label: "CHO", pct: calc.kcalChoPct, target: "45–55%" }), /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(55% 0.13 155)", label: "Protein", pct: calc.kcalProtPct, target: "10–15%" }), /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(60% 0.11 25)", label: "Fat", pct: calc.kcalFatPct, target: "35–45%" })), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12, borderTop: "1px solid var(--line-2)", paddingTop: 10, display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("span", null, "TPN ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, fmt(calc.tpnKcal, 0))), /* @__PURE__ */ React.createElement("span", null, "EN ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, fmt(calc.enKcal, 0)), isMEN && calc.enVolTotal > 0 && /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 4 } }, "(MEN — not counted)")), /* @__PURE__ */ React.createElement("span", null, "EN share ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, calc.totalKcal > 0 ? fmt(calc.enKcal / calc.totalKcal * 100, 0) : 0, "%"))))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "bell", size: 14, color: "var(--brand)" }), "Active alerts", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, alerts.length, " flagged")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, alerts.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "alert-row info" }, /* @__PURE__ */ React.createElement("div", { className: "ico" }, /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, color: "#fff" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "title" }, "No safety flags"), /* @__PURE__ */ React.createElement("div", { className: "body" }, "Every prescribed nutrient is within its target range."))) : sortClinicalAlerts(alerts).map(
+  } }, /* @__PURE__ */ React.createElement("span", null, "แหล่ง"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "Ca"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "PO₄"), /* @__PURE__ */ React.createElement("span", { style: { textAlign: "right" } }, "Ca:P")), /* @__PURE__ */ React.createElement(CaPRow, { label: "TPN (IV)", ca: mineral.tpnCa, p: mineral.tpnP, ratio: mineral.tpnCaP }), (mineral.enCa > 0 || mineral.enP > 0) && /* @__PURE__ */ React.createElement(CaPRow, { label: "EN (นม)", ca: mineral.enCa, p: mineral.enP, ratio: null }), /* @__PURE__ */ React.createElement(CaPRow, { label: "Oral supplement", ca: mineral.oralCa, p: mineral.oralP, ratio: mineral.oralCaP, highlight: true }), /* @__PURE__ */ React.createElement(CaPRow, { label: "รวมทั้งหมด", ca: mineral.totCa, p: mineral.totP, ratio: mineral.totCaP, total: true }), /* @__PURE__ */ React.createElement("div", { style: { padding: "6px 10px", fontSize: 10, color: "var(--ink-4)", background: "var(--bg-2)" } }, "หน่วย mg/kg/day (elemental) · Ca:P = mass ratio", !mineral.hasIV && " · ยังไม่มี Ca/PO₄ จาก TPN หรือนม")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, marginBottom: 6 } }, "รวม TPN + EN + oral supplement · เทียบเป้าหมาย", /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 400, color: "var(--ink-4)" } }, " ", "(", calc.useEnteralTargets ? "ESPGHAN 2022 enteral" : "ESPGHAN 2018 parenteral", ")")), /* @__PURE__ */ React.createElement("div", { className: "capo4-tiles" }, /* @__PURE__ */ React.createElement(Tile, { label: "Calcium (total)", value: mineral.totCa, unit: " mg/kg/d", target: tCa, status: sTotCa, decimals: 0, max: 220 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphate (total)", value: mineral.totP, unit: " mg/kg/d", target: tP, status: sTotP, decimals: 0, max: 130 }), /* @__PURE__ */ React.createElement(Tile, { label: "Ca:P ratio (total)", value: mineral.totCaP, unit: ":1 (mass)", target: caPTpnOnly ? null : tCaP, status: sTotCaP, decimals: 2, max: 2.5, exact: true })), mineral.oralCa > 0 && mineral.oralP === 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--warn)", marginTop: 8, display: "flex", alignItems: "flex-start", gap: 4 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "inline-flex", marginTop: 1 } }, /* @__PURE__ */ React.createElement(Icon, { name: "warn", size: 12, stroke: 2.2 })), "ให้ Ca ทางปากโดยไม่มี PO₄ — ตรวจสอบ ratio รวมก่อนสั่ง"))))), /* @__PURE__ */ React.createElement("div", { className: "fluid-remaining", style: {
+    marginBottom: 14,
+    padding: "10px 14px",
+    borderRadius: 8,
+    background: FLUID_TONE[fluidTone].bg,
+    border: `1px solid ${FLUID_TONE[fluidTone].line}`,
+    boxShadow: FLUID_TONE[fluidTone].stripe ? `inset 3px 0 0 ${FLUID_TONE[fluidTone].stripe}` : void 0,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 18,
+    rowGap: 4
+  } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 } }, fluidTone === "warn" || fluidTone === "crit" ? "สารน้ำเกินแผน" : "Remaining"), /* @__PURE__ */ React.createElement("div", { className: "num", style: {
+    fontSize: 26,
+    fontWeight: 500,
+    color: FLUID_TONE[fluidTone].ink,
+    letterSpacing: "-0.02em"
+  } }, calc.remaining >= 0 ? "" : "+", fmt(Math.abs(calc.remaining), 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "var(--ink-3)", marginLeft: 4 } }, "mL/d ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, "Plan ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(fluidTargetPerKg * wtKg, 0)), " · Prescribed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.prescribedFluid, 0)), " mL/d")), /* @__PURE__ */ React.createElement("div", { className: "calc-bottom", style: { display: "grid", gridTemplateColumns: "1fr 1fr 280px", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Energy distribution", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, fmt(calc.kcalKg, 0), " kcal/kg/d")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(KcalBar, { cho: calc.kcalChoPct, pro: calc.kcalProtPct, fat: calc.kcalFatPct }), /* @__PURE__ */ React.createElement("div", { className: "kcal-legend", style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", marginTop: 14, gap: 10 } }, /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(75% 0.13 80)", label: "CHO", pct: calc.kcalChoPct, target: "45–55%" }), /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(55% 0.13 155)", label: "Protein", pct: calc.kcalProtPct, target: "10–15%" }), /* @__PURE__ */ React.createElement(KcalLegend, { color: "oklch(60% 0.11 25)", label: "Fat", pct: calc.kcalFatPct, target: "35–45%" })), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12, borderTop: "1px solid var(--line-2)", paddingTop: 10, display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("span", null, "TPN ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, fmt(calc.tpnKcal, 0))), /* @__PURE__ */ React.createElement("span", null, "EN ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, fmt(calc.enKcal, 0)), isMEN && calc.enVolTotal > 0 && /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 4 } }, "(MEN — not counted)")), /* @__PURE__ */ React.createElement("span", null, "EN share ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink)" } }, calc.totalKcal > 0 ? fmt(calc.enKcal / calc.totalKcal * 100, 0) : 0, "%"))))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "bell", size: 14, color: "var(--brand)" }), "Active alerts", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, alerts.length, " flagged")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, alerts.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "alert-row info" }, /* @__PURE__ */ React.createElement("div", { className: "ico" }, /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, color: "#fff" })), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "title" }, "No safety flags"), /* @__PURE__ */ React.createElement("div", { className: "body" }, "Every prescribed nutrient is within its target range."))) : sortClinicalAlerts(alerts).map(
     (a, i) => /* @__PURE__ */ React.createElement("div", { key: i, className: `alert-row ${a.level}` }, /* @__PURE__ */ React.createElement("div", { className: "ico" }, a.level === "crit" ? "!" : "!"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { className: "title" }, a.title), /* @__PURE__ */ React.createElement("div", { className: "body" }, a.body), /* @__PURE__ */ React.createElement("div", { className: "meta" }, "Ref: ", a.ref)))
   ))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: scratch ? "calc" : "save", size: 14, color: "var(--brand)" }), " ", scratch ? "ผลคำนวณ · คัดลอก" : "Save Order"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, scratch && /* @__PURE__ */ React.createElement("div", { className: "scratch-note", role: "note", style: {
     fontSize: 11.5,

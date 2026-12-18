@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-18 (4) — Drain content is a required box only for an infant who has had a drain entered; for one who has, a small tick "ไม่มี drain วันนี้" answers a day without one (saved as `calcInput.noDrain`, I/O, no new ฉบับ); the Remaining box sits under Step 6, above the alerts; branch `claude/order-screen-1218b`, live with the release after it.** Frontend plus a two-line backend change (`IO_FREE_CALC_KEYS`, `_ioOnlyEntryFrom`) that needs a `clasp deploy` to keep ฉบับ steady; no figure moves.
+
 > 📝 **2026-12-18 (3) — `PRD.md` § 1 tells the problem the way the ward's QI work does (one TPN order written in two places, the paper order and HIS, by two people), and § 2 lists the TPN room's pharmacists and TPN team as users of the printed order (`role: "pharmacy"`); § 1 also describes how the signed order reaches the TPN room by fax and how the room checks HN, AN and the revision; PR #337, merged into `main` on Praew's instruction.** Docs only; no served file, figure or rule changes, `CONSTANTS_VERSION` stays. No ward figures in the repo. `CHANGELOG.md` 2026-12-18 (3).
 
 > 📝 **2026-12-18 (2) — Questions Q4 (Vitalipid N Infant in SMOF 20 %) and Q16 (osmolarity factors 1.4 Ca, 1 Mg) are answered in the clinical-rules skill, with their sources, and new Q29 is answered too (the Australian Vitalipid N label doses 1 mL/kg/d; Pp keeps NeoFeed's 4); branch `claude/wizardly-leavitt-375919`.** Skill text only; no rule, figure or code moves, `CONSTANTS_VERSION` stays, nothing to deploy. `CHANGELOG.md` 2026-12-18 (2).
