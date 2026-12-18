@@ -2555,8 +2555,8 @@ const PN_STOP_EN_ML_KG = { belowGaWk: 28, below: 140, atOrAbove: 120 };
 // both per kg on the same weight. More than half, so exactly 50 % still flags.
 // A row with no fluid saved is never exempt, so a missing figure keeps the flag.
 // Display only: TPN ทั้งหอ and the Alerts page (so the admin census's Caution
-// too). The Calculator's own "GIR off target" line on the order is unchanged,
-// and GIR above GIR_HARD_HI is critical whatever the feeds.
+// too). The Calculator raises no amber GIR line since 2026-12-18 (its tile turns
+// amber), and GIR above GIR_HARD_HI is critical whatever the feeds.
 const GIR_LOW_EN_SHARE_ABOVE = 0.5;
 function enShareOfFluid(entry) {
   const fluid = Number(entry && entry.fluid);

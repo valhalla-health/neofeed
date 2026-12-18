@@ -19,6 +19,10 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Removed, the tile stays amber.** Every "… off target" line that repeated an amber tile: GIR, protein, energy,
   lipid, Na, K, Mg, Ca, P, Ca:P, P:E and NPE:AA (the bag below 20 and the total below 24). The tiles grade as
   before. The empty state now reads "Nothing to confirm. A tile in amber is outside its target range."
+  One of these did not repeat a tile: the bag's NPE:AA below 20. The NPC : Protein tile grades the total with
+  feeds, so on a TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag now
+  (Vera and the new-agent check, 2026-12-18). Below 12 is still red. Whether the bag-only figure goes or comes
+  back as a red line is a question for Pp on the PR.
 - **Removed outright.** K⁺ concentration high (peripheral above 40, central above 60; the tile stays amber), Lipid
   rate near the ceiling (the lipid card's g/kg/h keeps its colour), Vitamin D above 1,000 IU/day, and Calcium–phosphate
   compatibility not calculated. `NPE_IV_WARN_LO` (20) goes with its line; `VIT_D_MAX_IU_DAY` stays for the
@@ -30,7 +34,9 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
   reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
   values with no reason for it is held at Print until it is saved with one, as for any new critical title; that
-  includes No TPN orders that print a short sheet (`verify-print-all-1028` showed it).
+  includes No TPN orders that print a short sheet (`verify-print-all-1028` showed it). The four titles and their
+  reasons reach the TPN room page ("ค่าวิกฤตที่หมอยืนยัน", `printJson.critical`) and the QI export's critical count,
+  as every reason-taking red line does, so that count rises.
 - **Not changed.** No dose, volume or printed figure moves; `CONSTANTS_VERSION` stays `2026-11-24.2` (the fifth
   exception in `docs/CLINICAL_CONSTANTS.md` § When to bump). The ward Alerts page and TPN ทั้งหอ keep their amber
   flags: Pp chose the Calculator only for this change. Frontend only; no `clasp` step.

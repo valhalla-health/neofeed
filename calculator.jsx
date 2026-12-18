@@ -2612,8 +2612,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // above D.FULL_EN_ML_KG: it was above 100 until Pp, 2026-11-10.
   // A MEN feed is left out of fluid and every nutrient total, and orders
   // prefill from yesterday — so a MEN tick left on after the feed is advanced
-  // hides real feeds. Above the trophic ceiling it is flagged; a warning, never
-  // a stop (Praew, 2026-09-18).
+  // hides real feeds. Above the trophic ceiling it is flagged (Praew, 2026-09-18);
+  // red with a reason since 2026-12-18 (Pp), never a stop.
   if (isMEN && calc.enVolPerKg > D.MEN_MAX_ML_KG) alerts.push({ level: "crit", noPrintAck: true, title: "MEN ticked above trophic volume",
     body: `EN ${fmt(calc.enVolPerKg, 0)} mL/kg/d is above the ${D.MEN_MAX_ML_KG} mL/kg/d trophic ceiling, and a MEN feed counts toward neither fluid nor nutrition. ถ้าเพิ่มนมแล้ว ให้เอาเครื่องหมาย MEN ออก.`,
     ref: `Feeding Advancement · MEF ${D.ESPGHAN_TARGETS.en.advancement.mef[0]}–${D.MEN_MAX_ML_KG} mL/kg/d` });
@@ -2648,8 +2648,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     ref: "Pp, 2026-11-01" });
   if (bagOrdered && sOsm === "crit") alerts.push({ level: "crit", title: "Osmolarity > peripheral limit", body: `${fmt(calc.osm, 0)} mOsm/L — a peripheral line takes under ${D.OSM_PERIPHERAL_MAX} mOsm/L; switch to central.`, ref: "KCMH TPN form" });
   // CR-NO-TPN-PLAN (Pp, 2026-11-01): a day ticked "No TPN" whose counted feed is
-  // more than 20 mL/kg/d below Step 1's plan is amber, in case the TPN was
-  // forgotten ("เผื่อลืมสั่ง TPN"). Quiet when CR-NO-TPN-EN's red line already
+  // more than 20 mL/kg/d below Step 1's plan is red with a reason (amber until
+  // 2026-12-18), in case the TPN was forgotten ("เผื่อลืมสั่ง TPN"). Quiet when CR-NO-TPN-EN's red line already
   // holds, so one shortfall is not said twice; float noise stripped.
   const noTpnPlanGap = fluidTargetPerKg - enCountedPerKg;
   const noTpnPlanLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && fluidTargetPerKg > 0 && !noTpnEnLow
@@ -2660,7 +2660,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     ref: "Pp, 2026-11-01" });
   // Also on a day ticked "No TPN", whose feeds may reach CR-NO-TPN-EN's bar
   // and still be far from the day's plan (Vera, 2026-11-01); there, a shortfall
-  // already said in red or amber above is not said again.
+  // already said in red above is not said again.
   if ((calc.totalTPN_mL > 0 || (noTpnOn && !noTpnEnLow && !noTpnPlanLow)) && Math.abs(calc.totalFluidPerKg - fluidTargetPerKg) > 20) alerts.push({ level: "info", title: "Fluid: prescribed ≠ target", body: `Prescribed ${fmt(calc.totalFluidPerKg, 0)} vs plan ${fluidTargetPerKg} mL/kg/d — attending discretion`, ref: "Plan" });
   // The TPN pump runs 24 h with no volume limit, so a rate rounded up gives more (Q21).
   if (tpnOver) alerts.push({ level: "info", title: "TPN rate gives more than ordered", body: `${fmt(tpnPump.rate, 1)} mL/hr for 24 h gives ${fmt(tpnOver.givenMl, 1)} mL, ${fmt(tpnOver.extraMl, 1)} mL (${tpnOver.pct} %) more than the ${fmt(totalTPN_mL, 1)} mL ordered, from the bag's dead space. Glucose and every additive run ${tpnOver.pct} % above the figures shown.`, ref: "Pp, 2026-11-10" });
@@ -2669,7 +2669,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // 2026-11-14 (Pp): the same limit in g/kg/d.
   // By route since 2026-09-28 (D.K_BAG_MEQ_PER_L — TPN team and Praew): above
   // `hardMax` the order cannot be saved (kOverMax); above `red` it is critical,
-  // so it is ordered only with a confirmed reason; above `warn` is a caution.
+  // so it is ordered only with a confirmed reason; above `warn` the K⁺ in bag tile
+  // turns amber (its caution line went on 2026-12-18, Pp).
   // The critical title is unchanged: a saved critOverride names alerts by title.
   if (kOverMax) alerts.push({ level: "crit", title: "K⁺ above the maximum", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — the most a ${kRouteLabel} line may carry is ${kLim.hardMax} mEq/L, so this order cannot be saved. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
   else if (kMeqPerLGraded > kLim.red) alerts.push({ level: "crit", title: "K⁺ concentration too high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.red} mEq/L for a ${kRouteLabel} line. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
@@ -2698,7 +2699,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     ? `Feed 1 ${fmt(enFreq, 1)} + Feed 2 ${fmt(enFreq2, 1)} = ${fmt(feedsPerDay, 1)} feeds a day — two feeds share one schedule, at most ${D.EN_FEEDS_PER_DAY_MAX} (q3h; q4h is 6), so this order cannot be submitted.`
     : `${oneFeedName} ${fmt(feedsPerDay, 1)} feeds a day (q${fmt(24 / feedsPerDay, 1)}h) — at most ${D.EN_FEEDS_PER_DAY_MAX} (q3h); the ward has no q2h policy, so this order cannot be submitted.`, ref: twoFeeds ? "Pp, 2026-10-28" : "Pp, 2026-11-20" });
   if (stockAtZeroMl) alerts.push({ level: "crit", title: "Stock rounds to 0 mL", body: `${stocksAtZeroMl.join(", ")}: prints as 0 mL (under 0.05 mL at one decimal, or under 0.5 mL where the stock is drawn up in whole mL: the amino acid, and D50W in a bag with dead space), so this order cannot be submitted. Raise the dose or take it out of the bag.`, ref: "Pp, 2026-10-27" });
-  // Heparin above the usual 0.5–1 U/mL: a caution, so a tenfold 10 U/mL is seen.
+  // Heparin above the usual 0.5–1 U/mL: red with a reason (a caution until 2026-12-18),
+  // so a tenfold 10 U/mL is seen.
   if (calc.totalTPN_mL > 0 && heparinUmL > D.HEPARIN_USUAL_MAX_U_ML) alerts.push({ level: "crit", noPrintAck: true, title: "Heparin above the usual dose",
     body: `Heparin ${fmt(heparinUmL, 2)} U/mL — ปกติ 0.5–${D.HEPARIN_USUAL_MAX_U_ML} U/mL ตรวจว่าพิมพ์ถูกหลัก`, ref: "TPN team, 2026-10-25" });
 
@@ -2795,7 +2797,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // พิมพ์"; from 2026-11-12 it counted too, and the box printed on ordinary orders).
   // It stays red on the Calculator. Nor do the red lines marked `noPrintAck` (Pp,
   // 2026-12-01: GIR critically high, Potassium, Protein, Energy, Lipid, Zinc, Ca:P
-  // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low): Submit still asks for
+  // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low; since 2026-12-18 also Amino
+  // acid not ordered, MEN above trophic volume, No TPN feeds well below the plan and
+  // Heparin above the usual dose): Submit still asks for
   // a reason, and the reason still prints in the red box with the signature line;
   // only the tick before Print is gone. Osmolarity, K⁺ concentration, the lipid
   // rate, a typed weight far from automatic and Glycophos in the other unit keep

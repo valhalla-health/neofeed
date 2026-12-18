@@ -16,7 +16,7 @@
 //       and GIR_HARD_HI; the GIR line's dextrose-only mg/kg/min follows MAX_DEXTROSE_G_KG
 //   §2  osmolarity: the printed form's route line and the quick calc's Copy
 //       follow OSM_PERIPHERAL_MAX
-//   §3  NPE:AA IV caution follows NPE_IV_WARN_LO (alert, its text, the zone)
+//   §3  NPE:AA IV caution: NPE_IV_WARN_LO and its line are gone since 2026-12-18
 //   §4  "Central only!" follows DEX_PERIPHERAL_MAX_PCT
 //   §5  with the real constants nothing moved: the same words as before
 //   §6  heparin: the hint and the printed form follow HEPARIN_USUAL_MAX_U_ML
@@ -89,7 +89,7 @@ for (const f of ['icons.jsx', 'calculator.jsx']) {
 }
 
 // ── planting values in data.js's exports ───────────────────────────────────
-const SCALARS = ['GIR_HARD_HI', 'OSM_PERIPHERAL_MAX', 'NPE_IV_WARN_LO', 'DEX_PERIPHERAL_MAX_PCT', 'MAX_DEXTROSE_G_KG',
+const SCALARS = ['GIR_HARD_HI', 'OSM_PERIPHERAL_MAX', 'DEX_PERIPHERAL_MAX_PCT', 'MAX_DEXTROSE_G_KG',
   'HEPARIN_USUAL_MAX_U_ML', 'PUMP_MAX_HOURS', 'FULL_EN_ML_KG'];
 const REAL = { girTarget: D.TARGETS.girTarget, mef: D.ESPGHAN_TARGETS.en.advancement.mef };
 for (const k of SCALARS) REAL[k] = D[k];
