@@ -31,8 +31,8 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   only; also that the cache reached CI's sources pass (now off on GitHub), that auto sized by total RAM (now free RAM
   too), that the plan-order test never made a later step finish first (now it does, and reporting in finishing order
   fails it), and that the key missed non-`@babel` packages (now the lock file's hash).
-- **Not changed.** The same steps run, with the same assertions, dimensions and blocking; CI's workflow and shards are
-  untouched. No file either host serves changes, so nothing is released or deployed. Vera was not run: no dose file,
+- **Not changed.** The same steps run, with the same assertions, dimensions and blocking, plus one new check,
+  `babel-cache` (blocking, sources pass only); CI's workflow and shards are untouched and the cache is off on GitHub. No file either host serves changes, so nothing is released or deployed. Vera was not run: no dose file,
   printed order, auth or patient-data code changed.
 
 ## Session 2026-12-18 (2) — Q4 and Q16 closed: the sources for SMOF with Vitalipid N Infant and for the osmolarity factors
