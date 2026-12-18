@@ -386,7 +386,50 @@ function WardPrintBatch({ batch, patients = [], log = {}, onBack }) {
     " พิมพ์ ",
     /* @__PURE__ */ React.createElement("span", { className: "num" }, n),
     " ใบ"
-  )), /* @__PURE__ */ React.createElement("div", { className: "card print-batch-summary", style: { padding: "12px 14px", maxWidth: 760 } }, dayOverNow ? /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, "วันเปลี่ยนแล้ว — ชุดพิมพ์นี้เป็นใบสั่งของ ", window.NEOFEED_FMT_DATE?.(batch.day) || batch.day, " จึงไม่พิมพ์ กลับไปรายการแล้วกด Print ทั้งหมดใหม่") : /* @__PURE__ */ React.createElement(React.Fragment, null, refused === "changed" && /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, "รายการเปลี่ยนขณะกดพิมพ์ — ตรวจสอบรายการด้านล่างแล้วกดพิมพ์อีกครั้ง"), held.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, "ไม่ได้อยู่ในชุดพิมพ์นี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, held.length), " ใบ — เปิดจากรายการเพื่อตรวจสอบและพิมพ์ทีละใบ"), /* @__PURE__ */ React.createElement("ul", null, held.map(({ item, reason }) => /* @__PURE__ */ React.createElement("li", { key: item.entryId }, /* @__PURE__ */ React.createElement("strong", null, item.label || "ใบสั่ง"), " — ", reason)))), n > 0 ? /* @__PURE__ */ React.createElement("ul", { className: "print-batch-list" }, fresh.map(({ item }) => /* @__PURE__ */ React.createElement("li", { key: item.entryId }, "✓ ", item.label || "ใบสั่ง"))) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--ink-3)" } }, "ไม่มีใบที่พิมพ์ได้ในชุดนี้"), n > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)", marginTop: 8 } }, "แพทย์ตรวจและลงนามในแต่ละใบก่อนส่งห้องยา"))), /* @__PURE__ */ React.createElement("div", { className: "print-batch", ref: sheetsRef }));
+  )), /* @__PURE__ */ React.createElement(PrinterHelp, null), /* @__PURE__ */ React.createElement("div", { className: "card print-batch-summary", style: { padding: "12px 14px", maxWidth: 760 } }, dayOverNow ? /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, "วันเปลี่ยนแล้ว — ชุดพิมพ์นี้เป็นใบสั่งของ ", window.NEOFEED_FMT_DATE?.(batch.day) || batch.day, " จึงไม่พิมพ์ กลับไปรายการแล้วกด Print ทั้งหมดใหม่") : /* @__PURE__ */ React.createElement(React.Fragment, null, refused === "changed" && /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, "รายการเปลี่ยนขณะกดพิมพ์ — ตรวจสอบรายการด้านล่างแล้วกดพิมพ์อีกครั้ง"), held.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "print-batch-skipped", role: "alert" }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, marginBottom: 4 } }, "ไม่ได้อยู่ในชุดพิมพ์นี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, held.length), " ใบ — เปิดจากรายการเพื่อตรวจสอบและพิมพ์ทีละใบ"), /* @__PURE__ */ React.createElement("ul", null, held.map(({ item, reason }) => /* @__PURE__ */ React.createElement("li", { key: item.entryId }, /* @__PURE__ */ React.createElement("strong", null, item.label || "ใบสั่ง"), " — ", reason)))), n > 0 ? /* @__PURE__ */ React.createElement("ul", { className: "print-batch-list" }, fresh.map(({ item }) => /* @__PURE__ */ React.createElement("li", { key: item.entryId }, "✓ ", item.label || "ใบสั่ง"))) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--ink-3)" } }, "ไม่มีใบที่พิมพ์ได้ในชุดนี้"), n > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)", marginTop: 8 } }, "แพทย์ตรวจและลงนามในแต่ละใบก่อนส่งห้องยา"))), /* @__PURE__ */ React.createElement("div", { className: "print-batch", ref: sheetsRef }));
+}
+const WARD_PRINTER = {
+  model: "HP Color LaserJet Pro MFP M479fnw",
+  ssidHint: "HP216726"
+};
+function PrinterHelp({ onPrint = null }) {
+  const [open, setOpen] = React.useState(false);
+  const [n, setN] = React.useState(0);
+  const body = { margin: "8px 0 10px", fontSize: 14, lineHeight: 1.65 };
+  const steps = [
+    {
+      title: "1 เปิดใบสั่งไว้ก่อน",
+      body: /* @__PURE__ */ React.createElement(React.Fragment, null, "เปิดใบสั่งที่จะพิมพ์ไว้ก่อน (บันทึกแล้ว ตรวจแล้ว) แล้วกด ", /* @__PURE__ */ React.createElement("strong", null, "Next"), " เพราะพอต่อ Wi-Fi เครื่องพิมพ์ มือถืออาจใช้ Wi-Fi ของ ward ไม่ได้")
+    },
+    {
+      title: "2 ต่อ Wi-Fi เครื่องพิมพ์",
+      body: /* @__PURE__ */ React.createElement(React.Fragment, null, "เปิด", /* @__PURE__ */ React.createElement("strong", null, "กล้องมือถือ"), " (ไม่ต้องสแกนในแอปนี้) สแกน ", /* @__PURE__ */ React.createElement("strong", null, "QR ที่ติดบนเครื่องพิมพ์"), " แล้วกดเชื่อมต่อ", /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", marginTop: 6, fontSize: 13 } }, "ถ้าไม่มี QR ให้เข้าเมนู Wi-Fi แล้วเลือกเครือข่ายที่ขึ้นต้นด้วย ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, "DIRECT"), " และมี", " ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, WARD_PRINTER.ssidHint), " รหัสอยู่ที่สติกเกอร์บนเครื่อง ถ้ามือถือเตือนว่าไม่มีอินเทอร์เน็ต ให้กดอยู่ต่อ"))
+    },
+    {
+      title: "3 เปิดหน้าพิมพ์",
+      body: /* @__PURE__ */ React.createElement(React.Fragment, null, "กดปุ่มด้านล่าง พอหน้าพิมพ์ของมือถือขึ้นมา ให้", /* @__PURE__ */ React.createElement("ol", { style: { margin: "6px 0 0", paddingLeft: 20 } }, /* @__PURE__ */ React.createElement("li", null, "เลือกเครื่อง ", /* @__PURE__ */ React.createElement("strong", null, "HP Color LaserJet…")), /* @__PURE__ */ React.createElement("li", null, "เปลี่ยน Paper size เป็น ", /* @__PURE__ */ React.createElement("strong", null, "A4"), " (Android มักขึ้น Letter)"), /* @__PURE__ */ React.createElement("li", null, "เช็กในตัวอย่างว่าได้ 1 หน้า แล้วกดพิมพ์")), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", marginTop: 6, fontSize: 13 } }, "ใช้ Safari หรือ Chrome ไม่ใช่เบราว์เซอร์ในแอป LINE พิมพ์เสร็จแล้วต่อ Wi-Fi เดิมกลับ"))
+    }
+  ];
+  const last = n === steps.length - 1;
+  const close = () => {
+    setOpen(false);
+    setN(0);
+  };
+  if (!open) {
+    return /* @__PURE__ */ React.createElement("div", { className: "printer-help", style: { margin: "0 0 12px", maxWidth: 760 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => setOpen(true) }, /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14 }), " พิมพ์จากมือถือ สแกน QR ต่อเครื่องพิมพ์ ward"));
+  }
+  return /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "printer-help card",
+      role: "group",
+      "aria-label": "ต่อเครื่องพิมพ์ ward",
+      style: { padding: "12px 14px", margin: "0 0 12px", maxWidth: 760 }
+    },
+    /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" } }, /* @__PURE__ */ React.createElement("strong", null, steps[n].title), /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--ink-3)", fontSize: 12.5 } }, n + 1, " / ", steps.length)),
+    /* @__PURE__ */ React.createElement("div", { style: body }, steps[n].body),
+    /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, n > 0 && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => setN(n - 1) }, "← กลับ"), !last && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn primary", style: { minHeight: 44 }, onClick: () => setN(n + 1) }, "Next →"), last && onPrint && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn primary", style: { minHeight: 44 }, onClick: onPrint }, /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14, color: "#fff" }), " เปิดหน้าพิมพ์"), last && !onPrint && /* @__PURE__ */ React.createElement("span", { style: { alignSelf: "center", fontSize: 13, color: "var(--ink-3)" } }, "กดปุ่ม Print ในหน้านี้ได้เลย"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44, marginLeft: "auto" }, onClick: close }, "ปิด"))
+  );
 }
 function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll, onOpenPatient, onShowNeeds }) {
   const wardName = wardTitle(ward);
@@ -433,7 +476,7 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
     printWhat,
     " ",
     /* @__PURE__ */ React.createElement("span", { className: "num" }, "(", queue.length, ")")
-  )), /* @__PURE__ */ React.createElement("div", { className: "print-list" }, pickable && /* @__PURE__ */ React.createElement("label", { className: "print-pick-all" }, /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement(PrinterHelp, null), /* @__PURE__ */ React.createElement("div", { className: "print-list" }, pickable && /* @__PURE__ */ React.createElement("label", { className: "print-pick-all" }, /* @__PURE__ */ React.createElement(
     "input",
     {
       type: "checkbox",
