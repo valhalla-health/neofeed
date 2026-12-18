@@ -1,5 +1,9 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-18 (3) — `PRD.md` § 1 tells the problem the way the ward's QI work does (one TPN order written in two places, the paper order and HIS, by two people), and § 2 lists the TPN room's pharmacists and TPN team as users of the printed order (`role: "pharmacy"`); § 1 also describes how the signed order reaches the TPN room by fax and how the room checks HN, AN and the revision; PR #337, merged into `main` on Praew's instruction.** Docs only; no served file, figure or rule changes, `CONSTANTS_VERSION` stays. No ward figures in the repo. `CHANGELOG.md` 2026-12-18 (3).
+
+> 📝 **2026-12-18 (2) — Questions Q4 (Vitalipid N Infant in SMOF 20 %) and Q16 (osmolarity factors 1.4 Ca, 1 Mg) are answered in the clinical-rules skill, with their sources, and new Q29 is answered too (the Australian Vitalipid N label doses 1 mL/kg/d; Pp keeps NeoFeed's 4); branch `claude/wizardly-leavitt-375919`.** Skill text only; no rule, figure or code moves, `CONSTANTS_VERSION` stays, nothing to deploy. `CHANGELOG.md` 2026-12-18 (2).
+
 > 📝 **2026-12-18 — `FENTON_WEIGHT` equals the official Fenton 2025 v2 size-at-birth cutoff table in all 168 p3/p10/p90/p97 cells, 22–42 wk (37 cells moved 1–4 g); branch `claude/fenton2025-v2-cutoffs-d38d69`, live with the release after it.** Frontend only; the Growth tab's size-at-birth curves move by at most 4 g, nothing printed, saved or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-18.
 
 > 📝 **2026-12-12 — `QI_SubmitTimes` gains six count columns after `updated_at` (21 wide): admission-day orders timed and after the cut-off, the last Submit without them, and why a Submit crosses midnight (`next_day_revised`, `next_day_late`, `prev_day`); branch `claude/qi-submit-admit-midnight`, live once Pp runs `clasp push` and then `qiSubmitTimesRefresh` once.** Backend only, editor-run; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-12.
