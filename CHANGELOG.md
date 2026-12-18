@@ -7,7 +7,25 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (4) — Drain content required only after a drain was entered, with a "ไม่มี drain วันนี้" tick; the Remaining box moves under Step 6
+## Session 2026-12-18 (5) — Printer help card: a Next-by-Next guide to the ward's HP printer over Wi-Fi Direct
+
+`registry.jsx` (`PrinterHelp`, `WARD_PRINTER`), `app.jsx` (one use), rebuilt `compiled/` and both shells. Branch `claude/print-wifi-direct`.
+
+- **Why.** Pp asked on 2026-12-18 for a Wi-Fi Direct option inside the app for the ward printer (HP Color LaserJet Pro
+  MFP M479fnw), then for "กด Next ต่อไปเลย" and a QR to scan. A web page cannot join a network, pick the printer or set
+  the paper, so the card only walks the user through it; printing is the existing `window.print()` and the phone's own
+  print sheet (AirPrint, Mopria). The QR is read by the phone's camera, not by the app.
+- **What.** A button "พิมพ์จากมือถือ: สแกน QR ต่อเครื่องพิมพ์ของ ward" under the page head of the Calculator, the ward's Print
+  order list and the Print ทั้งหมด page (not while Print ทั้งหมด collects an order). It opens a three-step card with Next:
+  the order is ready; scan the QR on the printer with the phone camera (fallback: join the `DIRECT-…HP216726` network by
+  hand); open the print sheet, choose the HP, set Paper size to A4 (a phone's print sheet showed Letter), print. On the
+  Calculator the last step has the button that sends the same print request as Print order. The card sits outside
+  `#print-form`, so print CSS hides it.
+- **Not in the repo on purpose.** The printer's Wi-Fi Direct password: this repo is public, so the QR is made
+  from the ward's own sticker by a launcher in Pp's private folder (`NeoFeed\Product\Printer QR\`), never from this repo.
+- **Not touched.** No dose, limit or printed-order code; `CONSTANTS_VERSION` unchanged.
+
+## Session 2026-12-18 (6) — Drain content required only after a drain was entered, with a "ไม่มี drain วันนี้" tick; the Remaining box moves under Step 6
 
 `calculator.jsx` (Intake / Output card, required-field gate, the Remaining box), `data.js` (`drainEverEntered`), `gas-backend.gs` (`IO_FREE_CALC_KEYS`, `_ioOnlyEntryFrom`). Branch `claude/order-screen-1218b`.
 
