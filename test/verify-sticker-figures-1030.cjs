@@ -242,9 +242,10 @@ const tryFig = (o) => { try { return D.stickerFigures(o); } catch (e) { return '
   // The orders here are dated 2026-11-16, and the re-save notice shows only near the ward's today.
   D.todayLocal = () => '2026-11-16';
   // The "No TPN" tick (PR #206) clears the bag, and an order with no bag cannot be submitted until it is
-  // ticked (CR-NO-TPN-TICK). 160 mL of feeds is 100 mL/kg/d, past the 80 the tick asks for, so no reason is asked.
+  // ticked (CR-NO-TPN-TICK). 208 mL of feeds is 130 mL/kg/d, within 20 of the plan of 150, so no reason is asked
+  // (CR-NO-TPN-PLAN, red since 2026-12-18).
   const tickNoTpn = () => {
-    setField('Volume(mL/feed)', 20); setField('Frequency', 8);
+    setField('Volume(mL/feed)', 26); setField('Frequency', 8);
     const tick = container.querySelector('label.no-tpn-chk input[type=checkbox]');
     if (!tick) throw new Error('no "No TPN" tick');
     act(() => { tick.click(); });

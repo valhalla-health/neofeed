@@ -180,10 +180,12 @@ const ALERTS_15 = ['TPN calc. weight far from automatic', 'GIR critically high',
   'Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า', 'Ca:P ratio (รวม oral supp) — ไม่มี P',
   'Osmolarity > peripheral limit', 'K⁺ concentration too high',
   'Lipid rate above the ceiling', 'Zinc total above 5 mg/day',
-  'Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า', 'Glycophos below 10 mg P/kg/d: พิมพ์เป็น mEq Na หรือเปล่า'];
+  'Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า', 'Glycophos below 10 mg P/kg/d: พิมพ์เป็น mEq Na หรือเปล่า',
+  // Amber until 2026-12-18, red with a reason since (Pp).
+  'Amino acid not ordered', 'MEN ticked above trophic volume', 'No TPN: feeds well below the fluid plan', 'Heparin above the usual dose'];
 // Red alerts that take a reason at Submit but no tick before Print (noPrintAck, Pp 2026-12-01).
-const REASON_ONLY = /^(GIR critically high|Protein critically|Energy critically|Lipid critically|Potassium critically|Magnesium below|Ca:P ratio|Zinc total above|No TPN)/;
-const CRIT_LINES_IN_SOURCE = 22;   // `level: "crit"` pushes in calculator.jsx: 14 above + NPE:AA + No TPN feeds + 6 stops
+const REASON_ONLY = /^(GIR critically high|Protein critically|Energy critically|Lipid critically|Potassium critically|Magnesium below|Ca:P ratio|Zinc total above|No TPN|Amino acid not ordered|MEN ticked|Heparin above)/;
+const CRIT_LINES_IN_SOURCE = 26;   // `level: "crit"` pushes in calculator.jsx: 14 above + NPE:AA + No TPN feeds + 6 stops + the 4 made red on 2026-12-18
 const UUID = '2d0b8f3a-7c1e-4b5a-9f66-1a2b3c4d5e6f';   // the longest NeoFeed ID the sheet could carry
 const DIAG_600 = ('Preterm 27 wk, BPD, NEC stage IIB post bowel resection, short bowel syndrome, cholestasis, PDA ligation, '
   + 'ROP stage 2 zone II, IVH grade 3 with post-haemorrhagic ventricular dilatation, anaemia of prematurity on EPO, '
@@ -374,7 +376,7 @@ const topStrings = (form) => {
   await section('§1e the fit test lists every critical title the app can raise', async () => {
     const lines = (R('calculator.jsx').match(/level: "crit"/g) || []).length;
     eq(`calculator.jsx raises ${CRIT_LINES_IN_SOURCE} kinds of critical alert; a new one needs a place in ALERTS_15 or a reason it is not there`, lines, CRIT_LINES_IN_SOURCE);
-    eq('the list holds 14 distinct titles', new Set(ALERTS_15).size, 14);
+    eq('the list holds 18 distinct titles', new Set(ALERTS_15).size, 18);
     const src = R('calculator.jsx');
     const named = ['TPN calc. weight far from automatic', 'GIR critically high', 'Lipid critically out of range', 'Potassium critically out of range',
       'Osmolarity > peripheral limit', 'K⁺ concentration too high', 'Lipid rate above the ceiling', 'ไม่มี P'];

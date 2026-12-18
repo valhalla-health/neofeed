@@ -225,6 +225,7 @@ function mount(props, { pressRoute = true } = {}) {
   setField('Drug volume', 0);
   setField('Volume(mL/day)', 100);
   setField('Dextrose final', 10);
+  setField('Amino acid', 3);   // with none, "Amino acid not ordered" is red since 2026-12-18
   window.prompt = () => { throw new Error('no critical value — the prompt must not open'); };
   await click(saveButton());
   eq('an order with no critical value hands CP no override', saved[0] && saved[0].critOverride, null);

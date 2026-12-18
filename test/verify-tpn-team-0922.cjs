@@ -394,8 +394,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     ok('under the tile: the central thresholds', /central: amber > 60 · red > 120 · max 200 mEq\/L/.test(text(container.querySelector('.k-conc-ref'))), text(container.querySelector('.k-conc-ref')));
     click(button(/^Peripheral$/));
     eq('…on a peripheral line: amber', tileStatus('K⁺ in bag'), 'warn');
-    const w = alertOf('K⁺ concentration high');
-    ok('…a caution naming 55 against 40 for a peripheral line', !!w && w.level === 'warn' && /55 mEq\/L/.test(w.text) && /40 mEq\/L for a peripheral line/.test(w.text), w && w.text);
+    ok('…and no amber line (removed 2026-12-18): the tile carries it', !alertOf('K⁺ concentration high'), alertTitles());
     // "· max 60" since 2026-10-08 (Praew: "เพดาน K⁺ สาย peripheral จะให้อยู่ที่ 60");
     // it was "max 200" from the review of PR #129. The red tier is not written
     // where it IS the maximum (peripheral, since the §15 change of 2026-10-11).

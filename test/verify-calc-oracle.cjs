@@ -367,19 +367,16 @@ function expectedAlerts(sc, e) {
   if (e.wG < 200 || e.wG > 8000) add('crit', 'TPN calc. weight out of range');
   else if (sc.tpnWtOverride > 0 && sc.tpnWtOverride !== autoG && Math.abs(e.wG - autoG) / autoG > 0.2)
     add('crit', 'TPN calc. weight far from automatic');
-  const tile = (s, name) => { if (s === 'crit') add('crit', `${name} critically out of range`); else if (s === 'warn') add('warn', `${name} off target`); };
+  // No amber line since 2026-12-18 (Pp: an amber alert that leaves no trace is removed, not logged); the tile stays amber.
+  const tile = (s, name) => { if (s === 'crit') add('crit', `${name} critically out of range`); };
   const bagIngr = [sc.aa, sc.dex, sc.naCl, sc.naAc, sc.glyNa, sc.kCl, sc.k2, sc.mg, sc.ca, sc.zn].some(v => v > 0);
   const zeroVolBag = e.Vd === 0 && bagIngr;
   const bagOrdered = e.Vd > 0 || zeroVolBag;
-  if (e.Vd > 0) { const s = st(e.gir, [2.5, 12], { hi: 12 });   /* floor 2.5 for every infant, Pp 2026-11-18, Q9 */ if (s === 'crit') add('crit', 'GIR critically high'); else if (s === 'warn') add('warn', 'GIR off target'); }
+  if (e.Vd > 0) { const s = st(e.gir, [2.5, 12], { hi: 12 });   /* floor 2.5 for every infant, Pp 2026-11-18, Q9 */ if (s === 'crit') add('crit', 'GIR critically high'); }
   const ivNpe = e.aaDel > 0 ? (e.tpnKcal - 4 * e.aaDel) / e.aaDel : null;
-  // NPE:AA on the IV portion: critical below 12 (TPN team, 2026-10-25), a
-  // caution below 20 (the ordinary shape of a ramping PN order), and no upper
-  // limit at all. Keep all three branches: an IV ratio under 20 whose TOTAL
-  // (with EN) is 24 or more still warns, which the third branch alone would miss.
+  // NPE:AA on the IV portion: critical below 12 (TPN team, 2026-10-25), red with
+  // no reason. The amber lines below 20 (IV) and 24 (total) went on 2026-12-18.
   if (ivNpe !== null && ivNpe < 12) add('crit', 'NPE:AA critically low');
-  else if (ivNpe !== null && ivNpe < 20) add('warn', 'NPE:AA off target');
-  else if (e.totKcal > 0 && e.npe !== 0 && e.npe < 24) add('warn', 'NPE:AA off target');
   tile(st(e.proKg, T.pro, { hi: 4.5 }), 'Protein');
   tile(st(e.kcalKg, T.kcal), 'Energy');
   if (st(e.lipG / e.W, T.lip, { hi: 4.0 }) === 'crit') add('crit', 'Lipid critically out of range'); else tile(st(e.lipKg, T.lip), 'Lipid');
@@ -401,9 +398,9 @@ function expectedAlerts(sc, e) {
     const allCa = sc.ca * e.W + e.enCaKg * e.W + (sc.oCa || 0) * e.W;
     if (early && allCa > 0 && allP === 0) s = 'crit';
     const critScope = oral ? ' (รวม oral supp)' : '', warnScope = early ? ' (TPN)' : critScope;
-    if (s === 'crit') add('crit', `Ca:P ratio${critScope} — ไม่มี P`); else if (s === 'warn') add('warn', `Ca:P ratio${warnScope} off target`); }
-  if (e.useEN && st(e.pe, [2.8, 3.6]) === 'warn') add('warn', 'Protein : Energy off target');
-  if (sc.men && e.enPerKg > 24) add('warn', 'MEN ticked above trophic volume');
+    if (s === 'crit') add('crit', `Ca:P ratio${critScope} — ไม่มี P`); void warnScope; }
+  // Red with a reason since 2026-12-18 (Pp).
+  if (sc.men && e.enPerKg > 24) add('crit', 'MEN ticked above trophic volume');
   if (bagOrdered) {
     // 900 alone since 2026-10-27 (the 850 caution had no source).
     // On the whole number printed, 900 included: the form says "<900" (Pp, 2026-10-27).
@@ -424,7 +421,7 @@ function expectedAlerts(sc, e) {
     const bar = Math.min(80, row[d <= 2 ? 0 : d <= 7 ? 1 : 2]);
     const enKg = Number((e.enCounted / e.W).toPrecision(12));
     if (enKg < bar) { add('crit', "No TPN: feeds below 80 mL/kg/d or the day's minimum"); noTpnShort = true; }
-    else if (sc.fluid > 0 && Number((sc.fluid - e.enCounted / e.W).toPrecision(12)) > 20) { add('warn', 'No TPN: feeds well below the fluid plan'); noTpnShort = true; }
+    else if (sc.fluid > 0 && Number((sc.fluid - e.enCounted / e.W).toPrecision(12)) > 20) { add('crit', 'No TPN: feeds well below the fluid plan'); noTpnShort = true; }
   }
   if ((e.Vd > 0 || (noTpn && !noTpnShort)) && Math.abs(e.fluidKg - sc.fluid) > 20) add('info', 'Fluid: prescribed ≠ target');
   // Dextrose above 17.3 g/kg/d is GIR above 12.01: "GIR critically high" above, one line (Pp, 2026-11-14).
@@ -434,14 +431,14 @@ function expectedAlerts(sc, e) {
   { const k = sc.route === 'central' ? { warn: 60, red: 120, hardMax: 200 } : { warn: 40, red: 60, hardMax: 60 };
     const v = Number(e.kPerL.toPrecision(12));
     if (k.hardMax && v > k.hardMax) add('crit', 'K⁺ above the maximum');
-    else if (v > k.red) add('crit', 'K⁺ concentration too high'); else if (v > k.warn) add('warn', 'K⁺ concentration high'); }
+    else if (v > k.red) add('crit', 'K⁺ concentration too high'); }
   // Lipid g/kg/h against 0.17, on the 2-decimal figure shown; the amber at 0.13
   // went on 2026-11-18 (Pp, Q11), and amber is now either figure above 0.17 short of critical (TPN team and Praew, 2026-09-28),
   // over the hours the pump actually runs (Pp, 2026-11-06).
   // Critical only when it is above the ceiling over the hours ordered as well: a rate
   // rounded up cannot make it critical by itself (Pp, 2026-11-09).
   if (sc.lip > 0) { const g = Math.round(e.lipGkgh * 100) / 100, ordered = Math.round(sc.lip / sc.lipH * 100) / 100;
-    if ((g > 0.17 && ordered > 0.17) || g > 0.2) add('crit', 'Lipid rate above the ceiling'); else if (g > 0.17 || ordered > 0.17) add('warn', 'Lipid rate near the ceiling'); }
+    if ((g > 0.17 && ordered > 0.17) || g > 0.2) add('crit', 'Lipid rate above the ceiling'); }
   // The TPN pump runs 24 h with no volume limit; 5 % or more above the volume is said (Pp, 2026-11-10, Q21).
   if (e.Vd > 0) { let r = Math.round(e.Vd / 24 * 10 + 1e-9) / 10;
     if (!(r > 0) || e.Vd / r > 24 + 1e-9) r = Math.ceil(e.Vd / 24 * 10 - 1e-9) / 10;
@@ -450,13 +447,12 @@ function expectedAlerts(sc, e) {
   if (e.znTot > 5) add('crit', 'Zinc total above 5 mg/day');
   // A bag with volume and no amino acid is a caution (Pp, 2026-10-21); one
   // without MgSO₄ is not, since 2026-10-27 (TPN team; Pp: "เอาออก").
-  if (e.Vd > 0 && !(sc.aa > 0)) add('warn', 'Amino acid not ordered');
+  if (e.Vd > 0 && !(sc.aa > 0)) add('crit', 'Amino acid not ordered');   // red with a reason since 2026-12-18
   // A negative WFI, or a prepared volume above the TPN room's largest bottle
   // (1,250 mL, as printed): one stop on screen since 2026-11-01 (Pp).
   if ((bagOrdered && e.wfi < 0) || (e.Vd > 0 && r1(e.Vp) > 1250)) add('crit', 'Bag cannot be made (ใส่ถุงไม่ได้)');
-  if (e.Vd > 0 && sc.hep > 1) add('warn', 'Heparin above the usual dose');
-  if (sc.vitD * e.W + (sc.mtv ? MUNTIVIM_D_IU_PER_DAY : 0) > 1000) add('warn', 'Vitamin D above 1,000 IU/day');
-  if (e.Vd > 0 && sc.ca > 0 && sc.k2 > 0) add('warn', 'Calcium–phosphate compatibility not calculated');
+  if (e.Vd > 0 && sc.hep > 1) add('crit', 'Heparin above the usual dose');   // red with a reason since 2026-12-18
+  // Vitamin D above 1,000 IU/day and Ca with K₂HPO₄ raised amber lines until 2026-12-18.
   return out.sort();
 }
 

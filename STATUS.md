@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-18 (2) — The Calculator's amber alert lines are gone or red: the "off target" lines that repeated an amber tile, and the K⁺ concentration, lipid-rate, vitamin D and Ca–phosphate cautions, are removed (tiles keep their amber); Amino acid not ordered, MEN above trophic volume, No TPN feeds well below the plan and Heparin above 1 U/mL are red and take a reason at Submit; branch `claude/dreamy-wright-ed710c`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. The ward Alerts page and TPN ทั้งหอ are unchanged. `CHANGELOG.md` 2026-12-18 (2).
+
 > 📝 **2026-12-18 — `FENTON_WEIGHT` equals the official Fenton 2025 v2 size-at-birth cutoff table in all 168 p3/p10/p90/p97 cells, 22–42 wk (37 cells moved 1–4 g); branch `claude/fenton2025-v2-cutoffs-d38d69`, live with the release after it.** Frontend only; the Growth tab's size-at-birth curves move by at most 4 g, nothing printed, saved or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-18.
 
 > 📝 **2026-12-12 — `QI_SubmitTimes` gains six count columns after `updated_at` (21 wide): admission-day orders timed and after the cut-off, the last Submit without them, and why a Submit crosses midnight (`next_day_revised`, `next_day_late`, `prev_day`); branch `claude/qi-submit-admit-midnight`, live once Pp runs `clasp push` and then `qiSubmitTimesRefresh` once.** Backend only, editor-run; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-12.

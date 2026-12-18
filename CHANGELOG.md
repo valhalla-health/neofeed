@@ -7,6 +7,37 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 (2) — Amber alert lines: removed, or made red with a reason
+
+`calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
+`.claude/skills/neofeed-clinical-rules/SKILL.md`, `docs/CLINICAL_CONSTANTS.md`, `tools/reference-tabs.json`,
+`REFERENCE.md`, 17 harnesses (`test/README.md` lists them). Branch `claude/dreamy-wright-ed710c`.
+
+- **Why.** Pp's decision of 2026-12-18, from the 2026-10-16 insight review ("alert สีเหลืองต้องมี action และร่องรอย
+  หรือเอาออก"): an amber alert that asks for no action and leaves no trace is removed, not logged. No amber line was
+  ever saved with the order, so none left a trace. Pp chose per group, after a table of every amber line:
+- **Removed, the tile stays amber.** Every "… off target" line that repeated an amber tile: GIR, protein, energy,
+  lipid, Na, K, Mg, Ca, P, Ca:P, P:E and NPE:AA (the bag below 20 and the total below 24). The tiles grade as
+  before. The empty state now reads "Nothing to confirm. A tile in amber is outside its target range."
+- **Removed outright.** K⁺ concentration high (peripheral above 40, central above 60; the tile stays amber), Lipid
+  rate near the ceiling (the lipid card's g/kg/h keeps its colour), Vitamin D above 1,000 IU/day, and Calcium–phosphate
+  compatibility not calculated. `NPE_IV_WARN_LO` (20) goes with its line; `VIT_D_MAX_IU_DAY` stays for the
+  Reference page.
+- **Red with a reason.** Amino acid not ordered, MEN ticked above trophic volume, No TPN: feeds well below the fluid
+  plan, and Heparin above the usual dose. Titles and texts are unchanged. Each takes a reason at Submit, which is
+  saved and prints in the red box; none asks for a tick before Print (`noPrintAck`, as the other reason-only lines).
+  The `noPrintAck` choice is the author's; Pp decides it on the PR.
+- **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
+  reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
+  values with no reason for it is held at Print until it is saved with one, as for any new critical title; that
+  includes No TPN orders that print a short sheet (`verify-print-all-1028` showed it).
+- **Not changed.** No dose, volume or printed figure moves; `CONSTANTS_VERSION` stays `2026-11-24.2` (the fifth
+  exception in `docs/CLINICAL_CONSTANTS.md` § When to bump). The ward Alerts page and TPN ทั้งหอ keep their amber
+  flags: Pp chose the Calculator only for this change. Frontend only; no `clasp` step.
+- **Second clinician.** None: the decisions are Pp's alone (change protocol step 3).
+- **Tests.** `verify-clinical-rules` 68 rules, `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
+  `test/verify-*.cjs` passes in this tree, the newborn no-move test included.
+
 ## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
 
 `data.js` (`FENTON_WEIGHT`, rows 22–42), `test/verify-fenton-v2-cutoffs-1218.cjs` (new),

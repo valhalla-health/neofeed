@@ -108,7 +108,8 @@ function fillBag() {
   setField('Dextrose final', 10); setField('Amino acid', 2);
   setField('20% NaCl', 2); setField('KCl', 2.5); setField('MgSO₄', 4.861);
 }
-const feeds = () => { setField('Volume(mL/feed)', 20); setField('Frequency', 8); };
+// 26 × 8 at 1.6 kg is 130 mL/kg/d, within 20 of the plan of 150, so the No TPN save asks no reason (CR-NO-TPN-PLAN).
+const feeds = () => { setField('Volume(mL/feed)', 26); setField('Frequency', 8); };
 const tickNoTpn = () => {
   feeds();
   const tick = container.querySelector('label.no-tpn-chk input[type=checkbox]');

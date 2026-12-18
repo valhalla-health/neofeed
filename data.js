@@ -1058,8 +1058,8 @@ const TARGETS = {
   // Non-protein energy per gram amino acid (classic NPC:N 150 ÷ 6.25 g AA/g N
   // = 24 kcal/g AA). No upper end: ESPGHAN's 30–40 kcal/g is a minimum, not a
   // ceiling, and the TPN team removed the > 32 hard limit (2026-10-25).
-  // At least 24 · soft-alert 20–<24 · caution < 20 · critical < 12 (IV portion,
-  // calculator.jsx NPE_CRIT_LO).
+  // At least 24 (the tile turns amber below it) · red below 12 on the IV
+  // portion (NPE_IV_CRIT_LO). The amber lines at 20 and 24 went on 2026-12-18 (Pp).
   npePerGAA: () => [24, Infinity],
 
   // Protein:Energy ratio — ESPGHAN 2022 EN
@@ -1526,10 +1526,8 @@ function caPStatus(ratio, dol) {
 const LIPID_IV_HARD_HI = 4.0;
 const K_IV_HARD_HI = 5.0;
 const NPE_IV_CRIT_LO = 12;
-// The IV NPE:AA caution: amber below 20, red below NPE_IV_CRIT_LO. No source;
-// normal in week 1 while dextrose and lipid climb (CR-NPE-AA). The total
-// figure's soft-alert zone runs from here up to TARGETS.npePerGAA's 24.
-const NPE_IV_WARN_LO = 20;
+// The IV NPE:AA caution at 20 (NPE_IV_WARN_LO) was removed on 2026-12-18 with the
+// other amber lines (Pp: an amber alert that leaves no trace is removed, not logged).
 const OSM_PERIPHERAL_MAX = 900;
 // Dextrose above 12.5 % needs a central line: the Calculator's "Central only!"
 // chip on a peripheral or unset route, and the Reference page. Avery ch 60 p. 8,
@@ -4199,7 +4197,7 @@ window.NEOFEED_DATA = {
   // The ONE GIR grading — the Calculator and the Alerts page both call it, so
   // the same saved GIR can never be amber on one screen and red on the other.
   girStatus, gradeNum, GIR_HARD_HI, KCAL_HARD_HI,
-  PROTEIN_HARD_HI, LIPID_IV_KCAL_PER_G, caPStatus, LIPID_IV_HARD_HI, K_IV_HARD_HI, NPE_IV_CRIT_LO, NPE_IV_WARN_LO, OSM_PERIPHERAL_MAX, DEX_PERIPHERAL_MAX_PCT,
+  PROTEIN_HARD_HI, LIPID_IV_KCAL_PER_G, caPStatus, LIPID_IV_HARD_HI, K_IV_HARD_HI, NPE_IV_CRIT_LO, OSM_PERIPHERAL_MAX, DEX_PERIPHERAL_MAX_PCT,
   // Step 3's Lipid volume tap: the syringe to a whole mL, the dose from it;
   // both pumps' rates to 0.1 mL/hr and the hours they run; lipid g/kg/h on those
   lipidDoseAtWholeMl, pumpRate, PUMP_MAX_HOURS, lipidGkghAt, lipidRateGrade, tpnOverDelivery, TPN_OVER_NOTE_PCT,
