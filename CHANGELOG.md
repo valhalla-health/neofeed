@@ -11,7 +11,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 `calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
 `.claude/skills/neofeed-clinical-rules/SKILL.md`, `docs/CLINICAL_CONSTANTS.md`, `tools/reference-tabs.json`,
-`REFERENCE.md`, 17 harnesses (`test/README.md` lists them). Branch `claude/dreamy-wright-ed710c`.
+`REFERENCE.md`, 17 harnesses (`test/README.md` lists them). PR #340.
 
 - **Why.** Pp's decision of 2026-12-18, from the 2026-10-16 insight review ("alert สีเหลืองต้องมี action และร่องรอย
   หรือเอาออก"): an amber alert that asks for no action and leaves no trace is removed, not logged. No amber line was
