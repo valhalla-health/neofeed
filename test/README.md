@@ -2444,7 +2444,7 @@ above 1 U/mL are red with a reason. The harnesses that read those lines now read
 expect the red line and give a reason:
 `verify-calc-oracle`, `verify-calc-sum` (§ 4), `verify-center-point-entry`, `verify-incident-gaps-1021`,
 `verify-no-tpn-1101` (plan 110), `verify-one-source-thresholds-1110` (§ 3, P:E tile), `verify-print-all-1028`
-(feeds 15 × 8), `verify-print-one-page-1102` (18 titles, 26 red pushes), `verify-review-0917-calc`,
+(feeds 15 × 8), `verify-print-one-page-1102` (26 red pushes; the fit list holds 15 titles: Amino acid not ordered, MEN and Heparin join it, No TPN feeds well below the plan stays out as a No TPN order has no bag, and one title stands for Ca:P with no P and the two Glycophos unit lines, which one order cannot raise together), `verify-review-0917-calc`,
 `verify-revise-phone-1103` and `verify-sticker-figures-1030` (feeds 26 × 8), `verify-safety-fixes-0923`,
 `verify-safety-review`, `verify-tpn-answers-1027`, `verify-tpn-meeting-0928`, `verify-tpn-team-0922`,
 `verify-ward-requests-0918`. Where a No TPN order's feeds were more than 20 mL/kg/d under the plan, the harness moved
