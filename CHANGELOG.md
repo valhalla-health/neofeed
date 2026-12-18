@@ -18,11 +18,14 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   in HIS, by two people, so the figures can differ and every check compares them value by value. The causes
   (verbal hand-over during the round, separate hand arithmetic, yesterday's order copied and not changed, a paper
   trail that is rewritten daily) and what happens downstream (orders sent back, a late bag, standard TPN in place
-  of the intended one). NeoFeed supports a single-source way of working; it does not solve this by itself, since
+  of the intended one), marked as the QI team's account, not yet counted. NeoFeed supports a single-source way of working; it does not solve this by itself, since
   it cannot reach HIS. Hand calculation stays in the list as one cause, and the old tool's missing history as a
   smaller problem.
 - **Users.** § 2 gains a row for the pharmacists and TPN team (`role: "pharmacy"`, the TPN room's page only, as
-  `app.jsx` and `gas-backend.gs` `PHARMACY_ACTIONS` enforce), and the pharmacy leaves the "not users" line.
+  `app.jsx` and `gas-backend.gs` `PHARMACY_ACTIONS` enforce), and the "not users" line no longer counts the pharmacy that receives the printed order. The row does not say
+  pharmacists compound from mL on the signed order: only the front prints, and pharmacy works the stock mL out
+  from it (`REFERENCE.md` § The printed order). The TPN room page row says it lists submitted orders apart from drafts and
+  shows no patient name, as § 5 already says.
 - **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
   same day. Ward figures and the QI measures stay out of this public repo.
 - **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
