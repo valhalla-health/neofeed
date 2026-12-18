@@ -26,6 +26,13 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   pharmacists compound from mL on the signed order: only the front prints, and pharmacy works the stock mL out
   from it (`REFERENCE.md` § The printed order). The TPN room page row says it lists submitted orders apart from drafts and
   shows no patient name, as § 5 already says.
+- **How the order reaches the TPN room** (Pp, 2026-12-18): print; the doctor reviews and signs; the ward puts the
+  patient's real HN/AN sticker on the order before the fax; fax; the room checks HN and AN from the sticker, types the name and AN
+  into its local name file once, matched to the NeoFeed ID, and links it to the bag sticker. Every change or
+  cancellation is phoned to the room, and a revision prints "Revision · ฉบับที่ N". § 1 adds that the bag stickers
+  print from the system's figures of the same Submit, not from the fax, and that a cancelled order leaves the
+  room's list with no mark, so the phone call is what tells the room. The name file holds the name and AN; it has
+  no HN field (`tpn-room-store.js`).
 - **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
   same day. Ward figures and the QI measures stay out of this public repo.
 - **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
