@@ -31,6 +31,18 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   plan, and Heparin above the usual dose. Titles and texts are unchanged. Each takes a reason at Submit, which is
   saved and prints in the red box; none asks for a tick before Print (`noPrintAck`, as the other reason-only lines).
   Pp, asked on the PR, chose a reason only, Heparin included ("ขอเหตุผลอย่างเดียว").
+- **Two red lines merged into one, twice.** Pp then asked to merge near-duplicate lines to cut alert fatigue, and
+  chose two pairs ("รวม Lipid", "รวม K"). IV lipid above 4 g/kg/d with the lipid rate above its ceiling raised
+  "Lipid critically out of range" and "Lipid rate above the ceiling"; now one line, "Lipid dose and rate above the
+  limit", names both figures. K⁺ above 5 mEq/kg/d with the bag's K⁺ concentration red raised "Potassium critically
+  out of range" and "K⁺ concentration too high"; now one line, "K⁺ dose and bag concentration too high". Above the
+  bag's maximum the stop keeps its title and adds the dose. Either value alone keeps its old line. Vera found that
+  merging under the kept title would have left the dose limit off the red box on the order and the TPN room page;
+  Pp chose a new title for each merged line ("ตั้งชื่อใหม่รวมสองค่า"), so both limits print. A saved order holding
+  both values is held at Print until it is saved again. At the default 24 h nearly every lipid dose above 4 g/kg/d is
+  rate-critical too, so most such orders take the merged line. Blue lines and NPE:AA's red line without a reason stay
+  as they are. Four cases added to `CR-LIPID-IV-MAX` and `CR-K-IV-MAX`; `verify-calc-oracle` and
+  `verify-review-0917-calc` §2–3 follow the merge.
 - **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
   reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
   values with no reason for it is held at Print until it is saved with one, as for any new critical title; that
@@ -41,7 +53,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   exception in `docs/CLINICAL_CONSTANTS.md` § When to bump). The ward Alerts page and TPN ทั้งหอ keep their amber
   flags: Pp chose the Calculator only for this change. Frontend only; no `clasp` step.
 - **Second clinician.** None: the decisions are Pp's alone (change protocol step 3).
-- **Tests.** `verify-clinical-rules` 68 rules, `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
+- **Tests.** `verify-clinical-rules` 68 rules (1,288 checks), `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
   `test/verify-*.cjs` passes in this tree, the newborn no-move test included.
 
 ## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order

@@ -2552,12 +2552,20 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // One line per nutrient: an IV hard-limit breach replaces the tile's own
   // off-target line (its body carries the total too), as the single critical
   // alert did before the split.
-  if (hardLip) alerts.push({ level: "crit", noPrintAck: true, title: "Lipid critically out of range",
-    body: `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}.`, ref: ivRef });
+  // One lipid line (Pp, 2026-12-18): when the rate is red too, one line below names
+  // both, under its own title, so the red box on the order prints both limits.
+  const lipidDoseText = `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}`;
+  const lipidRateCrit = sLipidGkgh === "crit";
+  if (hardLip) { if (!lipidRateCrit) alerts.push({ level: "crit", noPrintAck: true, title: "Lipid critically out of range",
+    body: `${lipidDoseText}.`, ref: ivRef }); }
   else pushTile(sLip, "Lipid", calc.lipidKgTotal, 1, tLip, "g/kg/d");
   pushTile(sNa,   "Sodium",    calc.naTotalDelivered, 1, tNa,   "mEq/kg/d");
-  if (hardK) alerts.push({ level: "crit", noPrintAck: true, title: "Potassium critically out of range",
-    body: `K IV ${vsLimit(ivKKg, D.K_IV_HARD_HI, 1)} mEq/kg/d > ${D.K_IV_HARD_HI} mEq/kg/d hard limit (TPN only)${withTotal(ivKKg, calc.kTotalDelivered, 1, "mEq/kg/d")}.`, ref: ivRef });
+  // One K⁺ line (Pp, 2026-12-18): when the bag's K⁺ concentration is red too, one line
+  // below names both, under its own title; above the maximum the stop names the dose.
+  const kDoseText = `K IV ${vsLimit(ivKKg, D.K_IV_HARD_HI, 1)} mEq/kg/d > ${D.K_IV_HARD_HI} mEq/kg/d hard limit (TPN only)${withTotal(ivKKg, calc.kTotalDelivered, 1, "mEq/kg/d")}`;
+  const kConcLine = kOverMax || kMeqPerLGraded > kLim.red;
+  if (hardK) { if (!kConcLine) alerts.push({ level: "crit", noPrintAck: true, title: "Potassium critically out of range",
+    body: `${kDoseText}.`, ref: ivRef }); }
   else pushTile(sK, "Potassium", calc.kTotalDelivered, 1, tK, "mEq/kg/d");
   // Mg has only a parenteral reference, so its line never cites the enteral table.
   // Its critical line (below D.MG_MEQ_HABIT_MG) asks about mEq in the title:
@@ -2672,10 +2680,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // so it is ordered only with a confirmed reason; above `warn` the K⁺ in bag tile
   // turns amber (its caution line went on 2026-12-18, Pp).
   // The critical title is unchanged: a saved critOverride names alerts by title.
-  if (kOverMax) alerts.push({ level: "crit", title: "K⁺ above the maximum", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — the most a ${kRouteLabel} line may carry is ${kLim.hardMax} mEq/L, so this order cannot be saved. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
-  else if (kMeqPerLGraded > kLim.red) alerts.push({ level: "crit", title: "K⁺ concentration too high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.red} mEq/L for a ${kRouteLabel} line. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
+  const kDoseToo = hardK ? ` Also ${kDoseText}.` : "";
+  if (kOverMax) alerts.push({ level: "crit", title: "K⁺ above the maximum", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — the most a ${kRouteLabel} line may carry is ${kLim.hardMax} mEq/L, so this order cannot be saved. Increase volume or reduce K.${kDoseToo}`, ref: hardK ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
+  else if (kMeqPerLGraded > kLim.red) alerts.push({ level: "crit", title: hardK ? "K⁺ dose and bag concentration too high" : "K⁺ concentration too high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.red} mEq/L for a ${kRouteLabel} line. Increase volume or reduce K.${kDoseToo}`, ref: hardK ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
   // Lipid infusion rate, per the ceiling the TPN team set (2026-09-28).
-  if (sLipidGkgh === "crit") alerts.push({ level: "crit", title: "Lipid rate above the ceiling", body: `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} — ceiling ${D.LIPID_GKGH.max} g/kg/h. Give it over more hours or lower the dose.`, ref: "TPN team, 2026-09-28" });
+  if (lipidRateCrit) alerts.push({ level: "crit", title: hardLip ? "Lipid dose and rate above the limit" : "Lipid rate above the ceiling", body: `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} — ceiling ${D.LIPID_GKGH.max} g/kg/h. Give it over more hours or lower the dose.${hardLip ? ` Also ${lipidDoseText}.` : ""}`, ref: hardLip ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
   // Zinc from Peditrace and ZnSO₄ together, above the TPN team's ceiling.
   // Critical, so Save asks the prescriber to confirm with a reason (2026-09-22).
   // Graded with float noise stripped (D.gradeNum): 1.6 kg on ZnSO₄ 2.875 is 5 mg on paper (review, 2026-11-19).

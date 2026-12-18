@@ -210,11 +210,11 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     setField('Current weight', 1000); fillRequired(160);
     setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
     setField('KCl', 5.5); setField('10% Ca gluconate', 80); setField('Glycophos', 3);
-    ok('lipid 4.8 raises "Lipid critically out of range"', critTitles().includes('Lipid critically out of range'), critTitles());
-    ok('…showing the IV value against the limit', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d hard limit/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
+    ok('lipid 4.8 raises "Lipid dose and rate above the limit" (dose and 0.2 g/kg/h over 24 h, one line since 2026-12-18)', critTitles().includes('Lipid dose and rate above the limit'), critTitles());
+    ok('…showing the IV value against the limit', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d hard limit/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
     ok('K 5.5 raises "Potassium critically out of range"', critTitles().includes('Potassium critically out of range'), critTitles());
     ok('…showing the IV value against the limit', /K IV 5\.5 mEq\/kg\/d > 5 mEq\/kg\/d hard limit/.test(alertText('Potassium critically out of range')), alertText('Potassium critically out of range'));
-    ok('pure PN: no "total incl. EN" (IV and total are the same)', !/total incl\. EN/.test(alertText('Lipid critically out of range') + alertText('Potassium critically out of range')));
+    ok('pure PN: no "total incl. EN" (IV and total are the same)', !/total incl\. EN/.test(alertText('Lipid dose and rate above the limit') + alertText('Potassium critically out of range')));
     // "Lipid rate …" (2026-09-28) is the infusion-rate ceiling, a separate check — not a second dose line.
     eq('one line per nutrient (no extra Lipid/Potassium "off target")', alertRows().filter(a => /^(Lipid|Potassium)/.test(a.title) && !/^Lipid rate/.test(a.title)).length, 2);
     ok('the TOTAL tiles are not critical', ['ok', 'warn'].includes(tileStatus('Lipid (total)')) && ['ok', 'warn'].includes(tileStatus('Potassium')),
@@ -224,7 +224,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     eq('Save without a reason is refused', log.calls, 0);
     await save('attending aware — synthetic');
     eq('with a reason it saves', log.calls, 1);
-    ok('the override names both IV alerts', !!log.entry && ['Lipid critically out of range', 'Potassium critically out of range']
+    ok('the override names both IV alerts', !!log.entry && ['Lipid dose and rate above the limit', 'Potassium critically out of range']
       .every(t => log.entry.calcInput.critOverride.alerts.includes(t)), log.entry && log.entry.calcInput.critOverride);
     ok('…and the saved order prints with it', /สั่งทั้งที่มีค่าวิกฤต/.test(printText()));
   });
@@ -234,8 +234,8 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     setField('Current weight', 1000); fillRequired(160);
     setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
     selectFeed('BM_20'); setField('Volume(mL/feed)', 10); setField('Frequency', 8);
-    ok('still critical on the IV 4.8', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
-    ok('…with the TPN + EN total alongside', /total incl\. EN \d+(\.\d)? g\/kg\/d/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
+    ok('still critical on the IV 4.8', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
+    ok('…with the TPN + EN total alongside', /total incl\. EN \d+(\.\d)? g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
     f1('IV lipid 4.8 + EN');
   });
 

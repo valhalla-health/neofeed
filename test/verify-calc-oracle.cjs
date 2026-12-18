@@ -379,9 +379,17 @@ function expectedAlerts(sc, e) {
   if (ivNpe !== null && ivNpe < 12) add('crit', 'NPE:AA critically low');
   tile(st(e.proKg, T.pro, { hi: 4.5 }), 'Protein');
   tile(st(e.kcalKg, T.kcal), 'Energy');
-  if (st(e.lipG / e.W, T.lip, { hi: 4.0 }) === 'crit') add('crit', 'Lipid critically out of range'); else tile(st(e.lipKg, T.lip), 'Lipid');
+  // A dose breach that shares one line with the rate or the bag K⁺ (Pp, 2026-12-18) is added below, with that line.
+  const lipDoseCrit = st(e.lipG / e.W, T.lip, { hi: 4.0 }) === 'crit';
+  const kDoseCrit = st(e.kKg, T.k, { hi: 5.0 }) === 'crit';
+  const kBag = sc.route === 'central' ? { warn: 60, red: 120, hardMax: 200 } : { warn: 40, red: 60, hardMax: 60 };
+  const kBagV = Number(e.kPerL.toPrecision(12));
+  const kBagLine = kBagV > kBag.red || (kBag.hardMax && kBagV > kBag.hardMax);
+  const lipRateCrit = sc.lip > 0 && (() => { const g = Math.round(e.lipGkgh * 100) / 100, ordered = Math.round(sc.lip / sc.lipH * 100) / 100;
+    return (g > 0.17 && ordered > 0.17) || g > 0.2; })();
+  if (lipDoseCrit) { if (!lipRateCrit) add('crit', 'Lipid critically out of range'); } else tile(st(e.lipKg, T.lip), 'Lipid');
   tile(st(e.naTot, T.na), 'Sodium');
-  if (st(e.kKg, T.k, { hi: 5.0 }) === 'crit') add('crit', 'Potassium critically out of range'); else tile(st(e.kTot, T.k), 'Potassium');
+  if (kDoseCrit) { if (!kBagLine) add('crit', 'Potassium critically out of range'); } else tile(st(e.kTot, T.k), 'Potassium');
   // Graded on the dose in mg to 2 decimals, the figure the tile shows (2026-10-28).
   tile(st(Math.round(sc.mg * 12.1525 * 100 + 1e-9) / 100, T.mg), 'Magnesium');
   const oral = sc.oCa > 0 || sc.oP > 0;
@@ -431,14 +439,14 @@ function expectedAlerts(sc, e) {
   { const k = sc.route === 'central' ? { warn: 60, red: 120, hardMax: 200 } : { warn: 40, red: 60, hardMax: 60 };
     const v = Number(e.kPerL.toPrecision(12));
     if (k.hardMax && v > k.hardMax) add('crit', 'K⁺ above the maximum');
-    else if (v > k.red) add('crit', 'K⁺ concentration too high'); }
+    else if (v > k.red) add('crit', kDoseCrit ? 'K⁺ dose and bag concentration too high' : 'K⁺ concentration too high'); }
   // Lipid g/kg/h against 0.17, on the 2-decimal figure shown; the amber at 0.13
   // went on 2026-11-18 (Pp, Q11), and amber is now either figure above 0.17 short of critical (TPN team and Praew, 2026-09-28),
   // over the hours the pump actually runs (Pp, 2026-11-06).
   // Critical only when it is above the ceiling over the hours ordered as well: a rate
   // rounded up cannot make it critical by itself (Pp, 2026-11-09).
   if (sc.lip > 0) { const g = Math.round(e.lipGkgh * 100) / 100, ordered = Math.round(sc.lip / sc.lipH * 100) / 100;
-    if ((g > 0.17 && ordered > 0.17) || g > 0.2) add('crit', 'Lipid rate above the ceiling'); }
+    if ((g > 0.17 && ordered > 0.17) || g > 0.2) add('crit', lipDoseCrit ? 'Lipid dose and rate above the limit' : 'Lipid rate above the ceiling'); }
   // The TPN pump runs 24 h with no volume limit; 5 % or more above the volume is said (Pp, 2026-11-10, Q21).
   if (e.Vd > 0) { let r = Math.round(e.Vd / 24 * 10 + 1e-9) / 10;
     if (!(r > 0) || e.Vd / r > 24 + 1e-9) r = Math.ceil(e.Vd / 24 * 10 - 1e-9) / 10;
