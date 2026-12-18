@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (2) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
+## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
 
 `PRD.md` (§ 1 rewritten, § 2's table and its "not users" line, the header note). Branch `claude/epic-feynman-ce2203`.
 
@@ -36,6 +36,27 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
   same day. Ward figures and the QI measures stay out of this public repo.
 - **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
+
+## Session 2026-12-18 (2) — Q4 and Q16 closed: the sources for SMOF with Vitalipid N Infant and for the osmolarity factors
+
+`.claude/skills/neofeed-clinical-rules/SKILL.md` only (§ `CR-VITALIPID-CAP`, § `CR-U-OSM`, Questions for Pp Q4, Q16 and
+new Q29). Branch `claude/wizardly-leavitt-375919`.
+
+- **Why.** Pp had asked pharmacy both questions. On 2026-12-18 she asked for a web search instead, read the
+  result, and said "บันทึกคำตอบแล้วปิดเลย". Pharmacy has not answered in writing; the answers are the sources below.
+- **Q4 (`CR-VITALIPID-CAP`).** The Australian Vitalipid N PI (revised 2022-06-01) says Vitalipid N Infant is
+  compatible with SMOFlipid in the Compatibility paragraph of §4.2, while that section's dosing sentence names only Intralipid; it gives a
+  volume per bag of SMOFlipid for the adult product only. The NZ SMOFlipid data sheet (2021-09-07) lists only
+  the adult product. The Thai label was not found and has not been read. SMOF 20 % stays.
+- **Q29, new and answered.** The same Australian label doses Vitalipid N Infant at 1 mL/kg/d (at most 10 mL);
+  NeoFeed follows the HPRA SmPC's 4 mL/kg/d. Pp, 2026-12-18: "คง 4 mL/kg ไว้", so 4 stays.
+- **Q16 (`CR-U-OSM`).** The 1.4 (calcium gluconate) and 1 (magnesium sulfate) per-mEq factors, with 100 per %
+  amino acid, 50 per % glucose and 2 per mEq of Na and K, are the A.S.P.E.N. Practice Manual equation
+  (Strausburg 1998) as printed in Valero Zanuy 2015 (Nutr Hosp 32:2757, PMID 26667731), Table I, read in full via
+  the Web Archive. NeoFeed leaves out its fat term. The paper found it read 9.5 % (peripheral) and 20.8 %
+  (central) below measured osmolality on that hospital's 12 standard PN solutions. The manual itself has not been read.
+- **Not changed.** No rule, figure, test case or code moves; `CONSTANTS_VERSION` stays; nothing to deploy.
+  Vera was not run, as no dose file, printed order, auth or patient-data code changed.
 
 ## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
 
