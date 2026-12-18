@@ -15,14 +15,16 @@ Q16). Branch `claude/wizardly-leavitt-375919`.
 - **Why.** Pp had asked pharmacy both questions. On 2026-12-18 she asked for a web search instead, read the
   result, and said "บันทึกคำตอบแล้วปิดเลย". Pharmacy has not answered in writing; the answers are the sources below.
 - **Q4 (`CR-VITALIPID-CAP`).** The Australian Vitalipid N PI (revised 2022-06-01) says Vitalipid N Infant is
-  compatible with SMOFlipid in its Compatibility paragraph, while its §4.2 still names only Intralipid; it gives a
+  compatible with SMOFlipid in the Compatibility paragraph of §4.2, while that section's dosing sentence names only Intralipid; it gives a
   volume per bag of SMOFlipid for the adult product only. The NZ SMOFlipid data sheet (2021-09-07) lists only
   the adult product. The Thai label was not found and has not been read. SMOF 20 % stays.
+- **Q29, new and open.** The same Australian label doses Vitalipid N Infant at 1 mL/kg/d (at most 10 mL);
+  NeoFeed follows the HPRA SmPC's 4 mL/kg/d. A question for Pp, not a change.
 - **Q16 (`CR-U-OSM`).** The 1.4 (calcium gluconate) and 1 (magnesium sulfate) per-mEq factors, with 100 per %
   amino acid, 50 per % glucose and 2 per mEq of Na and K, are the A.S.P.E.N. Practice Manual equation
   (Strausburg 1998) as printed in Valero Zanuy 2015 (Nutr Hosp 32:2757, PMID 26667731), Table I, read in full via
   the Web Archive. NeoFeed leaves out its fat term. The paper found it read 9.5 % (peripheral) and 20.8 %
-  (central) below measured osmolality in adult PN. The manual itself has not been read.
+  (central) below measured osmolality on that hospital's 12 standard PN solutions. The manual itself has not been read.
 - **Not changed.** No rule, figure, test case or code moves; `CONSTANTS_VERSION` stays; nothing to deploy.
   Vera was not run, as no dose file, printed order, auth or patient-data code changed.
 
