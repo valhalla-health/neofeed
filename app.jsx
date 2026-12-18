@@ -161,7 +161,7 @@ const EXIT_WINDOW_MS = 2000;
 const SESSION_NOTICES = {
   // One account, one device: a later sign-in elsewhere replaced this one.
   elsewhere: { kind: "elsewhere", title: "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว จึงออกจากระบบที่เครื่องนี้",
-               body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้เปลี่ยนรหัสผ่านและแจ้งผู้ดูแล" },
+               body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้แจ้งผู้ดูแล (บัญชีที่ใช้รหัสผ่านให้เปลี่ยนรหัสผ่านด้วย)" },
   expired: { kind: "expired", title: "เซสชันหมดอายุ — งานที่ยังไม่บันทึกถูกเก็บเป็นร่าง",
              body: "กรุณาเข้าสู่ระบบใหม่" },
   // gas-backend.gs's absolute 3-day cap answers Unauthorized with
@@ -621,17 +621,38 @@ function SyncGate({ online, failed, detail, onRetry }) {
 // for the server's 3 days; before that it was sessionStorage. A session a tab
 // still holds in sessionStorage is moved across on read (readStoredSession).
 function writeSession(u) {
-  try { localStorage.setItem("neofeed_session", JSON.stringify(u)); } catch {}
-  try { sessionStorage.removeItem("neofeed_session"); } catch {}
+  const text = JSON.stringify(u);
+  try {
+    localStorage.setItem("neofeed_session", text);
+    try { sessionStorage.removeItem("neofeed_session"); } catch {}
+  } catch {
+    // A full localStorage (drafts and caches share it) must not lose the session:
+    // this tab keeps it in sessionStorage, as before 2026-12-18.
+    try { sessionStorage.setItem("neofeed_session", text); } catch {}
+  }
 }
-function clearSession() {
+// `onlyToken`: clear only if the saved session is still this tab's own, so a tab
+// whose token the server refused cannot wipe a newer one another tab just saved.
+function clearSession(onlyToken) {
+  try {
+    if (onlyToken) {
+      const s = localStorage.getItem("neofeed_session");
+      const saved = s ? JSON.parse(s) : null;
+      if (saved && saved.token && saved.token !== onlyToken) { sessionStorage.removeItem("neofeed_session"); return; }
+    }
+  } catch {}
   try { localStorage.removeItem("neofeed_session"); } catch {}
   try { sessionStorage.removeItem("neofeed_session"); } catch {}
 }
 function readStoredSession() {
   try {
     const s = localStorage.getItem("neofeed_session");
-    if (s) return JSON.parse(s);
+    if (s) {
+      // The tab's own old copy must not outlive this answer, or it comes back when
+      // localStorage is emptied.
+      try { sessionStorage.removeItem("neofeed_session"); } catch {}
+      return JSON.parse(s);
+    }
   } catch {}
   try {
     const old = sessionStorage.getItem("neofeed_session");
@@ -1215,7 +1236,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     }
     // "otherTab" means another tab already wrote the storage this would clear
     // (a sign-out, or a new account's sign-in): leave what it wrote alone.
-    if (reason !== "otherTab") clearSession();
+    if (reason !== "otherTab") clearSession(reason === "manual" || reason === "pharmacy" ? "" : tok);
     if (reason === "manual" || reason === "pharmacy") {
       // The test store goes too (Vera, 2026-11-14): it holds names and orders,
       // and a ward PC is shared, so the next account must not inherit them.

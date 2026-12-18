@@ -426,6 +426,19 @@ function _epochParts(epoch) {
   var bits = String(epoch == null ? "0" : epoch).split(".");
   return { p: bits[0] || "0", d: bits[1] || "" };
 }
+// Every write to the epoch runs under the script lock (cold review, 2026-12-18): a
+// sign-in's read-then-write of "P.tag" could otherwise land after a password
+// change's bump and bring the old P back, undoing the revocation. Not re-entrant:
+// a caller already inside this lock just runs.
+var _epochLockHeld = false;
+function _withEpochLock(fn) {
+  if (_epochLockHeld) return fn();
+  var lock = LockService.getScriptLock();
+  _waitLockOrBusy(lock, 10000);
+  _epochLockHeld = true;
+  try { return fn(); }
+  finally { _epochLockHeld = false; lock.releaseLock(); }
+}
 function bumpDeviceEpoch(email) {
   var parts = _epochParts(getUserEpoch(email));
   var next = parts.p + "." + Utilities.getUuid().replace(/-/g, "").slice(0, 12);
@@ -433,6 +446,9 @@ function bumpDeviceEpoch(email) {
   return next;
 }
 function bumpUserEpoch(email) {
+  return _withEpochLock(function () { return _bumpUserEpochLocked(email); });
+}
+function _bumpUserEpochLocked(email) {
   var props = PropertiesService.getScriptProperties();
   var seen = parseInt(getUserEpoch(email), 10) || 0;
   var legacy = parseInt(props.getProperty(_legacyEpochKey(email)) || "0", 10) || 0;
@@ -610,19 +626,28 @@ function createSession(email, role, name, mustChangePassword, authMethod) {
   var token = Utilities.getUuid() + "." + _emailKeyHash(email);
   // A pharmacy account is the TPN room's, often one login on several PCs, and it
   // keeps its own short session there: it is exempt from one-device and from the
-  // durable record (it keeps the 6 h cache window it always had).
+  // durable record (it keeps the 6 h cache window, though the 3-day cap now bounds it too).
   var oneDevice = role !== "pharmacy";
   var session = {
     email: email,
     role: role,
     name: name,
-    epoch: oneDevice ? bumpDeviceEpoch(email) : getUserEpoch(email), // signs every earlier token of this account out
+    epoch: "",
     mustChangePassword: Boolean(mustChangePassword),
     authMethod: authMethod,   // "google" | "password": what proved it (_passwordSession)
     issuedAt: Date.now(),
   };
-  // The record keeps only what verifyToken cannot re-read from Staff.
-  if (oneDevice) _saveSessionRecord(email, token, { email: email, epoch: session.epoch, mustChangePassword: session.mustChangePassword, authMethod: authMethod, issuedAt: session.issuedAt });
+  if (oneDevice) {
+    // The epoch and the record change together, under the lock, so two overlapping
+    // sign-ins cannot leave the record from one and the epoch from the other.
+    // The record keeps only what verifyToken cannot re-read from Staff.
+    _withEpochLock(function () {
+      session.epoch = bumpDeviceEpoch(email); // signs every earlier token of this account out
+      _saveSessionRecord(email, token, { email: email, epoch: session.epoch, mustChangePassword: session.mustChangePassword, authMethod: authMethod, issuedAt: session.issuedAt });
+    });
+  } else {
+    session.epoch = getUserEpoch(email);
+  }
   CacheService.getScriptCache().put("sess_" + token, JSON.stringify(session), SESSION_TTL_SECONDS);
   return token;
 }
@@ -689,12 +714,12 @@ function verifyToken(token, info) {
     // per minute rather than one per request (see STAFF_RECHECK_TTL_SECONDS).
     var found = _getStaffRowCached(parsed.email);
     if (!found || (found.data[3] !== true && String(found.data[3]).toUpperCase() !== "TRUE")) {
-      cache.remove("sess_" + token);
+      cache.remove("sess_" + token); _dropSessionRecord(token); // a re-enabled account must not revive it
       return null;
     }
     var currentRole = _staffRole(found.data[1]);
     if (!currentRole) {
-      cache.remove("sess_" + token);
+      cache.remove("sess_" + token); _dropSessionRecord(token);
       return null;
     }
     parsed.role = currentRole;
@@ -1510,7 +1535,7 @@ function doPost(e) {
       var logoutToken = body.token;
       if (typeof logoutToken === "string" && logoutToken && logoutToken.length <= MAX_TOKEN_LENGTH) {
         CacheService.getScriptCache().remove("sess_" + logoutToken);
-        try { _dropSessionRecord(logoutToken); } catch (e) { /* the token's own cache entry is already gone */ }
+        _dropSessionRecord(logoutToken); // not swallowed: a record left behind would reload the session
       }
       return jsonOut({ ok: true });
     }

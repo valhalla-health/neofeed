@@ -52,6 +52,7 @@ const propsApi = {
 
 // A clock the test moves: the context's Date.now() is realNow + skew.
 let skew = 0;
+let lockTaken = 0, lockHeld = false, lockOverlap = false;
 const RealDate = Date;
 class SkewDate extends RealDate {
   constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + skew); }
@@ -68,7 +69,7 @@ const sandbox = {
   },
   PropertiesService: { getScriptProperties: () => propsApi },
   CacheService: { getScriptCache: () => cacheDouble },
-  LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  LockService: { getScriptLock: () => ({ waitLock() { lockTaken++; if (lockHeld) lockOverlap = true; lockHeld = true; }, releaseLock() { lockHeld = false; } }) },
   UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => '{}' }) },
   ContentService: { createTextOutput: (t) => ({ setMimeType() {}, text: t }), MimeType: { JSON: 'json' } },
   Logger: { log() {} },
@@ -231,6 +232,24 @@ const rx1 = login('rx@hospital.th', 'pharmacy', 'Rx');
 const rx2 = login('rx@hospital.th', 'pharmacy', 'Rx');
 ok('9.1 two pharmacy PCs stay signed in together', check(rx1).u !== null && check(rx2).u !== null);
 ok('9.2 and no durable record is written for them', !props.has('sess3_' + crypto.createHash('sha256').update('rx@hospital.th').digest('hex')));
+
+console.log('\n── epoch writes run under the script lock; a re-enabled account is not revived ──');
+reset([DOCTOR]);
+lockTaken = 0; lockHeld = false; lockOverlap = false;
+login();
+ok('11.1 a sign-in takes the script lock', lockTaken >= 1);
+eq('11.2 and releases it', lockHeld, false);
+lockTaken = 0;
+sandbox.bumpUserEpoch('doc@hospital.th');
+ok('11.3 a password-change bump takes it too', lockTaken === 1 && !lockHeld);
+eq('11.4 the lock is never taken twice at once (no re-entry)', lockOverlap, false);
+reset([DOCTOR]);
+const rv = login();
+staffRows = [['doc@hospital.th', 'doctor', 'Doc', false, 'h', 's', false, '']]; forgetStaff();
+eq('11.5 a disabled account is refused', check(rv).u, null);
+ok('11.6 and its durable record is dropped', !props.has(recKey));
+staffRows = [DOCTOR]; forgetStaff(); cacheStore.delete('sess_' + rv);
+eq('11.7 re-enabled within 3 days, the old token stays dead', check(rv).u, null);
 
 console.log('\n── odd tokens and a service failure ──');
 reset([DOCTOR]);

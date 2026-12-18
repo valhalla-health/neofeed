@@ -125,7 +125,7 @@ const SESSION_NOTICES = {
   elsewhere: {
     kind: "elsewhere",
     title: "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว จึงออกจากระบบที่เครื่องนี้",
-    body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้เปลี่ยนรหัสผ่านและแจ้งผู้ดูแล"
+    body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้แจ้งผู้ดูแล (บัญชีที่ใช้รหัสผ่านให้เปลี่ยนรหัสผ่านด้วย)"
   },
   expired: {
     kind: "expired",
@@ -366,16 +366,32 @@ function SyncGate({ online, failed, detail, onRetry }) {
       `));
 }
 function writeSession(u) {
+  const text = JSON.stringify(u);
   try {
-    localStorage.setItem("neofeed_session", JSON.stringify(u));
+    localStorage.setItem("neofeed_session", text);
+    try {
+      sessionStorage.removeItem("neofeed_session");
+    } catch {
+    }
   } catch {
-  }
-  try {
-    sessionStorage.removeItem("neofeed_session");
-  } catch {
+    try {
+      sessionStorage.setItem("neofeed_session", text);
+    } catch {
+    }
   }
 }
-function clearSession() {
+function clearSession(onlyToken) {
+  try {
+    if (onlyToken) {
+      const s = localStorage.getItem("neofeed_session");
+      const saved = s ? JSON.parse(s) : null;
+      if (saved && saved.token && saved.token !== onlyToken) {
+        sessionStorage.removeItem("neofeed_session");
+        return;
+      }
+    }
+  } catch {
+  }
   try {
     localStorage.removeItem("neofeed_session");
   } catch {
@@ -388,7 +404,13 @@ function clearSession() {
 function readStoredSession() {
   try {
     const s = localStorage.getItem("neofeed_session");
-    if (s) return JSON.parse(s);
+    if (s) {
+      try {
+        sessionStorage.removeItem("neofeed_session");
+      } catch {
+      }
+      return JSON.parse(s);
+    }
   } catch {
   }
   try {
@@ -768,7 +790,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       gasRequest({ action: "logout", token: tok }, { timeoutMs: 1e4 }).catch(() => {
       });
     }
-    if (reason !== "otherTab") clearSession();
+    if (reason !== "otherTab") clearSession(reason === "manual" || reason === "pharmacy" ? "" : tok);
     if (reason === "manual" || reason === "pharmacy") {
       const prefixes = reason === "manual" ? ["neofeed_calc_", "neofeed_acked_", "neofeed_draft_", D_A.TEST_STORE_KEY] : ["neofeed_calc_", "neofeed_acked_", D_A.TEST_STORE_KEY];
       try {
