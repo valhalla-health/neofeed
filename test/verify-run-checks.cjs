@@ -501,11 +501,14 @@ setTimeout(() => { say(2); setTimeout(() => {
 
   // A failure: it still closes the gate, every other step still runs, and the
   // report names failures in plan order whatever finished first.
-  const failing = { ...files, 'test/verify-b.cjs': SLOW('b', 1), 'test/verify-e.cjs': SLOW('e', 1).replace(/300\)/g, '10)') };
+  // b is slow and e fast, so e fails and ends before b does.
+  const failing = { ...files, 'test/verify-b.cjs': SLOW('b', 1).replace(/300\)/g, '1500)'), 'test/verify-e.cjs': SLOW('e', 1).replace(/300\)/g, '10)') };
   const fr = fixture(failing, cfg);
   const f3 = run(fr, ['--level', 'ci', '--jobs', '3']);
+  const fs3 = spans(fr, tags);
   ok('--jobs 3: a failing step closes the gate', f3.code === 1 && /GATE CLOSED/.test(f3.out), f3.out);
-  ok('--jobs 3: every other step still ran', spans(fr, tags).every(Boolean), spans(fr, tags));
+  ok('--jobs 3: every other step still ran', fs3.every(Boolean), fs3);
+  ok('--jobs 3: e really ended before b', fs3[4] && fs3[1] && fs3[4].e < fs3[1].e, fs3);
   ok('--jobs 3: failures are listed in plan order', /app\s+FAIL\s+2 of 4: verify-b\.cjs, verify-e\.cjs/.test(f3.out), f3.out);
   const f1 = run(fixture(failing, cfg), ['--level', 'ci', '--jobs', '1']);
   ok('and the report matches one at a time', report(f3.out) === report(f1.out), [report(f3.out), report(f1.out)]);
@@ -531,7 +534,13 @@ setTimeout(() => { say(2); setTimeout(() => {
   const badPar = run(fixture(files, base([chk('a', 'app', 'test/verify-a.cjs')], { phases: { sources: { parallel: 'yes' } } })), ['--level', 'ci']);
   ok('a phase whose parallel is not true or false is refused', badPar.code === 2 && /parallel/.test(badPar.out), badPar.out);
   // auto never goes past 3: on this PC three at once used up 15 GB (2026-12-18).
-  ok('auto stops at 3', /const MAX_AUTO_JOBS = 3;/.test(fs.readFileSync(RUNNER, 'utf8')));
+  const src = fs.readFileSync(RUNNER, 'utf8');
+  ok('auto stops at 3', /const MAX_AUTO_JOBS = 3;/.test(src));
+  ok('auto weighs threads, total RAM and free RAM, never under 2 for free RAM alone',
+    /Math\.min\(MAX_AUTO_JOBS, byCpu, byRam, byFree\)/.test(src) && /byFree = Math\.max\(2, Math\.floor\(os\.freemem\(\) \/ \(1\.5 \* GB\)\)\)/.test(src));
+  const au = fixture(files, cfg);
+  const ar = run(au, ['--level', 'ci', '--jobs', 'auto']);
+  ok('--jobs auto runs every step, at most 3 at once', ar.code === 0 && spans(au, tags).every(Boolean) && most(spans(au, tags)) <= 3, { most: most(spans(au, tags)), out: ar.out });
 }
 
 for (const r of roots) fs.rmSync(r, { recursive: true, force: true });

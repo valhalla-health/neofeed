@@ -316,6 +316,8 @@ function takeSnapshot(dir, cases, to) {
       cwd: ROOT, env: { ...process.env, NODE_OPTIONS: '', TZ: 'Asia/Bangkok' },
     });
     let stdout = '', stderr = '', timedOut = false;
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
     // A snapshot takes about a minute. One past ten has hung (a timer keeping the process alive):

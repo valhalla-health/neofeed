@@ -8,7 +8,7 @@
 //   node tools/run_checks.js --level ci --phase sources --shard 2/3
 //                                                  one of CI's parallel jobs: its share of that phase
 //   node tools/run_checks.js --level ci --jobs 2   at most 2 steps at once in a phase marked "parallel"
-//                                                  (default here: auto, up to 3; on GitHub and at the hooks: 1)
+//                                                  (default here: auto, 2 or 3 by free RAM; on GitHub and at the hooks: 1)
 //   node tools/run_checks.js --validate            read tools/checks.json and stop
 //   node tools/run_checks.js --install-hooks       point this clone at .githooks/
 //
@@ -216,18 +216,22 @@ function shareOf(plan, shard, seconds) {
 }
 
 // --jobs: how many steps of a phase marked "parallel" run at once. The steps are
-// the same either way; CI's shards already run them apart, in any split. On this
-// PC (2026-12-18) one at a time took 38-47 min, three at once 24 min with every
-// check green, and three is where its 15 GB ran out of free memory, so auto stops
-// at 3: one job per 4 threads and per 5 GB of RAM. A job peaks near 600 MB.
-// GitHub (each shard is already one job) and the hooks keep 1 unless asked.
+// the same either way; CI's shards already run them apart, in any split. On Pp's
+// PC (2026-12-18, 15 GB) one at a time took 38-47 min, two at once 30 min and
+// three 24 min, every check green, and three took free memory down to 2 MB. So
+// auto stops at 3: one job per 4 threads, per 5 GB of RAM, and per 1.5 GB free at
+// the start (a job peaks near 600 MB; calc-compare's two snapshots near 1.2 GB),
+// but not under 2 for free memory alone, as two at once passed with almost none
+// free. GitHub (each shard is already one job) and the hooks keep 1 unless asked.
 const MAX_AUTO_JOBS = 3;
+const GB = 2 ** 30;
 function jobsFor(o, isCi) {
   if (o.jobs === undefined || o.jobs === 'auto') {
     if (o.jobs === undefined && (!isCi || process.env.GITHUB_ACTIONS)) return 1;
     const byCpu = Math.floor((os.availableParallelism ? os.availableParallelism() : os.cpus().length) / 4);
-    const byRam = Math.floor(os.totalmem() / (5 * 2 ** 30));
-    return Math.max(1, Math.min(MAX_AUTO_JOBS, byCpu, byRam));
+    const byRam = Math.floor(os.totalmem() / (5 * GB));
+    const byFree = Math.max(2, Math.floor(os.freemem() / (1.5 * GB)));
+    return Math.max(1, Math.min(MAX_AUTO_JOBS, byCpu, byRam, byFree));
   }
   if (!/^[1-9]\d*$/.test(String(o.jobs))) fail2(`--jobs must be a whole number of 1 or more, or auto, not "${o.jobs}"`);
   return Number(o.jobs);

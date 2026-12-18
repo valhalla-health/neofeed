@@ -8,14 +8,21 @@
 // transform the same six .jsx files, 2.5 s of Babel each on Pp's PC (2026-12-18).
 //
 // It changes no result. The key is a SHA-256 of the exact text transformed, its
-// file name, and the name and version of every installed @babel package, so an
-// edited file, a patched copy or a slice gets its own key and a fresh transform.
+// file name, the name and version of every installed @babel package and the hash
+// of npm's record of that node_modules folder (node_modules/.package-lock.json,
+// which an install rewrites, so a dependency such as jsesc moving under the same
+// @babel versions changes the key too). An edited file, a patched copy or a slice
+// gets its own key and a fresh transform.
 // Only the one option shape every harness uses is kept: preset-react with
 // runtime 'classic', configFile and babelrc false. Anything else goes straight to
 // Babel. Each entry carries the SHA-256 of its code and is used only if that
 // still matches, so a half-written or damaged entry is transformed again.
 // test/verify-babel-cache.cjs proves a cached result is byte for byte what Babel
 // returns. Every harness reads only `.code`, as test/compiled-loader.cjs relies on.
+//
+// On GitHub it does nothing unless NEOFEED_BABEL_CACHE_DIR names a folder (as
+// test/verify-babel-cache.cjs does for its own children): CI's sources pass runs
+// as it did before this preload existed (2026-12-18).
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -30,8 +37,9 @@ let realBabel = null;
 let fingerprint = null;
 let presetReact;
 
-// Every @babel package beside the @babel/core that was loaded, with its version:
-// a plugin updated under the same preset version changes the key too.
+// Every @babel package beside the @babel/core that was loaded, with its version,
+// and the hash of node_modules/.package-lock.json: a plugin, or a package a
+// plugin uses, updated under the same preset version changes the key too.
 function babelFingerprint(real) {
   if (fingerprint) return fingerprint;
   let at = '';
@@ -43,6 +51,7 @@ function babelFingerprint(real) {
       try { rows.push(`${name}@${JSON.parse(fs.readFileSync(path.join(scope, name, 'package.json'), 'utf8')).version}`); } catch { rows.push(`${name}@?`); }
     }
   } catch { rows.push('no-scope'); }
+  try { rows.push(`lock@${sha(fs.readFileSync(path.join(path.dirname(scope), '.package-lock.json')))}`); } catch { rows.push('lock@none'); }
   fingerprint = rows.join(',');
   return fingerprint;
 }
@@ -89,8 +98,9 @@ function write(file, code) {
   }
 }
 
+const ON = !(process.env.GITHUB_ACTIONS && !process.env.NEOFEED_BABEL_CACHE_DIR);
 const load = Module._load;
-Module._load = function (request) {
+if (ON) Module._load = function (request) {
   const real = load.apply(this, arguments);
   if (request !== '@babel/core') return real;
   if (wrapped && realBabel === real) return wrapped;
@@ -115,4 +125,4 @@ Module._load = function (request) {
   return wrapped;
 };
 
-module.exports = { stats, keyOf: (code, opts) => keyOf(realBabel || require('@babel/core'), code, opts), DIR };
+module.exports = { stats, on: ON, fingerprint: () => babelFingerprint(realBabel || require('@babel/core')), keyOf: (code, opts) => keyOf(realBabel || require('@babel/core'), code, opts), DIR };

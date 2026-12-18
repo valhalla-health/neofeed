@@ -10,8 +10,9 @@
 //   #2  a patched copy or a slice gets its own key and a fresh transform
 //   #3  any other option shape goes straight to Babel and writes nothing
 //   #4  a damaged entry is not served; Babel runs and the entry is rewritten
-//   #5  the key covers the installed Babel packages' versions
+//   #5  the key covers the installed Babel packages' versions and npm's record of them
 //   #6  only the sources pass loads it; the compiled pass keeps its own loader
+//   #7  on GitHub it does nothing unless a cache folder is named
 //
 // Needs @babel/core and @babel/preset-react (test/README.md). Source files only.
 const fs = require('fs');
@@ -137,6 +138,16 @@ console.log('\n── #5 the key covers the installed Babel ──');
     console.log(JSON.stringify(fs.readdirSync(at)));`], { cwd: DIR, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
   let names = []; try { names = JSON.parse(fpList.stdout.trim()); } catch {}
   ok('the @babel folder it fingerprints holds preset-react and the JSX plugin', names.includes('preset-react') && names.includes('plugin-transform-react-jsx'), fpList.stdout + fpList.stderr);
+  // npm rewrites node_modules/.package-lock.json on every install, so a package a
+  // plugin uses (jsesc, say) moving under the same @babel versions changes the key.
+  const fpRow = spawnSync(process.execPath, ['-e', `const k = require(${JSON.stringify(PRELOAD)}); console.log(k.fingerprint());`],
+    { cwd: DIR, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
+  const lockAt = spawnSync(process.execPath, ['-e', `const p = require('path'), fs = require('fs');
+    const f = p.join(p.dirname(p.dirname(p.dirname(require.resolve('@babel/core/package.json')))), '.package-lock.json');
+    console.log(fs.existsSync(f) ? require('crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex') : 'none');`], { cwd: DIR, encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
+  const lock = lockAt.stdout.trim();
+  ok('the key carries the hash of node_modules/.package-lock.json', /^[0-9a-f]{64}$|^none$/.test(lock) && fpRow.stdout.includes(`lock@${lock}`), { lock, fp: fpRow.stdout.slice(-120) });
+  ok('and the versions of preset-react and the JSX plugin', /(^|,)preset-react@\d/.test(fpRow.stdout) && /(^|,)plugin-transform-react-jsx@\d/.test(fpRow.stdout), fpRow.stdout.slice(0, 300));
 }
 
 console.log('\n── #6 only the sources pass loads it ──');
@@ -144,6 +155,22 @@ console.log('\n── #6 only the sources pass loads it ──');
   const cfg = JSON.parse(read('tools/checks.json'));
   ok('the sources pass loads the cache and nothing else', (cfg.phases.sources.env || {}).NODE_OPTIONS === '--require ./test/babel-cache.cjs', cfg.phases.sources);
   ok('the compiled pass still loads only the compiled files', cfg.phases.compiled.env.NODE_OPTIONS === '--require ./test/compiled-loader.cjs', cfg.phases.compiled);
+}
+
+console.log('\n── #7 on GitHub it stays out of the way ──');
+{
+  // CI's sources pass runs as before: with no cache folder named, the preload
+  // installs nothing. This harness names one for its own children, so CI still
+  // tests the cache.
+  const gh = spawnSync(process.execPath, ['-e', CHILD], { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 26,
+    env: { ...process.env, JOBS: JSON.stringify([['log.jsx', read('log.jsx'), 'standard']]), GITHUB_ACTIONS: 'true',
+      NEOFEED_BABEL_CACHE_DIR: '', NODE_OPTIONS: `--require ${JSON.stringify(PRELOAD)}` } });
+  let r = null; try { r = JSON.parse(gh.stdout.trim().split('\n').pop()); } catch {}
+  const on = spawnSync(process.execPath, ['-e', `console.log(require(${JSON.stringify(PRELOAD)}).on)`], { cwd: DIR, encoding: 'utf8',
+    env: { ...process.env, GITHUB_ACTIONS: 'true', NEOFEED_BABEL_CACHE_DIR: '', NODE_OPTIONS: '' } });
+  ok('on GitHub with no folder named it is off', on.stdout.trim() === 'false', on.stdout + on.stderr);
+  ok('and Babel runs as before: no hit, no miss, the same code', r && r.stats && r.stats.hits === 0 && r.stats.misses === 0 && r.stats.passed === 0 &&
+    r.out[0] === plain.out[JSX.indexOf('log.jsx')], r || gh.stdout + gh.stderr);
 }
 
 console.log(`\nBABEL CACHE: ${fail ? `${fail} FAILED` : 'ALL PASS'} (${pass} passed, ${fail} failed)`);

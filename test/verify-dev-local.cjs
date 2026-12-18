@@ -98,15 +98,29 @@ const post = async (url, body) => (await fetch(url, { method: 'POST', headers: {
   }
 
   console.log('\n── #4 stop ──');
-  // Its own folder, not a count of every neofeed-dev-* folder: other harnesses
-  // start dev-local too, and `run_checks --jobs` runs them beside this one.
-  const d2 = await start({ tree: ROOT, port: 0, quiet: true });
-  const served = d2.dir;
-  const inTemp = !!served && path.dirname(path.resolve(served)) === path.resolve(os.tmpdir()) && path.basename(served).startsWith('neofeed-dev-');
-  const during = !!served && fs.existsSync(path.join(served, 'index.html'));
-  await d2.stop();
-  const after = !!served && fs.existsSync(served);
-  ok('4.0 the served copy exists while it runs and is gone after stop', inTemp && during && !after, { served, inTemp, during, after });
+  // In a temp folder of its own: other harnesses start dev-local too, and
+  // `run_checks --jobs` runs them beside this one, so a count of the shared temp
+  // folder could move under it. os.tmpdir() reads TMPDIR, TMP and TEMP on each call.
+  const own = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-devlocal-4-'));
+  const keep = { TMPDIR: process.env.TMPDIR, TMP: process.env.TMP, TEMP: process.env.TEMP };
+  let before, during, after, served, inOwn = false, hasIndex = false;
+  try {
+    Object.assign(process.env, { TMPDIR: own, TMP: own, TEMP: own });
+    const list = () => fs.readdirSync(own).filter(n => n.startsWith('neofeed-dev-'));
+    before = list().length;
+    const d2 = await start({ tree: ROOT, port: 0, quiet: true });
+    served = d2.dir;
+    during = list().length;
+    inOwn = !!served && path.dirname(path.resolve(served)) === path.resolve(own);
+    hasIndex = !!served && fs.existsSync(path.join(served, 'index.html'));
+    await d2.stop();
+    after = list().length;
+  } finally {
+    for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(own, { recursive: true, force: true });
+  }
+  ok('4.0 the served copy exists while it runs and is gone after stop', during === before + 1 && after === before && inOwn && hasIndex,
+    { before, during, after, inOwn, hasIndex });
 
   console.log('\n── #5 an agent can start it by name ──');
   let launch = null;

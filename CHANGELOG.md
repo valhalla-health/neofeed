@@ -19,12 +19,18 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   them loading jsdom took 1,040 s and the Babel transform of the same six `.jsx` files 625 s (1,265 calls), over half
   of all CPU; calc-compare took its base and head snapshots one after the other, 12 times. Two of CI's own shares side
   by side took 30.0 min and three 24.2 min, every check green, with free RAM down to 2 MB at three. Pp: "ทำเลย".
-- **What changed.** `--jobs N` (default here `auto`, at most 3; 1 on GitHub and at the hooks) runs the steps of a phase
+- **What changed.** `--jobs N` (default here `auto`: 2 or 3 by free RAM; 1 on GitHub and at the hooks) runs the steps of a phase
   marked `"parallel"` (sources and compiled only) side by side and reports in plan order. The sources pass loads
   `test/babel-cache.cjs`, which keeps each preset-react transform keyed by a SHA-256 of the text, file name and the
-  installed `@babel` versions, and serves an entry only if its code still matches its stored hash (2.3 s → 0.1 s a
-  process). calc-compare runs its two snapshots at once. `verify-dev-local.cjs` #4 checks its own served folder instead
-  of counting every `neofeed-dev-*` folder, which a harness beside it would upset.
+  installed `@babel` versions and `node_modules/.package-lock.json`, and serves an entry only if its code still matches
+  its stored hash (2.3 s → 0.1 s a process); on GitHub it stays off. calc-compare runs its two snapshots at once.
+  `verify-dev-local.cjs` #4 keeps its count of `neofeed-dev-*` folders, now in a temp folder of its own, so a harness
+  beside it cannot move it.
+- **Review.** A reviewer that had not seen the work found that `verify-babel-cache.cjs` would have failed CI's compiled
+  pass (its source names `transformSync`, its children swap nothing), so it is now its own check in the sources pass
+  only; also that the cache reached CI's sources pass (now off on GitHub), that auto sized by total RAM (now free RAM
+  too), that the plan-order test never made a later step finish first (now it does, and reporting in finishing order
+  fails it), and that the key missed non-`@babel` packages (now the lock file's hash).
 - **Not changed.** The same steps run, with the same assertions, dimensions and blocking; CI's workflow and shards are
   untouched. No file either host serves changes, so nothing is released or deployed. Vera was not run: no dose file,
   printed order, auth or patient-data code changed.
