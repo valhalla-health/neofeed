@@ -7,6 +7,57 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
+
+`data.js` (`FENTON_WEIGHT`, rows 22–42), `test/verify-fenton-v2-cutoffs-1218.cjs` (new),
+`docs/CLINICAL_CONSTANTS.md` (the `FENTON_WEIGHT` row). Branch `claude/fenton2025-v2-cutoffs-d38d69`.
+
+- **Why.** Pp's thesis code copied this table, and on 2026-12-17 its session checked it against the official
+  one-page *Fenton 2025 meta-analysis for size for gestational age … at birth. V2* (ucalgary.ca/fenton;
+  doi:10.1111/ppe.70035, PMID 40534585) and found rows off by a few grams. Pp asked for NeoFeed to be fixed too.
+- **What was off.** A script compared every p3/p10/p90/p97 cell for weeks 22–42, both sexes (168 cells): 37
+  differed by 1–4 g, in 22 rows (girls 23, 25, 28, 30–35, 37–39; boys 23–25, 30–35, 42). The 2026-09-05
+  re-check against the same v2 table corrected only the cells more than 4 g off and passed the rest as
+  "within ±4 g"; this one takes every cell to the PDF. The largest moves: girls 38 p97 3912 → 3916, girls 38 p3
+  2407 → 2410, girls 39 p3/p10 2593/2804 → 2590/2801, boys 35 p97 3320 → 3317, boys 42 p3 2970 → 2973.
+- **What it changes on screen.** The Growth tab's size-at-birth curves and a DOL-1 weight's centile move by at
+  most 4 g at a cutoff (1–2 g in 31 of the 37 cells, 3 g in 5, 4 g in 1). A birth weight within those 4 g of a 10th or 90th line can
+  now read on the other side of it, which is the point: SGA and LGA follow Fenton's own cutoffs exactly.
+- **Not changed.** p50 (not in the v2 table), the rows past 42 wk, and the growth-monitoring LMS. Nothing
+  printed, saved or dosed reads `FENTON_WEIGHT`, so `CONSTANTS_VERSION` stays (`docs/CLINICAL_CONSTANTS.md`
+  § When to bump). Frontend only; no `clasp` step.
+- **Test.** `test/verify-fenton-v2-cutoffs-1218.cjs` carries the PDF table and fails on any cell that differs,
+  and checks p3 < p10 < p50 < p90 < p97 in every row 22–42. On the commit before the fix it reports 37 cells.
+- **Who checked.** A Claude session at Pp's request did the compare and the fix. A second agent that had not
+  seen the work read the PDF page itself and compared all 168 cells of `data.js` and of the harness's copy: 0
+  differ, and only the 37 cells moved. No second clinician has checked it.
+
+## Session 2026-12-12 — QI_SubmitTimes: admission-day orders and the midnight split
+
+`gas-backend.gs` (`qiSubmitDays`, `qiSubmitTimesRefresh`, `QI_SUBMIT_HEADERS`), `test/verify-qi-submit-times-1118.cjs`
+§10, `REFERENCE.md` § QI: submit times. Branch `claude/qi-submit-admit-midnight`. For Pp's QI award entry (her
+analysis plan of 2026-12-12, decisions 8.9 and 8.10, in her private folder).
+
+- **Why.** T3 (percent of orders whose final version came after 14:00) and T4 (weekly median of the day's last
+  Submit) blamed the TPN process for late admissions: an infant admitted at 16:00 needs an order after the cut-off.
+  Pp decided, 2026-12-12, to leave orders dated the admission day out of T3 and T4 and report how many there were.
+  The admission day is the record's Admit date (Patient_Registry H, read with `_fmtDate` because Sheets may hand
+  back a Date), not DOL 1; a blank H is never an admission day; a readmission reuses the record and counts as an
+  ordinary day. She also asked why some submit minutes cross midnight; three counts answer that.
+- **Six columns after `updated_at`,** so anything reading the first 15 reads what it read before:
+  `admit_day_timed`, `admit_day_after_cutoff` (the same minute-floor test as `after_cutoff`),
+  `last_submit_min_excl_admit` (blank when the day has no other timed order), `next_day_revised` (final version after
+  midnight, first Submit before it), `next_day_late` (first Submit already after midnight; the two add up to
+  `next_day`) and `prev_day` (final Submit before the order's own date). Timed orders only, in the same ward row and
+  `ALL` bucket as `after_cutoff`. The names are the ones `qi_submit_charts.py` reads, and §10 checks every row
+  against the sums that script refuses to break.
+- **An existing tab is 15 columns wide** (trimmed when it was made), and a write past the grid throws, so the run
+  widens it to 21 before it clears anything. The six columns are numbers, for a chart.
+- **Tests.** §10: admission-day orders before and after 14:00, H as a Date and as text, a blank H, a ward-day of
+  only admission-day orders (blank), an untimed admission-day order, "other" and a move on the admission day, a
+  revision after midnight against a first Submit after midnight, a Submit before the order's date, and a 15-column
+  tab. Red against `origin/main` (18 failures); red with the widen step removed (3).
+
 ## Session 2026-12-04 (2) — The infant's card starts collapsed to one line on a phone
 
 `app.jsx` (`PatientStrip`, App's `stripOpen`), `icons.jsx` (`chevronDown`, `chevronUp`), both shells' CSS, `compiled/`,
@@ -90,6 +141,14 @@ the repo is public.
   instructions that would have lost a change with its worktree, and stale lines in five documents.
 - **What this does not do.** `data.js` and `compiled/` are still public on Cloudflare and in this repo.
 - No dose file, no `.jsx`, no `compiled/`; `CONSTANTS_VERSION` stays; no `clasp` step.
+
+## Session 2026-12-03 — Q28 answered: enteral phosphorus stays at 70 mg/kg/d
+
+`.claude/skills/neofeed-clinical-rules/SKILL.md` (Q28), `STATUS.md`. Pp, 2026-11-22: "enteral phosphorus stays at 70".
+`CR-TGT-P` keeps its enteral band of 70–115 mg/kg/d, so an enteral phosphorus of 68–69.9 mg/kg/d still shows amber,
+although Embleton 2023 prints 68. No dose file, no `.jsx`, no `CONSTANTS_VERSION`; nothing to release. The edit sat
+uncommitted in a worktree since 22 November. `STATUS.md` catches up on #312, #318, #319, #321, #322, #323 and #325.
+
 
 ## Session 2026-12-01 (10) — "(KCl + K₂HPO₄)" after the KCl line's K⁺; the growth chart sheet gets the sticker box
 

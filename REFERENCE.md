@@ -958,6 +958,13 @@ day it has an order (no bed or a free-text bed, kept outside `ALL`). A day with 
 | `next_day` | orders whose final version came after midnight |
 | `drafts` | TPN orders of that day still a draft when the tab was built |
 | `no_time` | submitted orders with no Submit stamp (a lock that failed); counted in `tpn_orders`, not in the times |
+| `updated_at` | when the tab was built |
+| `admit_day_timed` | timed orders (with a Submit stamp) dated the infant's admission day, Patient_Registry H (added 2026-12-12) |
+| `admit_day_after_cutoff` | those of them after the cut-off, by the same test as `after_cutoff` |
+| `last_submit_min_excl_admit` | `last_submit_min` without the admission-day orders; blank when the day has no other timed order |
+| `next_day_revised` | orders whose final version came after midnight while their first Submit came before it |
+| `next_day_late` | orders whose first Submit already came after midnight; with `next_day_revised` it adds up to `next_day` |
+| `prev_day` | orders whose final Submit came before their own date began ("HH:MM (-1)") |
 
 - **One time for one order.** An order's Submit is the AH of the row that signed it (`_orderSignerWalk`, shared
   with `pharmacyOrders`): a revision saved with only I/O changed, a nurse's or a doctor's, is not a new version.
@@ -981,7 +988,15 @@ day it has an order (no bed or a free-text bed, kept outside `ALL`). A day with 
 - **Cost.** Each run reads `Daily_Log` A–AM and the whole registry. AM, the sticker figures (1–2 KB a row), is read
   because the walk compares it, as `pharmacyOrders` does: a revision that changes only the sticker figures is a new
   version for the TPN room (Vera, 2026-11-18). Once a night, that is affordable.
-- **The tab grows its own grid** before it clears anything: a new tab has 1000 rows, about 330 days.
+- **The tab grows its own grid** before it clears anything: a new tab has 1000 rows, about 330 days. A tab
+  built before 2026-12-12 is 15 columns wide; the run widens it to 21 before it clears anything.
+- **Admission-day orders** (Pp, 2026-12-12, QI analysis plan decisions 8.9 and 8.10). A late admission forces an
+  order after the cut-off that is not a process failure, so T3 and T4 leave orders dated the admission day out and
+  report how many there were. The admission day is the record's Admit date (H), not DOL 1; a blank H is never an
+  admission day. A readmission reuses the record, so its day counts as an ordinary day: nothing tries to detect one.
+  The six columns after `updated_at` count timed orders only, in the same ward row as `after_cutoff` (and in `ALL`).
+  `qi_submit_charts.py` (Pp's analysis folder, outside the repo) reads them by name and refuses a row that breaks
+  their sums.
 
 **Setting it up** (on Pp's go-ahead; no new scope: a trigger added in the editor needs none, as the backup's):
 

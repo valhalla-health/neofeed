@@ -6412,8 +6412,12 @@ var QI_SUBMIT_FROM = "2026-10-30";
 // is hidden and nothing test-like is added in.
 var QI_SUBMIT_WARDS = WARD_KEYS.slice();   // ["NICU", "SCN"] today
 var QI_SUBMIT_HEADERS = ["date", "weekday", "ward", "tpn_orders", "first_submit", "last_submit", "last_submit_min",
-  "median_submit", "after_cutoff", "cutoff", "revised", "next_day", "drafts", "no_time", "updated_at"];
-var QI_SUBMIT_WIDTH = QI_SUBMIT_HEADERS.length;   // 15, A–O
+  "median_submit", "after_cutoff", "cutoff", "revised", "next_day", "drafts", "no_time", "updated_at",
+  // Pp, 2026-12-12 (QI analysis plan, decisions 8.9 and 8.10): appended after
+  // updated_at, so a reader of the first 15 columns reads what it read before.
+  "admit_day_timed", "admit_day_after_cutoff", "last_submit_min_excl_admit",
+  "next_day_revised", "next_day_late", "prev_day"];
+var QI_SUBMIT_WIDTH = QI_SUBMIT_HEADERS.length;   // 21, A–U
 var QI_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 var QI_DAY_MS = 86400000;
 
@@ -6454,6 +6458,14 @@ function _qiWardAt(patRow, ms) {
   return _usageWardOf(patRow && patRow[10], hops);
 }
 
+// One ward-day's tally inside qiSubmitDays. offs and firsts hold every timed
+// order (ms after the day's midnight); admitOffs and otherOffs split offs by
+// whether the order is dated the infant's admission day.
+function _qiEmptyCell() {
+  return { offs: [], firsts: [], revised: 0, drafts: 0, noTime: 0,
+    admitOffs: [], otherOffs: [], nextRevised: 0, nextLate: 0, prevDay: 0 };
+}
+
 // Pure: Daily_Log and Patient_Registry rows exactly as getValues() returns them
 // (row 0 the header; Daily_Log A–AM: the walk compares AM, the sticker figures,
 // as pharmacyOrders does) -> the tab's rows,
@@ -6475,6 +6487,21 @@ function _qiWardAt(patRow, ms) {
 //   next_day         orders whose final version came after midnight
 //   drafts           TPN orders of that day still a draft when the tab was built
 //   no_time          submitted orders with no Submit stamp (a lock that failed)
+//   updated_at       when the tab was built
+// Pp, 2026-12-12: a late admission forces an order after the cut-off that is
+// not a process failure, so T3 and T4 leave admission-day orders out and report
+// how many there were. The admission day is the record's Admit date
+// (Patient_Registry H), not DOL 1; a blank H is never an admission day. A
+// readmission reuses the record, so its day counts as an ordinary day. These
+// count timed orders only (a Submit stamp), in the same ward row as after_cutoff:
+//   admit_day_timed            timed orders dated the infant's admission day
+//   admit_day_after_cutoff     those of them after the cut-off (the same test)
+//   last_submit_min_excl_admit last_submit_min without them; blank when the
+//                              day has no other timed order
+// Why a submit time crosses midnight (counts only; next_day = the first two):
+//   next_day_revised  final version after midnight, first Submit before it
+//   next_day_late     first Submit already after midnight
+//   prev_day          final Submit before the order's own date began
 // An infant whose record was erased (PDPA) is left out, as exportQi does.
 function qiSubmitDays(logRows, patRows, opts) {
   opts = opts || {};
@@ -6500,7 +6527,7 @@ function qiSubmitDays(logRows, patRows, opts) {
   var cells = {};   // date -> ward -> bucket
   var bucket = function (date, ward) {
     if (!cells[date]) cells[date] = {};
-    if (!cells[date][ward]) cells[date][ward] = { offs: [], firsts: [], revised: 0, drafts: 0, noTime: 0 };
+    if (!cells[date][ward]) cells[date][ward] = _qiEmptyCell();
     return cells[date][ward];
   };
   var add = function (date, ward, fn) {
@@ -6541,20 +6568,28 @@ function qiSubmitDays(logRows, patRows, opts) {
     // The revision the TPN room has, as pharmacyOrders reads it.
     var rev = _numSafe((_parseJson(row[24], {}) || {}).orderRev, 0) || _numSafe(signer[35], 1);
     var off = finalMs - midnight, firstOff = firstMs - midnight;
+    // The admission day, read as getPatients reads H (Sheets may hand back a Date).
+    var admitDay = String(_fmtDate(p[7]) || "").trim();
+    var isAdmitDay = admitDay !== "" && admitDay === date;
     add(date, _qiWardAt(p, finalMs), function (c) {
       c.offs.push(off);
       c.firsts.push(firstOff);
       if (rev > 1) c.revised++;
+      (isAdmitDay ? c.admitOffs : c.otherOffs).push(off);
+      if (off >= QI_DAY_MS) { if (firstOff < QI_DAY_MS) c.nextRevised++; else c.nextLate++; }
+      if (off < 0) c.prevDay++;
     });
   }
 
   var updated = now.toISOString();
+  // By the minute shown: 14:00:59 reads "14:00" and is not after a 14:00 cut-off.
+  var afterCutoff = function (x) { return Math.floor(x / 60000) * 60000 > cutoffMs; };
   for (var day = from; day <= to; day = _addDaysKey_(day, 1)) {
     var wd = QI_WEEKDAYS[new Date(day + "T00:00:00Z").getUTCDay()];
     var wards = ["ALL"].concat(QI_SUBMIT_WARDS);
     if (cells[day] && cells[day].other) wards.push("other");
     for (var w = 0; w < wards.length; w++) {
-      var c = (cells[day] && cells[day][wards[w]]) || { offs: [], firsts: [], revised: 0, drafts: 0, noTime: 0 };
+      var c = (cells[day] && cells[day][wards[w]]) || _qiEmptyCell();
       var offs = c.offs.slice().sort(function (x, y) { return x - y; });
       var n = offs.length;
       var median = n ? (n % 2 ? offs[(n - 1) / 2] : Math.floor((offs[n / 2 - 1] + offs[n / 2]) / 2)) : null;
@@ -6565,11 +6600,14 @@ function qiSubmitDays(logRows, patRows, opts) {
         last == null ? "" : _qiClockText(last),
         last == null ? "" : Math.floor(last / 60000),
         median == null ? "" : _qiClockText(median),
-        // By the minute shown: 14:00:59 reads "14:00" and is not after a 14:00 cut-off.
-        offs.filter(function (x) { return Math.floor(x / 60000) * 60000 > cutoffMs; }).length,
+        offs.filter(afterCutoff).length,
         cutoff, c.revised,
         offs.filter(function (x) { return x >= QI_DAY_MS; }).length,
-        c.drafts, c.noTime, updated]);
+        c.drafts, c.noTime, updated,
+        c.admitOffs.length,
+        c.admitOffs.filter(afterCutoff).length,
+        c.otherOffs.length ? Math.floor(Math.max.apply(null, c.otherOffs) / 60000) : "",
+        c.nextRevised, c.nextLate, c.prevDay]);
     }
   }
   return out;
@@ -6602,6 +6640,11 @@ function qiSubmitTimesRefresh(cutoff) {
       if (extra > 0) sh.deleteColumns(QI_SUBMIT_WIDTH + 1, extra);
     } catch (e) { Logger.log("QI_SubmitTimes column trim skipped: " + e.message); }
   }
+  // A tab built before 2026-12-12 was trimmed to 15 columns: widen it before
+  // anything is cleared, so the write fits, and a widen that fails leaves last
+  // night's tab as it was.
+  var maxCols = sh.getMaxColumns();
+  if (maxCols < QI_SUBMIT_WIDTH) sh.insertColumnsAfter(maxCols, QI_SUBMIT_WIDTH - maxCols);
   var values = [QI_SUBMIT_HEADERS.slice()].concat(out.rows);
   // Grow the grid before anything is cleared (Vera, 2026-11-18): a new tab has
   // 1000 rows, about 330 days at three rows a day, and a write past the grid
@@ -6612,10 +6655,10 @@ function qiSubmitTimesRefresh(cutoff) {
   sh.clearContents();
   var range = sh.getRange(1, 1, values.length, QI_SUBMIT_WIDTH);
   // Plain text, so the Sheet never turns "09:10 (+1)" or a date into something
-  // else; the count columns and last_submit_min stay numbers, for a chart.
+  // else; the count columns and both minute columns stay numbers, for a chart.
   range.setNumberFormat("@");
   if (values.length > 1) {
-    [4, 7, 9, 11, 12, 13, 14].forEach(function (col) {
+    [4, 7, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 21].forEach(function (col) {
       sh.getRange(2, col, values.length - 1, 1).setNumberFormat("0");
     });
   }
