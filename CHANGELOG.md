@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (4) — a sign-in lasts 3 days on the device, one active device per account
+## Session 2026-12-18 (6) — a sign-in lasts 3 days on the device, one active device per account
 
 `gas-backend.gs` (`createSession`, `verifyToken`, `bumpDeviceEpoch`, the session record, logout), `app.jsx` (session storage, no idle logout, two notices), `compiled/app.js`, the auth harnesses. Branch `feat/login-3day-single-device`. Needs a backend `clasp deploy` as well as a release.
 
@@ -20,6 +20,23 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Tests.** New `test/verify-gas-session-3day.cjs` (51 cases: record, cache-miss reload, 3-day edge and no extension, supersession on cache hit and miss, one epoch read, logout, password change, staff re-check, pre-deploy sessions, `doPost` answer). `verify-review-0917-backend-security.cjs` § A6 moves from 12 h to 3 days; `verify-review-0917-session.cjs` § 1 becomes "no idle logout, session in localStorage, other tab" and § 4 gains the elsewhere notice; three harnesses read `localStorage` where they read `sessionStorage`.
 - **Risks to confirm before release.** A token that stays in `localStorage` for 3 days is readable by any script on the origin (CSP is the guard) and sits on a shared ward PC after the user walks away; the 30-minute idle logout was the control for that. This may conflict with the KCMH IT security review already filed (Flow A form). Other devices of the same account lose their session at the next sign-in, so a ward account shared by several people on several PCs will sign each other out.
 - **Deploy.** Backend half: `clasp push` and a new deployment version (Praew's go-ahead only). Until it is deployed the new client works against the old server (no `SignedInElsewhere`, 12 h cap). Rolling back the backend leaves `sess3_*` and `epoch2_*` values of the form `P.D`; the old code reads those as plain strings and still compares them, so nothing breaks.
+## Session 2026-12-18 (5) — Printer help card: a Next-by-Next guide to the ward's HP printer over Wi-Fi Direct
+
+`registry.jsx` (`PrinterHelp`, `WARD_PRINTER`), `app.jsx` (one use), rebuilt `compiled/` and both shells. Branch `claude/print-wifi-direct`.
+
+- **Why.** Pp asked on 2026-12-18 for a Wi-Fi Direct option inside the app for the ward printer (HP Color LaserJet Pro
+  MFP M479fnw), then for "กด Next ต่อไปเลย" and a QR to scan. A web page cannot join a network, pick the printer or set
+  the paper, so the card only walks the user through it; printing is the existing `window.print()` and the phone's own
+  print sheet (AirPrint, Mopria). The QR is read by the phone's camera, not by the app.
+- **What.** A button "พิมพ์จากมือถือ: สแกน QR ต่อเครื่องพิมพ์ของ ward" under the page head of the Calculator, the ward's Print
+  order list and the Print ทั้งหมด page (not while Print ทั้งหมด collects an order). It opens a three-step card with Next:
+  the order is ready; scan the QR on the printer with the phone camera (fallback: join the `DIRECT-…HP216726` network by
+  hand); open the print sheet, choose the HP, set Paper size to A4 (a phone's print sheet showed Letter), print. On the
+  Calculator the last step has the button that sends the same print request as Print order. The card sits outside
+  `#print-form`, so print CSS hides it.
+- **Not in the repo on purpose.** The printer's Wi-Fi Direct password: this repo is public, so the QR is made
+  from the ward's own sticker by a launcher in Pp's private folder (`NeoFeed\Product\Printer QR\`), never from this repo.
+- **Not touched.** No dose, limit or printed-order code; `CONSTANTS_VERSION` unchanged.
 
 ## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
 

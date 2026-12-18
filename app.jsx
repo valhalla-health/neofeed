@@ -3182,6 +3182,8 @@ function CalculatorView({ active, dol, editEntry, logDate, log, activeId, token,
         </div>
       </div>
 
+      {!printAll && <PrinterHelp onPrint={requestPrint} />}
+
       {/* Print ทั้งหมด from the ward's list (app.jsx printQueue): which order
           of the run is being collected. Nothing to tap: the run goes on by
           itself and prints once at the end. ยกเลิก ends it. Never printed: it
