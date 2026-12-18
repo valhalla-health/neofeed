@@ -9,8 +9,8 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 ## Session 2026-12-18 (2) — Q4 and Q16 closed: the sources for SMOF with Vitalipid N Infant and for the osmolarity factors
 
-`.claude/skills/neofeed-clinical-rules/SKILL.md` only (§ `CR-VITALIPID-CAP`, § `CR-U-OSM`, Questions for Pp Q4 and
-Q16). Branch `claude/wizardly-leavitt-375919`.
+`.claude/skills/neofeed-clinical-rules/SKILL.md` only (§ `CR-VITALIPID-CAP`, § `CR-U-OSM`, Questions for Pp Q4, Q16 and
+new Q29). Branch `claude/wizardly-leavitt-375919`.
 
 - **Why.** Pp had asked pharmacy both questions. On 2026-12-18 she asked for a web search instead, read the
   result, and said "บันทึกคำตอบแล้วปิดเลย". Pharmacy has not answered in writing; the answers are the sources below.
