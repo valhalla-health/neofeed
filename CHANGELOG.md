@@ -7,6 +7,36 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
+
+`PRD.md` (§ 1 rewritten, § 2's table and its "not users" line, the header note). Branch `claude/epic-feynman-ce2203`.
+
+- **Why.** Pp decided on 2026-12-18 that § 1 should tell the problem the way the ward's QI project tells it, and
+  that the TPN room's pharmacists and the TPN team count as users of the output. § 1 had told it as hand
+  calculation since 2026-08-21; the QI work moved off that after its first coaching session.
+- **What § 1 says now.** One TPN order is written in two places, the paper order for the TPN room and the order
+  in HIS, by two people, so the figures can differ and every check compares them value by value. The causes
+  (verbal hand-over during the round, separate hand arithmetic, yesterday's order copied and not changed, a paper
+  trail that is rewritten daily) and what happens downstream (orders sent back, a late bag, standard TPN in place
+  of the intended one), marked as the QI team's account, not yet counted. NeoFeed supports a single-source way of working; it does not solve this by itself, since
+  it cannot reach HIS. Hand calculation stays in the list as one cause, and the old tool's missing history as a
+  smaller problem.
+- **Users.** § 2 gains a row for the pharmacists and TPN team (`role: "pharmacy"`, the TPN room's page only, as
+  `app.jsx` and `gas-backend.gs` `PHARMACY_ACTIONS` enforce), and the "not users" line no longer counts the pharmacy that receives the printed order. The row does not say
+  pharmacists compound from mL on the signed order: only the front prints, and pharmacy works the stock mL out
+  from it (`REFERENCE.md` § The printed order). The TPN room page row says it lists submitted orders apart from drafts and
+  shows no patient name, as § 5 already says.
+- **How the order reaches the TPN room** (Pp, 2026-12-18): print; the doctor reviews and signs; the ward puts the
+  patient's real HN/AN sticker on the order before the fax; fax; the room checks HN and AN from the sticker, types the name and AN
+  into its local name file once, matched to the NeoFeed ID, and links it to the bag sticker. Every change or
+  cancellation is phoned to the room, and a revision prints "Revision · ฉบับที่ N". § 1 adds that the bag stickers
+  print from the system's figures of the same Submit, not from the fax, and that a cancelled order leaves the
+  room's list with no mark, so the phone call is what tells the room. The name file holds the name and AN; it has
+  no HN field (`tpn-room-store.js`).
+- **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
+  same day. Ward figures and the QI measures stay out of this public repo.
+- **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
+
 ## Session 2026-12-18 (2) — Q4 and Q16 closed: the sources for SMOF with Vitalipid N Infant and for the osmolarity factors
 
 `.claude/skills/neofeed-clinical-rules/SKILL.md` only (§ `CR-VITALIPID-CAP`, § `CR-U-OSM`, Questions for Pp Q4, Q16 and
