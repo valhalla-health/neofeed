@@ -1739,6 +1739,9 @@ she chose by group:
   "Ca:P ratio off target" (and its "(TPN)" and "(รวม oral supp)" forms), "Protein : Energy off target",
   "NPE:AA off target" (the IV figure below 20 and the total below 24; `NPE_IV_WARN_LO` is gone). Every band
   and the answers that set it (Q5–Q7, Q9, Q10, Q13–Q15, Q23, Q25–Q28) still grade the tile.
+  The bag's NPE:AA below 20 had no tile of its own (the NPC : Protein tile grades the total with feeds), so on a
+  TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag. Pp, asked on PR #340
+  (2026-12-18), kept it removed: "เอาออกตามเดิม". Below 12 stays red (`NPE_IV_CRIT_LO`).
 - **A guard against a typing slip or a forgotten order turns red, with a reason**: `CR-HEPARIN`,
   `CR-AA-MISSING`, `CR-MEN-MAX`, `CR-NO-TPN-PLAN`. Titles unchanged; `noPrintAck` (a reason at Submit, no
   tick before Print), as most reason-only criticals since 2026-12-01.

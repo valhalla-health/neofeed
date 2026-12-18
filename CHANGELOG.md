@@ -21,8 +21,8 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   before. The empty state now reads "Nothing to confirm. A tile in amber is outside its target range."
   One of these did not repeat a tile: the bag's NPE:AA below 20. The NPC : Protein tile grades the total with
   feeds, so on a TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag now
-  (Vera and the new-agent check, 2026-12-18). Below 12 is still red. Whether the bag-only figure goes or comes
-  back as a red line is a question for Pp on the PR.
+  (Vera and the new-agent check, 2026-12-18). Below 12 is still red. Pp, asked on the PR, kept it removed
+  ("เอาออกตามเดิม").
 - **Removed outright.** K⁺ concentration high (peripheral above 40, central above 60; the tile stays amber), Lipid
   rate near the ceiling (the lipid card's g/kg/h keeps its colour), Vitamin D above 1,000 IU/day, and Calcium–phosphate
   compatibility not calculated. `NPE_IV_WARN_LO` (20) goes with its line; `VIT_D_MAX_IU_DAY` stays for the
