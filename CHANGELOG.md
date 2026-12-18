@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (2) — Amber alert lines: removed, or made red with a reason
+## Session 2026-12-18 (4) — Amber alert lines: removed, or made red with a reason
 
 `calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
 `.claude/skills/neofeed-clinical-rules/SKILL.md`, `docs/CLINICAL_CONSTANTS.md`, `tools/reference-tabs.json`,
@@ -37,6 +37,57 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Second clinician.** None: the decisions are Pp's alone (change protocol step 3).
 - **Tests.** `verify-clinical-rules` 68 rules, `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
   `test/verify-*.cjs` passes in this tree, the newborn no-move test included.
+
+## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
+
+`PRD.md` (§ 1 rewritten, § 2's table and its "not users" line, the header note). Branch `claude/epic-feynman-ce2203`.
+
+- **Why.** Pp decided on 2026-12-18 that § 1 should tell the problem the way the ward's QI project tells it, and
+  that the TPN room's pharmacists and the TPN team count as users of the output. § 1 had told it as hand
+  calculation since 2026-08-21; the QI work moved off that after its first coaching session.
+- **What § 1 says now.** One TPN order is written in two places, the paper order for the TPN room and the order
+  in HIS, by two people, so the figures can differ and every check compares them value by value. The causes
+  (verbal hand-over during the round, separate hand arithmetic, yesterday's order copied and not changed, a paper
+  trail that is rewritten daily) and what happens downstream (orders sent back, a late bag, standard TPN in place
+  of the intended one), marked as the QI team's account, not yet counted. NeoFeed supports a single-source way of working; it does not solve this by itself, since
+  it cannot reach HIS. Hand calculation stays in the list as one cause, and the old tool's missing history as a
+  smaller problem.
+- **Users.** § 2 gains a row for the pharmacists and TPN team (`role: "pharmacy"`, the TPN room's page only, as
+  `app.jsx` and `gas-backend.gs` `PHARMACY_ACTIONS` enforce), and the "not users" line no longer counts the pharmacy that receives the printed order. The row does not say
+  pharmacists compound from mL on the signed order: only the front prints, and pharmacy works the stock mL out
+  from it (`REFERENCE.md` § The printed order). The TPN room page row says it lists submitted orders apart from drafts and
+  shows no patient name, as § 5 already says.
+- **How the order reaches the TPN room** (Pp, 2026-12-18): print; the doctor reviews and signs; the ward puts the
+  patient's real HN/AN sticker on the order before the fax; fax; the room checks HN and AN from the sticker, types the name and AN
+  into its local name file once, matched to the NeoFeed ID, and links it to the bag sticker. Every change or
+  cancellation is phoned to the room, and a revision prints "Revision · ฉบับที่ N". § 1 adds that the bag stickers
+  print from the system's figures of the same Submit, not from the fax, and that a cancelled order leaves the
+  room's list with no mark, so the phone call is what tells the room. The name file holds the name and AN; it has
+  no HN field (`tpn-room-store.js`).
+- **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
+  same day. Ward figures and the QI measures stay out of this public repo.
+- **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
+
+## Session 2026-12-18 (2) — Q4 and Q16 closed: the sources for SMOF with Vitalipid N Infant and for the osmolarity factors
+
+`.claude/skills/neofeed-clinical-rules/SKILL.md` only (§ `CR-VITALIPID-CAP`, § `CR-U-OSM`, Questions for Pp Q4, Q16 and
+new Q29). Branch `claude/wizardly-leavitt-375919`.
+
+- **Why.** Pp had asked pharmacy both questions. On 2026-12-18 she asked for a web search instead, read the
+  result, and said "บันทึกคำตอบแล้วปิดเลย". Pharmacy has not answered in writing; the answers are the sources below.
+- **Q4 (`CR-VITALIPID-CAP`).** The Australian Vitalipid N PI (revised 2022-06-01) says Vitalipid N Infant is
+  compatible with SMOFlipid in the Compatibility paragraph of §4.2, while that section's dosing sentence names only Intralipid; it gives a
+  volume per bag of SMOFlipid for the adult product only. The NZ SMOFlipid data sheet (2021-09-07) lists only
+  the adult product. The Thai label was not found and has not been read. SMOF 20 % stays.
+- **Q29, new and answered.** The same Australian label doses Vitalipid N Infant at 1 mL/kg/d (at most 10 mL);
+  NeoFeed follows the HPRA SmPC's 4 mL/kg/d. Pp, 2026-12-18: "คง 4 mL/kg ไว้", so 4 stays.
+- **Q16 (`CR-U-OSM`).** The 1.4 (calcium gluconate) and 1 (magnesium sulfate) per-mEq factors, with 100 per %
+  amino acid, 50 per % glucose and 2 per mEq of Na and K, are the A.S.P.E.N. Practice Manual equation
+  (Strausburg 1998) as printed in Valero Zanuy 2015 (Nutr Hosp 32:2757, PMID 26667731), Table I, read in full via
+  the Web Archive. NeoFeed leaves out its fat term. The paper found it read 9.5 % (peripheral) and 20.8 %
+  (central) below measured osmolality on that hospital's 12 standard PN solutions. The manual itself has not been read.
+- **Not changed.** No rule, figure, test case or code moves; `CONSTANTS_VERSION` stays; nothing to deploy.
+  Vera was not run, as no dose file, printed order, auth or patient-data code changed.
 
 ## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
 
