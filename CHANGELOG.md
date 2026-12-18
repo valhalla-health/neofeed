@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 (2) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
+
+`PRD.md` (§ 1 rewritten, § 2's table and its "not users" line, the header note). Branch `claude/epic-feynman-ce2203`.
+
+- **Why.** Pp decided on 2026-12-18 that § 1 should tell the problem the way the ward's QI project tells it, and
+  that the TPN room's pharmacists and the TPN team count as users of the output. § 1 had told it as hand
+  calculation since 2026-08-21; the QI work moved off that after its first coaching session.
+- **What § 1 says now.** One TPN order is written in two places, the paper order for the TPN room and the order
+  in HIS, by two people, so the figures can differ and every check compares them value by value. The causes
+  (verbal hand-over during the round, separate hand arithmetic, yesterday's order copied and not changed, a paper
+  trail that is rewritten daily) and what happens downstream (orders sent back, a late bag, standard TPN in place
+  of the intended one). NeoFeed supports a single-source way of working; it does not solve this by itself, since
+  it cannot reach HIS. Hand calculation stays in the list as one cause, and the old tool's missing history as a
+  smaller problem.
+- **Users.** § 2 gains a row for the pharmacists and TPN team (`role: "pharmacy"`, the TPN room's page only, as
+  `app.jsx` and `gas-backend.gs` `PHARMACY_ACTIONS` enforce), and the pharmacy leaves the "not users" line.
+- **Measures.** § 1 sets no single primary metric and says the returned-order rate is not one, as decided the
+  same day. Ward figures and the QI measures stay out of this public repo.
+- **Not changed.** No code, served file or rule. `CONSTANTS_VERSION` stays.
+
 ## Session 2026-12-18 — FENTON_WEIGHT equals the Fenton 2025 v2 cutoff table, all 168 cells
 
 `data.js` (`FENTON_WEIGHT`, rows 22–42), `test/verify-fenton-v2-cutoffs-1218.cjs` (new),
