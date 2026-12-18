@@ -841,7 +841,7 @@ gets 1 mL (2 mL/kg), 740 g gets 2 mL (2.7 mL/kg). Below 250 g the 1 mL floor goe
 choice: 240 g gets 4.2 mL/kg/d and 200 g gets 5 mL/kg/d (Vera, second review of 2026-10-28).
 Source: Vitalipid N Infant SmPC (HPRA, 2022) §4.2: 4 mL/kg/d up to 2.5 kg, 10 mL/day above it; the
 Singapore label: "must not exceed 10 ml"; Thai CPG PDF p. 116. Both labels say to add it only to Intralipid
-10 % or 20 %, and KCMH gives SMOF 20 %: Q4.
+10 % or 20 %; KCMH gives SMOF 20 %, which the Australian label's Compatibility paragraph (2022) names: Q4, answered.
 
 ```rule
 {"rule": "CR-VITALIPID-CAP", "kind": "cap", "where": [{"file": "calculator.jsx", "line": 1803, "has": "const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;"}]}
@@ -1299,9 +1299,10 @@ moved with it: TPN kcal and kcal/kg/d on screen, on the order and in the copied 
 mOsm/L = 50 × dextrose % + 100 × AA % + 2 × Na + 2 × K + 1.4 × Ca + 1 × Mg, each electrolyte in mEq/L of
 the delivered volume (Ca: elemental mg/L ÷ 20). Graded by `CR-OSM-PERIPH`.
 Source: the KCMH worksheet, cell E52, reproduced exactly (856 and 896 mOsm/L on its own sheets,
-2026-08-06). No published source found: none in Avery, Fanaroff, the twelve ESPGHAN 2018 chapters or the
-Thai CPG, and the published neonatal equations use other terms (Pereira-da-Silva 2004, PMID 14763792).
-The 1.4 (Ca) and 1 (Mg) factors appear in no primary source: Q16.
+2026-08-06). It is the adult A.S.P.E.N. Practice Manual equation without its fat term (Strausburg 1998, as
+printed in Valero Zanuy 2015, PMID 26667731, Table I). Avery, Fanaroff, the twelve ESPGHAN 2018 chapters and
+the Thai CPG give no osmolarity equation, and the published neonatal ones use other terms (Pereira-da-Silva
+2004, PMID 14763792): Q16, answered.
 
 ```rule
 {"rule": "CR-U-OSM", "kind": "unit", "where": [{"file": "data.js", "line": 1658, "has": "function estimateOsmolarity({ dexPct, aaPct, naMeqPerL, kMeqPerL, caMgPerL = 0, mgMeqPerL = 0 }) {"}, {"file": "calculator.jsx", "line": 2034, "has": "}, osm = D.estimateOsmolarity(osmIn);"}]}
@@ -1765,9 +1766,15 @@ An answered question keeps its evidence, so it can be reopened.
   Avery and the Thai CPG, and under Moltu's > 25; no source states NPC:N 150:1. The caution at 20 has no
   source, and red at 12 matches only the bottom of the Thai CPG's 12–16 for critical illness. Should 12
   apply to every infant?
-- **Q4 · `CR-VITALIPID-CAP`:** both Vitalipid N Infant labels read (HPRA, Singapore) say to add it only to
-  Intralipid 10 % or 20 %; KCMH gives SMOF 20 %. Pharmacy to check the Thai-registered label (not found
-  for any of the three vitamin and trace products).
+- **Q4 · `CR-VITALIPID-CAP`:** answered, Pp 2026-12-18: "บันทึกคำตอบแล้วปิดเลย", after a web search she asked
+  for in place of pharmacy's reply, so SMOF 20 % stays as coded. The Australian Vitalipid N PI (Fresenius
+  Kabi, revised 2022-06-01) §4.2 still says to add the infant product to Intralipid 10 % or 20 %, but its
+  Compatibility paragraph says compatibility of Vitalipid N Adult and Infant "has been demonstrated" with
+  SMOFlipid, Intralipid and Soluvit N, among others; it gives a volume (10 mL per 500 mL SMOFlipid) for the
+  adult product only. The NZ SMOFlipid data sheet (revised 2021-09-07) lists only Vitalipid N Adult (0–10 mL
+  in 250–500 mL). The Thai label (registration 2C 5/46(N), Fresenius Kabi Thailand) was not found online and
+  has not been read. Before: both labels read (HPRA, Singapore) say to add it only to Intralipid 10 % or 20 %,
+  and KCMH gives SMOF 20 %.
 - **Q5 · `CR-TGT-NA`, `CR-TGT-K`:** answered, Pp 2026-11-20: "แยกตาม Table 3", so from DOL 8 Na and K follow
   Jochum Table 3's three rows (the term row from PMA 37 weeks at 1,500 g or more, Q23; with no GA, 2,500 g). Before: from DOL 8 Jochum gives Na 3–5 (preterm) and 2–3 (term) and K by weight;
   NeoFeed kept Na 2–5 and K 2–3 at or above 1,500 g until the term rows were decided.
@@ -1803,8 +1810,15 @@ An answered question keeps its evidence, so it can be reopened.
   not coded.
 - **Q15 · `CR-TGT-LIPID`:** answered, Pp 2026-11-20: "1.0–2.0 g/kg/d" for DOL 1. Before: DOL 1 at 0.5–1.0 g/kg/d had no source as a day-1 dose; ESPGHAN 2018 sets none,
   Avery starts at 2 and Fanaroff at 3.
-- **Q16 · `CR-U-OSM`:** no published source found for the osmolarity formula, in particular its 1.4 (Ca)
-  and 1 (Mg) factors; its only known origin is the KCMH worksheet. Pharmacy to name its reference.
+- **Q16 · `CR-U-OSM`:** answered, Pp 2026-12-18: "บันทึกคำตอบแล้วปิดเลย", after a web search she asked for
+  in place of pharmacy's reply, so the formula stays as coded. Its factors are those of the A.S.P.E.N.
+  Practice Manual equation as printed in Valero Zanuy 2015 (Nutr Hosp 32:2757, PMID 26667731), Table I:
+  100 per % amino acid, 50 per % glucose, 1.7 per g fat, 1.4 per mEq calcium gluconate, 1 per mEq magnesium
+  sulfate, 2 per mEq of each Na and K salt. The paper credits it to Strausburg K, "Parenteral nutrition
+  admixture", *The ASPEN Nutrition Support Practice Manual* (1998), section III, ch. 8; the manual itself has
+  not been read. NeoFeed has no fat term (the lipid runs in its own syringe). It is an adult equation, and in
+  that study it read below measured osmolality by 9.5 % on peripheral PN and 20.8 % on central PN. Before:
+  no published source found, and the only known origin was the KCMH worksheet.
 - **Q17 · `CR-U-SWITCH`:** answered, Pp 2026-11-18: "หรือ", so the switch follows Avery and the Thai CPG:
   120 mL/kg/d or 75 % of needs, whichever is reached first; asked what "needs" counts, she chose energy and
   protein (75 % of 115 kcal and of 3.5 g/kg/d). Before: the switch to enteral targets at 100 mL/kg/d has no source; Avery keeps PN to
