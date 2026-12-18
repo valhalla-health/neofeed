@@ -98,12 +98,15 @@ const post = async (url, body) => (await fetch(url, { method: 'POST', headers: {
   }
 
   console.log('\n── #4 stop ──');
-  const before = fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('neofeed-dev-')).length;
+  // Its own folder, not a count of every neofeed-dev-* folder: other harnesses
+  // start dev-local too, and `run_checks --jobs` runs them beside this one.
   const d2 = await start({ tree: ROOT, port: 0, quiet: true });
-  const during = fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('neofeed-dev-')).length;
+  const served = d2.dir;
+  const inTemp = !!served && path.dirname(path.resolve(served)) === path.resolve(os.tmpdir()) && path.basename(served).startsWith('neofeed-dev-');
+  const during = !!served && fs.existsSync(path.join(served, 'index.html'));
   await d2.stop();
-  const after = fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('neofeed-dev-')).length;
-  ok('4.0 the served copy exists while it runs and is gone after stop', during === before + 1 && after === before, { before, during, after });
+  const after = !!served && fs.existsSync(served);
+  ok('4.0 the served copy exists while it runs and is gone after stop', inTemp && during && !after, { served, inTemp, during, after });
 
   console.log('\n── #5 an agent can start it by name ──');
   let launch = null;

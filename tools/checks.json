@@ -9,8 +9,12 @@
   },
   "phases": {
     "pre": {},
-    "sources": {},
+    "sources": {
+      "parallel": true,
+      "env": { "NODE_OPTIONS": "--require ./test/babel-cache.cjs" }
+    },
     "compiled": {
+      "parallel": true,
       "env": { "NODE_OPTIONS": "--require ./test/compiled-loader.cjs" },
       "guards": ["compiled-swapped", "no-browser-skip"]
     },

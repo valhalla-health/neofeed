@@ -23,7 +23,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const SOURCES = ['data.js', 'icons.jsx', 'calculator.jsx'];
 const NOT_ENTERED = '(case could not be entered)';
@@ -308,16 +308,31 @@ function materialise(spec, tmp, name) {
   return { dir, label: `${spec} (${sha.stdout.trim()})` };
 }
 
+// Each snapshot is its own process, so base and head run side by side (2026-12-18):
+// the same two snapshots, in about half the time.
 function takeSnapshot(dir, cases, to) {
-  const r = spawnSync(process.execPath, [__filename, '--snapshot', dir, '--cases', cases, '--to', to], {
-    cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, NODE_OPTIONS: '', TZ: 'Asia/Bangkok' },
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [__filename, '--snapshot', dir, '--cases', cases, '--to', to], {
+      cwd: ROOT, env: { ...process.env, NODE_OPTIONS: '', TZ: 'Asia/Bangkok' },
+    });
+    let stdout = '', stderr = '', timedOut = false;
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
     // A snapshot takes about a minute. One past ten has hung (a timer keeping the process alive):
     // say so, rather than leave a release waiting on it with no error (2026-11-28).
-    timeout: 600000,
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      else child.kill('SIGKILL');
+    }, 600000);
+    child.on('error', (e) => { clearTimeout(timer); resolve({ error: `snapshot of ${dir} failed:\n${e.message}` }); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (timedOut) return resolve({ error: `snapshot of ${dir} did not finish in 10 min: something in it keeps the process alive (a timer left mounted?)` });
+      if (code !== 0) return resolve({ error: `snapshot of ${dir} failed:\n${stderr || stdout}` });
+      try { resolve({ snap: JSON.parse(fs.readFileSync(to, 'utf8')) }); } catch (e) { resolve({ error: `snapshot of ${dir} failed:\n${e.message}` }); }
+    });
   });
-  if (r.error && r.error.code === 'ETIMEDOUT') die(`snapshot of ${dir} did not finish in 10 min: something in it keeps the process alive (a timer left mounted?)`);
-  if (r.status !== 0) die(`snapshot of ${dir} failed:\n${r.stderr || r.stdout}`);
-  return JSON.parse(fs.readFileSync(to, 'utf8'));
 }
 
 function amount(a, b) {
@@ -399,8 +414,15 @@ async function main() {
     const cases = makeCases(o.n, o.seed);
     const casesFile = path.join(tmp, 'cases.json');
     fs.writeFileSync(casesFile, JSON.stringify(cases));
-    const a = takeSnapshot(base.dir, casesFile, path.join(tmp, 'a.json'));
-    const b = takeSnapshot(head.dir, casesFile, path.join(tmp, 'b.json'));
+    // Both finish before either is judged, so the temp folder outlives both, and a
+    // failure names base before head, as when they ran one after the other.
+    const [sa, sb] = await Promise.all([
+      takeSnapshot(base.dir, casesFile, path.join(tmp, 'a.json')),
+      takeSnapshot(head.dir, casesFile, path.join(tmp, 'b.json')),
+    ]);
+    if (sa.error) die(sa.error);
+    if (sb.error) die(sb.error);
+    const a = sa.snap, b = sb.snap;
     const res = compare(a, b, intended);
     const stop = !res.compared ? 'no order could be entered in both versions'
       : !a.cases.some(c => c.saved) && !b.cases.some(c => c.saved) ? 'no order reached Submit on either side, so the saved figures and the printed form were not compared' : null;

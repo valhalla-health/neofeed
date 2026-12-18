@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-18 (3) — Off GitHub, `run_checks --level ci` runs up to three harnesses at once in the sources and compiled passes (`--jobs`, `--jobs 1` for one at a time), the sources pass keeps Babel's output between processes, and calc-compare takes its two snapshots side by side; branch `claude/check-run-speed-2a3554`.** Test tooling only: the same checks run, CI is unchanged, and nothing either host serves changes. `CHANGELOG.md` 2026-12-18 (3).
+
 > 📝 **2026-12-18 (2) — Questions Q4 (Vitalipid N Infant in SMOF 20 %) and Q16 (osmolarity factors 1.4 Ca, 1 Mg) are answered in the clinical-rules skill, with their sources, and new Q29 is answered too (the Australian Vitalipid N label doses 1 mL/kg/d; Pp keeps NeoFeed's 4); branch `claude/wizardly-leavitt-375919`.** Skill text only; no rule, figure or code moves, `CONSTANTS_VERSION` stays, nothing to deploy. `CHANGELOG.md` 2026-12-18 (2).
 
 > 📝 **2026-12-18 — `FENTON_WEIGHT` equals the official Fenton 2025 v2 size-at-birth cutoff table in all 168 p3/p10/p90/p97 cells, 22–42 wk (37 cells moved 1–4 g); branch `claude/fenton2025-v2-cutoffs-d38d69`, live with the release after it.** Frontend only; the Growth tab's size-at-birth curves move by at most 4 g, nothing printed, saved or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-18.
