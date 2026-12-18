@@ -30,7 +30,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Red with a reason.** Amino acid not ordered, MEN ticked above trophic volume, No TPN: feeds well below the fluid
   plan, and Heparin above the usual dose. Titles and texts are unchanged. Each takes a reason at Submit, which is
   saved and prints in the red box; none asks for a tick before Print (`noPrintAck`, as the other reason-only lines).
-  The `noPrintAck` choice is the author's; Pp decides it on the PR.
+  Pp, asked on the PR, chose a reason only, Heparin included ("ขอเหตุผลอย่างเดียว").
 - **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
   reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
   values with no reason for it is held at Print until it is saved with one, as for any new critical title; that

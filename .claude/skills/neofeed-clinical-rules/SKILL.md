@@ -1744,7 +1744,8 @@ she chose by group:
   (2026-12-18), kept it removed: "เอาออกตามเดิม". Below 12 stays red (`NPE_IV_CRIT_LO`).
 - **A guard against a typing slip or a forgotten order turns red, with a reason**: `CR-HEPARIN`,
   `CR-AA-MISSING`, `CR-MEN-MAX`, `CR-NO-TPN-PLAN`. Titles unchanged; `noPrintAck` (a reason at Submit, no
-  tick before Print), as most reason-only criticals since 2026-12-01.
+  tick before Print), as most reason-only criticals since 2026-12-01. Pp, asked on PR #340 (2026-12-18), Heparin
+  first: "ขอเหตุผลอย่างเดียว".
 - **A caution near a limit goes**: "K⁺ concentration high" (`CR-K-BAG-RED`; the K⁺ in bag tile still turns
   amber above 40 / 60 mEq/L), "Lipid rate near the ceiling" (`CR-LIPID-RATE`; the lipid card's g/kg/h still
   turns amber), and two rules with nothing left to grade:
