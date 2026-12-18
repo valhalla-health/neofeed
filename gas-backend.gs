@@ -3,9 +3,10 @@
 // Hybrid auth:
 //   • Gmail / Google Workspace → Google Sign-In JWT (no password)
 //   • Any other email           → SHA-256 password + session token
-// Both paths issue a CacheService session token (6 h sliding TTL — the max
-// CacheService.put() allows; see SESSION_TTL_SECONDS below — and, since
-// 2026-09-17, an absolute 12 h cap from issue: SESSION_MAX_AGE_MS).
+// Both paths issue a session token: a CacheService entry (6 h sliding TTL — the
+// max CacheService.put() allows; see SESSION_TTL_SECONDS below) backed by one
+// durable Script Property per user, under an absolute 3-day cap from issue
+// (SESSION_MAX_AGE_MS, 2026-12-18) and one active device per account.
 // ============================================================
 // Setup:
 //   1. Create a Google Sheet, create/find the OAuth Client ID for Google
@@ -412,6 +413,25 @@ function getUserEpoch(email) {
   if (current != null && current !== "") return current;
   return props.getProperty(_legacyEpochKey(email)) || "0";
 }
+// One active device per account (Pp, 2026-12-18). The epoch is "P" or "P.D":
+// P is the password-change counter (bumpUserEpoch), D tags the latest sign-in.
+// createSession bumps D, so every token issued earlier carries an older epoch and
+// fails the SAME comparison verifyToken already makes on every request, cache hit
+// or not: no extra Script Properties read. A mismatch in D alone, with the same
+// P, is "SignedInElsewhere"; a different P stays a plain Unauthorized.
+// D is a random tag, not a counter: two sign-ins that overlap cannot read the same
+// value and write the same successor, so the later write wins and every other token
+// mismatches.
+function _epochParts(epoch) {
+  var bits = String(epoch == null ? "0" : epoch).split(".");
+  return { p: bits[0] || "0", d: bits[1] || "" };
+}
+function bumpDeviceEpoch(email) {
+  var parts = _epochParts(getUserEpoch(email));
+  var next = parts.p + "." + Utilities.getUuid().replace(/-/g, "").slice(0, 12);
+  PropertiesService.getScriptProperties().setProperty(_epochKey(email), next);
+  return next;
+}
 function bumpUserEpoch(email) {
   var props = PropertiesService.getScriptProperties();
   var seen = parseInt(getUserEpoch(email), 10) || 0;
@@ -435,17 +455,16 @@ function bumpUserEpoch(email) {
 // TTL semantics and would need its own expiry bookkeeping).
 var SESSION_TTL_SECONDS = 21600; // 6h — CacheService's documented max
 
-// Absolute session lifetime, whatever the activity (Praew's decision
-// 2026-09-17, review SEC-B9). The TTL above is SLIDING: a token used at least
-// once every six hours never expired, so a session left on a shared ward
-// workstation lived for as long as the tab kept polling — days. createSession
-// stamps issuedAt; verifyToken refuses (and removes) a session older than this
-// and answers { error: "Unauthorized", reason: "SessionMaxAge" }, which a
-// client that predates the reason treats as ordinary Unauthorized. A session
-// issued before this deploy has no issuedAt: it is stamped on its first
-// verification instead, so the deploy logs nobody out and those sessions get
-// the full 12 h from that moment. The 30-minute idle logout is client-side.
-var SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+// Absolute session lifetime, whatever the activity. Pp's decision 2026-12-18
+// (it replaces the 12 h cap of 2026-09-17, SEC-B9): a sign-in lasts 3 days on the
+// same device, with no idle logout, then a fresh login is asked. CacheService
+// cannot hold a value past 6 h, so the session also has ONE durable record per
+// user in Script Properties (see _saveSessionRecord): verifyToken reloads the
+// session from it when the cache has let go. createSession stamps issuedAt;
+// verifyToken refuses (and removes) a session older than this and answers
+// { error: "Unauthorized", reason: "SessionMaxAge" }. A session issued before
+// this deploy has no issuedAt: it is stamped on its first verification instead.
+var SESSION_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 // A token is a UUID (36 chars). Anything far longer is not one of ours, and
 // "sess_" + an over-long string would exceed CacheService's 250-char key limit
 // and throw — which must read as "no such session", not as a service outage.
@@ -548,18 +567,63 @@ function _staffRole(value) {
   return Object.prototype.hasOwnProperty.call(VALID_STAFF_ROLES, role) ? role : null;
 }
 
+// The durable half of a session: one Script Property per user, "sess3_" + the
+// address hash, holding the session and a SHA-256 of its token (never the token).
+// A newer sign-in overwrites it, which keeps one device per account; `prev`
+// keeps the one before, so the device just signed out can still be told why
+// after the cache has forgotten it. A token is "<uuid>.<address hash>", so a
+// cache miss finds the record without a lookup by email.
+var SESSION_TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/;
+function _sessionRecordKey(emailHash) {
+  return "sess3_" + emailHash;
+}
+function _saveSessionRecord(email, token, session) {
+  var props = PropertiesService.getScriptProperties();
+  var key = _sessionRecordKey(_emailKeyHash(email));
+  var before = _parseJson(props.getProperty(key), null);
+  props.setProperty(key, JSON.stringify({
+    th: _sha256Hex(token),
+    prev: before && before.th ? before.th : "",
+    session: session,
+  }));
+}
+// null = no usable record for this token; info.reason = "SignedInElsewhere" when
+// the token is the one a later sign-in replaced.
+function _loadSessionRecord(token, info) {
+  if (!SESSION_TOKEN_RE.test(token)) return null;
+  var rec = _parseJson(PropertiesService.getScriptProperties().getProperty(_sessionRecordKey(token.split(".")[1])), null);
+  if (!rec || !rec.th || !rec.session) return null;
+  var th = _sha256Hex(token);
+  if (rec.th === th) return rec.session;
+  if (rec.prev === th) info.reason = "SignedInElsewhere";
+  return null;
+}
+function _dropSessionRecord(token) {
+  if (!SESSION_TOKEN_RE.test(token)) return;
+  var props = PropertiesService.getScriptProperties();
+  var key = _sessionRecordKey(token.split(".")[1]);
+  var rec = _parseJson(props.getProperty(key), null);
+  if (rec && rec.th === _sha256Hex(token)) props.deleteProperty(key); // only the token's own record
+}
+
 function createSession(email, role, name, mustChangePassword, authMethod) {
-  var token = Utilities.getUuid();
-  var cache = CacheService.getScriptCache();
-  cache.put("sess_" + token, JSON.stringify({
+  var token = Utilities.getUuid() + "." + _emailKeyHash(email);
+  // A pharmacy account is the TPN room's, often one login on several PCs, and it
+  // keeps its own short session there: it is exempt from one-device and from the
+  // durable record (it keeps the 6 h cache window it always had).
+  var oneDevice = role !== "pharmacy";
+  var session = {
     email: email,
     role: role,
     name: name,
-    epoch: getUserEpoch(email),
+    epoch: oneDevice ? bumpDeviceEpoch(email) : getUserEpoch(email), // signs every earlier token of this account out
     mustChangePassword: Boolean(mustChangePassword),
     authMethod: authMethod,   // "google" | "password": what proved it (_passwordSession)
     issuedAt: Date.now(),
-  }), SESSION_TTL_SECONDS);
+  };
+  // The record keeps only what verifyToken cannot re-read from Staff.
+  if (oneDevice) _saveSessionRecord(email, token, { email: email, epoch: session.epoch, mustChangePassword: session.mustChangePassword, authMethod: authMethod, issuedAt: session.issuedAt });
+  CacheService.getScriptCache().put("sess_" + token, JSON.stringify(session), SESSION_TTL_SECONDS);
   return token;
 }
 
@@ -577,7 +641,7 @@ function _passwordSession(session) {
 
 // Returns the session, or null. `info` (optional) says WHY it is null, so
 // doPost can answer by the 2026-09-17 contract:
-//   info.reason = "SessionMaxAge"   → { error: "Unauthorized", reason }
+//   info.reason = "SessionMaxAge" | "SignedInElsewhere" → { error: "Unauthorized", reason }
 //   info.serviceUnavailable = true  → { code: "ServiceUnavailable", retryable }
 // Until then a CacheService/PropertiesService/Sheets exception anywhere in
 // here was swallowed into null, i.e. "Unauthorized" — and the client answers
@@ -593,9 +657,14 @@ function verifyToken(token, info) {
     cache = CacheService.getScriptCache();
     val = cache.get("sess_" + token);
   } catch (e) { return _sessionServiceFailure(info, e); }
-  if (!val) return null;
   var parsed;
-  try { parsed = JSON.parse(val); } catch (e) { return null; } // { email, role, name, epoch, mustChangePassword, issuedAt }
+  if (val) {
+    try { parsed = JSON.parse(val); } catch (e) { return null; } // { email, role, name, epoch, mustChangePassword, issuedAt }
+  } else {
+    // The cache lets go of a session after 6 h without a request; the durable
+    // record is what keeps a 3-day session alive across that.
+    try { parsed = _loadSessionRecord(token, info); } catch (e) { return _sessionServiceFailure(info, e); }
+  }
   if (!parsed || typeof parsed !== "object" || !parsed.email) return null;
   try {
     var now = Date.now();
@@ -603,11 +672,15 @@ function verifyToken(token, info) {
     if (!(issuedAt > 0)) { issuedAt = now; parsed.issuedAt = now; } // pre-cap session: stamped now, persisted below
     if (now - issuedAt > SESSION_MAX_AGE_MS) {
       cache.remove("sess_" + token);
+      _dropSessionRecord(token);
       info.reason = "SessionMaxAge";
       return null;
     }
-    if (String(parsed.epoch || "0") !== getUserEpoch(parsed.email)) {
-      cache.remove("sess_" + token); // stale — password changed since this token was issued
+    var currentEpoch = getUserEpoch(parsed.email);
+    if (String(parsed.epoch || "0") !== currentEpoch) {
+      cache.remove("sess_" + token); // stale — password changed, or a later sign-in took over
+      // Same password counter, a later sign-in: this device was replaced.
+      if (_epochParts(parsed.epoch).p === _epochParts(currentEpoch).p) info.reason = "SignedInElsewhere";
       return null;
     }
     // Staff status and role are mutable. Re-check them so a disabled/demoted
@@ -1437,6 +1510,7 @@ function doPost(e) {
       var logoutToken = body.token;
       if (typeof logoutToken === "string" && logoutToken && logoutToken.length <= MAX_TOKEN_LENGTH) {
         CacheService.getScriptCache().remove("sess_" + logoutToken);
+        try { _dropSessionRecord(logoutToken); } catch (e) { /* the token's own cache entry is already gone */ }
       }
       return jsonOut({ ok: true });
     }
@@ -1592,7 +1666,9 @@ function doPost(e) {
       if (authInfo.serviceUnavailable) {
         return jsonOut({ error: SERVICE_UNAVAILABLE_MSG, code: "ServiceUnavailable", retryable: true });
       }
-      if (authInfo.reason === "SessionMaxAge") return jsonOut({ error: "Unauthorized", reason: "SessionMaxAge" });
+      if (authInfo.reason === "SessionMaxAge" || authInfo.reason === "SignedInElsewhere") {
+        return jsonOut({ error: "Unauthorized", reason: authInfo.reason });
+      }
       return jsonOut({ error: "Unauthorized" });
     }
     authed = true;

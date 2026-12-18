@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-18 (4) — A sign-in lasts 3 days on the same device (no idle logout, session kept in `localStorage`) and one account has one active device: a later sign-in signs the old device out with "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว"; replaces the 12 h cap and 30-minute idle logout of 2026-09-17; branch `feat/login-3day-single-device`, needs a backend `clasp deploy` and Praew's OK on the shared-PC and KCMH IT review points before release (`CHANGELOG.md` 2026-12-18 (4)).**
+
 > 📝 **2026-12-18 (3) — `PRD.md` § 1 tells the problem the way the ward's QI work does (one TPN order written in two places, the paper order and HIS, by two people), and § 2 lists the TPN room's pharmacists and TPN team as users of the printed order (`role: "pharmacy"`); § 1 also describes how the signed order reaches the TPN room by fax and how the room checks HN, AN and the revision; PR #337, merged into `main` on Praew's instruction.** Docs only; no served file, figure or rule changes, `CONSTANTS_VERSION` stays. No ward figures in the repo. `CHANGELOG.md` 2026-12-18 (3).
 
 > 📝 **2026-12-18 (2) — Questions Q4 (Vitalipid N Infant in SMOF 20 %) and Q16 (osmolarity factors 1.4 Ca, 1 Mg) are answered in the clinical-rules skill, with their sources, and new Q29 is answered too (the Australian Vitalipid N label doses 1 mL/kg/d; Pp keeps NeoFeed's 4); branch `claude/wizardly-leavitt-375919`.** Skill text only; no rule, figure or code moves, `CONSTANTS_VERSION` stays, nothing to deploy. `CHANGELOG.md` 2026-12-18 (2).

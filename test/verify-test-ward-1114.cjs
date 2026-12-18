@@ -14,7 +14,7 @@
 //                 localStorage copy, and a sync that keeps it
 //   § 3 reload    a test patient in localStorage is back after a reload
 //   § 4 move      a test patient's move to a real bed is refused, nothing sent
-//   § 3b/3c logout  a chosen and an idle logout clear the test store (Vera)
+//   § 3b/3c logout  a chosen logout clears the test store (Vera); there is no idle logout since 2026-12-18
 //   § 6 no print  a test order renders no sheet and Print order prints nothing
 //   § 7 reopen    an order saved locally gets an id the log can open
 //   § 5 read-only a server record with no bed: its move
@@ -152,8 +152,8 @@ const scenarios = {
     restore();
   },
 
-  async 'idle-logout'(A) {
-    console.log('\n── § 3c an idle logout clears it too ──');
+  async 'no-idle-logout'(A) {
+    console.log('\n── § 3c no idle logout (Pp, 2026-12-18): the test store stays on this device ──');
     const t = boot();
     const restore = t.quiet();
     const tp = RB.mkPatient({ sessionId: 'TEST-NF-626262', name: 'ทด หลับ', currentBed: '' });
@@ -161,8 +161,8 @@ const scenarios = {
     await t.start(); await t.settle();
     t.clock.advance(31 * 60 * 1000);
     await t.tick(30000); await t.settle();
-    A.ok('3c.1 the idle logout happened', !t.window.document.querySelector('.ward-gate'));
-    A.eq('3c.2 the test store is gone', t.window.localStorage.getItem(STORE), null);
+    A.ok('3c.1 31 idle minutes later the ward is still open', !!t.window.document.querySelector('.ward-gate'));
+    A.ok('3c.2 the test store is untouched', !!t.window.localStorage.getItem(STORE));
     restore();
   },
 

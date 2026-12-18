@@ -119,26 +119,24 @@ function normalizeSex(v) {
   const k = String(v == null ? "" : v).trim().toLowerCase();
   return SEX_ALIASES[k] || (v == null ? "" : v);
 }
-const IDLE_LOGOUT_MS = 30 * 60 * 1e3;
 const EXIT_WINDOW_MS = 2e3;
-const IDLE_CHECK_MS = 3e4;
-const IDLE_INPUT_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel"];
 const SESSION_NOTICES = {
-  idle: {
-    kind: "idle",
-    title: "ออกจากระบบอัตโนมัติ — ไม่มีการใช้งาน 30 นาที",
-    body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — เข้าสู่ระบบอีกครั้งเพื่อทำต่อ"
+  // One account, one device: a later sign-in elsewhere replaced this one.
+  elsewhere: {
+    kind: "elsewhere",
+    title: "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว จึงออกจากระบบที่เครื่องนี้",
+    body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้เปลี่ยนรหัสผ่านและแจ้งผู้ดูแล"
   },
   expired: {
     kind: "expired",
     title: "เซสชันหมดอายุ — งานที่ยังไม่บันทึกถูกเก็บเป็นร่าง",
     body: "กรุณาเข้าสู่ระบบใหม่"
   },
-  // gas-backend.gs's absolute 12 h cap answers Unauthorized with
+  // gas-backend.gs's absolute 3-day cap answers Unauthorized with
   // reason "SessionMaxAge" — same logout, but "expired" would read as a fault.
   maxAge: {
     kind: "maxAge",
-    title: "เซสชันครบ 12 ชั่วโมง — กรุณาเข้าสู่ระบบใหม่",
+    title: "เซสชันครบ 3 วัน — กรุณาเข้าสู่ระบบใหม่",
     body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่าง"
   },
   // The sync answered Forbidden: only a pharmacy role gets that from
@@ -150,7 +148,10 @@ const SESSION_NOTICES = {
     body: "ออกจากระบบแล้ว"
   }
 };
-const unauthorizedReason = (data) => data && data.reason === "SessionMaxAge" ? "maxAge" : "expired";
+const unauthorizedReason = (data) => {
+  const r = data && data.reason;
+  return r === "SessionMaxAge" ? "maxAge" : r === "SignedInElsewhere" ? "elsewhere" : "expired";
+};
 const DUPLICATE_DATE_RE = /มีบันทึกของผู้ป่วยรายนี้ในวันที่/;
 const isDuplicateDate = (res) => res && (res.code === "DuplicateDate" || DUPLICATE_DATE_RE.test(String(res.error || "")));
 const ackKey = (id, dol) => `${id}:${dol}`;
@@ -366,15 +367,40 @@ function SyncGate({ online, failed, detail, onRetry }) {
 }
 function writeSession(u) {
   try {
-    sessionStorage.setItem("neofeed_session", JSON.stringify(u));
+    localStorage.setItem("neofeed_session", JSON.stringify(u));
+  } catch {
+  }
+  try {
+    sessionStorage.removeItem("neofeed_session");
   } catch {
   }
 }
 function clearSession() {
   try {
+    localStorage.removeItem("neofeed_session");
+  } catch {
+  }
+  try {
     sessionStorage.removeItem("neofeed_session");
   } catch {
   }
+}
+function readStoredSession() {
+  try {
+    const s = localStorage.getItem("neofeed_session");
+    if (s) return JSON.parse(s);
+  } catch {
+  }
+  try {
+    const old = sessionStorage.getItem("neofeed_session");
+    if (old) {
+      const u = JSON.parse(old);
+      writeSession(u);
+      return u;
+    }
+  } catch {
+  }
+  return null;
 }
 function inAppBrowserName(ua) {
   const s = String(ua || "");
@@ -442,11 +468,8 @@ function NoPatientCard({ onPick }) {
 }
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const [user, setUser] = React.useState(() => {
-    try {
-      const s = sessionStorage.getItem("neofeed_session");
-      if (s) return JSON.parse(s);
-    } catch {
-    }
+    const stored = readStoredSession();
+    if (stored) return stored;
     return GAS_ON ? null : { name: "Local user", role: "doctor", email: "", token: "" };
   });
   const role = user?.role || null;
@@ -741,12 +764,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     endedRef.current = true;
     window.NEOFEED_ASK.dismissAll();
     const tok = userRef.current?.token || "";
-    if (GAS_ON && tok && (reason === "manual" || reason === "idle" || reason === "pharmacy")) {
+    if (GAS_ON && tok && (reason === "manual" || reason === "pharmacy")) {
       gasRequest({ action: "logout", token: tok }, { timeoutMs: 1e4 }).catch(() => {
       });
     }
-    clearSession();
-    if (reason === "manual" || reason === "idle" || reason === "pharmacy") {
+    if (reason !== "otherTab") clearSession();
+    if (reason === "manual" || reason === "pharmacy") {
       const prefixes = reason === "manual" ? ["neofeed_calc_", "neofeed_acked_", "neofeed_draft_", D_A.TEST_STORE_KEY] : ["neofeed_calc_", "neofeed_acked_", D_A.TEST_STORE_KEY];
       try {
         Object.keys(localStorage).filter((k) => prefixes.some((p) => k.startsWith(p))).forEach((k) => localStorage.removeItem(k));
@@ -762,27 +785,19 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   }, [onSessionEnd]);
   const endSessionRef = React.useRef(endSession);
   endSessionRef.current = endSession;
-  const lastInputRef = React.useRef(Date.now());
   React.useEffect(() => {
     if (!GAS_ON || !user) return;
-    lastInputRef.current = Date.now();
-    const mark = () => {
-      lastInputRef.current = Date.now();
+    const onStorage = (ev) => {
+      if (ev.key !== null && ev.key !== "neofeed_session") return;
+      let next = null;
+      try {
+        next = ev.newValue ? JSON.parse(ev.newValue) : null;
+      } catch {
+      }
+      if (!next || next.token !== userRef.current?.token) endSessionRef.current("otherTab");
     };
-    const check = () => {
-      if (Date.now() - lastInputRef.current >= IDLE_LOGOUT_MS) endSessionRef.current("idle");
-    };
-    const opts = { capture: true, passive: true };
-    IDLE_INPUT_EVENTS.forEach((t2) => window.addEventListener(t2, mark, opts));
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
-    const t = setInterval(check, IDLE_CHECK_MS);
-    return () => {
-      IDLE_INPUT_EVENTS.forEach((ev) => window.removeEventListener(ev, mark, opts));
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("focus", check);
-      clearInterval(t);
-    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [user?.email]);
   const SYNC_INFLIGHT_MAX_MS = 6e4;
   const inFlightRef = React.useRef(0);
