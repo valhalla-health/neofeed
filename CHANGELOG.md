@@ -18,8 +18,8 @@ new Q29). Branch `claude/wizardly-leavitt-375919`.
   compatible with SMOFlipid in the Compatibility paragraph of §4.2, while that section's dosing sentence names only Intralipid; it gives a
   volume per bag of SMOFlipid for the adult product only. The NZ SMOFlipid data sheet (2021-09-07) lists only
   the adult product. The Thai label was not found and has not been read. SMOF 20 % stays.
-- **Q29, new and open.** The same Australian label doses Vitalipid N Infant at 1 mL/kg/d (at most 10 mL);
-  NeoFeed follows the HPRA SmPC's 4 mL/kg/d. A question for Pp, not a change.
+- **Q29, new and answered.** The same Australian label doses Vitalipid N Infant at 1 mL/kg/d (at most 10 mL);
+  NeoFeed follows the HPRA SmPC's 4 mL/kg/d. Pp, 2026-12-18: "คง 4 mL/kg ไว้", so 4 stays.
 - **Q16 (`CR-U-OSM`).** The 1.4 (calcium gluconate) and 1 (magnesium sulfate) per-mEq factors, with 100 per %
   amino acid, 50 per % glucose and 2 per mEq of Na and K, are the A.S.P.E.N. Practice Manual equation
   (Strausburg 1998) as printed in Valero Zanuy 2015 (Nutr Hosp 32:2757, PMID 26667731), Table I, read in full via

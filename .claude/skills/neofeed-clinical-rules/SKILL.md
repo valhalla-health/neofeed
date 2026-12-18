@@ -842,7 +842,7 @@ choice: 240 g gets 4.2 mL/kg/d and 200 g gets 5 mL/kg/d (Vera, second review of 
 Source: Vitalipid N Infant SmPC (HPRA, 2022) §4.2: 4 mL/kg/d up to 2.5 kg, 10 mL/day above it; the
 Singapore label: "must not exceed 10 ml"; Thai CPG PDF p. 116. Both labels say to add it only to Intralipid
 10 % or 20 %; KCMH gives SMOF 20 %, which the Australian label's Compatibility paragraph (2022) names: Q4, answered.
-That Australian label gives 1 mL/kg/d (at most 10 mL), not 4: Q29.
+That Australian label gives 1 mL/kg/d (at most 10 mL), not 4: Q29, answered (4 stays).
 
 ```rule
 {"rule": "CR-VITALIPID-CAP", "kind": "cap", "where": [{"file": "calculator.jsx", "line": 1803, "has": "const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;"}]}
@@ -1868,10 +1868,11 @@ An answered question keeps its evidence, so it can be reopened.
   phosphorus of 68–69.9 mg/kg/d therefore shows amber inside the source's range. Found by the guideline watch of
   2026-11-21 on the live code; two readers read the same figures
   (`.claude/skills/neofeed-guideline-watch/audits/2026-11-21.md`, row 92).
-- **Q29 · `CR-VITALIPID-CAP`:** found 2026-12-18 while answering Q4. The Australian Vitalipid N PI (revised
-  2022-06-01) §4.2 gives Vitalipid N Infant "1 mL per kg bodyweight per day", at most 10 mL; the HPRA SmPC
-  (2022), which NeoFeed follows, gives 4 mL/kg/d up to 2.5 kg and 10 mL/day above it. Which does the
-  Thai-registered label give, and should NeoFeed stay at 4?
+- **Q29 · `CR-VITALIPID-CAP`:** answered, Pp 2026-12-18: "คง 4 mL/kg ไว้", so 4 mL/kg/d (at most 10 mL/day)
+  stays as coded, without waiting for the Thai label. Before: found 2026-12-18 while answering Q4. The Australian
+  Vitalipid N PI (revised 2022-06-01) §4.2 gives Vitalipid N Infant "1 mL per kg bodyweight per day", at most
+  10 mL; the HPRA SmPC (2022), which NeoFeed follows, gives 4 mL/kg/d up to 2.5 kg and 10 mL/day above it. The
+  Thai-registered label has not been read.
 
 ## Sources
 
