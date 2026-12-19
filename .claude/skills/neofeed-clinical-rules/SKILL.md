@@ -721,7 +721,7 @@ requirement where that is lower: the lower bound of `CR-TGT-FLUID`, on the same 
 weight). So on DOL 1–2 an infant of 1,001 g or more needs 60, and every other day and row 80 (Fanaroff's
 lower ends are 100, 80, 60, 60 on DOL 1–2 and 120, 100, 80, 100 on DOL 3–7). Until 2026-11-20, on Jochum's
 bands, DOL 1 at 1,000–1,499 g needed 70, and a term infant 40, 50, 60 and 60 on DOL 1–4. Below it, critical: Submit asks for a reason, saved with the
-order (a No TPN order prints only a short sheet, for its oral orders, the day TPN stopped or a same-day TPN order it cancels, with the reason box; `CR-U-NO-TPN`). **With Other IV above 0 it is not checked**: an infant on IV fluid and no TPN is not yet expected to live on feeds (Pp, 2026-11-24: "ให้คนไข้ที่ให้ IV fluid แต่ไม่ได้ให้ TPN ไม่ต้องนับนมมาเกี่ยว คือเค้ายังกินไม่ได้ ไม่ต้อง alarm ว่าทำไมไม่ให้ TPN"; of the options, any Other IV, feeds or none). `CR-NO-TPN-PLAN` is quiet then too, and `CR-FLUID-PLAN` still compares the day's total with the plan. Other IV prefills from yesterday's order, so such a day carries a blue line instead, "No TPN on IV fluid", naming the Other IV in mL/kg/d (Pp, the same day, after Vera: an IV stopped and left in the box would silence both checks), and the ward list asks for such an infant every day, as for one Submitted with this red line (`D.noTpnEntryDueOn`; Pp: "ทุกวัน"). Until then the line asked a reason on IV fluid as well and named the Other IV. A MEN feed counts for nothing
+order (a No TPN order prints only a short sheet, on the day TPN stopped or when it cancels a same-day TPN order, with the reason box; `CR-U-NO-TPN`). **With Other IV above 0 it is not checked**: an infant on IV fluid and no TPN is not yet expected to live on feeds (Pp, 2026-11-24: "ให้คนไข้ที่ให้ IV fluid แต่ไม่ได้ให้ TPN ไม่ต้องนับนมมาเกี่ยว คือเค้ายังกินไม่ได้ ไม่ต้อง alarm ว่าทำไมไม่ให้ TPN"; of the options, any Other IV, feeds or none). `CR-NO-TPN-PLAN` is quiet then too, and `CR-FLUID-PLAN` still compares the day's total with the plan. Other IV prefills from yesterday's order, so such a day carries a blue line instead, "No TPN on IV fluid", naming the Other IV in mL/kg/d (Pp, the same day, after Vera: an IV stopped and left in the box would silence both checks), and the ward list asks for such an infant every day, as for one Submitted with this red line (`D.noTpnEntryDueOn`; Pp: "ทุกวัน"). Until then the line asked a reason on IV fluid as well and named the Other IV. A MEN feed counts for nothing
 (`CR-U-MEN`), so MEN feeds alone are always below it. 80 itself is enough (bounds inclusive, as
 `CR-U-STATUS`); float noise stripped. Not checked while the tick is off (`CR-NO-TPN-TICK` holds then).
 On the ward list, an order Submitted with this critical keeps the infant on NEEDS ENTRY every day; any
@@ -1417,10 +1417,12 @@ shows no pumps and no route or osmolarity, with no note in their place (Pp: "ค
 dot and Step 4's read done, and the order needs no route (`CR-ROUTE-REQUIRED`: no bag). It is saved with
 the order (`calcInput.noTpn`), a new order copied from a ticked one starts ticked, and the changes list
 names it. **A No TPN order prints no TPN order** (Pp, 2026-11-01: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order"): only a
-short sheet, titled "NO TPN — ORAL / STOP ORDER", for its oral orders ("Print orals only"), on the first No
-TPN day after a day with TPN, or as a revision that replaces a TPN order submitted the same day
-(`calcInput.replacesTpn`, Vera's fifth review; Pp: "Yes, print it"). Its one line says "TPN stopped today" on
-those two, else "No TPN today" (Pp: "เอาแค่สองแบบ พิมพ์ให้สั้นที่สุด"); otherwise Print says "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์", and the ward's
+short sheet, titled "NO TPN — ORAL / STOP ORDER", on the first No TPN day after a day with TPN, or as a
+revision that replaces a TPN order submitted the same day (`calcInput.replacesTpn`, Vera's fifth review; Pp:
+"Yes, print it"). Its one line says "TPN stopped today", and any oral orders ride under "8. Other". Oral
+orders alone print nothing (Pp, 2026-12-19, after "ถ้าไม่มี TPN ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN
+ทำเองที่วอร์ด", 2026-11-14): from 2026-11-01 until then they printed a sheet saying "No TPN today" ("Print
+orals only"). Otherwise Print says "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์", and the ward's
 Print order list marks the infant "No TPN — ไม่ต้องพิมพ์" and leaves it out of Print ทั้งหมด. Both read
 `D.orderPrints`. A salt typed into Step 4 while it is ticked is still `CR-BAG-NO-VOLUME`, whose line then points
 at the tick. Center Point offers no tick: its packet is a TPN order. An order with no TPN must carry it:
@@ -1430,12 +1432,18 @@ reopened, copied to a new day or compared in the changes list, and so is not pri
 checked as today's; a draft does not (its TPN may not be filled in yet), nor does a row whose
 calcInput never recorded a TPN volume (empty or unparsed: missing data, not a day without TPN).
 Source: Pp, 2026-11-01: "มุมติ๊กขวาบน ช่อง tpn ว่า ไม่มี tpn เพื่อให้ข้ามช่องนี้ได้", then "ขอเป็นภาษาอังกฤษ
-no TPN". Not a clinical threshold.
+no TPN"; which short sheets print: Pp, 2026-12-19. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-U-NO-TPN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 211, "has": "function withLegacyNoTpn(entry, src) {"}, {"file": "data.js", "line": 2400, "has": "function orderIsNoTpn(entry) {"}, {"file": "registry.jsx", "line": 538, "has": "&& D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))"}, {"file": "data.js", "line": 2434, "has": "function orderPrints(entry, previousEntry) {"}, {"file": "calculator.jsx", "line": 133, "has": "noTpn: src.noTpn === true,"}, {"file": "calculator.jsx", "line": 1194, "has": "const tickNoTpn = (on) => {"}]}
+{"rule": "CR-U-NO-TPN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 218, "has": "function withLegacyNoTpn(entry, src) {"}, {"file": "data.js", "line": 2400, "has": "function orderIsNoTpn(entry) {"}, {"file": "registry.jsx", "line": 538, "has": "&& D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))"}, {"file": "data.js", "line": 2450, "has": "function orderPrints(entry, previousEntry) {"}, {"file": "calculator.jsx", "line": 140, "has": "noTpn: src.noTpn === true,"}, {"file": "calculator.jsx", "line": 1217, "has": "const tickNoTpn = (on) => {"}]}
 {"case": "1 kg: a bag of 100 mL, lipid and KCl, then the tick: cleared, feeds 10 mL × 8 alone, saves", "infant": {"g": 1000}, "route": "Central", "fluid": 100, "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "KCl": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason", "no_alert": "Amino acid not ordered", "shows": "Plan 100 · Prescribed 80 mL/d", "hides": ["TPN Aqueous Pump", "Lipid Pump", "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง"]}}
 {"case": "the tick on, then KCl typed into Step 4: refused, and the line points at the tick", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "then": {"KCl": 2}, "expect": {"submit": "blocked", "shows": "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง: KCl — ลบส่วนประกอบ หรือเอาติ๊ก \"No TPN\" ออกแล้วใส่ปริมาตร"}}
+{"case": "No TPN with vitamin D only, the order before also No TPN: does not print (Pp, 2026-12-19)", "side": "outside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"noTpn": true, "suppVitD": 400}}, {"ts": "2026-12-18", "status": "submitted", "calcInput": {"noTpn": true, "enVol": 12, "enFreq": 8}}], "want": false}
+{"case": "No TPN with oral orders only and no order before it: does not print", "side": "outside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"noTpn": true, "suppVitD": 400, "suppFerdek": 2, "suppMTV": true}}, null], "want": false}
+{"case": "No TPN, no orals, the order before had TPN: prints (TPN stopped today)", "side": "inside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"noTpn": true}}, {"ts": "2026-12-18", "status": "submitted", "calcInput": {"totalTPN_mL": 100, "dexPct": 10, "aaPerKg": 3}}], "want": true}
+{"case": "No TPN with vitamin D, the order before had TPN: prints", "side": "inside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"noTpn": true, "suppVitD": 400}}, {"ts": "2026-12-18", "status": "submitted", "calcInput": {"totalTPN_mL": 100, "dexPct": 10, "aaPerKg": 3}}], "want": true}
+{"case": "No TPN revision cancelling a same-day TPN order, order before also No TPN: prints", "side": "inside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"noTpn": true, "replacesTpn": true}}, {"ts": "2026-12-18", "status": "submitted", "calcInput": {"noTpn": true}}], "want": true}
+{"case": "an order with TPN always prints", "side": "inside", "fn": "orderPrints", "args": [{"ts": "2026-12-19", "status": "submitted", "calcInput": {"totalTPN_mL": 100, "dexPct": 10}}, null], "want": true}
 ```
 
 ### CR-U-EN-KCAL · formula strength

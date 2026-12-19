@@ -149,13 +149,14 @@ front so they stay on paper (Pp, after Vera): the lipid pump rate, and, when a c
 confirmed at Submit, "✔ แพทย์ยืนยันคำสั่ง" with the alerts and the reason. A revision prints
 "Revision · ฉบับที่ N" at the front's top right.
 
-**A No TPN order** (Step 3's tick, 2026-11-01, Pp) prints only a short sheet, and only when it has something
-for paper: its oral orders (Step 6, "8. Other"), the first No TPN day after a day with TPN, or a revision
-that replaces a TPN order submitted the same day (`calcInput.replacesTpn`, `D.orderCancelsTpn`). The sheet is
+**A No TPN order** (Step 3's tick, 2026-11-01, Pp) prints only a short sheet, and only when pharmacy must
+hear that TPN has stopped: on the first No TPN day after a day with TPN, or as a revision that replaces a TPN
+order submitted the same day (`calcInput.replacesTpn`, `D.orderCancelsTpn`). Oral orders alone print nothing:
+oral EN is made on the ward (Pp, 2026-12-19, narrowing the "Print orals only" sheet of 2026-11-01). The sheet is
 titled "NO TPN — ORAL / STOP ORDER" and keeps the header's pharmacy line, the patient table (dated "วันที่สั่ง",
-route "— (No TPN)"), a box with one of two lines, as short as Pp asked: "TPN stopped today" on those two
-days, else "No TPN today", "8. Other", the confirmation box when a reason was given, the signature and the
-footer; no TPN lines and no back. With none of the three, nothing prints, and Print says so. The Calculator and the
+route "— (No TPN)"), a box saying "TPN stopped today", "8. Other" with any oral orders, the confirmation box
+when a reason was given, the signature and the footer; no TPN lines and no back. Otherwise nothing prints:
+Print says so, and the ward's Print order list marks the infant "No TPN — ไม่ต้องพิมพ์". The Calculator and the
 ward's Print order list both read `D.orderPrints`.
 
 Two harness contracts: the patient table stays the form's first direct `<table>` child (the parity and

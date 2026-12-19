@@ -250,34 +250,35 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
     text(container.querySelector('.zero-volume-bag')));
   ok('…and Submit is disabled', button('Submit')?.disabled === true);
 
-  section('8 · the short sheet: oral orders, and the day TPN stopped ("No TPN today" or "TPN stopped today")');
-  // Pp, 2026-11-01: a No TPN order prints a short sheet for its oral orders, and
-  // on the first No TPN day after a day with TPN; otherwise nothing prints.
+  section('8 · the short sheet: the day TPN stopped ("TPN stopped today"), and nothing for oral orders alone');
+  // Pp, 2026-11-01, narrowed 2026-12-19: a No TPN order prints a short sheet on
+  // the first No TPN day after a day with TPN, or when it cancels a TPN order of
+  // the same day; otherwise nothing prints, oral orders or not.
   const sheet = () => __printFormTicked(container);
   // Print waits two animation frames before window.print (calculator.jsx).
   const printNow = async () => { let n = 0; window.print = () => { n++; }; toast = null;
     await act(async () => { document.dispatchEvent(new window.Event('__neofeed_print')); await new Promise(r => setTimeout(r, 30)); });
     window.print = () => {}; return n; };
   const feedsTicked = () => { fillRequired(); setField('Volume(mL/feed)', 12); setField('Frequency', 8); setNoTpn(true); };
+  // Pp, 2026-12-19: oral orders alone no longer print a sheet. Oral EN is made
+  // on the ward, so the TPN room gets nothing (Pp, 2026-11-14: "ถ้าไม่มี TPN
+  // ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด").
   mount(); feedsTicked(); setField('Vitamin D', 400);
   await clickAsync(button('Submit'));
+  ok('No TPN with vitamin D, no TPN day before it: nothing prints', !sheet() && (await printNow()) === 0 && toast === 'No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์', { sheet: !!sheet(), toast });
+  const tpnDay = savedRow({ curWtG: 1000, fluidTargetPerKg: 150, otherIV_mL: 0, drug_mL: 0, route: 'central', totalTPN_mL: 100, dexPct: 10, aaPerKg: 3 });
+  mount({ previousEntry: tpnDay }); feedsTicked();
+  await clickAsync(button('Submit'));
   let f = text(sheet());
-  ok('No TPN with vitamin D: a short sheet prints', !!sheet() && /No TPN today/.test(f), f.slice(0, 120));
-  ok('…with the oral order under "8. Other"', /8\. Other.*Vitamin D drops 400 IU\/kg\/d = 400 IU\/day/.test(f), f.match(/8\. Other.{0,80}/));
+  ok('the first No TPN day after a TPN day, no orals: the short sheet says only "TPN stopped today"', !!sheet() && text(sheet()?.querySelector('.print-no-tpn')) === 'TPN stopped today', f.slice(0, 160));
   ok('…the patient first (its first table names the NeoFeed ID)', /NeoFeed ID:\s*NT-1101/.test(text(sheet().querySelector(':scope > table'))));
   ok('…and no TPN lines, vitamins, heparin or pharmacy back; the route reads "— (No TPN)"',
     !/PARENTERAL NUTRITION FLUID|Soluvit|Heparin|☑ (Central|Peripheral)/.test(f) && /Route of Delivery: — \(No TPN\)/.test(f) && !sheet().querySelector('.print-back'), f.slice(0, 260));
-  ok('…and nothing else in its box: not "TPN stopped today" (no TPN day before it)', text(sheet().querySelector('.print-no-tpn')) === 'No TPN today', text(sheet().querySelector('.print-no-tpn')));
+  ok('…"8. Other" reads "—" with no oral orders', /8\. Other\s*—/.test(f), f.match(/8\. Other.{0,40}/));
   // Vera, fifth review; Pp, 2026-11-01: "Retitle it", and the date is the order's.
   ok('…titled "NO TPN — ORAL / STOP ORDER", not the PN order form', /NO TPN — ORAL \/ STOP ORDER/.test(f) && !/PARENTERAL NUTRITION ORDER FORM/.test(f), f.slice(0, 80));
   ok('…dated "วันที่สั่ง" in the patient table, never "วันที่ให้ TPN"',
     /วันที่สั่ง: 01\/11\/2569/.test(text(sheet().querySelector(':scope > table'))) && !/วันที่ให้ TPN/.test(f), text(sheet().querySelector(':scope > table')));
-  ok('…and Print prints it', (await printNow()) === 1);
-  const tpnDay = savedRow({ curWtG: 1000, fluidTargetPerKg: 150, otherIV_mL: 0, drug_mL: 0, route: 'central', totalTPN_mL: 100, dexPct: 10, aaPerKg: 3 });
-  mount({ previousEntry: tpnDay }); feedsTicked();
-  await clickAsync(button('Submit'));
-  f = text(sheet());
-  ok('the first No TPN day after a TPN day, no orals: the short sheet says only "TPN stopped today"', !!sheet() && text(sheet()?.querySelector('.print-no-tpn')) === 'TPN stopped today', f.slice(0, 160));
   ok('…and Print prints it', (await printNow()) === 1);
   // Vera, seventh review: with oral orders too, "TPN stopped today" is the line
   // (Pp: "instead"), and the orals still print under "8. Other".
@@ -391,11 +392,11 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
   await press();
   ok('the same order unlocked: Submit takes the full save and then the lock, not the lock alone', updated.length === 1 && locks.length === 1, [updated.length, locks.length]);
 
-  // A No TPN order that prints a short sheet behaves as before: locked = Submit
-  // disabled, unlocked = only the lock.
+  // Oral orders alone print no sheet since 2026-12-19 (Pp); Submit behaves as
+  // for any saved No TPN order: locked = disabled, unlocked = only the lock.
   const withOrals = await saveNoTpn({}, () => setField('Vitamin D', 400));
   reopen(withOrals, LOCKED);
-  ok('with vitamin D (a short sheet), locked, nothing changed: the sheet prints and Submit is disabled', !!sheet() && button('Submit')?.disabled === true,
+  ok('with vitamin D only, locked, nothing changed: nothing prints and Submit is disabled', !sheet() && button('Submit')?.disabled === true,
     [!!sheet(), button('Submit')?.disabled]);
   await press();
   ok('…and a press sends nothing', updated.length === 0 && locks.length === 0, [updated.length, locks.length]);

@@ -338,8 +338,9 @@ function expected(sc) {
 // An order with no bag and no lipid is ticked "No TPN" (CR-NO-TPN-TICK) and is
 // never printed (Pp, 2026-11-01).
 const noTpnScenario = (sc) => !['tpn', 'useRate', 'dex', 'aa', 'lip', 'naCl', 'naAc', 'glyNa', 'kCl', 'k2', 'mg', 'ca', 'zn'].some(k => sc[k] > 0);
-// …except a short sheet for its oral orders (Pp, 2026-11-01: "Print orals only").
-const oralScenario = (sc) => !!sc.mtv || ['vitD', 'oCa', 'oP', 'fe'].some(k => sc[k] > 0);
+// Oral orders alone print nothing either (Pp, 2026-12-19; "Print orals only"
+// from 2026-11-01 until then). Every oracle order has no order before it, so no
+// No TPN order here is the day TPN stopped.
 function expectedAlerts(sc, e) {
   const d = sc.dol, en = e.useEN;
   const tierG = (sc.bw > 0 && e.wG < sc.bw) ? sc.bw : e.wG;
@@ -849,8 +850,8 @@ async function run(scIn) {
 
   // ─ printed pharmacy form ─
   const form = __printFormTicked(container);
-  // A No TPN order prints only a short sheet for its oral orders (Pp, 2026-11-01).
-  same(sc, 'print form rendered after save', !!form, orderable && (!noTpnScenario(sc) || oralScenario(sc)));
+  // A No TPN order with no order before it prints nothing (Pp, 2026-12-19).
+  same(sc, 'print form rendered after save', !!form, orderable && !noTpnScenario(sc));
   if (form && noTpnScenario(sc)) {
     same(sc, 'No TPN: the short sheet, with no TPN lines', !!form.querySelector('.print-no-tpn') && !/PARENTERAL NUTRITION FLUID/.test(form.textContent), true);
   }

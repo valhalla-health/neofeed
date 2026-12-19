@@ -2440,15 +2440,16 @@ function orderCancelsTpn(entry) {
   return orderIsNoTpn(entry) && entry.calcInput.replacesTpn === true;
 }
 // Whether a saved order prints (Pp, 2026-11-01). An order with TPN does. A No
-// TPN order prints a short sheet only for its oral orders ("Print orals only"),
-// on the first No TPN day after a day with TPN, to tell pharmacy the TPN has
-// stopped ("Yes, a 'TPN stopped' line"), or when it cancels a TPN order
-// submitted the same day (orderCancelsTpn); both say "TPN stopped today", the
-// rest "No TPN today". Otherwise it does not print at all.
+// TPN order prints a short sheet only when pharmacy must hear the TPN has
+// stopped: on the first No TPN day after a day with TPN ("Yes, a 'TPN stopped'
+// line"), or when it cancels a TPN order submitted the same day
+// (orderCancelsTpn). The sheet says "TPN stopped today", with any oral orders
+// under "8. Other". Oral orders alone print nothing (Pp, 2026-12-19: oral EN is
+// made on the ward; from 2026-11-01 they printed a "No TPN today" sheet).
 // `previousEntry` is the order before it (previousFinalEntry).
 function orderPrints(entry, previousEntry) {
   if (!orderIsNoTpn(entry)) return true;
-  return orderHasOralOrders(entry.calcInput) || orderHadTpn(previousEntry) || orderCancelsTpn(entry);
+  return orderHadTpn(previousEntry) || orderCancelsTpn(entry);
 }
 // The last submitted order strictly before `targetDate`: the order a new one is
 // copied from and compared with. A draft is not yesterday's order. One rule for

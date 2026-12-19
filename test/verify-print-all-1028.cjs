@@ -32,10 +32,10 @@
 //   #9 no TPN   Pp, 2026-11-01: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order". An order
 //               ticked "No TPN", or a submitted one from before the tick with
 //               no TPN, is marked "No TPN — ไม่ต้องพิมพ์" with no Print button,
-//               a tap does nothing, and Print ทั้งหมด leaves it out. One with
-//               oral orders, on the day TPN stopped, or cancelling a TPN order
-//               of the same day (a No TPN revision, calcInput.replacesTpn)
-//               prints its short sheet
+//               a tap does nothing, and Print ทั้งหมด leaves it out. One on
+//               the day TPN stopped, or cancelling a TPN order of the same day
+//               (a No TPN revision, calcInput.replacesTpn), prints its short
+//               sheet; oral orders alone do not (Pp, 2026-12-19)
 //   #8 resync   Vera, 2026-10-28: each queued order is asked the list's rule
 //               again before it opens; one a sync took off the list (a second
 //               order that day, discharged, deleted, moved ward, the day
@@ -622,15 +622,15 @@ scenarios['notpn'] = async (A) => {
   await t.start();
   await t.click(wardPrint('NICU'));
   A.eq('9.0 all six are listed as submitted', printRows().length, 6);
-  // Pp, 2026-11-01: a No TPN order prints a short sheet for its oral orders, on
+  // Pp, 2026-11-01, narrowed 2026-12-19: a No TPN order prints a short sheet on
   // the day its TPN stopped, or when it cancels a TPN order of the same day;
-  // otherwise it is not printed.
-  A.eq('9.1 Print ทั้งหมด counts the TPN order, the oral orders, the day TPN stopped and the cancelled TPN', printAll() && printAll().querySelector('.num').textContent, '(4)');
-  for (const name of ['ND', 'NE', 'NF']) {
+  // otherwise it is not printed, oral orders or not (ND).
+  A.eq('9.1 Print ทั้งหมด counts the TPN order, the day TPN stopped and the cancelled TPN', printAll() && printAll().querySelector('.num').textContent, '(3)');
+  for (const name of ['NE', 'NF']) {
     const b = printRow(name)?.querySelector('button');
     A.ok(`9.1 ${name}: a Print order button`, !!b && /Print order/.test(b.textContent) && !b.disabled, b && b.textContent);
   }
-  for (const name of ['NB', 'NC']) {
+  for (const name of ['NB', 'NC', 'ND']) {
     const row = printRow(name);
     const b = row && row.querySelector('button');
     A.ok(`9.2 ${name}: "No TPN — ไม่ต้องพิมพ์", its button off`, !!b && /No TPN — ไม่ต้องพิมพ์/.test(b.textContent) && b.disabled, b && b.textContent);
@@ -641,8 +641,8 @@ scenarios['notpn'] = async (A) => {
   }
   await t.click(printAll());
   await runDone(t);
-  A.ok('9.5 Print ทั้งหมด prints the TPN order and the three short sheets, never NB or NC',
-    sheetsMatch(['NA-1', 'e-na'], ['ND-1', 'e-nd'], ['NE-1', 'e-ne'], ['NF-1', 'e-nf2']) && t.printed === 1,
+  A.ok('9.5 Print ทั้งหมด prints the TPN order and the two short sheets, never NB, NC or ND',
+    sheetsMatch(['NA-1', 'e-na'], ['NE-1', 'e-ne'], ['NF-1', 'e-nf2']) && t.printed === 1,
     batchSheets().map(s => s.getAttribute('data-session-id')));
 };
 
