@@ -1531,7 +1531,7 @@ function _loginReply(resp, body, tm, scope) {
   if (body.wantSync === true) {
     // A pharmacy account never gets the registry: it carries every infant's
     // name, and the TPN room reads only pharmacyOrders (Pp, 2026-10-30).
-    if (!resp.mustChangePassword && resp.role !== "pharmacy") {
+    if (!resp.mustChangePassword && resp.role !== "pharmacy" && body.surface !== "tpnRoom") {
       try {
         logAudit("readRegistry", "", resp.email);
         sync = getActivePatientsJson({ includeArchived: false, scope: scope === undefined ? _wardScope(resp.role, "") : scope }, stats);

@@ -285,6 +285,12 @@ reset([['boss@hospital.th', 'admin', 'Boss', true, 'h', 's', false, '']]);
   eq('13.7 and ends the main one', check(again).u, null);
 }
 
+console.log('\n── a TPN room sign-in carries no registry ──');
+{
+  const reply = (surface) => JSON.parse(sandbox._loginReply({ status: 'ok', role: 'admin', email: 'boss@hospital.th' }, { wantSync: true, surface }, sandbox._timer(), undefined).text);
+  eq('13.8 no embedded sync for the TPN room', reply('tpnRoom').sync, undefined);
+}
+
 console.log('\n── old session records are swept ──');
 reset([DOCTOR, NURSE]);
 {
