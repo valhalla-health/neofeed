@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (6) — a sign-in lasts 3 days on the device, one active device per account
+## Session 2026-12-18 (7) — a sign-in lasts 3 days on the device, one active device per account
 
 `gas-backend.gs` (`createSession`, `verifyToken`, `bumpDeviceEpoch`, the session record, logout), `app.jsx` (session storage, no idle logout, two notices), `compiled/app.js`, the auth harnesses. Branch `feat/login-3day-single-device`. Needs a backend `clasp deploy` as well as a release.
 
