@@ -13,6 +13,8 @@
 //   #5  the real tools/checks.json: Pp's gate (2026-11-08), every harness claimed
 //   #6  CI, both hooks and the docs really call the runner
 //   #7  --shard: CI's parallel jobs cover a phase exactly once (2026-11-16)
+//   #8  --jobs: steps of a "parallel" phase side by side, the same steps and the
+//       same report as one at a time (2026-12-18)
 //
 // Needs Node 18+ and no npm install. Synthetic files only.
 const fs = require('fs');
@@ -193,6 +195,11 @@ console.log('\n── #5 the real tools/checks.json ──');
     ok(`${id} waits for a dose file at the hooks`, w.includes('calculator.jsx') && w.includes('data.js'), w);
   }
   ok('the compiled pass keeps both guards', JSON.stringify(cfg.phases.compiled.guards.slice().sort()) === '["compiled-swapped","no-browser-skip"]', cfg.phases.compiled);
+  // --jobs runs steps side by side only where order cannot matter: the harness
+  // passes. pre's fresh build must run first, and Center Point installs, builds,
+  // then tests.
+  ok('only the two harness passes may run steps side by side',
+    JSON.stringify(Object.keys(cfg.phases).filter(p => cfg.phases[p].parallel === true)) === '["sources","compiled"]', cfg.phases);
   ok('the compiled pass loads the compiled files', /compiled-loader\.cjs/.test(cfg.phases.compiled.env.NODE_OPTIONS), cfg.phases.compiled);
   ok('the no-dead-space KCMH run survived', byId['kcmh-factor-no-dead-space']?.env?.DEAD === '0', byId['kcmh-factor-no-dead-space']);
   ok('Center Point is still built and tested', byId['center-point-build'] && byId['center-point-tests']);
@@ -452,6 +459,88 @@ console.log('\n── #7 shards cover a phase exactly once ──');
   bad('a share is for CI only', ['--level', 'commit', '--phase', 'sources', '--shard', '1/2', '--changed', 'x.txt'], null, /--level ci/);
   bad('shard_seconds for an unknown phase is refused', ['--level', 'ci'], { ...cfg, shard_seconds: { nope: {} } }, /shard_seconds/);
   bad('a hint that is not seconds is refused', ['--level', 'ci'], { ...cfg, shard_seconds: { sources: { 'verify-c.cjs': 'slow' } } }, /shard_seconds/);
+}
+
+// ── #8 ──────────────────────────────────────────────────────────────────────
+console.log('\n── #8 --jobs: side by side, same steps, same report ──');
+{
+  // Each step writes when it started and ended to a file of its own, waits a
+  // little, and prints three lines with pauses between them.
+  const SLOW = (tag, code = 0) => `const fs = require('fs');
+const s = Date.now();
+const say = (i) => console.log('${tag}-line-' + i);
+say(1);
+setTimeout(() => { say(2); setTimeout(() => {
+  say(3);
+  fs.writeFileSync(process.env.MARK + '.${tag}', JSON.stringify({ s, e: Date.now() }));
+  process.exit(${code});
+}, 300); }, 300);`;
+  const spans = (root, tags) => tags.map(t => { try { return JSON.parse(fs.readFileSync(path.join(root, 'mark.' + t), 'utf8')); } catch { return null; } });
+  const most = (sp) => Math.max(...sp.filter(Boolean).map(a => sp.filter(b => b && b.s < a.e && a.s < b.e).length));
+  const tags = ['a', 'b', 'c', 'd', 'e'];
+  const PAR = { sources: { parallel: true } };
+  const files = Object.fromEntries(tags.map(t => [`test/verify-${t}.cjs`, SLOW(t)]));
+  const cfg = base([chk('a', 'clinical', 'test/verify-a.cjs'), chk('rest', 'app', 'test/verify-*.cjs')], { phases: PAR });
+
+  const root = fixture(files, cfg);
+  const r3 = run(root, ['--level', 'ci', '--jobs', '3']);
+  const sp = spans(root, tags);
+  ok('--jobs 3: every step ran once', sp.every(Boolean), sp);
+  ok('--jobs 3: steps ran side by side, never more than 3', most(sp) > 1 && most(sp) <= 3, { most: most(sp), sp });
+  ok('--jobs 3: the gate is open and the report says how many at once', r3.code === 0 && /GATE OPEN/.test(r3.out) && /· 3 at once/.test(r3.out), r3.out);
+  // A step's lines are held and printed together under its name.
+  const label = (t) => (t === 'a' ? 'a' : `verify-${t}\\.cjs`);
+  ok('--jobs 3: each step\'s output is printed whole under its name, never interleaved',
+    tags.every(t => new RegExp(`── ${label(t)} ──\\n${t}-line-1\\n${t}-line-2\\n${t}-line-3\\n`).test(r3.out.replace(/\r/g, ''))), r3.out);
+
+  const r1root = fixture(files, cfg);
+  const r1 = run(r1root, ['--level', 'ci', '--jobs', '1']);
+  ok('--jobs 1: one at a time, as before', most(spans(r1root, tags)) === 1 && !/at once/.test(r1.out), spans(r1root, tags));
+  const report = (o) => o.replace(/\r/g, '').split('\n').filter(l => /^ {2}\S+\s+(PASS|FAIL)\s/.test(l) || /^GATE/.test(l)).join('\n');
+  ok('the per-dimension report is the same with --jobs 3 and --jobs 1', report(r3.out) === report(r1.out) && report(r1.out).length > 0, [report(r3.out), report(r1.out)]);
+
+  // A failure: it still closes the gate, every other step still runs, and the
+  // report names failures in plan order whatever finished first.
+  // b is slow and e fast, so e fails and ends before b does.
+  const failing = { ...files, 'test/verify-b.cjs': SLOW('b', 1).replace(/300\)/g, '1500)'), 'test/verify-e.cjs': SLOW('e', 1).replace(/300\)/g, '10)') };
+  const fr = fixture(failing, cfg);
+  const f3 = run(fr, ['--level', 'ci', '--jobs', '3']);
+  const fs3 = spans(fr, tags);
+  ok('--jobs 3: a failing step closes the gate', f3.code === 1 && /GATE CLOSED/.test(f3.out), f3.out);
+  ok('--jobs 3: every other step still ran', fs3.every(Boolean), fs3);
+  ok('--jobs 3: e really ended before b', fs3[4] && fs3[1] && fs3[4].e < fs3[1].e, fs3);
+  ok('--jobs 3: failures are listed in plan order', /app\s+FAIL\s+2 of 4: verify-b\.cjs, verify-e\.cjs/.test(f3.out), f3.out);
+  const f1 = run(fixture(failing, cfg), ['--level', 'ci', '--jobs', '1']);
+  ok('and the report matches one at a time', report(f3.out) === report(f1.out), [report(f3.out), report(f1.out)]);
+
+  // A phase not marked parallel runs one step at a time, in order, whatever --jobs says.
+  const serial = fixture(files, base([chk('rest', 'app', 'test/verify-*.cjs')]));
+  run(serial, ['--level', 'ci', '--jobs', '3']);
+  const ss = spans(serial, tags);
+  ok('a phase not marked parallel runs one at a time, in order', most(ss) === 1 && ss.every((x, i) => i === 0 || x.s >= ss[i - 1].e), ss);
+
+  // Defaults: GitHub (one shard is already one job) and the hooks stay at 1.
+  const gh = fixture(files, cfg);
+  const g = run(gh, ['--level', 'ci'], { env: { GITHUB_ACTIONS: 'true' } });
+  ok('on GitHub the default is one at a time', most(spans(gh, tags)) === 1 && !/at once/.test(g.out), spans(gh, tags));
+  const hk = fixture(files, base([chk('rest', 'app', 'test/verify-*.cjs', { levels: ['ci', 'commit'] })], { phases: PAR }));
+  run(hk, ['--level', 'commit', '--changed', 'x.txt']);
+  ok('the hooks run one at a time', most(spans(hk, tags)) === 1, spans(hk, tags));
+
+  const badJobs = (args) => { const r = run(fixture(files, cfg), ['--level', 'ci', ...args]); return r.code === 2 && /--jobs/.test(r.out); };
+  ok('--jobs 0 is refused', badJobs(['--jobs', '0']));
+  ok('--jobs that is not a number is refused', badJobs(['--jobs', 'many']));
+  ok('--jobs with no value is refused', badJobs(['--jobs']));
+  const badPar = run(fixture(files, base([chk('a', 'app', 'test/verify-a.cjs')], { phases: { sources: { parallel: 'yes' } } })), ['--level', 'ci']);
+  ok('a phase whose parallel is not true or false is refused', badPar.code === 2 && /parallel/.test(badPar.out), badPar.out);
+  // auto never goes past 3: on this PC three at once used up 15 GB (2026-12-18).
+  const src = fs.readFileSync(RUNNER, 'utf8');
+  ok('auto stops at 3', /const MAX_AUTO_JOBS = 3;/.test(src));
+  ok('auto weighs threads, total RAM and free RAM, never under 2 for free RAM alone',
+    /Math\.min\(MAX_AUTO_JOBS, byCpu, byRam, byFree\)/.test(src) && /byFree = Math\.max\(2, Math\.floor\(os\.freemem\(\) \/ \(1\.5 \* GB\)\)\)/.test(src));
+  const au = fixture(files, cfg);
+  const ar = run(au, ['--level', 'ci', '--jobs', 'auto']);
+  ok('--jobs auto runs every step, at most 3 at once', ar.code === 0 && spans(au, tags).every(Boolean) && most(spans(au, tags)) <= 3, { most: most(spans(au, tags)), out: ar.out });
 }
 
 for (const r of roots) fs.rmSync(r, { recursive: true, force: true });
