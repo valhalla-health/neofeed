@@ -2215,7 +2215,8 @@ goes to 6 mL, not 7 (0.18 g/kg/h); under 0.5 mL nothing moves; the TPN pump's Ra
 average, levels and phases, a bad config refused), the loop guard and skip rules of the hooks, CI's two compiled-pass
 guards, Pp's gate in the real `tools/checks.json`, and that CI, both hooks and `AGENTS.md` call the runner. No npm
 install. To run every harness as CI's sources pass does, set `NODE_PATH` as above and run
-`node tools/run_checks.js --level ci --phase sources`.
+`node tools/run_checks.js --level ci --phase sources` (here it runs up to three harnesses at once: § A faster local
+gate, 2026-12-18).
 
 ## "No TPN" on the ward list, 2026-11-08 — one harness added
 
@@ -2434,6 +2435,47 @@ opens the infant, a second tap or ปิด closes it, and before a tap the page
 `newborn-unmoved-wards.json` is recorded again from this change's tree: its three TPN ทั้งหอ pages say "flag" and carry
 the legend's new clause, and nothing else moved. The census reading leaves out `who`, the lists behind each count,
 which § 3 above pins.
+
+## A faster local gate, 2026-12-18 — one harness added, two extended
+
+On Pp's PC (8 cores, 15 GB) `node tools/run_checks.js --level ci --phase sources` took 38 to 47 minutes, one harness
+after another. The steps are the same now; three things make them cheaper. Nothing is dropped, no assertion changes and
+every dimension still blocks.
+
+- **`--jobs`.** In a phase marked `"parallel": true` in `tools/checks.json` (the sources and compiled passes only) the
+  runner starts up to N steps at once, the longest by `shard_seconds` first, and prints each step's output whole under
+  its name when it ends. The report is filled in plan order, so it reads the same as one at a time. `pre` and
+  `center-point` stay in order (the fresh build first; Center Point installs before it builds). The default outside
+  GitHub at `--level ci` is `auto`: one job per 4 threads, per 5 GB of RAM and per 1.5 GB free at the start, at most 3
+  and not under 2 for free memory alone (three at once took this PC to 2 MB of free RAM, two at once passed with
+  almost none free; a job peaks near 600 MB). On GitHub and at the hooks it is 1, so CI runs as before. `--jobs 1`
+  gives the old order back. CI's shards already show the steps do not depend on each other's order.
+  `verify-dev-local.cjs` #4 counted every `neofeed-dev-*` folder in the shared temp folder, which another harness
+  starting dev-local beside it would upset; it now points the temp folder at one of its own and keeps the same count.
+- **A Babel cache in the sources pass** (`test/babel-cache.cjs`, loaded through the pass's `NODE_OPTIONS`). About 250
+  of a run's 380 processes transform the same six `.jsx` files, 2.3 s each here; a warm cache answers in 0.1 s. The
+  key is a SHA-256 of the exact text, the file name, every installed `@babel` package's version and the hash of
+  `node_modules/.package-lock.json`, so a patched copy, a slice or a reinstall is transformed afresh. Only the option
+  shape every harness uses is kept; anything else goes to Babel. Each entry carries its code's hash and is used only if
+  it still matches. The compiled pass does not load it, and on GitHub it does nothing unless
+  `NEOFEED_BABEL_CACHE_DIR` names a folder, so CI's sources pass runs as before.
+- **calc-compare's two snapshots run side by side** (`tools/calc-compare.cjs`): the same base and head snapshots, the
+  same comparison, and a failure still names base first. It shortens a release's comparison too.
+
+`verify-babel-cache.cjs` (33 assertions; `@babel/core` and `@babel/preset-react`; its own check, `babel-cache`, in the
+sources pass only, since its children set their own `NODE_OPTIONS` and the compiled loader would swap nothing): cold,
+warm and uncached code are
+byte for byte the same for all seven `.jsx` files; a patched copy, a slice and the same text under another name each
+get their own entry; three other option shapes are passed to Babel and write nothing; an entry whose body no longer
+matches its hash, or cut short, is not served and is rewritten; the key names every `@babel` version and the lock
+file's hash; only the sources pass loads it; on GitHub with no folder named it is off. `verify-run-checks.cjs` § 8
+runs five made-up steps with `--jobs 3` (side by side, never more than three, each output whole), the same report as
+`--jobs 1` with and without failures, failures listed in plan order when a later step fails first, a phase not marked
+parallel in order, one at a time on GitHub and at the hooks, `--jobs auto` at most three, and a bad `--jobs` or
+`parallel` refused; § 5 pins which phases may run in parallel.
+
+To see the old timing, run with `--jobs 1`. The cache lives in the system temp folder
+(`neofeed-babel-cache-v1`); deleting it only makes the next run slower.
 
 ## Amber alert lines removed, 2026-12-18 — no harness added, 17 changed
 

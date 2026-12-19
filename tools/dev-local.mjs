@@ -131,7 +131,7 @@ function seed(tree) {
 }
 
 // Start the server. `port` 0 picks a free one. Resolves to { url, accounts, pharmacy,
-// constants, today, g, stop }.
+// constants, today, g, stop, dir } (`dir`: the served copy, removed by stop).
 export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet = false } = {}) {
   tree = path.resolve(tree);
   const { g, accounts, pharmacy, wardAccounts, constants, today } = seed(tree);
@@ -175,7 +175,7 @@ export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet =
     console.log(`  TPN room: ${url}/tpn-room.html (the pharmacy account)`);
     console.log("  Ctrl+C stops it. Made-up infants AA–DD (NICU) and SS–TT (SCN); see the header of this file.");
   }
-  return { url, accounts, pharmacy, wardAccounts, constants, today, g, stop };
+  return { url, accounts, pharmacy, wardAccounts, constants, today, g, stop, dir };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
