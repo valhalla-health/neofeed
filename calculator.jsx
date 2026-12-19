@@ -2385,7 +2385,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // non-protein energy → fat deposition) is gone: ESPGHAN's 30–40 kcal/g is a
   // minimum, so the old ceiling stopped orders the guideline asks for.
   const critLowNPE = ivNpeN !== null && ivNpeN < D.NPE_IV_CRIT_LO;
-  const lowNPE  = ivNpeN !== null && !critLowNPE && ivNpeN < D.NPE_IV_WARN_LO;
   // "· total incl. EN …" only when EN actually moves the figure.
   const withTotal = (iv, total, d, unit) => Math.abs(total - iv) >= 0.5 * Math.pow(10, -d)
     ? ` · total incl. EN ${fmt(total, d)} ${unit}` : "";
@@ -2466,9 +2465,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   ].filter(([ordered, ml]) => ordered && ml === 0).map(([, , label]) => label) : [];
   const stockAtZeroMl = stocksAtZeroMl.length > 0;
   const stockAtZeroMlText = `${stocksAtZeroMl.join(", ")} ปัดแล้วเหลือ 0 mL ห้อง TPN ตวงไม่ได้ — ปรับขนาดยา หรือเอาออกจากถุง`;
-  // Oral vitamin D a day: Step 6's IU/kg/d × weight, plus Munti-vim's own.
-  const vitDIuDay = (suppVitD > 0 && wtKg > 0 ? suppVitD * wtKg : 0)
-    + (suppMTV ? D.SUPP_DB.MTV_MUNTIVIM.vitD_iu_per_ml * D.SUPP_DB.MTV_MUNTIVIM.dose_default : 0);
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
   // Stocks that add up to more than the bag as printed (WFI below 0): no
   // order, as for the bottle (Pp, 2026-10-28: "ถ้า WFI ติดลบ ให้ ไม่สามารถสั่งได้").
@@ -2559,36 +2555,41 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     body: sGir === "crit"
       ? `${vsLimit(calc.gir, D.GIR_HARD_HI, 1)} mg/kg/min — above ${D.GIR_HARD_HI} (dextrose ${vsLimit(calc.dexGPerKg, D.MAX_DEXTROSE_G_KG, 1)} g/kg/d, max ${D.MAX_DEXTROSE_G_KG} g/kg/d). Lower dextrose % or bag volume.`
       : `Dextrose ${vsLimit(calc.dexGPerKg, D.MAX_DEXTROSE_G_KG, 1)} g/kg/d — above the ${D.MAX_DEXTROSE_G_KG} g/kg/d max (glucose ${fmt(D.MAX_DEXTROSE_G_KG / D.girToGPerKg(1), 1)} mg/kg/min); GIR ${fmt(calc.gir, 2)} mg/kg/min. Lower dextrose % or bag volume.`,
-    ref: "ESPGHAN 2018 (Mesotten R 5.4)" });else
-  if (calc.totalTPN_mL > 0 && sGir === "warn") alerts.push({ level: "warn", title: "GIR off target", body: `${fmt(calc.gir, 1)} — aim ${tGir[0]}–${tGir[1]}.`, ref: "ESPGHAN" });
+    ref: "ESPGHAN 2018 (Mesotten R 5.4)" });
   // Titles are unchanged from the total-based alerts they replace: a saved
   // critOverride lists titles, and print checks the current ones against it.
-  if (critLowNPE) alerts.push({ level: "crit", noReason: true, title: "NPE:AA critically low", body: `NPE:AA IV ${vsLimit(ivNpeN, D.NPE_IV_CRIT_LO, 0)} kcal/g AA < ${D.NPE_IV_CRIT_LO} (TPN only) — พลังงานที่ไม่ใช่โปรตีนน้อยเกินไปเมื่อเทียบกับ amino acid ที่ให้ (สีแดง ไม่ต้องใส่เหตุผล)${withTotal(ivNpeN, calc.npeN, 0, "kcal/g")}.`, ref: `TPN team, 2026-10-25 · ${ivRef}` });else
-  if (lowNPE) alerts.push({ level: "warn", title: "NPE:AA off target", body: `NPE:AA IV ${vsLimit(ivNpeN, D.NPE_IV_WARN_LO, 0)} kcal/g AA < ${D.NPE_IV_WARN_LO} — พลังงานที่ไม่ใช่โปรตีนยังน้อยเมื่อเทียบกับ amino acid ที่ให้ ปกติพบระหว่างค่อย ๆ เพิ่ม dextrose/lipid ในสัปดาห์แรก ตรวจว่าเป็นไปตามแผน${withTotal(ivNpeN, calc.npeN, 0, "kcal/g")}.`, ref: "NPC:N 150:1" });else
-  if (calc.totalKcal > 0 && sNPE === "warn") alerts.push({ level: "warn", title: "NPE:AA off target", body: `${D.displayNum(calc.npeN, 0)} kcal/g protein — aim at least ${tNPE[0]} kcal/g AA (soft-alert zone ${D.NPE_IV_WARN_LO}–<${tNPE[0]}).`, ref: "NPC:N 150:1" });
+  if (critLowNPE) alerts.push({ level: "crit", noReason: true, title: "NPE:AA critically low", body: `NPE:AA IV ${vsLimit(ivNpeN, D.NPE_IV_CRIT_LO, 0)} kcal/g AA < ${D.NPE_IV_CRIT_LO} (TPN only) — พลังงานที่ไม่ใช่โปรตีนน้อยเกินไปเมื่อเทียบกับ amino acid ที่ให้ (สีแดง ไม่ต้องใส่เหตุผล)${withTotal(ivNpeN, calc.npeN, 0, "kcal/g")}.`, ref: `TPN team, 2026-10-25 · ${ivRef}` });
   // ── Every nutrient tile that is off target or critical is ALSO a line here ──
   // Until 2026-09-11 only GIR, NPE, Ca:P-warn and the worksheet ceilings were
   // pushed, so K 5 mEq/kg/d or Ca with zero P turned a tile red while this
   // panel said "All targets within range" (review F1). The rule is now
   // structural: a tile's status and its alert come from the same variable.
+  // Amber lines are gone (Pp, 2026-12-18): an amber alert that asks for no action and leaves no trace is removed, not logged. The tile still turns amber.
   const tileRef = useEN ? "ESPGHAN 2022 (enteral)" : "ESPGHAN 2018 (parenteral)";
   const pushTile = (status, name, value, decimals, target, unit, critNote, ref = tileRef) => {
     if (status === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `${name} critically out of range`,
       body: `${fmt(value, decimals)} ${unit} — ${critNote || `target ${target[0]}–${target[1]} ${unit}`}.`, ref });
-    else if (status === "warn") alerts.push({ level: "warn", title: `${name} off target`,
-      body: `${fmt(value, decimals)} ${unit} — target ${target[0]}–${target[1]} ${unit}.`, ref });
+    // An amber tile raises no line since 2026-12-18 (Pp): the tile's own colour says it.
   };
   pushTile(sPro,  "Protein",   calc.proteinKg,        1, tPro,  "g/kg/d",    `above the ${D.PROTEIN_HARD_HI} g/kg/d hard limit`);
   pushTile(sKcal, "Energy",    calc.kcalKg,           0, tKcal, "kcal/kg/d");
   // One line per nutrient: an IV hard-limit breach replaces the tile's own
   // off-target line (its body carries the total too), as the single critical
   // alert did before the split.
-  if (hardLip) alerts.push({ level: "crit", noPrintAck: true, title: "Lipid critically out of range",
-    body: `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}.`, ref: ivRef });
+  // One lipid line (Pp, 2026-12-18): when the rate is red too, one line below names
+  // both, under its own title, so the red box on the order prints both limits.
+  const lipidDoseText = `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}`;
+  const lipidRateCrit = sLipidGkgh === "crit";
+  if (hardLip) { if (!lipidRateCrit) alerts.push({ level: "crit", noPrintAck: true, title: "Lipid critically out of range",
+    body: `${lipidDoseText}.`, ref: ivRef }); }
   else pushTile(sLip, "Lipid", calc.lipidKgTotal, 1, tLip, "g/kg/d");
   pushTile(sNa,   "Sodium",    calc.naTotalDelivered, 1, tNa,   "mEq/kg/d");
-  if (hardK) alerts.push({ level: "crit", noPrintAck: true, title: "Potassium critically out of range",
-    body: `K IV ${vsLimit(ivKKg, D.K_IV_HARD_HI, 1)} mEq/kg/d > ${D.K_IV_HARD_HI} mEq/kg/d hard limit (TPN only)${withTotal(ivKKg, calc.kTotalDelivered, 1, "mEq/kg/d")}.`, ref: ivRef });
+  // One K⁺ line (Pp, 2026-12-18): when the bag's K⁺ concentration is red too, one line
+  // below names both, under its own title; above the maximum the stop names the dose.
+  const kDoseText = `K IV ${vsLimit(ivKKg, D.K_IV_HARD_HI, 1)} mEq/kg/d > ${D.K_IV_HARD_HI} mEq/kg/d hard limit (TPN only)${withTotal(ivKKg, calc.kTotalDelivered, 1, "mEq/kg/d")}`;
+  const kConcLine = kOverMax || kMeqPerLGraded > kLim.red;
+  if (hardK) { if (!kConcLine) alerts.push({ level: "crit", noPrintAck: true, title: "Potassium critically out of range",
+    body: `${kDoseText}.`, ref: ivRef }); }
   else pushTile(sK, "Potassium", calc.kTotalDelivered, 1, tK, "mEq/kg/d");
   // Mg has only a parenteral reference, so its line never cites the enteral table.
   // Its critical line (below D.MG_MEQ_HABIT_MG) asks about mEq in the title:
@@ -2620,7 +2621,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // caution, not a stop: a day without it can be meant. A bag without MgSO₄
   // was cautioned too until the TPN team answered that a bag without Ca, P or
   // Mg needs no warning (2026-10-25; Pp, 2026-10-27: "เอาออก").
-  if (calc.totalTPN_mL > 0 && !(aaPerKg > 0)) alerts.push({ level: "warn", title: "Amino acid not ordered",
+  // Red with a reason since 2026-12-18 (Pp): an amber line left no trace.
+  if (calc.totalTPN_mL > 0 && !(aaPerKg > 0)) alerts.push({ level: "crit", noPrintAck: true, title: "Amino acid not ordered",
     body: `ถุง TPN ${fmt(calc.totalTPN_mL, 0)} mL/d แต่ amino acid 0 g/kg/d — ตั้งใจไม่ให้ใช่ไหม ถ้าไม่ใช่ ใส่ขนาดที่ Step 3`, ref: "Pp, 2026-10-21" });
   // With an oral supplement the order is judged on the total (Step 6 tiles);
   // without one, on TPN + EN (Step 4 tiles) — never both, or they contradict.
@@ -2637,16 +2639,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // The critical is "no P from any source" (CR-CAP-NO-P) on every DOL, so its
   // title, which a saved reason names, keeps the every-source scope.
   if (caPStatus === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `Ca:P ratio${mineral.hasOral ? " (รวม oral supp)" : ""} — ไม่มี P`, body: `Ca ${fmt(mineral.hasOral ? mineral.totCa : calc.caKg, 0)} mg/kg/d แต่ P = 0 — เสี่ยง metabolic bone disease / สั่ง phosphate ร่วมด้วย.`, ref: "ESPGHAN 2018" });
-  else if (caPStatus === "warn") alerts.push({ level: "warn", title: `Ca:P ratio${caPScope} off target`, body: `Mass ratio ${fmt(caPValue, 2)}:1 — aim ${tCaP[0]}–${tCaP[1]}:1 by mass${dol <= D.FIRST_DAYS_LAST_DOL ? ` on DOL 1–${D.FIRST_DAYS_LAST_DOL} (molar 0.8–1, ESPGHAN 2018 R 8.12)` : ""}.`, ref: "ESPGHAN 2018" });
   // Only on the enteral targets, so never for a MEN feed (its P:E would be the
   // TPN's alone, judged on an enteral target). From the switch itself, at or
   // above D.FULL_EN_ML_KG: it was above 100 until Pp, 2026-11-10.
-  if (calc.useEnteralTargets && sPE === "warn") alerts.push({ level: "warn", title: "Protein : Energy off target", body: `${fmt(calc.peRatio, 1)} g/100 kcal — aim ${tPE[0]}–${tPE[1]}.`, ref: "ESPGHAN 2022" });
   // A MEN feed is left out of fluid and every nutrient total, and orders
   // prefill from yesterday — so a MEN tick left on after the feed is advanced
-  // hides real feeds. Above the trophic ceiling it is flagged; a warning, never
-  // a stop (Praew, 2026-09-18).
-  if (isMEN && calc.enVolPerKg > D.MEN_MAX_ML_KG) alerts.push({ level: "warn", title: "MEN ticked above trophic volume",
+  // hides real feeds. Above the trophic ceiling it is flagged (Praew, 2026-09-18);
+  // red with a reason since 2026-12-18 (Pp), never a stop.
+  if (isMEN && calc.enVolPerKg > D.MEN_MAX_ML_KG) alerts.push({ level: "crit", noPrintAck: true, title: "MEN ticked above trophic volume",
     body: `EN ${fmt(calc.enVolPerKg, 0)} mL/kg/d is above the ${D.MEN_MAX_ML_KG} mL/kg/d trophic ceiling, and a MEN feed counts toward neither fluid nor nutrition. ถ้าเพิ่มนมแล้ว ให้เอาเครื่องหมาย MEN ออก.`,
     ref: `Feeding Advancement · MEF ${D.ESPGHAN_TARGETS.en.advancement.mef[0]}–${D.MEN_MAX_ML_KG} mL/kg/d` });
   // CR-NO-TPN-EN (Pp, 2026-11-01): a day ticked "No TPN" lives on its feeds,
@@ -2680,19 +2680,19 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     ref: "Pp, 2026-11-01" });
   if (bagOrdered && sOsm === "crit") alerts.push({ level: "crit", title: "Osmolarity > peripheral limit", body: `${fmt(calc.osm, 0)} mOsm/L — a peripheral line takes under ${D.OSM_PERIPHERAL_MAX} mOsm/L; switch to central.`, ref: "KCMH TPN form" });
   // CR-NO-TPN-PLAN (Pp, 2026-11-01): a day ticked "No TPN" whose counted feed is
-  // more than 20 mL/kg/d below Step 1's plan is amber, in case the TPN was
-  // forgotten ("เผื่อลืมสั่ง TPN"). Quiet when CR-NO-TPN-EN's red line already
+  // more than 20 mL/kg/d below Step 1's plan is red with a reason (amber until
+  // 2026-12-18), in case the TPN was forgotten ("เผื่อลืมสั่ง TPN"). Quiet when CR-NO-TPN-EN's red line already
   // holds, so one shortfall is not said twice; float noise stripped.
   const noTpnPlanGap = fluidTargetPerKg - enCountedPerKg;
   const noTpnPlanLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && fluidTargetPerKg > 0 && !noTpnEnLow
     && Number(noTpnPlanGap.toPrecision(12)) > D.NO_TPN_PLAN_GAP_ML_KG;
-  if (noTpnPlanLow) alerts.push({ level: "warn", title: "No TPN: feeds well below the fluid plan",
+  if (noTpnPlanLow) alerts.push({ level: "crit", noPrintAck: true, title: "No TPN: feeds well below the fluid plan",
     body: `No TPN · plan ${fmt(fluidTargetPerKg, 0)} mL/kg/d แต่นมที่นับได้ ${vsLimit(enCountedPerKg, fluidTargetPerKg - D.NO_TPN_PLAN_GAP_ML_KG, 0)} mL/kg/d`
       + ` (ขาด ${vsLimit(noTpnPlanGap, D.NO_TPN_PLAN_GAP_ML_KG, 0)} mL/kg/d)${isMEN && calc.enVolTotal > 0 ? " · นม MEN ไม่นับ" : ""} — ลืมสั่ง TPN หรือเปล่า?`,
     ref: "Pp, 2026-11-01" });
   // Also on a day ticked "No TPN", whose feeds may reach CR-NO-TPN-EN's bar
   // and still be far from the day's plan (Vera, 2026-11-01); there, a shortfall
-  // already said in red or amber above is not said again.
+  // already said in red above is not said again.
   if ((calc.totalTPN_mL > 0 || (noTpnOn && !noTpnEnLow && !noTpnPlanLow)) && Math.abs(calc.totalFluidPerKg - fluidTargetPerKg) > 20) alerts.push({ level: "info", title: "Fluid: prescribed ≠ target", body: `Prescribed ${fmt(calc.totalFluidPerKg, 0)} vs plan ${fluidTargetPerKg} mL/kg/d — attending discretion`, ref: "Plan" });
   // The TPN pump runs 24 h with no volume limit, so a rate rounded up gives more (Q21).
   if (tpnOver) alerts.push({ level: "info", title: "TPN rate gives more than ordered", body: `${fmt(tpnPump.rate, 1)} mL/hr for 24 h gives ${fmt(tpnOver.givenMl, 1)} mL, ${fmt(tpnOver.extraMl, 1)} mL (${tpnOver.pct} %) more than the ${fmt(totalTPN_mL, 1)} mL ordered, from the bag's dead space. Glucose and every additive run ${tpnOver.pct} % above the figures shown.`, ref: "Pp, 2026-11-10" });
@@ -2701,16 +2701,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // 2026-11-14 (Pp): the same limit in g/kg/d.
   // By route since 2026-09-28 (D.K_BAG_MEQ_PER_L — TPN team and Praew): above
   // `hardMax` the order cannot be saved (kOverMax); above `red` it is critical,
-  // so it is ordered only with a confirmed reason; above `warn` is a caution.
+  // so it is ordered only with a confirmed reason; above `warn` the K⁺ in bag tile
+  // turns amber (its caution line went on 2026-12-18, Pp).
   // The critical title is unchanged: a saved critOverride names alerts by title.
-  if (kOverMax) alerts.push({ level: "crit", title: "K⁺ above the maximum", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — the most a ${kRouteLabel} line may carry is ${kLim.hardMax} mEq/L, so this order cannot be saved. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
-  else if (kMeqPerLGraded > kLim.red) alerts.push({ level: "crit", title: "K⁺ concentration too high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.red} mEq/L for a ${kRouteLabel} line. Increase volume or reduce K.`, ref: "TPN team, 2026-09-28" });
-  else if (kMeqPerLGraded > kLim.warn) alerts.push({ level: "warn", title: "K⁺ concentration high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.warn} mEq/L for a ${kRouteLabel} line (${kRedIsMax(kLim) ? `max ${kLim.hardMax}` : `critical above ${kLim.red}`}).`, ref: "TPN team, 2026-09-28" });
+  const kDoseToo = hardK ? ` Also ${kDoseText}.` : "";
+  if (kOverMax) alerts.push({ level: "crit", title: "K⁺ above the maximum", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — the most a ${kRouteLabel} line may carry is ${kLim.hardMax} mEq/L, so this order cannot be saved. Increase volume or reduce K.${kDoseToo}`, ref: hardK ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
+  else if (kMeqPerLGraded > kLim.red) alerts.push({ level: "crit", title: hardK ? "K⁺ dose and bag concentration too high" : "K⁺ concentration too high", body: `${fmt(calc.kMeqPerL, 0)} mEq/L in the bag — above ${kLim.red} mEq/L for a ${kRouteLabel} line. Increase volume or reduce K.${kDoseToo}`, ref: hardK ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
   // Lipid infusion rate, per the ceiling the TPN team set (2026-09-28).
-  if (sLipidGkgh === "crit") alerts.push({ level: "crit", title: "Lipid rate above the ceiling", body: `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} — ceiling ${D.LIPID_GKGH.max} g/kg/h. Give it over more hours or lower the dose.`, ref: "TPN team, 2026-09-28" });
-  else if (sLipidGkgh === "warn") alerts.push({ level: "warn", title: "Lipid rate near the ceiling", body: lipidGrade.overByRounding
-    ? `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} because the pump rate rounds up; ${fmt(lipidGrade.gkghOrdered, 2)} over the ${lipidDripHours} h ordered. The ceiling is ${D.LIPID_GKGH.max} g/kg/h.`
-    : `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} as the pump runs, but ${fmt(lipidGrade.gkghOrdered, 2)} over the ${lipidDripHours} h ordered — above the ceiling of ${D.LIPID_GKGH.max} g/kg/h.`, ref: "TPN team, 2026-09-28; Pp, 2026-11-18" });
+  if (lipidRateCrit) alerts.push({ level: "crit", title: hardLip ? "Lipid dose and rate above the limit" : "Lipid rate above the ceiling", body: `${fmt(lipidGkgh, 2)} g/kg/h over ${pumpHoursText(lipidPump)} — ceiling ${D.LIPID_GKGH.max} g/kg/h. Give it over more hours or lower the dose.${hardLip ? ` Also ${lipidDoseText}.` : ""}`, ref: hardLip ? `TPN team, 2026-09-28 · ${ivRef}` : "TPN team, 2026-09-28" });
   // Zinc from Peditrace and ZnSO₄ together, above the TPN team's ceiling.
   // Critical, so Save asks the prescriber to confirm with a reason (2026-09-22).
   // Graded with float noise stripped (D.gradeNum): 1.6 kg on ZnSO₄ 2.875 is 5 mg on paper (review, 2026-11-19).
@@ -2734,14 +2732,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     ? `Feed 1 ${fmt(enFreq, 1)} + Feed 2 ${fmt(enFreq2, 1)} = ${fmt(feedsPerDay, 1)} feeds a day — two feeds share one schedule, at most ${D.EN_FEEDS_PER_DAY_MAX} (q3h; q4h is 6), so this order cannot be submitted.`
     : `${oneFeedName} ${fmt(feedsPerDay, 1)} feeds a day (q${fmt(24 / feedsPerDay, 1)}h) — at most ${D.EN_FEEDS_PER_DAY_MAX} (q3h); the ward has no q2h policy, so this order cannot be submitted.`, ref: twoFeeds ? "Pp, 2026-10-28" : "Pp, 2026-11-20" });
   if (stockAtZeroMl) alerts.push({ level: "crit", title: "Stock rounds to 0 mL", body: `${stocksAtZeroMl.join(", ")}: prints as 0 mL (under 0.05 mL at one decimal, or under 0.5 mL where the stock is drawn up in whole mL: the amino acid, and D50W in a bag with dead space), so this order cannot be submitted. Raise the dose or take it out of the bag.`, ref: "Pp, 2026-10-27" });
-  // Heparin above the usual 0.5–1 U/mL: a caution, so a tenfold 10 U/mL is seen.
-  if (calc.totalTPN_mL > 0 && heparinUmL > D.HEPARIN_USUAL_MAX_U_ML) alerts.push({ level: "warn", title: "Heparin above the usual dose",
+  // Heparin above the usual 0.5–1 U/mL: red with a reason (a caution until 2026-12-18),
+  // so a tenfold 10 U/mL is seen.
+  if (calc.totalTPN_mL > 0 && heparinUmL > D.HEPARIN_USUAL_MAX_U_ML) alerts.push({ level: "crit", noPrintAck: true, title: "Heparin above the usual dose",
     body: `Heparin ${fmt(heparinUmL, 2)} U/mL — ปกติ 0.5–${D.HEPARIN_USUAL_MAX_U_ML} U/mL ตรวจว่าพิมพ์ถูกหลัก`, ref: "TPN team, 2026-10-25" });
-  // Oral vitamin D per day, Munti-vim's 400 IU included (Step 6), above the
-  // nutrition unit's 1,000 IU/day border.
-  if (vitDIuDay > D.VIT_D_MAX_IU_DAY) alerts.push({ level: "warn", title: `Vitamin D above ${D.VIT_D_MAX_IU_DAY.toLocaleString("en-US")} IU/day`,
-    body: `Vitamin D ${fmt(vitDIuDay, 0)} IU/day${suppMTV ? ` (รวม Munti-vim ${D.SUPP_DB.MTV_MUNTIVIM.vitD_iu_per_ml} IU)` : ""} — เกินขอบบน ${D.VIT_D_MAX_IU_DAY} IU/day ของหน่วยโภชนาการ`, ref: "Nutrition unit, 2026-10-25" });
-  if (calc.totalTPN_mL > 0 && caPerKg > 0 && k2hpo4 > 0) alerts.push({ level: "warn", title: "Calcium–phosphate compatibility not calculated", body: "This order combines calcium with inorganic phosphate. NeoFeed does not calculate formulation-specific precipitation risk; pharmacy must verify compatibility before compounding or administration.", ref: "ESPGHAN/ESPEN/ESPR/CSPEN 2018" });
 
   // ── May this order be printed / copied / submitted right now? ─────────────
   // Saved and unchanged was the whole test (F2). It let through a pharmacy
@@ -2836,7 +2830,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // พิมพ์"; from 2026-11-12 it counted too, and the box printed on ordinary orders).
   // It stays red on the Calculator. Nor do the red lines marked `noPrintAck` (Pp,
   // 2026-12-01: GIR critically high, Potassium, Protein, Energy, Lipid, Zinc, Ca:P
-  // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low): Submit still asks for
+  // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low; since 2026-12-18 also Amino
+  // acid not ordered, MEN above trophic volume, No TPN feeds well below the plan and
+  // Heparin above the usual dose): Submit still asks for
   // a reason, and the reason still prints in the red box with the signature line;
   // only the tick before Print is gone. Osmolarity, K⁺ concentration, the lipid
   // rate, a typed weight far from automatic and Glycophos in the other unit keep
@@ -4896,7 +4892,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             {alerts.length === 0 ?
             <div className="alert-row info">
                 <div className="ico"><Icon name="check" size={12} color="#fff" /></div>
-                <div><div className="title">No safety flags</div><div className="body">Every prescribed nutrient is within its target range.</div></div>
+                <div><div className="title">No safety flags</div><div className="body">Nothing to confirm. A tile in amber is outside its target range.</div></div>
               </div> :
             sortClinicalAlerts(alerts).map((a, i) =>
             <div key={i} className={`alert-row ${a.level}`}>

@@ -106,7 +106,9 @@ function mount(props = {}) {
 }
 function fillRequired() {
   setField('Current weight', 1000);
-  for (const l of ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content']) setField(l, l === 'Target fluid' ? 150 : 0);
+  // Plan 110: the feeds here (96 mL/kg/d) are within 20 of it, so "No TPN: feeds well below the fluid plan",
+  // red since 2026-12-18, asks no reason (CR-NO-TPN-PLAN).
+  for (const l of ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content']) setField(l, l === 'Target fluid' ? 110 : 0);
 }
 function fillBag() {
   const central = [...container.querySelectorAll('.step2-ctrl .seg button')].find(b => b.textContent.trim() === 'Central');
@@ -140,7 +142,7 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
   ok('Step 4\'s dot reads done (no bag to fill)', dotOf(step4Head()) === 'done', dotOf(step4Head()));
   ok('the toast names what it cleared', toast === 'No TPN: ล้าง TPN volume, Dextrose, Amino acid, 20% lipid, KCl, ZnSO₄', toast);
   ok('Step 4\'s KCl box is empty', ['', '0'].includes(inputOf('KCl')?.value), inputOf('KCl')?.value);
-  ok('the bag left the fluid: Prescribed is the feed alone', text(container).includes('Plan 150 · Prescribed 96 mL/d'));
+  ok('the bag left the fluid: Prescribed is the feed alone', text(container).includes('Plan 110 · Prescribed 96 mL/d'));
   ok('the feeds (96 mL/kg/d) reach 80: no critical line', !text(container).includes("No TPN: feeds below 80 mL/kg/d or the day's minimum"));
   // Soluvit and Peditrace stay ticked (their default) but there is no bag to give
   // them in: since the screen gives their dose, not their mL (2026-11-06), it must

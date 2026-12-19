@@ -177,7 +177,8 @@ const asSaved = (entry, extra) => ({ ...entry, entryId: 'e-1', lastModified: 'lm
     bagOrder();
     ok('amino acid 3 and MgSO₄ 0.3: neither caution', !alertNamed(AA0) && !alertNamed(MG0), alertRows());
     setField('Amino acid', 0);
-    eq('amino acid 0 with a 150 mL bag → "Amino acid not ordered"', alertNamed(AA0)?.level, 'warn');
+    // Red with a reason since 2026-12-18 (Pp: an amber line that asks nothing is removed or made red).
+    eq('amino acid 0 with a 150 mL bag → "Amino acid not ordered", red', alertNamed(AA0)?.level, 'crit');
     // The MgSO₄ caution was removed on 2026-10-27: the TPN team answered that a
     // bag without Ca, P or Mg needs no warning (Pp: "เอาออก").
     setField('Amino acid', 3); setField('MgSO₄', 0);
@@ -185,10 +186,10 @@ const asSaved = (entry, extra) => ({ ...entry, entryId: 'e-1', lastModified: 'lm
     ok('…and the amino acid caution has gone', !alertNamed(AA0), alertRows());
     setField('Amino acid', 0);
     ok('both at 0 → the amino acid caution only', !!alertNamed(AA0) && !alertNamed(MG0), alertRows());
-    noPrompt();
+    window.prompt = () => 'synthetic: amino acid held today';
     await clickAsync(submitBtn());
-    eq('a caution does not stop Submit: the order is logged', box.calls, 1);
-    ok('…and no critical-value reason was saved with it', !box.entry?.calcInput?.critOverride, box.entry?.calcInput?.critOverride);
+    eq('Submit takes a reason for it and the order is logged', box.calls, 1);
+    ok('…with the reason and the title saved', (box.entry?.calcInput?.critOverride?.alerts || []).includes(AA0), box.entry?.calcInput?.critOverride);
     setField('Dextrose final', 0); setField('Volume(mL/day)', 0);
     ok('no bag (volume 0, nothing in it): neither caution', !alertNamed(AA0) && !alertNamed(MG0), alertRows());
   });

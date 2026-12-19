@@ -1050,8 +1050,8 @@ async function runTie(scIn) {
   }
   if (w.kcal != null) {
     ok(sc, `Energy (total) tile reads ${w.kcal}`, tileVal('Energy (total)') === w.kcal, tileVal('Energy (total)'));
-    const body = alertBody('Energy off target');
-    ok(sc, `the Energy line reads ${w.kcal} kcal/kg/d`, !!body && numOrDash(body.split(' kcal/kg/d')[0]) === w.kcal, body);
+    // The amber "Energy off target" line went on 2026-12-18 (Pp): the tile alone carries it.
+    ok(sc, 'no amber Energy line (removed 2026-12-18)', alertBody('Energy off target') == null, alertBody('Energy off target'));
     const card = screen.match(/Energy distribution ?(\d[\d.,]*) kcal\/kg\/d/);
     ok(sc, `the energy card reads ${w.kcal} kcal/kg/d`, !!card && numOrDash(card[1]) === w.kcal, card && card[0]);
     const tpn = screen.match(/TPN (\d[\d.,]*) ?EN (\d[\d.,]*)/);
@@ -1063,8 +1063,7 @@ async function runTie(scIn) {
   }
   if (w.p != null) {
     ok(sc, `Phosphorus tile reads ${w.p}`, tileVal('Phosphorus') === w.p, tileVal('Phosphorus'));
-    const body = alertBody('Phosphorus off target');
-    ok(sc, `the Phosphorus line reads ${w.p} mg/kg/d`, !!body && numOrDash(body.split(' mg/kg/d')[0]) === w.p, body);
+    ok(sc, 'no amber Phosphorus line (removed 2026-12-18)', alertBody('Phosphorus off target') == null, alertBody('Phosphorus off target'));
     const po4 = allNums(sheet, /PO₄ (\d[\d.,]*)/g);
     ok(sc, `the sheet's TPN and total PO₄ read ${w.p}`, po4.length >= 2 && po4[0] === w.p && po4[po4.length - 1] === w.p, po4);
   }

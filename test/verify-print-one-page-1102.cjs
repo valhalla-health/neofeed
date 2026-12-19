@@ -171,19 +171,24 @@ const REASON_40 = REASON_300.slice(0, 40);
 //   Ca:P with no P (its title says "(รวม oral supp)" when an oral Ca or P is ordered), Osmolarity, Dextrose,
 //   K⁺ concentration too high, Lipid rate, Zinc, and Glycophos typed in the other unit, both ways
 //   (CR-GLYCO-UNIT-HABIT, 2026-11-06).
-// Not here: NPE:AA critically low (`noReason`); "No TPN: feeds below 80 mL/kg/d…" (a No TPN order has no bag
-// and prints the short sheet); and the stops Submit refuses with no reason: weight out of range, K⁺ above the
+// Not here: NPE:AA critically low (`noReason`); "No TPN: feeds below 80 mL/kg/d…" and "No TPN: feeds well
+// below the fluid plan" (red since 2026-12-18; a No TPN order has no bag and prints the short sheet); and the stops Submit refuses with no reason: weight out of range, K⁺ above the
 // maximum, Bag cannot be made, Stock rounds to 0 mL, Feeds above 8 a day, Two feeds off a regular schedule,
 // Feed not in the formulary. §1e fails when calculator.jsx gains or loses a critical line, so this list is read again.
 const ALERTS_15 = ['TPN calc. weight far from automatic', 'GIR critically high', 'Protein critically out of range',
   'Energy critically out of range', 'Lipid critically out of range', 'Potassium critically out of range',
-  'Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า', 'Ca:P ratio (รวม oral supp) — ไม่มี P',
+  'Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า',
   'Osmolarity > peripheral limit', 'K⁺ concentration too high',
   'Lipid rate above the ceiling', 'Zinc total above 5 mg/day',
-  'Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า', 'Glycophos below 10 mg P/kg/d: พิมพ์เป็น mEq Na หรือเปล่า'];
+  // One order raises one of: Ca:P with no P (P = 0), Glycophos ≥ 10 mEq Na/kg/d, Glycophos below 10 mg P/kg/d (an
+  // `else if` pair, and either means P is in the bag). The longest stands for the three (2026-12-18, when the four
+  // newly red titles took the fullest box 1.3 mm past the page; until then all three were listed).
+  'Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า',
+  // Amber until 2026-12-18, red with a reason since (Pp).
+  'Amino acid not ordered', 'MEN ticked above trophic volume', 'Heparin above the usual dose'];
 // Red alerts that take a reason at Submit but no tick before Print (noPrintAck, Pp 2026-12-01).
-const REASON_ONLY = /^(GIR critically high|Protein critically|Energy critically|Lipid critically|Potassium critically|Magnesium below|Ca:P ratio|Zinc total above|No TPN)/;
-const CRIT_LINES_IN_SOURCE = 22;   // `level: "crit"` pushes in calculator.jsx: 14 above + NPE:AA + No TPN feeds + 6 stops
+const REASON_ONLY = /^(GIR critically high|Protein critically|Energy critically|Lipid critically|Potassium critically|Magnesium below|Ca:P ratio|Zinc total above|No TPN|Amino acid not ordered|MEN ticked|Heparin above)/;
+const CRIT_LINES_IN_SOURCE = 26;   // `level: "crit"` pushes in calculator.jsx: 14 above + NPE:AA + No TPN feeds + 6 stops + the 4 made red on 2026-12-18 (3 above, and No TPN feeds well below the plan)
 const UUID = '2d0b8f3a-7c1e-4b5a-9f66-1a2b3c4d5e6f';   // the longest NeoFeed ID the sheet could carry
 const DIAG_600 = ('Preterm 27 wk, BPD, NEC stage IIB post bowel resection, short bowel syndrome, cholestasis, PDA ligation, '
   + 'ROP stage 2 zone II, IVH grade 3 with post-haemorrhagic ventricular dilatation, anaemia of prematurity on EPO, '
@@ -374,7 +379,7 @@ const topStrings = (form) => {
   await section('§1e the fit test lists every critical title the app can raise', async () => {
     const lines = (R('calculator.jsx').match(/level: "crit"/g) || []).length;
     eq(`calculator.jsx raises ${CRIT_LINES_IN_SOURCE} kinds of critical alert; a new one needs a place in ALERTS_15 or a reason it is not there`, lines, CRIT_LINES_IN_SOURCE);
-    eq('the list holds 14 distinct titles', new Set(ALERTS_15).size, 14);
+    eq('the list holds 15 distinct titles', new Set(ALERTS_15).size, 15);
     const src = R('calculator.jsx');
     const named = ['TPN calc. weight far from automatic', 'GIR critically high', 'Lipid critically out of range', 'Potassium critically out of range',
       'Osmolarity > peripheral limit', 'K⁺ concentration too high', 'Lipid rate above the ceiling', 'ไม่มี P'];

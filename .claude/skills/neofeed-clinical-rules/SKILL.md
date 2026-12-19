@@ -9,7 +9,8 @@ Pp owns this file. It lists every limit, unit and rounding rule the calculator e
 does it on `main` after PR #171 (`CONSTANTS_VERSION` 2026-10-27.2), with Pp's answers of 2026-10-28 to
 Q1–Q3, the nutrition-meeting change of 2026-10-28 (`CONSTANTS_VERSION` 2026-10-28.1), and her answers
 of 2026-11-18 to Q6, Q8–Q11, Q17 and Q22 (`CONSTANTS_VERSION` 2026-11-18.1), and her answers of 2026-11-20
-to Q5, Q7, Q12–Q15 and Q18 (`CONSTANTS_VERSION` 2026-11-20.1). Each rule has a stable ID (`CR-…`)
+to Q5, Q7, Q12–Q15 and Q18 (`CONSTANTS_VERSION` 2026-11-20.1), and her decision of 2026-12-18 that an
+amber alert that asks for no action and leaves no trace is removed, not logged ([Amber alerts](#amber-alerts-2026-12-18)). Each rule has a stable ID (`CR-…`)
 that other work cites: NF-12 shows the breast-milk assumption from `CR-U-BREASTMILK`, NF-28 checks the
 reference tables against these values (`test/verify-reference-tabs.cjs`): a cell a rule codes must hold
 that value, and every value coded here needs its unit in `tools/reference-tabs.json`.
@@ -62,17 +63,17 @@ Synthetic infants only: this repo is public.
 | kind | on the Calculator | Submit and Print |
 |---|---|---|
 | `stop` | red line in the save panel | refused; a draft may still be kept (weight out of range: no draft either). The backend refuses a submitted row that carries it (`calcInput.stops`) |
-| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it, unless the line is `noPrintAck` (nine of them since 2026-12-01: a reason only) |
+| `critical` | red alert | Submit asks for a clinical reason; it prints on the order. Print waits for a tick on it, unless the line is `noPrintAck` (nine of them since 2026-12-01, thirteen since 2026-12-18: a reason only) |
 | `red` | red alert | no reason asked, no tick before Print, nothing printed for it (Pp, 2026-12-01) |
-| `caution` | amber (or blue info) alert | unaffected |
+| `caution` | blue info line; no amber alert line since 2026-12-18 | unaffected |
 | `cap` | a ceiling that changes the dose itself | unaffected |
-| `target` | the amber band a tile is graded against | unaffected |
+| `target` | the band a tile is graded against: outside it the tile turns amber, with no alert line since 2026-12-18 | unaffected |
 | `unit`, `round` | conventions every figure follows | — |
 
 A critical alert is one `alerts.push({ level: "crit" … })`; Submit collects every one that is not
 `noReason` and asks once (`calculator.jsx`, `const critical = …`). The Print button, the ward's Print list and the
 sheet itself wait until every red alert that takes a reason is ticked on screen or confirmed in the print
-list's pop-up (`printReady`, 2026-11-12); a `noReason` one asks for no tick since 2026-12-01 (Pp: "ไม่ต้องติ๊กก่อนพิมพ์"); a `noPrintAck` one takes its reason at Submit and asks for no tick either (Pp, 2026-12-01: GIR critically high, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds low, Zinc above 5 mg/day; Osmolarity, K⁺ concentration too high, Lipid rate, TPN calc. weight far from automatic and Glycophos in the other unit keep their tick); the count prints in the red box beside the doctor's signature, and
+list's pop-up (`printReady`, 2026-11-12); a `noReason` one asks for no tick since 2026-12-01 (Pp: "ไม่ต้องติ๊กก่อนพิมพ์"); a `noPrintAck` one takes its reason at Submit and asks for no tick either (Pp, 2026-12-01: GIR critically high, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1 mg/kg/d, Ca:P with no P, No TPN feeds low, Zinc above 5 mg/day; and since 2026-12-18 Amino acid not ordered, MEN ticked above trophic volume, No TPN feeds well below the fluid plan and Heparin above the usual dose; Osmolarity, K⁺ concentration too high, Lipid rate, TPN calc. weight far from automatic and Glycophos in the other unit keep their tick); the count prints in the red box beside the doctor's signature, and
 the ticks are asked again after every save. Each limit is graded on the figure the
 order prints wherever the code says so; the rule says which.
 
@@ -88,8 +89,8 @@ Source: Pp, 2026-10-08, after an outside review saved a 900 g infant dosed at 8,
 backend's existing bound on a `Daily_Log` weight. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-WT-RANGE", "kind": "stop", "coded": {"TPN_WT_RANGE_G": [200, 8000]}, "where": [{"file": "data.js", "line": 1173, "has": "const TPN_WT_RANGE_G = [200, 8000];"}, {"file": "calculator.jsx", "line": 2452, "has": "const tpnWtOutOfRange = wtG > 0 && (wtG < tpnWtLo || wtG > tpnWtHi);"}, {"file": "gas-backend.gs", "line": 2725, "has": "_checkRange(ci.tpnWtG, 200, 8000, \"TPN calc. weight (g)\");"}]}
-{"case": "8,000 g saves", "side": "inside", "infant": {"g": 8000}, "order": {"Volume(mL/feed)": 80, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "TPN calc. weight out of range", "submit": "no_reason"}}
+{"rule": "CR-WT-RANGE", "kind": "stop", "coded": {"TPN_WT_RANGE_G": [200, 8000]}, "where": [{"file": "data.js", "line": 1173, "has": "const TPN_WT_RANGE_G = [200, 8000];"}, {"file": "calculator.jsx", "line": 2486, "has": "const tpnWtOutOfRange = wtG > 0 && (wtG < tpnWtLo || wtG > tpnWtHi);"}, {"file": "gas-backend.gs", "line": 2732, "has": "_checkRange(ci.tpnWtG, 200, 8000, \"TPN calc. weight (g)\");"}]}
+{"case": "8,000 g saves", "side": "inside", "infant": {"g": 8000}, "fluid": 100, "order": {"Volume(mL/feed)": 80, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "TPN calc. weight out of range", "submit": "no_reason"}}
 {"case": "8,001 g is refused", "side": "outside", "infant": {"g": 8001}, "expect": {"alert": "TPN calc. weight out of range", "level": "crit", "submit": "blocked"}}
 {"case": "200 g saves", "side": "inside", "infant": {"g": 200}, "expect": {"no_alert": "TPN calc. weight out of range"}}
 {"case": "199 g is refused", "side": "outside", "infant": {"g": 199}, "expect": {"alert": "TPN calc. weight out of range", "submit": "blocked"}}
@@ -103,7 +104,7 @@ pressed; a draft can. Until then the bag is graded as peripheral, the stricter r
 Source: Pp, 2026-10-21. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-ROUTE-REQUIRED", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2437, "has": "const routeMissing = route == null && !noTpnOn && (bagOrdered || !!centerPoint);"}]}
+{"rule": "CR-ROUTE-REQUIRED", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2471, "has": "const routeMissing = route == null && !noTpnOn && (bagOrdered || !!centerPoint);"}]}
 {"case": "a bag with no route is refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"submit": "blocked", "shows": "ยังไม่ได้เลือก route ของ TPN"}}
 {"case": "feeds only, ticked No TPN, need no route", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 20, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason"}}
 ```
@@ -116,9 +117,9 @@ prefilled from yesterday.
 Source: calculator review 2026-09-17 (UP-C3). Not a clinical threshold.
 
 ```rule
-{"rule": "CR-BAG-NO-VOLUME", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2346, "has": "const zeroVolumeBag = bagIngredientsWithoutVolume.length > 0;"}]}
+{"rule": "CR-BAG-NO-VOLUME", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2383, "has": "const zeroVolumeBag = bagIngredientsWithoutVolume.length > 0;"}]}
 {"case": "amino acid with TPN volume 0 is refused", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Amino acid": 3}, "expect": {"submit": "blocked", "shows": "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง: Amino acid — ลบส่วนประกอบ หรือใส่ปริมาตร หรือถ้าวันนี้ไม่มี TPN ติ๊ก \"No TPN\" ที่ Step 3"}}
-{"case": "an empty bag of 0 mL saves (No TPN, feeds 10 mL × 8)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason"}}
+{"case": "an empty bag of 0 mL saves (No TPN, feeds 10 mL × 8)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "fluid": 100, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason"}}
 ```
 
 ### CR-K-BAG-MAX · K⁺ in the bag, hard maximum
@@ -134,8 +135,8 @@ peripheral 60, central 120. All are for KCl or maintenance fluid, none for a PN 
 above every source found**: Q1, which Pp answered on 2026-10-28: keep as is for now.
 
 ```rule
-{"rule": "CR-K-BAG-MAX", "kind": "stop", "coded": {"K_BAG_MEQ_PER_L.peripheral.hardMax": 60, "K_BAG_MEQ_PER_L.central.hardMax": 200}, "where": [{"file": "data.js", "line": 1151, "has": "peripheral: { warn: 40, red: 60,  hardMax: 60 },"}, {"file": "data.js", "line": 1152, "has": "central:    { warn: 60, red: 120, hardMax: 200 },"}, {"file": "calculator.jsx", "line": 2025, "has": "const kMeqPerL  = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1000) : 0;"}, {"file": "calculator.jsx", "line": 2257, "has": "const kGrade = (v) => isFinite(v) ? Number(v.toPrecision(12)) : v;"}, {"file": "calculator.jsx", "line": 2351, "has": "const kOverMax = kLim.hardMax != null && kMeqPerLGraded > kLim.hardMax;"}]}
-{"case": "peripheral 60 mEq/L (1 kg, 50 mL, KCl 3) is the maximum, not over it", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": "K⁺ above the maximum", "alert": "K⁺ concentration high", "level": "warn"}}
+{"rule": "CR-K-BAG-MAX", "kind": "stop", "coded": {"K_BAG_MEQ_PER_L.peripheral.hardMax": 60, "K_BAG_MEQ_PER_L.central.hardMax": 200}, "where": [{"file": "data.js", "line": 1151, "has": "peripheral: { warn: 40, red: 60,  hardMax: 60 },"}, {"file": "data.js", "line": 1152, "has": "central:    { warn: 60, red: 120, hardMax: 200 },"}, {"file": "calculator.jsx", "line": 2063, "has": "const kMeqPerL  = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1000) : 0;"}, {"file": "calculator.jsx", "line": 2295, "has": "const kGrade = (v) => isFinite(v) ? Number(v.toPrecision(12)) : v;"}, {"file": "calculator.jsx", "line": 2388, "has": "const kOverMax = kLim.hardMax != null && kMeqPerLGraded > kLim.hardMax;"}]}
+{"case": "peripheral 60 mEq/L (1 kg, 50 mL, KCl 3) is the maximum, not over it", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": ["K⁺ above the maximum", "K⁺ concentration too high", "K⁺ concentration high"]}}
 {"case": "peripheral 61 mEq/L is refused", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.05}, "expect": {"alert": "K⁺ above the maximum", "level": "crit", "submit": "blocked"}}
 {"case": "central 200 mEq/L (1 kg, 20 mL, KCl 4) is critical, not refused", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 20, "Dextrose final": 5, "Amino acid": 1, "KCl": 4}, "expect": {"no_alert": "K⁺ above the maximum", "alert": "K⁺ concentration too high", "level": "crit"}}
 {"case": "central 201 mEq/L is refused", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 20, "Dextrose final": 5, "Amino acid": 1, "KCl": 4.02}, "expect": {"alert": "K⁺ above the maximum", "submit": "blocked"}}
@@ -153,7 +154,7 @@ Source: KCMH TPN team, 2026-10-25 (the TPN room's largest bottle); Pp, 2026-10-2
 screen: Pp, 2026-11-01: "ใส่ถุงไม่ได้ คือรวม Bag over the 1,250 mL bottle, WFI negative"; she chose the title.
 
 ```rule
-{"rule": "CR-BOTTLE-MAX", "kind": "stop", "coded": {"TPN_BOTTLE_MAX_ML": 1250}, "where": [{"file": "data.js", "line": 1128, "has": "const TPN_BOTTLE_MAX_ML = 1250;"}, {"file": "calculator.jsx", "line": 2357, "has": "const bagOverBottle = calc.totalTPN_mL > 0 && Number(D.displayNum(calc.preparedVol, 1)) > D.TPN_BOTTLE_MAX_ML;"}]}
+{"rule": "CR-BOTTLE-MAX", "kind": "stop", "coded": {"TPN_BOTTLE_MAX_ML": 1250}, "where": [{"file": "data.js", "line": 1128, "has": "const TPN_BOTTLE_MAX_ML = 1250;"}, {"file": "calculator.jsx", "line": 2394, "has": "const bagOverBottle = calc.totalTPN_mL > 0 && Number(D.displayNum(calc.preparedVol, 1)) > D.TPN_BOTTLE_MAX_ML;"}]}
 {"case": "1,210 + 30 = 1,240 → 1,250 mL, the bottle itself, saves", "side": "inside", "infant": {"g": 7500}, "route": "Central", "fluid": 160, "order": {"Volume(mL/day)": 1210, "Dextrose final": 10, "Amino acid": 2.5}, "expect": {"no_alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "submit": "no_reason", "shows": "Prepared (เตรียมจริง)1250 mL/day"}}
 {"case": "no dead space: 1,250.04 mL prints 1,250 and saves", "side": "inside", "infant": {"g": 7500}, "route": "Central", "fluid": 170, "order": {"Volume(mL/day)": 1250.04, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 2.5}, "expect": {"no_alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "submit": "no_reason"}}
 {"case": "1,220 + 30 = 1,250 → 1,260 mL is refused", "side": "outside", "infant": {"g": 7500}, "route": "Central", "fluid": 160, "order": {"Volume(mL/day)": 1220, "Dextrose final": 10, "Amino acid": 2.5}, "expect": {"alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "level": "crit", "submit": "blocked", "shows": "ใส่ถุงไม่ได้: ถุง TPN ต้องเตรียม 1260 mL เกินขวดใหญ่สุด 1250 mL ของห้อง TPN — ลดปริมาตรหรือ dead space — บันทึก/พิมพ์ไม่ได้", "hides": "ส่วนประกอบรวม"}}
@@ -169,7 +170,7 @@ cannot get there (1 mL/kg at 200 g is 0.2 mL).
 Source: Pp, 2026-10-27 (PR #171): the back sheet must never ask for 0 mL of a drug the order holds.
 
 ```rule
-{"rule": "CR-STOCK-ZERO", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2405, "has": "const stockAtZeroMl = stocksAtZeroMl.length > 0;"}]}
+{"rule": "CR-STOCK-ZERO", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2442, "has": "const stockAtZeroMl = stocksAtZeroMl.length > 0;"}]}
 {"case": "700 g, no dead space: ZnSO₄ 0.0715 mg/kg is 0.05 mL, prints 0.1 and saves", "side": "inside", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "ZnSO₄": 0.0715}, "expect": {"no_alert": "Stock rounds to 0 mL", "submit": "no_reason", "prints": "ZnSO₄ (Zn 1 mg/mL)0.05 mg Zn0.1"}}
 {"case": "ZnSO₄ 0.071 mg/kg is 0.0497 mL: refused", "side": "outside", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "ZnSO₄": 0.071}, "expect": {"alert": "Stock rounds to 0 mL", "level": "crit", "submit": "blocked", "shows": "ZnSO₄ ปัดแล้วเหลือ 0 mL"}}
 ```
@@ -190,7 +191,7 @@ worksheet's I53 (prepared − Σ components). Until 2026-10-28 it was a critical
 so pharmacy could receive a form with a negative WFI.
 
 ```rule
-{"rule": "CR-BAG-OVERFULL", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2415, "has": "const bagOverfull = bagOrdered && calc.wfiVol < 0;"}, {"file": "calculator.jsx", "line": 2422, "has": "const bagCannotBeMade = bagOverBottle || bagOverfull;"}, {"file": "center-point/tpn-document.mjs", "line": 152, "has": "export function tpnBagOverfull(value) { return Number(value.values.wfi) < 0; }"}]}
+{"rule": "CR-BAG-OVERFULL", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2449, "has": "const bagOverfull = bagOrdered && calc.wfiVol < 0;"}, {"file": "calculator.jsx", "line": 2456, "has": "const bagCannotBeMade = bagOverBottle || bagOverfull;"}, {"file": "center-point/tpn-document.mjs", "line": 152, "has": "export function tpnBagOverfull(value) { return Number(value.values.wfi) < 0; }"}]}
 {"case": "2 kg, 130.45 mL: 130.5 mL of stock fills the bag (WFI 0) and saves", "side": "inside", "infant": {"g": 2000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 130.45, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 20, "Amino acid": 3.5, "20% NaCl": 2, "KCl": 1, "Glycophos": 1.3, "Heparin": 0.6}, "expect": {"no_alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "submit": "no_reason"}}
 {"case": "KCl 1.1 adds 0.1 mL: WFI −0.1 is refused", "side": "outside", "infant": {"g": 2000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 130.45, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 20, "Amino acid": 3.5, "20% NaCl": 2, "KCl": 1.1, "Glycophos": 1.3, "Heparin": 0.6}, "expect": {"alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "level": "crit", "submit": "blocked", "shows": "ใส่ถุงไม่ได้: ส่วนประกอบรวม 130.6 mL เกินถุง 130.5 mL ไป 0.1 mL", "hides": "เกินขวดใหญ่สุด"}}
 {"case": "10 mL of D25 with amino acid 3 and no dead space: refused", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 10, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 25, "Amino acid": 3}, "expect": {"alert": "Bag cannot be made (ใส่ถุงไม่ได้)", "submit": "blocked"}}
@@ -209,16 +210,16 @@ feed: Pp, 2026-11-20, Q18: "ยังไม่มีนโยบายกิน�
 clinical threshold.
 
 ```rule
-{"rule": "CR-EN-FEEDS-MAX", "kind": "stop", "coded": {"EN_FEEDS_PER_DAY_MAX": 8}, "where": [{"file": "data.js", "line": 671, "has": "const EN_FEEDS_PER_DAY_MAX = 8;"}, {"file": "calculator.jsx", "line": 2364, "has": "const feedsPerDay = (feed1Given ? enFreq : 0) + (hasFeed2 ? enFreq2 : 0);"}, {"file": "calculator.jsx", "line": 2365, "has": "const feedsOverMax = feedsPerDay > D.EN_FEEDS_PER_DAY_MAX;"}]}
-{"case": "4 + 4 = 8 feeds a day (q3h): saves", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 10, "Frequency": 4}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason", "shows": "Feed 1 + 2 = 8 feeds/d · q3h"}}
+{"rule": "CR-EN-FEEDS-MAX", "kind": "stop", "coded": {"EN_FEEDS_PER_DAY_MAX": 8}, "where": [{"file": "data.js", "line": 671, "has": "const EN_FEEDS_PER_DAY_MAX = 8;"}, {"file": "calculator.jsx", "line": 2401, "has": "const feedsPerDay = (feed1Given ? enFreq : 0) + (hasFeed2 ? enFreq2 : 0);"}, {"file": "calculator.jsx", "line": 2402, "has": "const feedsOverMax = feedsPerDay > D.EN_FEEDS_PER_DAY_MAX;"}]}
+{"case": "4 + 4 = 8 feeds a day (q3h): saves", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Volume(mL/feed)": 10, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 10, "Frequency": 4}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason", "shows": "Feed 1 + 2 = 8 feeds/d · q3h"}}
 {"case": "6 + 6 = 12 feeds a day (q2h): refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 6}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 10, "Frequency": 6}, "expect": {"alert": "Feeds above 8 a day", "level": "crit", "no_alert": "Two feeds off a regular schedule", "submit": "blocked", "shows": "Feed 1 + Feed 2 รวม 12 มื้อ/วัน เกิน 8 มื้อ"}}
 {"case": "3 + 3 = 6 feeds a day (q4h): saves", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 3}, "feed2": "BM_PFP_24", "order2": {"Volume(mL/feed)": 15, "Frequency": 3}, "expect": {"no_alert": "Feeds above 8 a day", "shows": "Feed 1 + 2 = 6 feeds/d · q4h"}}
-{"case": "feed 1 with no volume is not given: 8 + 8 saves", "side": "inside", "infant": {"g": 1000}, "order": {"Frequency": 8}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
+{"case": "feed 1 with no volume is not given: 8 + 8 saves", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Frequency": 8}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
 {"case": "feed 2 alone at 12 a day (q2h), feed 1 empty: refused since 2026-11-20 (Q18)", "side": "outside", "infant": {"g": 1000}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 8, "Frequency": 12}, "tick": {"No TPN": true}, "expect": {"alert": "Feeds above 8 a day", "level": "crit", "submit": "blocked", "shows": "Feed 2 12 มื้อ/วัน เกิน 8 มื้อ"}}
 {"case": "one feed at 12 a day (q2h): refused since 2026-11-20 (Q18)", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 8, "Frequency": 12}, "tick": {"No TPN": true}, "expect": {"alert": "Feeds above 8 a day", "level": "crit", "submit": "blocked", "shows": ["Feed 1 12 มื้อ/วัน เกิน 8 มื้อ (q3h; ยังไม่มีนโยบายกินทุก 2 ชม.)", "the ward has no q2h policy"], "hides": "Feed 1 + Feed 2 รวม"}}
 {"case": "one feed at 9 a day: refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 11, "Frequency": 9}, "tick": {"No TPN": true}, "expect": {"alert": "Feeds above 8 a day", "submit": "blocked"}}
-{"case": "one feed at 8 a day (q3h): saves", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 12, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
-{"case": "feed 1 at 12 a day with no volume, feed 2 at 8: feed 1 is not given, saves", "side": "inside", "infant": {"g": 1000}, "order": {"Frequency": 12}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 12, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
+{"case": "one feed at 8 a day (q3h): saves", "side": "inside", "infant": {"g": 1000}, "fluid": 110, "order": {"Volume(mL/feed)": 12, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
+{"case": "feed 1 at 12 a day with no volume, feed 2 at 8: feed 1 is not given, saves", "side": "inside", "infant": {"g": 1000}, "fluid": 110, "order": {"Frequency": 12}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 12, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Feeds above 8 a day", "submit": "no_reason"}}
 ```
 
 ### CR-EN-FEED-UNKNOWN · a feed EN_DB does not hold
@@ -230,7 +231,7 @@ stopped the Calculator with an error.
 Source: Vera on this change, 2026-10-28. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-EN-FEED-UNKNOWN", "kind": "stop", "where": [{"file": "data.js", "line": 694, "has": "function enFeedsUnknown(feeds) {"}, {"file": "calculator.jsx", "line": 2390, "has": "const feedUnknown = feedsUnknown.length > 0;"}]}
+{"rule": "CR-EN-FEED-UNKNOWN", "kind": "stop", "where": [{"file": "data.js", "line": 694, "has": "function enFeedsUnknown(feeds) {"}, {"file": "calculator.jsx", "line": 2427, "has": "const feedUnknown = feedsUnknown.length > 0;"}]}
 {"case": "feed 2 given from a key EN_DB lacks: refused", "side": "outside", "fn": "enFeedsUnknown", "args": [[{"key": "BM_20", "mlPerDay": 80}, {"key": "NOT_A_FEED", "mlPerDay": 80}]], "want": ["NOT_A_FEED"]}
 {"case": "…and it is not costed as the other feed", "side": "outside", "fn": "enMixPer100mL", "args": [[{"key": "BM_20", "mlPerDay": 80}, {"key": "NOT_A_FEED", "mlPerDay": 80}]], "want": null}
 {"case": "the same key with no volume: nothing is fed from it", "side": "inside", "fn": "enFeedsUnknown", "args": [[{"key": "BM_20", "mlPerDay": 80}, {"key": "NOT_A_FEED", "mlPerDay": 0}]], "want": []}
@@ -252,14 +253,14 @@ included) or only totals of 8 or 6, Pp chose any regular schedule (2026-10-28). 
 shared hint: Vera on that change. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-EN-FEEDS-SCHEDULE", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2376, "has": "const feedsNotWhole = twoFeeds && (!Number.isInteger(enFreq) || !Number.isInteger(enFreq2));"}]}
+{"rule": "CR-EN-FEEDS-SCHEDULE", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2413, "has": "const feedsNotWhole = twoFeeds && (!Number.isInteger(enFreq) || !Number.isInteger(enFreq2));"}]}
 {"case": "3 + 4 = 7 a day: refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 3}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 4}, "expect": {"alert": "Two feeds off a regular schedule", "level": "crit", "submit": "blocked", "shows": "Feed 1 + Feed 2 รวม 7 มื้อ/วัน ไม่ลงตัวกับทุก ชม. เท่ากัน"}}
-{"case": "6 + 2 = 8 a day (q3h): saves, each feed shown as its share of q3h", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 6}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 2}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason", "shows": ["Feed 1 + 2 = 8 feeds/d · q3h", "6 of 8 feeds · q3h", "2 of 8 feeds · q3h"], "hides": "q12h"}}
+{"case": "6 + 2 = 8 a day (q3h): saves, each feed shown as its share of q3h", "side": "inside", "infant": {"g": 1000}, "fluid": 130, "order": {"Volume(mL/feed)": 15, "Frequency": 6}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 2}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason", "shows": ["Feed 1 + 2 = 8 feeds/d · q3h", "6 of 8 feeds · q3h", "2 of 8 feeds · q3h"], "hides": "q12h"}}
 {"case": "4.8 + 3.2 = 8 a day: refused, not whole feeds", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 4.8}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 3.2}, "expect": {"alert": "Two feeds off a regular schedule", "submit": "blocked", "shows": "จำนวนมื้อต้องเป็นจำนวนเต็ม", "hides": "is not whole hours"}}
 {"case": "7.5 + 0.5 = 8 a day: refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 7.5}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 0.5}, "expect": {"alert": "Two feeds off a regular schedule", "submit": "blocked"}}
-{"case": "4 + 2 = 6 a day (q4h): saves", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 2}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason", "shows": "Feed 1 + 2 = 6 feeds/d · q4h"}}
+{"case": "4 + 2 = 6 a day (q4h): saves", "side": "inside", "infant": {"g": 1000}, "fluid": 110, "order": {"Volume(mL/feed)": 15, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 2}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason", "shows": "Feed 1 + 2 = 6 feeds/d · q4h"}}
 {"case": "3 + 2 = 5 a day: refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 3}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 15, "Frequency": 2}, "expect": {"alert": "Two feeds off a regular schedule", "submit": "blocked"}}
-{"case": "feed 1 with no volume beside feed 2 at 4: one feed, not checked", "side": "inside", "infant": {"g": 1000}, "order": {"Frequency": 3}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 20, "Frequency": 4}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason"}}
+{"case": "feed 1 with no volume beside feed 2 at 4: one feed, not checked", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Frequency": 3}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 20, "Frequency": 4}, "tick": {"No TPN": true}, "expect": {"no_alert": "Two feeds off a regular schedule", "submit": "no_reason"}}
 ```
 
 ### CR-GROWTH-WEEKLY · Monday's length and head circumference
@@ -291,7 +292,7 @@ the 09:50 round, before the ward measures length and HC that afternoon.
 Not a clinical threshold.
 
 ```rule
-{"rule": "CR-GROWTH-WEEKLY", "kind": "stop", "coded": {"GROWTH_FRESH_DAYS": 6, "GROWTH_WEEKDAY": 1}, "where": [{"file": "data.js", "line": 3512, "has": "const GROWTH_WEEKDAY = 1;"}, {"file": "data.js", "line": 3544, "has": "const GROWTH_FRESH_DAYS = 6;"}, {"file": "data.js", "line": 3559, "has": "const have = growthSince(p, dol - GROWTH_FRESH_DAYS, dol);"}, {"file": "data.js", "line": 3575, "has": "function growthDayHolds(p, orderDate, skip, now) {"}, {"file": "calculator.jsx", "line": 2507, "has": "const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);"}, {"file": "calculator.jsx", "line": 2839, "has": "const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;"}]}
+{"rule": "CR-GROWTH-WEEKLY", "kind": "stop", "coded": {"GROWTH_FRESH_DAYS": 6, "GROWTH_WEEKDAY": 1}, "where": [{"file": "data.js", "line": 3543, "has": "const GROWTH_WEEKDAY = 1;"}, {"file": "data.js", "line": 3575, "has": "const GROWTH_FRESH_DAYS = 6;"}, {"file": "data.js", "line": 3590, "has": "const have = growthSince(p, dol - GROWTH_FRESH_DAYS, dol);"}, {"file": "data.js", "line": 3606, "has": "function growthDayHolds(p, orderDate, skip, now) {"}, {"file": "calculator.jsx", "line": 2503, "has": "const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);"}, {"file": "calculator.jsx", "line": 2844, "has": "const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;"}]}
 {"case": "Monday, the order dated today, nothing recorded: held", "side": "outside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [], "hcs": []}, "2026-11-16", null, 1794798000000], "want": true}
 {"case": "both on today's DOL 12: not held", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 12, "v": 40}], "hcs": [{"dol": 12, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": false}
 {"case": "both on DOL 6, 6 days ago: not held, next Monday asks", "side": "inside", "fn": "growthDayHolds", "args": [{"sessionId": "NF-1", "status": "Active", "currentBed": "NICU 1", "weights": [{"dol": 12, "w": 1200}], "lengths": [{"dol": 6, "v": 40}], "hcs": [{"dol": 6, "v": 28}]}, "2026-11-16", null, 1794798000000], "want": false}
@@ -324,17 +325,19 @@ target 8–10, minimum 4; term day 1 2.5–5, minimum 2.5. Avery ch 60 p. 4: "a 
 infusion rate of 12 mg/kg/min"; Fanaroff ch 90 p. 22: 4–8 on day 1, 8–10 over 2–3 days. The TPN team chose
 this source on 2026-10-25; until 2026-10-27 GIR turned red above 13. The amber floor is 2.5 for every
 infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหมด"). Until then it was 4, R 5.4's preterm
-minimum, so a preterm infant at 2.5–4 no longer shows amber.
+minimum, so a preterm infant at 2.5–4 no longer shows amber. Outside 2.5–12 the GIR is graded amber
+(`girStatus`, which the ward pages read too) but raises no alert line since 2026-12-18; the line "GIR off
+target" is gone ([Amber alerts](#amber-alerts-2026-12-18)).
 
 ```rule
-{"rule": "CR-GIR-MAX", "kind": "critical", "coded": {"GIR_HARD_HI": 12}, "where": [{"file": "data.js", "line": 1490, "has": "const GIR_HARD_HI = 12;"}, {"file": "data.js", "line": 996, "has": "gir: () => [2.5, 12],"}, {"file": "calculator.jsx", "line": 2496, "has": "if (calc.totalTPN_mL > 0 && (sGir === \"crit\" || dexOverMax)) alerts.push"}]}
+{"rule": "CR-GIR-MAX", "kind": "critical", "coded": {"GIR_HARD_HI": 12}, "where": [{"file": "data.js", "line": 1490, "has": "const GIR_HARD_HI = 12;"}, {"file": "data.js", "line": 996, "has": "gir: () => [2.5, 12],"}, {"file": "calculator.jsx", "line": 2530, "has": "if (calc.totalTPN_mL > 0 && (sGir === \"crit\" || dexOverMax)) alerts.push"}]}
 {"case": "GIR 11.94 (1.2 kg, 172 mL of D12) is not critical", "side": "inside", "infant": {"g": 1200}, "route": "Central", "order": {"Volume(mL/day)": 172, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2}, "expect": {"no_alert": "GIR critically high", "submit": "no_reason"}}
 {"case": "GIR 12.01 (173 mL) is critical and reads 12.01", "side": "outside", "infant": {"g": 1200}, "route": "Central", "order": {"Volume(mL/day)": 173, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2}, "expect": {"alert": "GIR critically high", "level": "crit", "submit": "asks_reason", "shows": "12.01 mg/kg/min — above 12"}}
 {"case": "2.5 is the bottom of the band", "side": "inside", "fn": "girStatus", "args": [2.5], "want": "ok"}
 {"case": "2.49 is amber", "side": "outside", "fn": "girStatus", "args": [2.49], "want": "warn"}
 {"case": "3.99, amber until 2026-11-18, is in the band", "side": "inside", "fn": "girStatus", "args": [3.99], "want": "ok"}
 {"case": "GIR 3.47 (1 kg, 100 mL of D5): no GIR line", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 5, "Amino acid": 3}, "expect": {"no_alert": "GIR off target"}}
-{"case": "GIR 2.43 (1 kg, 100 mL of D3.5): amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 3.5, "Amino acid": 3}, "expect": {"alert": "GIR off target", "level": "warn"}}
+{"case": "GIR 2.43 (1 kg, 100 mL of D3.5): graded amber, no line since 2026-12-18", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 3.5, "Amino acid": 3}, "expect": {"no_alert": ["GIR off target", "GIR critically high"]}}
 {"case": "12 is still in the band", "side": "inside", "fn": "girStatus", "args": [12], "want": "ok"}
 {"case": "12.01 is critical", "side": "outside", "fn": "girStatus", "args": [12.01], "want": "crit"}
 {"case": "GIR exactly 12 on paper (1.2 kg, 172.8 mL of D12, the rate box's 7.2 mL/hr) is not critical (review, 2026-11-19)", "side": "inside", "infant": {"g": 1200}, "route": "Central", "order": {"Volume(mL/day)": 172.8, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2}, "expect": {"no_alert": "GIR critically high", "submit": "no_reason"}}
@@ -354,7 +357,7 @@ Source: Mesotten R 5.4 (12 mg/kg/min = 17.3 g/kg/d); Thai CPG Table 4.1 (PDF p. 
 2026-10-25. Until 2026-10-27 it was the KCMH sheet's 18 (cell F9).
 
 ```rule
-{"rule": "CR-DEX-MAX", "kind": "critical", "coded": {"MAX_DEXTROSE_G_KG": 17.3}, "where": [{"file": "data.js", "line": 1124, "has": "const MAX_DEXTROSE_G_KG = 17.3;"}, {"file": "calculator.jsx", "line": 2495, "has": "const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;"}]}
+{"rule": "CR-DEX-MAX", "kind": "critical", "coded": {"MAX_DEXTROSE_G_KG": 17.3}, "where": [{"file": "data.js", "line": 1124, "has": "const MAX_DEXTROSE_G_KG = 17.3;"}, {"file": "calculator.jsx", "line": 2529, "has": "const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;"}]}
 {"case": "17.3 g/kg/d (1 kg, 100 mL of D17.3) is not over", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 17.3, "Amino acid": 3}, "expect": {"no_alert": "Dextrose over KCMH max", "alert": "GIR critically high", "shows": "max 17.3 g/kg/d"}}
 {"case": "17.29 g/kg/d (GIR 12.01) reads apart from the 17.3 max", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 17.29, "Amino acid": 3}, "expect": {"alert": "GIR critically high", "level": "crit", "shows": "dextrose 17.29 g/kg/d, max 17.3 g/kg/d"}}
 {"case": "17.4 g/kg/d is critical, on the GIR line alone", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 17.4, "Amino acid": 3}, "expect": {"alert": "GIR critically high", "level": "crit", "no_alert": "Dextrose over KCMH max", "submit": "asks_reason", "shows": "dextrose 17.4 g/kg/d, max 17.3 g/kg/d"}}
@@ -377,7 +380,7 @@ Osmolarity tile shows and this rule grades it, so the sheet, the tile, the alert
 bag whose estimate is 0 (no dextrose, amino acid or electrolyte), prints no figure (Pp, 2026-11-15).
 
 ```rule
-{"rule": "CR-OSM-PERIPH", "kind": "critical", "coded": {"OSM_PERIPHERAL_MAX": 900, "DEX_PERIPHERAL_MAX_PCT": 12.5}, "where": [{"file": "calculator.jsx", "line": 4039, "has": "route!==\"central\" && dexPct > D.DEX_PERIPHERAL_MAX_PCT && ("}, {"file": "data.js", "line": 1533, "has": "const OSM_PERIPHERAL_MAX = 900;"}, {"file": "calculator.jsx", "line": 2274, "has": "? (Number(D.displayNum(v, 0)) >= D.OSM_PERIPHERAL_MAX ? \"crit\" : \"ok\")"}, {"file": "calculator.jsx", "line": 2619, "has": "if (bagOrdered && sOsm === \"crit\") alerts.push"}]}
+{"rule": "CR-OSM-PERIPH", "kind": "critical", "coded": {"OSM_PERIPHERAL_MAX": 900, "DEX_PERIPHERAL_MAX_PCT": 12.5}, "where": [{"file": "calculator.jsx", "line": 4164, "has": "route!==\"central\" && dexPct > D.DEX_PERIPHERAL_MAX_PCT && ("}, {"file": "data.js", "line": 1531, "has": "const OSM_PERIPHERAL_MAX = 900;"}, {"file": "calculator.jsx", "line": 2312, "has": "? (Number(D.displayNum(v, 0)) >= D.OSM_PERIPHERAL_MAX ? \"crit\" : \"ok\")"}, {"file": "calculator.jsx", "line": 2657, "has": "if (bagOrdered && sOsm === \"crit\") alerts.push"}]}
 {"case": "peripheral, prints 899: no alert", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 100, "Dextrose final": 15, "Amino acid": 1.49}, "expect": {"no_alert": "Osmolarity > peripheral limit", "shows": "Osm 899 mOsm/L"}}
 {"case": "peripheral, 899.6 prints 900: critical", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 100, "Dextrose final": 15, "Amino acid": 1.496}, "expect": {"alert": "Osmolarity > peripheral limit", "level": "crit", "submit": "asks_reason"}}
 {"case": "peripheral, 899.5 on paper (899.4999999999999 in JS, 80 mL of D9.04 with AA 3.58): critical, and its line and chip read 900", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 80, "Dextrose final": 9.04, "Amino acid": 3.58}, "expect": {"alert": "Osmolarity > peripheral limit", "level": "crit", "shows": ["900 mOsm/L — a peripheral line takes under 900 mOsm/L", "Osm 900 mOsm/L"], "hides": "899 mOsm/L"}}
@@ -393,8 +396,10 @@ bag whose estimate is 0 (no dextrose, amino acid or electrolyte), prints no figu
 
 ### CR-K-BAG-RED · K⁺ in the bag, amber and red
 
-Below the maximum (`CR-K-BAG-MAX`): amber above 40 mEq/L peripheral and 60 central; critical above 120
-central. On a peripheral line red equals the maximum, so there is no confirm-with-a-reason tier there.
+Below the maximum (`CR-K-BAG-MAX`): critical above 120 central. Above 40 mEq/L peripheral and 60 central the
+K⁺ in bag tile turns amber (its range is `0–warn`); the line "K⁺ concentration high" that went with it was
+removed on 2026-12-18 ([Amber alerts](#amber-alerts-2026-12-18)). On a peripheral line red equals the maximum,
+so there is no confirm-with-a-reason tier there.
 Same concentration and float-noise grading as the maximum.
 Source: TPN team 2026-09-28 and Pp ("K ทาง central เริ่มสีเหลืองที่ 60", "ลดเป็น 120 ให้ขึ้นแดง"). Central
 red 120 matches Fanaroff ch Therapeutic Agents p. 8 and IWK; peripheral amber 40 matches Fanaroff's and
@@ -403,12 +408,12 @@ Central amber 60 has no source. ESPGHAN 2018 sets no K⁺ concentration limit (H
 the supplier's stability data).
 
 ```rule
-{"rule": "CR-K-BAG-RED", "kind": "critical", "coded": {"K_BAG_MEQ_PER_L.peripheral.warn": 40, "K_BAG_MEQ_PER_L.peripheral.red": 60, "K_BAG_MEQ_PER_L.central.warn": 60, "K_BAG_MEQ_PER_L.central.red": 120}, "where": [{"file": "calculator.jsx", "line": 2645, "has": "else if (kMeqPerLGraded > kLim.red) alerts.push"}, {"file": "calculator.jsx", "line": 2646, "has": "else if (kMeqPerLGraded > kLim.warn) alerts.push"}]}
+{"rule": "CR-K-BAG-RED", "kind": "critical", "coded": {"K_BAG_MEQ_PER_L.peripheral.warn": 40, "K_BAG_MEQ_PER_L.peripheral.red": 60, "K_BAG_MEQ_PER_L.central.warn": 60, "K_BAG_MEQ_PER_L.central.red": 120}, "where": [{"file": "calculator.jsx", "line": 2685, "has": "else if (kMeqPerLGraded > kLim.red) alerts.push"}, {"file": "calculator.jsx", "line": 4495, "has": "<Tile label=\"K⁺ in bag\" value={calc.kMeqPerL} unit=\" mEq/L\" target={[0, kLim.warn]}"}]}
 {"case": "peripheral 40 mEq/L: no caution", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 2}, "expect": {"no_alert": "K⁺ concentration high"}}
-{"case": "peripheral 41 mEq/L: caution", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 2.05}, "expect": {"alert": "K⁺ concentration high", "level": "warn"}}
+{"case": "peripheral 41 mEq/L: the tile is amber, no line since 2026-12-18", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 2.05}, "expect": {"no_alert": ["K⁺ concentration high", "K⁺ concentration too high"], "shows": "K⁺ in bagHigh41 mEq/L"}}
 {"case": "central 60 mEq/L: no caution", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": "K⁺ concentration high"}}
-{"case": "central 61 mEq/L: caution", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.05}, "expect": {"alert": "K⁺ concentration high", "level": "warn"}}
-{"case": "central 120 mEq/L (25 mL, KCl 3): amber, not red", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": "K⁺ concentration too high", "alert": "K⁺ concentration high"}}
+{"case": "central 61 mEq/L: the tile is amber, no line", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.05}, "expect": {"no_alert": ["K⁺ concentration high", "K⁺ concentration too high"], "shows": "K⁺ in bagHigh61 mEq/L"}}
+{"case": "central 120 mEq/L (25 mL, KCl 3): amber, not red", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3}, "expect": {"no_alert": ["K⁺ concentration too high", "K⁺ concentration high"]}}
 {"case": "central 121 mEq/L: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.025}, "expect": {"alert": "K⁺ concentration too high", "level": "crit", "submit": "asks_reason"}}
 {"case": "central 120.4 mEq/L (KCl 3.01): critical, and the front prints 120.4, not 120 beside confirm > 120 (Vera, 2026-11-19)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 25, "Dextrose final": 5, "Amino acid": 1, "KCl": 3.01}, "expect": {"alert": "K⁺ concentration too high", "level": "crit", "submit": "asks_reason", "prints": "K⁺ in bag 120.4 mEq/L (KCl + K₂HPO₄)"}}
 ```
@@ -423,18 +428,19 @@ of 3.5 g/kg parenterally". Pp chose the TPN + feed total on 2026-10-27, after Ve
 keeps PN amino acid above 3.5 to trials. Pp, 2026-11-18, Q10: "PN amino acid เกิน 3.5 ขึ้น amber ไม่ใช่
 critical (เส้น critical 4.5 รวมนมคงเดิม)": parenteral amino acid above 3.5 is amber, and 4.5 on TPN + feed
 stays the only critical line. No code changed: on the parenteral band the tile's amber starts above 3.5
+(since 2026-12-18 the tile alone: the "Protein off target" line is gone)
 (`CR-TGT-PROTEIN`; on DOL 1 above 2.5), and the enteral band tops out at 4.0, so amino acid above 3.5 plus
 any counted feed at the switch (`CR-U-SWITCH`) is above 4.0 and amber. Donor milk at 120 mL/kg/d adds only
 0.96 g/kg/d, so AA 3.5 with it is 4.46, amber and not critical (Vera, 2026-11-24).
 
 ```rule
-{"rule": "CR-PROTEIN-MAX", "kind": "critical", "coded": {"PROTEIN_HARD_HI": 4.5}, "where": [{"file": "data.js", "line": 1513, "has": "const PROTEIN_HARD_HI = 4.5;"}, {"file": "calculator.jsx", "line": 2199, "has": "const PRO_HARD = { hardHi: D.PROTEIN_HARD_HI };"}]}
+{"rule": "CR-PROTEIN-MAX", "kind": "critical", "coded": {"PROTEIN_HARD_HI": 4.5}, "where": [{"file": "data.js", "line": 1513, "has": "const PROTEIN_HARD_HI = 4.5;"}, {"file": "calculator.jsx", "line": 2237, "has": "const PRO_HARD = { hardHi: D.PROTEIN_HARD_HI };"}]}
 {"case": "AA 4.5 at 960 g is 4.5 on paper: not critical (review, 2026-11-19)", "side": "inside", "infant": {"g": 960}, "route": "Central", "order": {"Volume(mL/day)": 130, "Dextrose final": 12, "Amino acid": 4.5, "20% lipid": 3}, "expect": {"no_alert": "Protein critically out of range"}}
-{"case": "amino acid 4.5 g/kg/d: amber, not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 4.5, "20% lipid": 3}, "expect": {"no_alert": "Protein critically out of range", "alert": "Protein off target"}}
+{"case": "amino acid 4.5 g/kg/d: amber, not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 4.5, "20% lipid": 3}, "expect": {"no_alert": ["Protein critically out of range", "Protein off target"], "shows": "ProteinHigh4.5 g/kg/d"}}
 {"case": "amino acid 3.5 g/kg/d: no protein line", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.5, "20% lipid": 3}, "expect": {"no_alert": ["Protein off target", "Protein critically out of range"]}}
-{"case": "amino acid 3.6 g/kg/d: amber, no reason asked (Q10)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.6, "20% lipid": 3}, "expect": {"alert": "Protein off target", "level": "warn", "no_alert": "Protein critically out of range", "submit": "no_reason"}}
+{"case": "amino acid 3.6 g/kg/d: amber, no reason asked (Q10)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.6, "20% lipid": 3}, "expect": {"no_alert": ["Protein critically out of range", "Protein off target"], "shows": "ProteinHigh3.6 g/kg/d", "submit": "no_reason"}}
 {"case": "amino acid 4.51 g/kg/d: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 4.51, "20% lipid": 3}, "expect": {"alert": "Protein critically out of range", "level": "crit", "submit": "asks_reason"}}
-{"case": "AA 3.5 with donor milk 15 mL × 8 (120 mL/kg/d, 0.96 g): 4.46, amber, not critical (Vera, 2026-11-24)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "feed": "DONOR_BM", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.5, "Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"alert": "Protein off target", "level": "warn", "no_alert": "Protein critically out of range"}}
+{"case": "AA 3.5 with donor milk 15 mL × 8 (120 mL/kg/d, 0.96 g): 4.46, amber, not critical (Vera, 2026-11-24)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "feed": "DONOR_BM", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.5, "Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"no_alert": ["Protein critically out of range", "Protein off target"], "shows": "ProteinHigh4.5 g/kg/d"}}
 {"case": "AA 3.6 with the same donor milk: 4.56, critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "feed": "DONOR_BM", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3.6, "Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"alert": "Protein critically out of range", "level": "crit", "submit": "asks_reason"}}
 {"case": "feeds alone: Hi-Q LBW 24 at 176 mL/kg/d (about 4.6)", "side": "outside", "infant": {"g": 1000}, "fluid": 180, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 22, "Frequency": 8}, "expect": {"alert": "Protein critically out of range", "level": "crit"}}
 ```
@@ -447,11 +453,17 @@ Source: TPN team, 2026-10-25 (it was 4.5, unsourced); ESPGHAN 2018, Lapillonne R
 in preterm and term infants; Thai CPG Table 3.2 (PDF p. 42–43) the same; Fanaroff ch 42 p. 10: not above
 3–4 g/kg/d. The IV-only basis is Pp's, 2026-09-17 (UP-C4): on full feeds the total sat inside the enteral
 band and fired on every infant.
+When the rate is critical too (`CR-LIPID-RATE`), one line says both, "Lipid dose and rate above the limit",
+in place of this line and the rate line (Pp, 2026-12-18, to cut alert fatigue: "รวม Lipid"). Its own title is
+Pp's choice ("ตั้งชื่อใหม่รวมสองค่า"), so the red box on the order names both limits; an order saved before
+with both values is held at Print until it is saved again.
 
 ```rule
-{"rule": "CR-LIPID-IV-MAX", "kind": "critical", "coded": {"LIPID_IV_HARD_HI": 4}, "where": [{"file": "data.js", "line": 1526, "has": "const LIPID_IV_HARD_HI = 4.0;"}, {"file": "calculator.jsx", "line": 2311, "has": "const hardLip = D.rangeStatus(ivLipidKg, tLip, { hardHi: D.LIPID_IV_HARD_HI }) === \"crit\";"}]}
+{"rule": "CR-LIPID-IV-MAX", "kind": "critical", "coded": {"LIPID_IV_HARD_HI": 4}, "where": [{"file": "data.js", "line": 1526, "has": "const LIPID_IV_HARD_HI = 4.0;"}, {"file": "calculator.jsx", "line": 2349, "has": "const hardLip = D.rangeStatus(ivLipidKg, tLip, { hardHi: D.LIPID_IV_HARD_HI }) === \"crit\";"}]}
 {"case": "4.0 g/kg/d: not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4}, "expect": {"no_alert": "Lipid critically out of range"}}
 {"case": "4.1 g/kg/d: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4.1}, "expect": {"alert": "Lipid critically out of range", "level": "crit", "submit": "asks_reason"}}
+{"case": "4.1 g/kg/d over 20 h: the rate line carries the dose too, one line (Pp, 2026-12-18)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "hours": 20, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4.1}, "expect": {"alert": "Lipid dose and rate above the limit", "level": "crit", "no_alert": ["Lipid critically out of range", "Lipid rate above the ceiling"], "submit": "asks_reason", "shows": "Also Lipid IV 4.1 g/kg/d > 4 g/kg/d hard limit", "prints": "Lipid dose and rate above the limit"}}
+{"case": "4.5 g/kg/d over the default 24 h: rate critical too, one line (Vera, 2026-12-18)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4.5}, "expect": {"alert": "Lipid dose and rate above the limit", "level": "crit", "no_alert": ["Lipid critically out of range", "Lipid rate above the ceiling"], "shows": "Also Lipid IV 4.5 g/kg/d > 4 g/kg/d hard limit"}}
 ```
 
 ### CR-LIPID-RATE · lipid infusion rate
@@ -470,7 +482,8 @@ over 24 h: 21.8 mL at 1 mL/hr runs 21.8 h, 0.18; 0.17 as ordered). Pp, 2026-11-0
 Above 0.20 at the pump it is critical whatever the hours ordered (Vera: 200 g on 4 g/kg/d over 24 h runs 0.3
 mL/hr for 16.7 h, 0.24; Pp, 2026-11-10, 0.20). The lipid syringe stops at the volume ordered (Pp, 2026-11-10).
 Amber is a figure above 0.17 that is not critical: above it at the pump only (the rate rounded up), or over
-the hours ordered only (the rate rounded down and the run grew longer). Until 2026-11-18 the line also
+the hours ordered only (the rate rounded down and the run grew longer). Amber shows only as the lipid card's
+g/kg/h in amber since 2026-12-18; its line, "Lipid rate near the ceiling", is gone. Until 2026-11-18 the line also
 turned amber above 0.13; Pp dropped that for infants (Q11: "ปรับตามนั้น"), since 0.13 is the Thai CPG's
 ceiling for children over 1 year and fired from about 3.05 g/kg/d over 24 h, a dose Lapillonne R 4.3 allows.
 Source: TPN team 2026-09-28, Pp: "lipid เพดาน 0.13-0.17 g/kg/h". Koletzko 2005 (p. S20): infants at most
@@ -480,21 +493,21 @@ newborns (Lapillonne R 4.10). Thai CPG Table 3.2: 0.17 for preterm, term and inf
 The actual hours: Pp, 2026-11-06, asked with the rate rounding ("Actual hours"); until then the hours typed.
 
 ```rule
-{"rule": "CR-LIPID-RATE", "kind": "critical", "coded": {"LIPID_GKGH": {"max": 0.17, "pumpMax": 0.2}}, "where": [{"file": "data.js", "line": 1161, "has": "const LIPID_GKGH = { max: 0.17, pumpMax: 0.2 };"}, {"file": "data.js", "line": 1558, "has": "function lipidGkghAt(lipidPerKg, bagMl, hours) {"}, {"file": "data.js", "line": 1572, "has": "function lipidRateGrade(lipidPerKg, bagMl, hours) {"}, {"file": "calculator.jsx", "line": 2284, "has": "const lipidGrade = D.lipidRateGrade(lipidPerKg, calc.lipidBagVol, lipidDripHours);"}]}
+{"rule": "CR-LIPID-RATE", "kind": "critical", "coded": {"LIPID_GKGH": {"max": 0.17, "pumpMax": 0.2}}, "where": [{"file": "data.js", "line": 1161, "has": "const LIPID_GKGH = { max: 0.17, pumpMax: 0.2 };"}, {"file": "data.js", "line": 1556, "has": "function lipidGkghAt(lipidPerKg, bagMl, hours) {"}, {"file": "data.js", "line": 1570, "has": "function lipidRateGrade(lipidPerKg, bagMl, hours) {"}, {"file": "calculator.jsx", "line": 2322, "has": "const lipidGrade = D.lipidRateGrade(lipidPerKg, calc.lipidBagVol, lipidDripHours);"}]}
 {"case": "3.0 g over 24 h: 19 mL at 0.8 mL/hr runs 23.75 h = 0.13: no caution", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3}, "expect": {"no_alert": "Lipid rate near the ceiling"}}
 {"case": "3.05 g over 24 h: 19.25 mL at 0.9 mL/hr runs 21.4 h = 0.14: no caution since 2026-11-18 (Q11)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3.05}, "expect": {"no_alert": ["Lipid rate near the ceiling", "Lipid rate above the ceiling"], "shows": "เพดาน 0.17"}}
 {"case": "0.14 at the pump, 0.13 as ordered: ok", "side": "inside", "fn": "lipidRateGrade", "args": [3.05, 19.25, 24], "want": {"status": "ok", "gkgh": 0.14, "gkghOrdered": 0.13, "overByRounding": false}}
 {"case": "3.35 g over 20 h: 20.75 mL at 1 mL/hr runs 20.75 h = 0.16: no line", "side": "inside", "infant": {"g": 1000}, "route": "Central", "hours": 20, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3.35}, "expect": {"no_alert": ["Lipid rate above the ceiling", "Lipid rate near the ceiling"]}}
-{"case": "3.4 g over 20 h: 21 mL at 1.1 mL/hr runs 19.1 h = 0.18, but 0.17 over the 20 h ordered: amber, no reason asked", "side": "inside", "infant": {"g": 1000}, "route": "Central", "hours": 20, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3.4}, "expect": {"alert": "Lipid rate near the ceiling", "level": "warn", "shows": "because the pump rate rounds up"}}
+{"case": "3.4 g over 20 h: 21 mL at 1.1 mL/hr runs 19.1 h = 0.18, but 0.17 over the 20 h ordered: amber on the card, no line, no reason asked", "side": "inside", "infant": {"g": 1000}, "route": "Central", "hours": 20, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3.4}, "expect": {"no_alert": ["Lipid rate near the ceiling", "Lipid rate above the ceiling"]}}
 {"case": "3.5 g over 20 h: 21.5 mL at 1.1 mL/hr runs 19.5 h = 0.18, and 0.18 over the 20 h ordered: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "hours": 20, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3.5}, "expect": {"alert": "Lipid rate above the ceiling", "level": "crit", "submit": "asks_reason"}}
-{"case": "940 g, 4 g over 24 h: 21.8 mL at 1 mL/hr runs 21.8 h = 0.18, 0.17 over the 24 h ordered: amber", "side": "inside", "infant": {"g": 940}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4}, "expect": {"alert": "Lipid rate near the ceiling", "level": "warn", "shows": "0.17 over the 24 h ordered"}}
+{"case": "940 g, 4 g over 24 h: 21.8 mL at 1 mL/hr runs 21.8 h = 0.18, 0.17 over the 24 h ordered: amber", "side": "inside", "infant": {"g": 940}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 4}, "expect": {"no_alert": ["Lipid rate near the ceiling", "Lipid rate above the ceiling"]}}
 {"case": "over the ceiling only because the rate rounded up: amber", "side": "inside", "fn": "lipidRateGrade", "args": [4, 21.8, 24], "want": {"status": "warn", "gkgh": 0.18, "gkghOrdered": 0.17, "overByRounding": true}}
 {"case": "over the ceiling on both counts: critical", "side": "outside", "fn": "lipidRateGrade", "args": [3.5, 21.5, 20], "want": {"status": "crit", "gkgh": 0.18, "gkghOrdered": 0.18, "overByRounding": false}}
 {"case": "200 g, 4 g over 24 h: 5 mL at 0.3 mL/hr runs 16.7 h = 0.24, above 0.20 at the pump: critical", "side": "outside", "fn": "lipidRateGrade", "args": [4, 5, 24], "want": {"status": "crit", "gkgh": 0.24, "gkghOrdered": 0.17, "overByRounding": false}}
 {"case": "0.20 at the pump is not above 0.20: amber", "side": "inside", "fn": "lipidRateGrade", "args": [4, 6, 24], "want": {"status": "warn", "gkgh": 0.2, "gkghOrdered": 0.17, "overByRounding": true}}
 {"case": "over 0.17 as ordered, 0.17 as the pump runs: amber", "side": "inside", "fn": "lipidRateGrade", "args": [2.85, 18.25, 16], "want": {"status": "warn", "gkgh": 0.17, "gkghOrdered": 0.18, "overByRounding": false}}
 {"case": "0.17 is not above the ceiling", "side": "inside", "fn": "lipidGkghAt", "args": [4, 24, 24], "want": 0.17}
-{"case": "2.85 g over 16 h: 18.25 mL at 1.1 mL/hr runs 16.6 h = 0.17: amber, not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "hours": 16, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2.85}, "expect": {"alert": "Lipid rate near the ceiling", "level": "warn", "no_alert": "Lipid rate above the ceiling", "shows": "0.18 over the 16 h ordered"}}
+{"case": "2.85 g over 16 h: 18.25 mL at 1.1 mL/hr runs 16.6 h = 0.17: amber, not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "hours": 16, "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2.85}, "expect": {"no_alert": ["Lipid rate near the ceiling", "Lipid rate above the ceiling"]}}
 ```
 
 ### CR-K-IV-MAX · IV potassium ceiling
@@ -505,11 +518,16 @@ Source: TPN team, 2026-10-25 (it was 3.5, unsourced); 5 is Jochum Table 3's uppe
 < 1,500 g in stable growth, applied to every weight by Pp (2026-10-27). No source states a per-kg maximum
 (Jochum Tables 1–3; Avery ch 20 p. 12; Fanaroff ch 42 p. 13). Jochum tops out at 3 for term and ≥ 1,500 g
 infants, so 3–5 shows amber only there. Pp, 2026-11-20, Q12: "Q12-14 ok", kept as coded.
+When the bag's K⁺ concentration is red too (`CR-K-BAG-RED`), one line says both, "K⁺ dose and bag
+concentration too high", in place of this line and "K⁺ concentration too high" (Pp, 2026-12-18: "รวม K", and its
+own title). Above the bag's maximum (`CR-K-BAG-MAX`) the stop keeps its title and adds this dose.
 
 ```rule
-{"rule": "CR-K-IV-MAX", "kind": "critical", "coded": {"K_IV_HARD_HI": 5}, "where": [{"file": "data.js", "line": 1527, "has": "const K_IV_HARD_HI = 5.0;"}, {"file": "calculator.jsx", "line": 2312, "has": "const hardK   = D.rangeStatus(ivKKg, tK, { hardHi: D.K_IV_HARD_HI }) === \"crit\";"}]}
+{"rule": "CR-K-IV-MAX", "kind": "critical", "coded": {"K_IV_HARD_HI": 5}, "where": [{"file": "data.js", "line": 1527, "has": "const K_IV_HARD_HI = 5.0;"}, {"file": "calculator.jsx", "line": 2350, "has": "const hardK   = D.rangeStatus(ivKKg, tK, { hardHi: D.K_IV_HARD_HI }) === \"crit\";"}]}
 {"case": "KCl 5 mEq/kg/d: not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "KCl": 5}, "expect": {"no_alert": "Potassium critically out of range"}}
 {"case": "KCl 5.1 mEq/kg/d: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "KCl": 5.1}, "expect": {"alert": "Potassium critically out of range", "level": "crit", "submit": "asks_reason"}}
+{"case": "KCl 5.1 in 40 mL central (127.5 mEq/L): the concentration line carries the dose too, one line (Pp, 2026-12-18)", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 40, "Dextrose final": 5, "Amino acid": 1, "KCl": 5.1}, "expect": {"alert": "K⁺ dose and bag concentration too high", "level": "crit", "no_alert": ["Potassium critically out of range", "K⁺ concentration too high"], "submit": "asks_reason", "shows": "Also K IV 5.1 mEq/kg/d > 5 mEq/kg/d hard limit", "prints": "K⁺ dose and bag concentration too high"}}
+{"case": "KCl 5.1 in 50 mL peripheral (102 mEq/L): the stop carries the dose too", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "Amino acid": 1, "KCl": 5.1}, "expect": {"alert": "K⁺ above the maximum", "level": "crit", "no_alert": "Potassium critically out of range", "submit": "blocked", "shows": "Also K IV 5.1 mEq/kg/d"}}
 ```
 
 ### CR-KCAL-MAX · energy ceiling
@@ -521,9 +539,9 @@ not above 160 (the code cites the CUPA 2023 lecture, slide 17). That is an enter
 one for PN, whose bands stop at 120 (`CR-TGT-KCAL`). Pp, 2026-11-20, Q13: "Q12-14 ok", kept as coded.
 
 ```rule
-{"rule": "CR-KCAL-MAX", "kind": "critical", "coded": {"KCAL_HARD_HI": 160}, "where": [{"file": "data.js", "line": 1494, "has": "const KCAL_HARD_HI = 160;"}, {"file": "calculator.jsx", "line": 2206, "has": "const kcalStatusAt = (v) => D.rangeStatus(v, tKcal, { hardHi: D.KCAL_HARD_HI });"}]}
+{"rule": "CR-KCAL-MAX", "kind": "critical", "coded": {"KCAL_HARD_HI": 160}, "where": [{"file": "data.js", "line": 1494, "has": "const KCAL_HARD_HI = 160;"}, {"file": "calculator.jsx", "line": 2244, "has": "const kcalStatusAt = (v) => D.rangeStatus(v, tKcal, { hardHi: D.KCAL_HARD_HI });"}]}
 {"case": "160 kcal/kg/d on paper at 980 g (Hi-Q LBW 24, 24.5 mL × 8): not critical (review, 2026-11-19)", "side": "inside", "infant": {"g": 980}, "fluid": 200, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 24.5, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "Energy critically out of range"}}
-{"case": "160 kcal/kg/d (Hi-Q LBW 24, 25 mL × 8): amber, not critical", "side": "inside", "infant": {"g": 1000}, "fluid": 200, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 25, "Frequency": 8}, "expect": {"no_alert": "Energy critically out of range", "alert": "Energy off target"}}
+{"case": "160 kcal/kg/d (Hi-Q LBW 24, 25 mL × 8): amber, not critical", "side": "inside", "infant": {"g": 1000}, "fluid": 200, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 25, "Frequency": 8}, "expect": {"no_alert": ["Energy critically out of range", "Energy off target"], "shows": "Energy (total)High160 kcal/kg/d"}}
 {"case": "161 kcal/kg/d (25.2 mL × 8): critical", "side": "outside", "infant": {"g": 1000}, "fluid": 200, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 25.2, "Frequency": 8}, "expect": {"alert": "Energy critically out of range", "level": "crit"}}
 ```
 
@@ -536,7 +554,7 @@ Source: KCMH TPN team, 2026-09-22: "กำหนด Maximum Zinc 5 mg/day". ESPG
 Peditrace SmPC §2: 250 µg Zn/mL.
 
 ```rule
-{"rule": "CR-ZN-MAX", "kind": "critical", "coded": {"MAX_ZN_MG_DAY": 5, "KCMH_STOCK.peditrace.znMgPerMl": 0.25, "KCMH_STOCK.znso4.znMgPerMl": 1}, "where": [{"file": "data.js", "line": 1164, "has": "const MAX_ZN_MG_DAY = 5;"}, {"file": "calculator.jsx", "line": 1961, "has": "const znTotal_mg = znPeditrace_mg + znSO4_mg;"}, {"file": "calculator.jsx", "line": 2655, "has": "if (D.gradeNum(calc.znTotal_mg) > D.MAX_ZN_MG_DAY) alerts.push"}]}
+{"rule": "CR-ZN-MAX", "kind": "critical", "coded": {"MAX_ZN_MG_DAY": 5, "KCMH_STOCK.peditrace.znMgPerMl": 0.25, "KCMH_STOCK.znso4.znMgPerMl": 1}, "where": [{"file": "data.js", "line": 1164, "has": "const MAX_ZN_MG_DAY = 5;"}, {"file": "calculator.jsx", "line": 1999, "has": "const znTotal_mg = znPeditrace_mg + znSO4_mg;"}, {"file": "calculator.jsx", "line": 2691, "has": "if (D.gradeNum(calc.znTotal_mg) > D.MAX_ZN_MG_DAY) alerts.push"}]}
 {"case": "5 kg: Peditrace 1.25 + ZnSO₄ 3.75 = 5 mg/day, not over", "side": "inside", "infant": {"g": 5000}, "route": "Central", "fluid": 140, "order": {"Volume(mL/day)": 600, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3, "ZnSO₄": 0.75}, "expect": {"no_alert": "Zinc total above 5 mg/day"}}
 {"case": "5 kg: 1.25 + 3.8 = 5.05 mg/day, critical", "side": "outside", "infant": {"g": 5000}, "route": "Central", "fluid": 140, "order": {"Volume(mL/day)": 600, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 3, "ZnSO₄": 0.76}, "expect": {"alert": "Zinc total above 5 mg/day", "level": "crit", "submit": "asks_reason"}}
 {"case": "1.6 kg: Peditrace 0.4 + ZnSO₄ 2.875 × 1.6 = 5 mg/day on paper, not over (review, 2026-11-19)", "side": "inside", "infant": {"g": 1600}, "route": "Central", "fluid": 150, "order": {"Volume(mL/day)": 240, "Dextrose final": 10, "Amino acid": 3, "ZnSO₄": 2.875}, "expect": {"no_alert": "Zinc total above 5 mg/day"}}
@@ -549,8 +567,8 @@ critical; exactly 20 % is not (float noise stripped). Only a typed weight is jud
 Source: Pp, 2026-10-08: "ต่างเกิน 20%". Not a clinical threshold.
 
 ```rule
-{"rule": "CR-WT-MANUAL", "kind": "critical", "coded": {"TPN_WT_MANUAL_MAX_DIFF": 0.2}, "where": [{"file": "data.js", "line": 1174, "has": "const TPN_WT_MANUAL_MAX_DIFF = 0.2;"}, {"file": "calculator.jsx", "line": 2456, "has": "const tpnWtFar = !tpnWtOutOfRange && Number(tpnWtDiff.toPrecision(12)) > D.TPN_WT_MANUAL_MAX_DIFF;"}]}
-{"case": "1,200 g typed against 1,000 g automatic (20 %): saves", "side": "inside", "infant": {"g": 1000}, "order": {"TPN calc. weight": 1200, "Volume(mL/feed)": 13, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "TPN calc. weight far from automatic", "submit": "no_reason"}}
+{"rule": "CR-WT-MANUAL", "kind": "critical", "coded": {"TPN_WT_MANUAL_MAX_DIFF": 0.2}, "where": [{"file": "data.js", "line": 1174, "has": "const TPN_WT_MANUAL_MAX_DIFF = 0.2;"}, {"file": "calculator.jsx", "line": 2490, "has": "const tpnWtFar = !tpnWtOutOfRange && Number(tpnWtDiff.toPrecision(12)) > D.TPN_WT_MANUAL_MAX_DIFF;"}]}
+{"case": "1,200 g typed against 1,000 g automatic (20 %): saves", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"TPN calc. weight": 1200, "Volume(mL/feed)": 13, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "TPN calc. weight far from automatic", "submit": "no_reason"}}
 {"case": "1,201 g typed: critical", "side": "outside", "infant": {"g": 1000}, "order": {"TPN calc. weight": 1201, "Volume(mL/feed)": 13, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "TPN calc. weight far from automatic", "level": "crit", "submit": "asks_reason"}}
 ```
 
@@ -563,7 +581,7 @@ Source: Avery ch 83 p. 14 and Fanaroff ch 91 p. 21: calcium without enough phosp
 with hypophosphataemia; ESPGHAN 2022 C4 (Embleton p. 255). No source sets the severity tier.
 
 ```rule
-{"rule": "CR-CAP-NO-P", "kind": "critical", "where": [{"file": "calculator.jsx", "line": 2577, "has": "if (caPStatus === \"crit\") alerts.push"}, {"file": "data.js", "line": 1471, "has": "if (!isFinite(value)) return value > 0 ? \"crit\" : \"empty\";"}]}
+{"rule": "CR-CAP-NO-P", "kind": "critical", "where": [{"file": "calculator.jsx", "line": 2617, "has": "if (caPStatus === \"crit\") alerts.push"}, {"file": "data.js", "line": 1471, "has": "if (!isFinite(value)) return value > 0 ? \"crit\" : \"empty\";"}]}
 {"case": "Ca 40 mg/kg/d with no phosphate: critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40}, "expect": {"alert": "Ca:P ratio — ไม่มี P", "level": "crit", "submit": "asks_reason"}}
 {"case": "Ca 40 with Glycophos: no such alert", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio — ไม่มี P"}}
 {"case": "DOL 5, no Ca or P in the bag, oral Ca 20 with no P anywhere: critical (Vera on PR #296)", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "ปริมาณ elem Ca": 20}, "expect": {"alert": "Ca:P ratio (รวม oral supp) — ไม่มี P", "level": "crit", "submit": "asks_reason"}}
@@ -579,8 +597,8 @@ dose typed from habit (0.2–0.6) now reads as mg, a twelfth of what was meant. 
 Source: Pp, 2026-10-29, answering Vera's second review of the nutrition-meeting PR (finding 4).
 
 ```rule
-{"rule": "CR-MG-MEQ-HABIT", "kind": "critical", "coded": {"MG_MEQ_HABIT_MG": 1}, "where": [{"file": "data.js", "line": 1182, "has": "const MG_MEQ_HABIT_MG = 1;"}, {"file": "calculator.jsx", "line": 2235, "has": "const mgStatusAt = (v) => D.rangeStatus(v, tMg, { hardLo: D.MG_MEQ_HABIT_MG });"}, {"file": "calculator.jsx", "line": 2535, "has": "if (sMg === \"crit\") alerts.push"}]}
-{"case": "MgSO₄ 1 mg/kg/d on DOL 10: amber only, no reason asked", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "MgSO₄": 1}, "expect": {"alert": "Magnesium off target", "level": "warn", "submit": "no_reason"}}
+{"rule": "CR-MG-MEQ-HABIT", "kind": "critical", "coded": {"MG_MEQ_HABIT_MG": 1}, "where": [{"file": "data.js", "line": 1182, "has": "const MG_MEQ_HABIT_MG = 1;"}, {"file": "calculator.jsx", "line": 2273, "has": "const mgStatusAt = (v) => D.rangeStatus(v, tMg, { hardLo: D.MG_MEQ_HABIT_MG });"}, {"file": "calculator.jsx", "line": 2574, "has": "if (sMg === \"crit\") alerts.push"}]}
+{"case": "MgSO₄ 1 mg/kg/d on DOL 10: an amber tile only, no reason asked", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "MgSO₄": 1}, "expect": {"no_alert": ["Magnesium off target", "Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า"], "shows": "MagnesiumLow1 mg/kg/d", "submit": "no_reason"}}
 {"case": "MgSO₄ 0.99 mg/kg/d: critical, asks whether it was mEq", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "MgSO₄": 0.99}, "expect": {"alert": "Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า", "level": "crit", "submit": "asks_reason", "shows": "พิมพ์เป็น mEq หรือเปล่า"}}
 {"case": "0.4 typed from mEq habit, 2 kg: critical", "side": "outside", "infant": {"g": 2000}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "MgSO₄": 0.4}, "expect": {"alert": "Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า", "level": "crit", "submit": "asks_reason"}}
 {"case": "no MgSO₄: no Mg line at all", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2}, "expect": {"no_alert": "Magnesium below 1 mg/kg/d: พิมพ์เป็น mEq หรือเปล่า"}}
@@ -599,7 +617,7 @@ Source: Pp, 2026-11-06, answering Vera's review of the Na / P buttons: of 10 / 1
 chose 10 / 10.
 
 ```rule
-{"rule": "CR-GLYCO-UNIT-HABIT", "kind": "critical", "coded": {"GLYCO_NA_HABIT_MEQ": 10, "GLYCO_P_HABIT_MG": 10}, "where": [{"file": "data.js", "line": 1189, "has": "const GLYCO_NA_HABIT_MEQ = 10;"}, {"file": "data.js", "line": 1192, "has": "const GLYCO_P_HABIT_MG = 10;"}, {"file": "calculator.jsx", "line": 2546, "has": "if (glycoNaKg >= D.GLYCO_NA_HABIT_MEQ) alerts.push"}, {"file": "calculator.jsx", "line": 2552, "has": "else if (glycophosBy === \"p\" && glycoPMgKg > 0 && glycoPMgKg < D.GLYCO_P_HABIT_MG) alerts.push"}]}
+{"rule": "CR-GLYCO-UNIT-HABIT", "kind": "critical", "coded": {"GLYCO_NA_HABIT_MEQ": 10, "GLYCO_P_HABIT_MG": 10}, "where": [{"file": "data.js", "line": 1189, "has": "const GLYCO_NA_HABIT_MEQ = 10;"}, {"file": "data.js", "line": 1192, "has": "const GLYCO_P_HABIT_MG = 10;"}, {"file": "calculator.jsx", "line": 2585, "has": "if (glycoNaKg >= D.GLYCO_NA_HABIT_MEQ) alerts.push"}, {"file": "calculator.jsx", "line": 2591, "has": "else if (glycophosBy === \"p\" && glycoPMgKg > 0 && glycoPMgKg < D.GLYCO_P_HABIT_MG) alerts.push"}]}
 {"case": "1 kg: Glycophos 9.99 mEq Na/kg/d is not critical", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "Glycophos": 9.99}, "expect": {"no_alert": "Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า"}}
 {"case": "30 typed on Na (meant 30 mg P): 30 mEq Na = P 465 mg/kg/d, critical, a reason asked", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "Glycophos": 30}, "expect": {"alert": "Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า", "level": "crit", "submit": "asks_reason", "shows": "Glycophos 30 mEq Na/kg/d = P 465 mg/kg/d = 15 mL/kg/d"}}
 {"case": "10 mEq Na/kg/d itself is critical", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "Glycophos": 10}, "expect": {"alert": "Glycophos 10 mEq Na/kg/d or more: พิมพ์เป็น mg P หรือเปล่า", "level": "crit"}}
@@ -610,32 +628,34 @@ chose 10 / 10.
 
 ### CR-NPE-AA · non-protein energy per gram of amino acid
 
-Two figures. The IV figure, (TPN kcal − 4 × AA g) ÷ AA g: red below 12 with no reason asked, amber
-below 20 (normal while dextrose and lipid ramp up in week 1). The total figure (TPN + feed): amber below
-24, no upper end. No amino acid in the bag, no IV figure.
+Two figures. The IV figure, (TPN kcal − 4 × AA g) ÷ AA g: red below 12 with no reason asked. The total
+figure (TPN + feed): the NPC : Protein tile turns amber below 24, no upper end. No amino acid in the bag, no
+IV figure. Until 2026-12-18 the IV figure also raised an amber line below 20 (`NPE_IV_WARN_LO`, normal while
+dextrose and lipid ramp up in week 1) and the total one below 24, "NPE:AA off target"; both lines and the
+constant are gone ([Amber alerts](#amber-alerts-2026-12-18)).
 Source: 24 kcal/g AA is the classic NPC:N 150:1 ÷ 6.25 g AA per g N (clinical review 2026-08-11), which
 neither textbook, no ESPGHAN 2018 chapter, Moltu 2021 nor the Thai CPG states. They give "a minimum of
 30–40 Kcal per 1 g amino acids" (van Goudoever, text; Avery ch 60 p. 2; Thai CPG PDF p. 28–29) and
 "> 25 kcal/g" parenterally (Moltu p. 279). Red below 12: TPN team, 2026-10-25, the bottom of the Thai
 CPG's 12–16 for critical illness; no reason: Pp, 2026-10-27, after Vera. The caution at 20 has no source.
 The old > 32 ceiling is gone because 30–40 is a minimum. Q3, which Pp answered on 2026-10-28: keep as is
-for now. The 20 is `NPE_IV_WARN_LO` since 2026-11-10; it had been a literal in `calculator.jsx`.
+for now. The 20 was `NPE_IV_WARN_LO` from 2026-11-10 to 2026-12-18.
 
 ```rule
-{"rule": "CR-NPE-AA", "kind": "red", "coded": {"NPE_IV_CRIT_LO": 12, "NPE_IV_WARN_LO": 20}, "where": [{"file": "data.js", "line": 1528, "has": "const NPE_IV_CRIT_LO = 12;"}, {"file": "data.js", "line": 1063, "has": "npePerGAA: () => [24, Infinity],"}, {"file": "calculator.jsx", "line": 2310, "has": "const ivNpeN    = calc.aaG > 0 ? (calc.tpnKcal - calc.aaG * 4) / calc.aaG : null;"}, {"file": "calculator.jsx", "line": 2325, "has": "const critLowNPE = ivNpeN !== null && ivNpeN < D.NPE_IV_CRIT_LO;"}, {"file": "calculator.jsx", "line": 2326, "has": "const lowNPE  = ivNpeN !== null && !critLowNPE && ivNpeN < D.NPE_IV_WARN_LO;"}]}
+{"rule": "CR-NPE-AA", "kind": "red", "coded": {"NPE_IV_CRIT_LO": 12}, "where": [{"file": "data.js", "line": 1528, "has": "const NPE_IV_CRIT_LO = 12;"}, {"file": "data.js", "line": 1063, "has": "npePerGAA: () => [24, Infinity],"}, {"file": "calculator.jsx", "line": 2348, "has": "const ivNpeN    = calc.aaG > 0 ? (calc.tpnKcal - calc.aaG * 4) / calc.aaG : null;"}, {"file": "calculator.jsx", "line": 2363, "has": "const critLowNPE = ivNpeN !== null && ivNpeN < D.NPE_IV_CRIT_LO;"}, {"file": "calculator.jsx", "line": 4344, "has": "<Tile label=\"NPC : Protein\" value={calc.npeN}"}]}
 {"case": "IV 11.7 (100 mL of D10, AA 2.9): red, saves with no reason", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 2.9}, "expect": {"alert": "NPE:AA critically low", "level": "crit", "submit": "no_reason"}}
-{"case": "IV 12.1 (AA 2.8): amber, not red", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 2.8}, "expect": {"no_alert": "NPE:AA critically low", "shows": "kcal/g AA < 20"}}
-{"case": "IV 19.9 (AA 1.71): the below-20 caution", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1.71}, "expect": {"shows": "NPE:AA IV 19.9 kcal/g AA < 20"}}
-{"case": "IV 20 (AA 1.7): only the total's below-24 caution", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1.7}, "expect": {"hides": "kcal/g AA < 20", "shows": "aim at least 24 kcal/g AA"}}
-{"case": "23.9 (AA 1.42): amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1.42}, "expect": {"alert": "NPE:AA off target", "level": "warn"}}
+{"case": "IV 12.1 (AA 2.8): not red, and no amber line since 2026-12-18", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 2.8}, "expect": {"no_alert": ["NPE:AA critically low", "NPE:AA off target"], "hides": "kcal/g AA < 20"}}
+{"case": "23.9 (AA 1.42): the tile is amber, no line", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1.42}, "expect": {"no_alert": "NPE:AA off target", "shows": "NPC : ProteinLow24 kcal/g AA"}}
 {"case": "24.3 (AA 1.4): in range", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1.4}, "expect": {"no_alert": "NPE:AA off target"}}
 ```
 
-## Cautions
+## Cautions (red with a reason since 2026-12-18 where the rule says so)
 
 ### CR-HEPARIN · heparin above the usual dose
 
-Amber above 1 U/mL of the aqueous bag (usual 0.5–1, KCMH default 1), so a tenfold 10 U/mL is seen. No
+Critical above 1 U/mL of the aqueous bag: Submit asks a reason, which is saved and prints; no tick before
+Print (`noPrintAck`). Amber until 2026-12-18, when Pp made it red with a reason rather than remove it
+([Amber alerts](#amber-alerts-2026-12-18)). Above 1 U/mL (usual 0.5–1, KCMH default 1), so a tenfold 10 U/mL is seen. No
 bag, no caution. The front sheet's heparin line prints the U/mL, then the mL of 100 U/mL stock the prepared bag
 takes, the back sheet's figure (ward, 2026-11-16: until then the mL was on the back only, which
 does not print).
@@ -643,60 +663,39 @@ Source: KCMH TPN team, 2026-10-25. ESPGHAN 2018, Kolaček: 0.5–1.0 U/mL is unl
 lipid emulsion; Fanaroff ch Therapeutic Agents p. 8: 0.5–1 unit/mL for central-line patency.
 
 ```rule
-{"rule": "CR-HEPARIN", "kind": "caution", "coded": {"HEPARIN_USUAL_MAX_U_ML": 1, "KCMH_STOCK.heparin.unitsPerMl": 100}, "where": [{"file": "data.js", "line": 1135, "has": "const HEPARIN_USUAL_MAX_U_ML = 1;"}, {"file": "calculator.jsx", "line": 2676, "has": "if (calc.totalTPN_mL > 0 && heparinUmL > D.HEPARIN_USUAL_MAX_U_ML) alerts.push"}]}
+{"rule": "CR-HEPARIN", "kind": "critical", "coded": {"HEPARIN_USUAL_MAX_U_ML": 1, "KCMH_STOCK.heparin.unitsPerMl": 100}, "where": [{"file": "data.js", "line": 1135, "has": "const HEPARIN_USUAL_MAX_U_ML = 1;"}, {"file": "calculator.jsx", "line": 2713, "has": "if (calc.totalTPN_mL > 0 && heparinUmL > D.HEPARIN_USUAL_MAX_U_ML) alerts.push"}]}
 {"case": "1 U/mL: no caution; the front sheet prints 1.9 mL for the 190 mL prepared (150 + 30, up to the next 10)", "side": "inside", "infant": {"g": 1500}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 1, "Heparin": 1}, "expect": {"no_alert": "Heparin above the usual dose", "prints": "7. Heparin (100 unit/mL)1 unit/mL1.9 mL"}}
-{"case": "1.5 U/mL: caution", "side": "outside", "infant": {"g": 1500}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 1, "Heparin": 1.5}, "expect": {"alert": "Heparin above the usual dose", "level": "warn"}}
-```
-
-### CR-VITD · oral vitamin D per day
-
-Amber above 1,000 IU/day: Step 6's IU/kg/d × weight, plus Munti-vim's 400 IU when ticked.
-Source: KCMH nutrition unit, 2026-10-25: "ตั้ง upper border ไว้ที่ 1,000 IU/day". ESPGHAN 2022, Embleton
-R1 (p. 257): 400–700 IU/kg/d "with a maximum dose of 1000 IU/d"; Fanaroff ch 91 p. 12: 1,000 IU/day is the
-safe upper limit under 6 months.
-
-```rule
-{"rule": "CR-VITD", "kind": "caution", "coded": {"VIT_D_MAX_IU_DAY": 1000}, "where": [{"file": "data.js", "line": 1132, "has": "const VIT_D_MAX_IU_DAY = 1000;"}, {"file": "calculator.jsx", "line": 2680, "has": "if (vitDIuDay > D.VIT_D_MAX_IU_DAY) alerts.push"}]}
-{"case": "1.5 kg: 400 IU/kg + Munti-vim 400 = 1,000 IU/day, not above", "side": "inside", "infant": {"g": 1500}, "order": {"Vitamin D": 400}, "tick": {"Munti-vim": true}, "expect": {"no_alert": "Vitamin D above 1,000 IU/day"}}
-{"case": "450 IU/kg + Munti-vim = 1,075 IU/day: caution", "side": "outside", "infant": {"g": 1500}, "order": {"Vitamin D": 450}, "tick": {"Munti-vim": true}, "expect": {"alert": "Vitamin D above 1,000 IU/day", "level": "warn"}}
+{"case": "1.5 U/mL: critical, a reason asked", "side": "outside", "infant": {"g": 1500}, "route": "Central", "order": {"Volume(mL/day)": 150, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 1, "Heparin": 1.5}, "expect": {"alert": "Heparin above the usual dose", "level": "crit", "submit": "asks_reason"}}
 ```
 
 ### CR-MEN-MAX · MEN still ticked above trophic volume
 
 A feed ticked MEN counts toward nothing (`CR-U-MEN`), and orders prefill from yesterday, so MEN ticked on
-a feed above 24 mL/kg/d is amber: the feed was probably advanced and the tick left on.
+a feed above 24 mL/kg/d is critical: the feed was probably advanced and the tick left on. Submit asks a
+reason, saved and printed, with no tick before Print (`noPrintAck`). Amber until 2026-12-18 (Pp: red with a
+reason, [Amber alerts](#amber-alerts-2026-12-18)).
 Source: the app's own Feeding Advancement card, "MEF (trophic) 12–24 mL/kg/day"; Pp, 2026-09-18.
 ESPGHAN 2022 (Embleton p. 257): minimal enteral feeding "typically 12–24 mL/kg/d"; Fanaroff ch 42 p. 7:
 ≤ 25 mL/kg/d.
 
 ```rule
-{"rule": "CR-MEN-MAX", "kind": "caution", "coded": {"MEN_MAX_ML_KG": 24}, "where": [{"file": "data.js", "line": 1198, "has": "const MEN_MAX_ML_KG = 24;"}, {"file": "calculator.jsx", "line": 2587, "has": "if (isMEN && calc.enVolPerKg > D.MEN_MAX_ML_KG) alerts.push"}]}
+{"rule": "CR-MEN-MAX", "kind": "critical", "coded": {"MEN_MAX_ML_KG": 24}, "where": [{"file": "data.js", "line": 1198, "has": "const MEN_MAX_ML_KG = 24;"}, {"file": "calculator.jsx", "line": 2625, "has": "if (isMEN && calc.enVolPerKg > D.MEN_MAX_ML_KG) alerts.push"}]}
 {"case": "MEN 3 mL × 8 = 24 mL/kg/d: no caution", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3, "Frequency": 8}, "tick": {"MEN (trophic)": true}, "expect": {"no_alert": "MEN ticked above trophic volume"}}
-{"case": "MEN 3.1 mL × 8 = 24.8 mL/kg/d: caution", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3.1, "Frequency": 8}, "tick": {"MEN (trophic)": true}, "expect": {"alert": "MEN ticked above trophic volume", "level": "warn"}}
+{"case": "MEN 3.1 mL × 8 = 24.8 mL/kg/d beside a bag: critical, a reason asked", "side": "outside", "infant": {"g": 1000}, "route": "Central", "fluid": 130, "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "Volume(mL/feed)": 3.1, "Frequency": 8}, "tick": {"MEN (trophic)": true}, "expect": {"alert": "MEN ticked above trophic volume", "level": "crit", "submit": "asks_reason"}}
 ```
 
 ### CR-AA-MISSING · a bag with no amino acid
 
-A bag with volume and no amino acid is amber: a day without it can be meant, but left out by mistake it
-reached pharmacy as "not ordered" with nothing on screen.
+A bag with volume and no amino acid is critical: a day without it can be meant, so Submit asks a reason
+(saved and printed, no tick before Print, `noPrintAck`); left out by mistake it reached pharmacy as "not
+ordered" with nothing on screen. Amber until 2026-12-18 (Pp: red with a reason,
+[Amber alerts](#amber-alerts-2026-12-18)).
 Source: Pp, 2026-10-21. A bag without Ca, P or Mg gets no caution (TPN team, 2026-10-25; Pp, 2026-10-27).
 
 ```rule
-{"rule": "CR-AA-MISSING", "kind": "caution", "where": [{"file": "calculator.jsx", "line": 2561, "has": "if (calc.totalTPN_mL > 0 && !(aaPerKg > 0)) alerts.push"}]}
-{"case": "D10 with no amino acid: caution", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10}, "expect": {"alert": "Amino acid not ordered", "level": "warn"}}
+{"rule": "CR-AA-MISSING", "kind": "critical", "where": [{"file": "calculator.jsx", "line": 2601, "has": "if (calc.totalTPN_mL > 0 && !(aaPerKg > 0)) alerts.push"}]}
+{"case": "D10 with no amino acid: critical, a reason asked", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10}, "expect": {"alert": "Amino acid not ordered", "level": "crit", "submit": "asks_reason"}}
 {"case": "amino acid 1 g/kg/d: none", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 1}, "expect": {"no_alert": "Amino acid not ordered"}}
-```
-
-### CR-CAPHOS-COMPAT · calcium with inorganic phosphate
-
-Calcium with K₂HPO₄ in one bag is amber: NeoFeed does not calculate precipitation risk, pharmacy
-checks it. Glycophos (organic phosphate) raises no caution.
-Source: ESPGHAN/ESPEN/ESPR/CSPEN 2018 (the alert's citation).
-
-```rule
-{"rule": "CR-CAPHOS-COMPAT", "kind": "caution", "where": [{"file": "calculator.jsx", "line": 2682, "has": "if (calc.totalTPN_mL > 0 && caPerKg > 0 && k2hpo4 > 0) alerts.push"}]}
-{"case": "Ca with K₂HPO₄: caution", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "K₂HPO₄": 1}, "expect": {"alert": "Calcium–phosphate compatibility not calculated", "level": "warn"}}
-{"case": "Ca with Glycophos: none", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2}, "expect": {"no_alert": "Calcium–phosphate compatibility not calculated"}}
 ```
 
 ### CR-FLUID-PLAN · prescribed fluid against the plan
@@ -708,7 +707,7 @@ feeds above the plan. The fluid tile has no hard limit.
 Source: none needed; the 20 mL/kg/d margin is the code's own. On a ticked day: Vera, 2026-11-01.
 
 ```rule
-{"rule": "CR-FLUID-PLAN", "kind": "caution", "where": [{"file": "calculator.jsx", "line": 2634, "has": "if ((calc.totalTPN_mL > 0 || (noTpnOn && !noTpnEnLow && !noTpnPlanLow)) && Math.abs(calc.totalFluidPerKg - fluidTargetPerKg) > 20) alerts.push"}]}
+{"rule": "CR-FLUID-PLAN", "kind": "caution", "where": [{"file": "calculator.jsx", "line": 2672, "has": "if ((calc.totalTPN_mL > 0 || (noTpnOn && !noTpnEnLow && !noTpnPlanLow)) && Math.abs(calc.totalFluidPerKg - fluidTargetPerKg) > 20) alerts.push"}]}
 {"case": "130 against a plan of 150 (20 off): none", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 130, "Dextrose final": 10, "Amino acid": 2}, "expect": {"no_alert": "Fluid: prescribed ≠ target"}}
 {"case": "129 against 150 (21 off): info", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 129, "Dextrose final": 10, "Amino acid": 2}, "expect": {"alert": "Fluid: prescribed ≠ target", "level": "info"}}
 {"case": "No TPN, feeds 21.5 mL × 8 = 172 against 150: info", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 21.5, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "Fluid: prescribed ≠ target", "level": "info"}}
@@ -733,7 +732,7 @@ requirement ตามวัน"; asked whether a feed below it blocks Submit or 
 reason" the same day; asked (Q20), she kept "หรือ" as whichever is lower and 80 itself as enough.
 
 ```rule
-{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2611, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2602, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2614, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", noPrintAck: true, title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2470, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
+{"rule": "CR-NO-TPN-EN", "kind": "critical", "coded": {"NO_TPN_EN_MIN_ML_KG": 80}, "where": [{"file": "data.js", "line": 1233, "has": "const NO_TPN_EN_MIN_ML_KG = 80;"}, {"file": "data.js", "line": 1237, "has": "return Math.min(NO_TPN_EN_MIN_ML_KG, TARGETS.fluid(dol, wtG, bwG)[0]);"}, {"file": "calculator.jsx", "line": 2649, "has": "const noTpnEnLow = noTpnOn && !noTpnOnIv && calc.wtKg > 0 && Number(enCountedPerKg.toPrecision(12)) < noTpnEnMin;"}, {"file": "calculator.jsx", "line": 2640, "has": "const noTpnOnIv = noTpnOn && otherIV_mL > 0;"}, {"file": "calculator.jsx", "line": 2652, "has": "if (noTpnEnLow) alerts.push({ level: \"crit\", noPrintAck: true, title: D.NO_TPN_FEEDS_LOW_TITLE,"}, {"file": "data.js", "line": 2473, "has": "const NO_TPN_FEEDS_LOW_TITLE = `${NO_TPN_FEEDS_LOW_PREFIX}${NO_TPN_EN_MIN_ML_KG} mL/kg/d or the day's minimum`;"}]}
 {"case": "DOL 10, 1 kg: 80", "fn": "noTpnEnMinPerKg", "args": [10, 1000], "want": 80}
 {"case": "DOL 1, 999 g (80–100): 80", "fn": "noTpnEnMinPerKg", "args": [1, 999], "want": 80}
 {"case": "DOL 1, 1,600 g (60–80): 60", "fn": "noTpnEnMinPerKg", "args": [1, 1600], "want": 60}
@@ -744,7 +743,7 @@ reason" the same day; asked (Q20), she kept "หรือ" as whichever is lower
 {"case": "term 3 kg, DOL 1: 22.5 mL × 8 = 60 mL/kg/d reaches the day's 60–80", "side": "inside", "infant": {"g": 3000, "dol": 1}, "fluid": 70, "order": {"Volume(mL/feed)": 22.5, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "submit": "no_reason"}}
 {"case": "term 3 kg, DOL 1: 22.4 mL × 8 = 59.7 mL/kg/d: critical, named against the day's requirement", "side": "outside", "infant": {"g": 3000, "dol": 1}, "fluid": 70, "order": {"Volume(mL/feed)": 22.4, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "level": "crit", "shows": "(fluid requirement DOL 1 60–80 mL/kg/d)"}}
 {"case": "DOL 5, term 3 kg (100–140): 80", "fn": "noTpnEnMinPerKg", "args": [5, 3000], "want": 80}
-{"case": "1 kg, DOL 10: breast milk 10 mL × 8 = 80 mL/kg/d reaches it", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "submit": "no_reason"}}
+{"case": "1 kg, DOL 10: breast milk 10 mL × 8 = 80 mL/kg/d reaches it", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "submit": "no_reason"}}
 {"case": "9.9 mL × 8 = 79.2 mL/kg/d: critical, a reason asked (saved with the order; a No TPN order is not printed)", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 9.9, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "level": "crit", "submit": "asks_reason", "shows": "No TPN แต่นมที่นับได้ 79 mL/kg/d ต่ำกว่า 80 mL/kg/d (เกณฑ์ 80 mL/kg/d)"}}
 {"case": "12 mL × 8 ticked MEN: counts as 0, critical", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 12, "Frequency": 8}, "tick": {"MEN (trophic)": true, "No TPN": true}, "expect": {"alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "level": "crit", "shows": "No TPN แต่นมที่นับได้ 0 mL/kg/d ต่ำกว่า 80 mL/kg/d (เกณฑ์ 80 mL/kg/d) · นม MEN ไม่นับ"}}
 {"case": "IV fluid, Other IV 60 mL with feeds 5 mL × 8: not checked since 2026-11-24, saves with no reason", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 5, "Frequency": 8, "Other IV": 60}, "tick": {"No TPN": true}, "expect": {"no_alert": ["No TPN: feeds below 80 mL/kg/d or the day's minimum", "No TPN: feeds well below the fluid plan"], "submit": "no_reason"}}
@@ -767,29 +766,32 @@ Source: Pp, 2026-11-01: "ถ้าติ๊กช่องนี้และผ�
 asked about an order with no TPN left unticked, "Block until ticked". Not a clinical threshold.
 
 ```rule
-{"rule": "CR-NO-TPN-TICK", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2443, "has": "const noTpnUnticked = !noTpnOn && !centerPoint && !scratch && !bagOrdered && !(lipidPerKg > 0);"}]}
+{"rule": "CR-NO-TPN-TICK", "kind": "stop", "where": [{"file": "calculator.jsx", "line": 2477, "has": "const noTpnUnticked = !noTpnOn && !centerPoint && !scratch && !bagOrdered && !(lipidPerKg > 0);"}]}
 {"case": "feeds only, 10 mL × 8, the tick off: refused", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"submit": "blocked", "shows": "คำสั่งนี้ไม่มี TPN — ติ๊ก \"No TPN\" ที่ Step 3 ก่อน Submit"}}
 {"case": "nothing ordered at all, the tick off: refused", "side": "outside", "infant": {"g": 1000}, "expect": {"submit": "blocked"}}
-{"case": "the same feeds with the tick on: saves", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason", "hides": "คำสั่งนี้ไม่มี TPN"}}
+{"case": "the same feeds with the tick on: saves", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason", "hides": "คำสั่งนี้ไม่มี TPN"}}
 {"case": "lipid alone is TPN: no tick needed", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"20% lipid": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"hides": "คำสั่งนี้ไม่มี TPN"}}
 {"case": "a bag: no tick needed", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"submit": "no_reason", "hides": "คำสั่งนี้ไม่มี TPN"}}
 ```
 
 ### CR-NO-TPN-PLAN · a day with no TPN far below its fluid plan
 
-With "No TPN" ticked, a counted feed more than 20 mL/kg/d below Step 1's fluid plan is amber, in case the
-TPN was forgotten; the order still saves. 20 below exactly is not. Quiet while `CR-NO-TPN-EN`'s red line
+With "No TPN" ticked, a counted feed more than 20 mL/kg/d below Step 1's fluid plan is critical, in case
+the TPN was forgotten: Submit asks a reason, saved with the order, no tick before Print (`noPrintAck`).
+Amber until 2026-12-18 (Pp: red with a reason, [Amber alerts](#amber-alerts-2026-12-18)); so every feeds-only
+order more than 20 below its plan now asks one. Step 1's default plan is the band's lower end (120 from DOL 8),
+so a lower plan typed on the day TPN stops keeps it quiet. 20 below exactly is not. Quiet while `CR-NO-TPN-EN`'s red line
 holds (feeds under 80, or under the day's requirement), so one shortfall is not said twice, with no
 plan (0), and with Other IV above 0 (as `CR-NO-TPN-EN`, Pp 2026-11-24). A MEN feed counts for nothing. Where it holds, `CR-FLUID-PLAN`'s info line is not added.
 Source: Pp, 2026-11-01: "ถ้ามีฟูอิดแพลน แล้ว มากกว่าเอนเทอรัลเยอะๆ ให้alarmด้วย อ่า เผื่อลืมสั่ง ทีพีเอ็น"; asked,
-she chose more than 20 mL/kg/d (the margin `CR-FLUID-PLAN` uses) and amber.
+she chose more than 20 mL/kg/d (the margin `CR-FLUID-PLAN` uses) and amber; red with a reason since 2026-12-18.
 
 ```rule
-{"rule": "CR-NO-TPN-PLAN", "kind": "caution", "coded": {"NO_TPN_PLAN_GAP_ML_KG": 20}, "where": [{"file": "data.js", "line": 1244, "has": "const NO_TPN_PLAN_GAP_ML_KG = 20;"}, {"file": "calculator.jsx", "line": 2626, "has": "&& Number(noTpnPlanGap.toPrecision(12)) > D.NO_TPN_PLAN_GAP_ML_KG;"}]}
+{"rule": "CR-NO-TPN-PLAN", "kind": "critical", "coded": {"NO_TPN_PLAN_GAP_ML_KG": 20}, "where": [{"file": "data.js", "line": 1244, "has": "const NO_TPN_PLAN_GAP_ML_KG = 20;"}, {"file": "calculator.jsx", "line": 2664, "has": "&& Number(noTpnPlanGap.toPrecision(12)) > D.NO_TPN_PLAN_GAP_ML_KG;"}]}
 {"case": "plan 150, feeds 16.25 mL × 8 = 130 (20 below): none", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 16.25, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "No TPN: feeds well below the fluid plan", "submit": "no_reason"}}
-{"case": "plan 150, feeds 16.1 mL × 8 = 128.8 (21.2 below): amber, still saves", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 16.1, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds well below the fluid plan", "level": "warn", "no_alert": "Fluid: prescribed ≠ target", "submit": "no_reason", "shows": "No TPN · plan 150 mL/kg/d แต่นมที่นับได้ 129 mL/kg/d (ขาด 21 mL/kg/d) — ลืมสั่ง TPN หรือเปล่า?"}}
+{"case": "plan 150, feeds 16.1 mL × 8 = 128.8 (21.2 below): critical, a reason asked", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 16.1, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds well below the fluid plan", "level": "crit", "no_alert": "Fluid: prescribed ≠ target", "submit": "asks_reason", "shows": "No TPN · plan 150 mL/kg/d แต่นมที่นับได้ 129 mL/kg/d (ขาด 21 mL/kg/d) — ลืมสั่ง TPN หรือเปล่า?"}}
 {"case": "plan 150, feeds 16.2 mL × 8 = 129.6: the shortfall reads 20.4, not 20", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 16.2, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds well below the fluid plan", "shows": "แต่นมที่นับได้ 129.6 mL/kg/d (ขาด 20.4 mL/kg/d)"}}
-{"case": "plan 150, feeds 10 mL × 8 = 80: amber (80 reaches CR-NO-TPN-EN)", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds well below the fluid plan", "level": "warn", "no_alert": ["No TPN: feeds below 80 mL/kg/d or the day's minimum", "Fluid: prescribed ≠ target"]}}
+{"case": "plan 150, feeds 10 mL × 8 = 80: critical (80 reaches CR-NO-TPN-EN)", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds well below the fluid plan", "level": "crit", "no_alert": ["No TPN: feeds below 80 mL/kg/d or the day's minimum", "Fluid: prescribed ≠ target"]}}
 {"case": "plan 150, feeds 9.9 mL × 8 = 79.2: the red line alone", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 9.9, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "No TPN: feeds below 80 mL/kg/d or the day's minimum", "level": "crit", "no_alert": ["No TPN: feeds well below the fluid plan", "Fluid: prescribed ≠ target"]}}
 {"case": "plan 100, feeds 10 mL × 8 = 80 (20 below): none", "side": "inside", "infant": {"g": 1000}, "fluid": 100, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"no_alert": "No TPN: feeds well below the fluid plan", "submit": "no_reason"}}
 {"case": "the tick off with a bag: not checked", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 10, "Amino acid": 2, "Volume(mL/feed)": 5, "Frequency": 8}, "expect": {"no_alert": "No TPN: feeds well below the fluid plan"}}
@@ -808,7 +810,7 @@ Source: the KCMH worksheet, row 43 (1 mL/kg, max 10); Soluvit N datasheet (Medsa
 uses actual weight).
 
 ```rule
-{"rule": "CR-SOLUVIT-CAP", "kind": "cap", "coded": {"KCMH_STOCK.soluvit.mlPerKg": 1, "KCMH_STOCK.soluvit.maxMl": 10}, "where": [{"file": "data.js", "line": 1111, "has": "mlPerKg: 1.0, maxMl: 10 },"}, {"file": "data.js", "line": 3443, "has": "return Math.min(s.mlPerKg * wtKg, s.maxMl);"}, {"file": "calculator.jsx", "line": 1946, "has": "roundMl(D.vitaminMlPerDay(\"soluvit\",   wtKg) * overfill)"}]}
+{"rule": "CR-SOLUVIT-CAP", "kind": "cap", "coded": {"KCMH_STOCK.soluvit.mlPerKg": 1, "KCMH_STOCK.soluvit.maxMl": 10}, "where": [{"file": "data.js", "line": 1111, "has": "mlPerKg: 1.0, maxMl: 10 },"}, {"file": "data.js", "line": 3474, "has": "return Math.min(s.mlPerKg * wtKg, s.maxMl);"}, {"file": "calculator.jsx", "line": 1984, "has": "roundMl(D.vitaminMlPerDay(\"soluvit\",   wtKg) * overfill)"}]}
 {"case": "1 kg, 100 + 30 → 140 mL: 1.4 mL in the bag", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"prints": "Soluvit N1.4 mL/day", "hides": "Soluvit N (water-sol.)1.4"}}
 {"case": "8 kg, no dead space: 8 mL", "side": "inside", "infant": {"g": 8000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 800, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3}, "expect": {"prints": "Soluvit N8 mL/day"}}
 {"case": "10 kg (refused by CR-WT-RANGE): 10 mL, the cap itself", "side": "inside", "fn": "vitaminMlPerDay", "args": ["soluvit", 10], "want": 10}
@@ -824,7 +826,7 @@ Source: the KCMH worksheet, row 45 (1 mL/kg, max 15); Peditrace SmPC (HPRA, 2019
 maximum daily dose of 15 ml"; Thai CPG PDF p. 116. Zn 250 µg/mL, pharmacy, 2026-10-25.
 
 ```rule
-{"rule": "CR-PEDITRACE-CAP", "kind": "cap", "coded": {"KCMH_STOCK.peditrace.mlPerKg": 1, "KCMH_STOCK.peditrace.maxMl": 15}, "where": [{"file": "data.js", "line": 1113, "has": "mlPerKg: 1.0, maxMl: 15, znMgPerMl: 0.25 },"}, {"file": "data.js", "line": 3441, "has": "function vitaminMlPerDay(stockKey, wtKg) {"}, {"file": "calculator.jsx", "line": 1947, "has": "roundMl(D.vitaminMlPerDay(\"peditrace\", wtKg) * overfill)"}]}
+{"rule": "CR-PEDITRACE-CAP", "kind": "cap", "coded": {"KCMH_STOCK.peditrace.mlPerKg": 1, "KCMH_STOCK.peditrace.maxMl": 15}, "where": [{"file": "data.js", "line": 1113, "has": "mlPerKg: 1.0, maxMl: 15, znMgPerMl: 0.25 },"}, {"file": "data.js", "line": 3472, "has": "function vitaminMlPerDay(stockKey, wtKg) {"}, {"file": "calculator.jsx", "line": 1985, "has": "roundMl(D.vitaminMlPerDay(\"peditrace\", wtKg) * overfill)"}]}
 {"case": "8 kg, no dead space: 8 mL", "side": "inside", "infant": {"g": 8000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 800, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3}, "expect": {"prints": "Peditrace (Zn 250 µg/mL)8 mL/day"}}
 {"case": "15 kg (refused by CR-WT-RANGE): 15 mL, the cap itself", "side": "inside", "fn": "vitaminMlPerDay", "args": ["peditrace", 15], "want": 15}
 {"case": "16 kg (refused by CR-WT-RANGE): capped at 15 mL", "side": "outside", "fn": "vitaminMlPerDay", "args": ["peditrace", 16], "want": 15}
@@ -845,7 +847,7 @@ Singapore label: "must not exceed 10 ml"; Thai CPG PDF p. 116. Both labels say t
 That Australian label gives 1 mL/kg/d (at most 10 mL), not 4: Q29, answered (4 stays).
 
 ```rule
-{"rule": "CR-VITALIPID-CAP", "kind": "cap", "where": [{"file": "calculator.jsx", "line": 1803, "has": "const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;"}]}
+{"rule": "CR-VITALIPID-CAP", "kind": "cap", "where": [{"file": "calculator.jsx", "line": 1841, "has": "const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;"}]}
 {"case": "2.4 kg: 9.6 mL rounds down to 9", "side": "inside", "infant": {"g": 2400}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2}, "expect": {"shows": "Vitalipid N Infant (fat-sol.)9mL/day"}}
 {"case": "850 g: 3.4 mL rounds down to 3, and prints 3", "side": "inside", "infant": {"g": 850}, "route": "Central", "order": {"Volume(mL/day)": 120, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2}, "expect": {"shows": "Vitalipid N Infant (fat-sol.)3mL/day", "prints": "Vitalipid N infant = 3 mL"}}
 {"case": "750 g: 4 × 0.75 is exactly 3, not 2", "side": "inside", "infant": {"g": 750}, "route": "Central", "order": {"Volume(mL/day)": 110, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2}, "expect": {"shows": "Vitalipid N Infant (fat-sol.)3mL/day"}}
@@ -892,7 +894,7 @@ Day 2 80–120, Days 3–6 120–160, Day 7+ 150). Pp, 2026-11-20: "ลองเ
 Pp's, 2026-09-24.
 
 ```rule
-{"rule": "CR-TGT-FLUID", "kind": "target", "where": [{"file": "data.js", "line": 984, "has": "fluid: (dol, wtG, bwG) => {"}, {"file": "data.js", "line": 986, "has": "const row = w < 750 ? FLUID_BY_BW.under750 : w <= 1000 ? FLUID_BY_BW.from750to1000"}, {"file": "data.js", "line": 956, "has": "from1001to1500: { d1to2: [60, 100],  d3to7: [80, 150],  d8plus: [120, 180] },"}, {"file": "calculator.jsx", "line": 2149, "has": "const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);"}, {"file": "calculator.jsx", "line": 1318, "has": "return r[0];"}]}
+{"rule": "CR-TGT-FLUID", "kind": "target", "where": [{"file": "data.js", "line": 984, "has": "fluid: (dol, wtG, bwG) => {"}, {"file": "data.js", "line": 986, "has": "const row = w < 750 ? FLUID_BY_BW.under750 : w <= 1000 ? FLUID_BY_BW.from750to1000"}, {"file": "data.js", "line": 956, "has": "from1001to1500: { d1to2: [60, 100],  d3to7: [80, 150],  d8plus: [120, 180] },"}, {"file": "calculator.jsx", "line": 2187, "has": "const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);"}, {"file": "calculator.jsx", "line": 1355, "has": "return r[0];"}]}
 {"case": "749 g, DOL 1: < 750 g, 100–200", "side": "inside", "fn": "TARGETS.fluid", "args": [1, 749], "want": [100, 200]}
 {"case": "750 g, DOL 1: 750–1,000 g, 80–150", "side": "outside", "fn": "TARGETS.fluid", "args": [1, 750], "want": [80, 150]}
 {"case": "1,000 g, DOL 1: still 750–1,000 g", "side": "inside", "fn": "TARGETS.fluid", "args": [1, 1000], "want": [80, 150]}
@@ -961,7 +963,7 @@ page's "Start (Day 1–2)" reads 1–2 (`ESPGHAN_TARGETS.pn.lipid.start` and thi
 {"case": "PN DOL 1: 1–2 (0.5–1 until 2026-11-20)", "side": "inside", "fn": "TPN_TARGETS.lipid", "args": [1], "want": [1, 2]}
 {"case": "the general table agrees on DOL 1", "fn": "TARGETS.lipid", "args": [1], "want": [1, 2]}
 {"case": "DOL 1, 1 kg, lipid 1.5 g/kg/d: no lipid line", "side": "inside", "infant": {"g": 1000, "dol": 1}, "route": "Central", "fluid": 80, "order": {"Volume(mL/day)": 70, "Dextrose final": 10, "Amino acid": 2, "20% lipid": 1.5}, "expect": {"no_alert": "Lipid off target"}}
-{"case": "DOL 1, 1 kg, lipid 0.5 g/kg/d: amber since 2026-11-20", "side": "outside", "infant": {"g": 1000, "dol": 1}, "route": "Central", "fluid": 80, "order": {"Volume(mL/day)": 70, "Dextrose final": 10, "Amino acid": 2, "20% lipid": 0.5}, "expect": {"alert": "Lipid off target", "level": "warn"}}
+{"case": "DOL 1, 1 kg, lipid 0.5 g/kg/d: an amber tile since 2026-11-20, no line since 2026-12-18", "side": "outside", "infant": {"g": 1000, "dol": 1}, "route": "Central", "fluid": 80, "order": {"Volume(mL/day)": 70, "Dextrose final": 10, "Amino acid": 2, "20% lipid": 0.5}, "expect": {"no_alert": "Lipid off target", "shows": "Lipid (total)Low0.5 g/kg/d"}}
 {"case": "PN DOL 2", "side": "outside", "fn": "TPN_TARGETS.lipid", "args": [2], "want": [1, 4]}
 {"case": "enteral", "fn": "ENTERAL_TARGETS.lipid", "args": [], "want": [4.8, 8.1]}
 ```
@@ -983,7 +985,7 @@ same day, Q23: "ใช้ GA", then "ดู PMA ด้วย", and of the option
 Enteral: Embleton Table 1.
 
 ```rule
-{"rule": "CR-TGT-NA", "kind": "target", "where": [{"file": "data.js", "line": 842, "has": "na: (dol, wtG, bwG, ga) => {"}, {"file": "data.js", "line": 851, "has": "return _jochumTerm(dol, wtG, bwG, ga) ? [2, 3] : [3, 5];"}, {"file": "data.js", "line": 792, "has": "return gaTotalDays(pmaShort(Number(ga), dol)) >= PRETERM_GA_WK * 7 && !_jochumUnder1500(wtG, bwG);"}, {"file": "data.js", "line": 777, "has": "return w > 0 && w <= 1500;"}, {"file": "data.js", "line": 846, "has": "if (dol <= 7 && _jochumTerm(dol, wtG, bwG, ga)) return dol === 3 ? [0, 2] : dol <= 5 ? [1, 3] : [2, 3];"}, {"file": "data.js", "line": 795, "has": "return w >= 2500;"}, {"file": "calculator.jsx", "line": 2157, "has": "const tNa    = T.na(dol, wtG, patient?.bw, patient?.ga);"}, {"file": "data.js", "line": 931, "has": "na: () => [3.0, 5.0],"}]}
+{"rule": "CR-TGT-NA", "kind": "target", "where": [{"file": "data.js", "line": 842, "has": "na: (dol, wtG, bwG, ga) => {"}, {"file": "data.js", "line": 851, "has": "return _jochumTerm(dol, wtG, bwG, ga) ? [2, 3] : [3, 5];"}, {"file": "data.js", "line": 792, "has": "return gaTotalDays(pmaShort(Number(ga), dol)) >= PRETERM_GA_WK * 7 && !_jochumUnder1500(wtG, bwG);"}, {"file": "data.js", "line": 777, "has": "return w > 0 && w <= 1500;"}, {"file": "data.js", "line": 846, "has": "if (dol <= 7 && _jochumTerm(dol, wtG, bwG, ga)) return dol === 3 ? [0, 2] : dol <= 5 ? [1, 3] : [2, 3];"}, {"file": "data.js", "line": 795, "has": "return w >= 2500;"}, {"file": "calculator.jsx", "line": 2195, "has": "const tNa    = T.na(dol, wtG, patient?.bw, patient?.ga);"}, {"file": "data.js", "line": 931, "has": "na: () => [3.0, 5.0],"}]}
 {"case": "DOL 2", "side": "inside", "fn": "TPN_TARGETS.na", "args": [2, 1200], "want": [0, 2]}
 {"case": "DOL 3, 1,499 g", "side": "outside", "fn": "TPN_TARGETS.na", "args": [3, 1499], "want": [0, 5]}
 {"case": "DOL 3, 1,500 g: the ≤ 1,500 g row, 0–5 (0–3 until 2026-11-20)", "side": "inside", "fn": "TPN_TARGETS.na", "args": [3, 1500], "want": [0, 5]}
@@ -1028,7 +1030,7 @@ DOL 8, Table 3 (p. 2349): term 1.5–3, preterm > 1,500 g 1–3, preterm < 1,500
 "แยกตาม Table 3"; the term row by PMA and weight, Q23.
 
 ```rule
-{"rule": "CR-TGT-K", "kind": "target", "where": [{"file": "data.js", "line": 853, "has": "k: (dol, wtG, bwG, ga) => {"}, {"file": "data.js", "line": 859, "has": "if (_jochumTerm(dol, wtG, bwG, ga)) return [1.5, 3];"}, {"file": "data.js", "line": 860, "has": "return _jochumUnder1500(wtG, bwG) ? [2, 5] : [1, 3];"}, {"file": "calculator.jsx", "line": 2158, "has": "const tK     = T.k(dol, wtG, patient?.bw, patient?.ga);"}, {"file": "data.js", "line": 934, "has": "k: () => [2.3, 4.6],"}]}
+{"rule": "CR-TGT-K", "kind": "target", "where": [{"file": "data.js", "line": 853, "has": "k: (dol, wtG, bwG, ga) => {"}, {"file": "data.js", "line": 859, "has": "if (_jochumTerm(dol, wtG, bwG, ga)) return [1.5, 3];"}, {"file": "data.js", "line": 860, "has": "return _jochumUnder1500(wtG, bwG) ? [2, 5] : [1, 3];"}, {"file": "calculator.jsx", "line": 2196, "has": "const tK     = T.k(dol, wtG, patient?.bw, patient?.ga);"}, {"file": "data.js", "line": 934, "has": "k: () => [2.3, 4.6],"}]}
 {"case": "DOL 3", "side": "inside", "fn": "TPN_TARGETS.k", "args": [3, 1200], "want": [0, 3]}
 {"case": "DOL 4", "side": "outside", "fn": "TPN_TARGETS.k", "args": [4, 1200], "want": [2, 3]}
 {"case": "DOL 6", "side": "outside", "fn": "TPN_TARGETS.k", "args": [6, 1200], "want": [1, 3]}
@@ -1091,7 +1093,7 @@ Source: Mihatsch 2018, the mg column: first days 0.1–0.2 mmol/kg (2.5–5 mg),
 figures, chips 2.5 / 5 / 7.5.
 
 ```rule
-{"rule": "CR-TGT-MG", "kind": "target", "where": [{"file": "data.js", "line": 1047, "has": "mg: (dol) => TPN_TARGETS.mg(dol),"}, {"file": "calculator.jsx", "line": 2176, "has": "const tMg = RT.TARGETS.mg(dol);"}]}
+{"rule": "CR-TGT-MG", "kind": "target", "where": [{"file": "data.js", "line": 1047, "has": "mg: (dol) => TPN_TARGETS.mg(dol),"}, {"file": "calculator.jsx", "line": 2214, "has": "const tMg = RT.TARGETS.mg(dol);"}]}
 {"case": "DOL 7", "side": "inside", "fn": "TARGETS.mg", "args": [7], "want": [2.5, 5]}
 {"case": "DOL 8", "side": "outside", "fn": "TARGETS.mg", "args": [8], "want": [5, 7.5]}
 ```
@@ -1100,8 +1102,8 @@ figures, chips 2.5 / 5 / 7.5.
 
 Mass ratio. DOL 1–7 (`FIRST_DAYS_LAST_DOL`): 1.0–1.3, graded on the TPN bag's own Ca and P only, not the
 feed or an oral supplement (Pp, 2026-11-20: "คิดจาก TPN อย่างเดียว"; R 8.12 is a parenteral figure). The Step 4
-tile reads "Ca:P ratio (TPN)" and shows the bag's ratio; its amber line is "Ca:P ratio (TPN) off target", "aim
-1–1.3:1 by mass on DOL 1–7 (molar 0.8–1, ESPGHAN 2018 R 8.12)"; Step 6's total tile is shown but not graded;
+tile reads "Ca:P ratio (TPN)" and shows the bag's ratio, amber outside the band (its line, "Ca:P ratio (TPN) off
+target", went on 2026-12-18); Step 6's total tile is shown but not graded;
 the printed Step 6 table puts "(target 1–1.3:1, DOL 1–7 TPN only)" on its TPN row, and the Ca row still
 prints "(Ca:P 1–1.3:1 mass)". A bag with Ca and no P, beside P from a feed or oral, is amber; with no P from
 any source it is critical (`CR-CAP-NO-P`). DOL 8 on: 1.0–1.7 on bag + counted feed (with an oral supplement
@@ -1120,9 +1122,9 @@ Until 2026-11-20 the code's comment and the amber line cited "ESPGHAN molar 0.8�
 does not say.
 
 ```rule
-{"rule": "CR-TGT-CAP", "kind": "target", "coded": {"FIRST_DAYS_LAST_DOL": 7}, "where": [{"file": "data.js", "line": 1056, "has": "caP: (dol) => (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.0, 1.7],"}, {"file": "calculator.jsx", "line": 2231, "has": "const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol);"}, {"file": "calculator.jsx", "line": 2240, "has": "const sTotCaP = caPTpnOnly ? (caPNoPAnywhere ? \"crit\" : \"empty\") : D.caPStatus(mineral.totCaP, dol);"}, {"file": "data.js", "line": 1523, "has": "function caPStatus(ratio, dol) {"}]}
+{"rule": "CR-TGT-CAP", "kind": "target", "coded": {"FIRST_DAYS_LAST_DOL": 7}, "where": [{"file": "data.js", "line": 1056, "has": "caP: (dol) => (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.0, 1.7],"}, {"file": "calculator.jsx", "line": 2269, "has": "const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol);"}, {"file": "calculator.jsx", "line": 2278, "has": "const sTotCaP = caPTpnOnly ? (caPNoPAnywhere ? \"crit\" : \"empty\") : D.caPStatus(mineral.totCaP, dol);"}, {"file": "data.js", "line": 1523, "has": "function caPStatus(ratio, dol) {"}]}
 {"case": "Ca 52.6 / P 31 = 1.697: in range", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 52.6, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target"}}
-{"case": "Ca 53 / P 31 = 1.71: amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 53, "Glycophos": 2}, "expect": {"alert": "Ca:P ratio off target", "level": "warn"}}
+{"case": "Ca 53 / P 31 = 1.71: amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 53, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target", "shows": "Ca:P ratioHigh1.71:1 (mass)"}}
 {"case": "Ca 52.7 / P 31 = 1.7 on paper: in range (Q6)", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 52.7, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target", "shows": "1.7:1 (mass)", "hides": "Ca:P ratioHigh", "prints": "(Ca:P 1–1.7:1 mass)"}}
 {"case": "DOL 10: 1.7000000000000002 is 1.7", "side": "inside", "fn": "caPStatus", "args": [1.7000000000000002, 10], "want": "ok"}
 {"case": "DOL 10: 1.71 is above 1.7", "side": "outside", "fn": "caPStatus", "args": [1.71, 10], "want": "warn"}
@@ -1133,20 +1135,20 @@ does not say.
 {"case": "DOL 7: 1.0–1.3", "side": "inside", "fn": "TARGETS.caP", "args": [7], "want": [1, 1.3]}
 {"case": "DOL 8: 1.0–1.7", "side": "outside", "fn": "TARGETS.caP", "args": [8], "want": [1, 1.7]}
 {"case": "DOL 5: Ca 40.3 / P 31 = 1.3: in range", "side": "inside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40.3, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target", "prints": "(Ca:P 1–1.3:1 mass)"}}
-{"case": "DOL 5: Ca 40.6 / P 31 = 1.31: amber, naming R 8.12", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40.6, "Glycophos": 2}, "expect": {"alert": "Ca:P ratio (TPN) off target", "level": "warn", "shows": ["aim 1–1.3:1 by mass on DOL 1–7 (molar 0.8–1, ESPGHAN 2018 R 8.12)", "Ca:P ratio (TPN)"], "hides": "molar 0.8–1.3"}}
-{"case": "DOL 5: Ca 52.7 / P 31 = 1.7, in range from DOL 8: amber here", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 52.7, "Glycophos": 2}, "expect": {"alert": "Ca:P ratio (TPN) off target", "level": "warn"}}
+{"case": "DOL 5: Ca 40.6 / P 31 = 1.31: the TPN tile is amber, no line", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40.6, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio (TPN) off target", "shows": "Ca:P ratio (TPN)High1.31:1 (mass)", "hides": "molar 0.8–1.3"}}
+{"case": "DOL 5: Ca 52.7 / P 31 = 1.7, in range from DOL 8: an amber tile here", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 52.7, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio (TPN) off target", "shows": "Ca:P ratio (TPN)High1.7:1 (mass)"}}
 {"case": "DOL 5: TPN Ca 40 / P 31 = 1.29 with Enfalac Premature 24 at 10 mL × 8: in band on the bag alone, not amber", "side": "inside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "feed": "ENFALAC_PREM_24", "order": {"Volume(mL/day)": 80, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"no_alert": ["Ca:P ratio (TPN) off target", "Ca:P ratio off target"]}}
 {"case": "DOL 10: the same order on bag + feed, 1.0–1.7", "side": "inside", "infant": {"g": 1000}, "route": "Central", "feed": "ENFALAC_PREM_24", "order": {"Volume(mL/day)": 80, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"hides": "Ca:P ratio (TPN)"}}
-{"case": "DOL 5: bag Ca 40 with no bag P, feed P from Enfalac Premature 24: amber, not critical", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "feed": "ENFALAC_PREM_24", "order": {"Volume(mL/day)": 80, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"alert": "Ca:P ratio (TPN) off target", "level": "warn", "no_alert": "Ca:P ratio (TPN) — ไม่มี P"}}
+{"case": "DOL 5: bag Ca 40 with no bag P, feed P from Enfalac Premature 24: an amber tile, not critical", "side": "outside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "feed": "ENFALAC_PREM_24", "order": {"Volume(mL/day)": 80, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Volume(mL/feed)": 10, "Frequency": 8}, "expect": {"no_alert": ["Ca:P ratio (TPN) off target", "Ca:P ratio (TPN) — ไม่มี P", "Ca:P ratio — ไม่มี P"], "shows": "Ca:P ratio (TPN)High"}}
 {"case": "DOL 5 with oral Ca 20 and oral P 10 mg/kg/d: the Step 6 total row prints target 1–1.3 (Vera)", "side": "inside", "infant": {"g": 1000, "dol": 5}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2, "ปริมาณ elem Ca": 20, "ปริมาณ elem P": 10}, "expect": {"prints": "(target 1–1.3:1, DOL 1–7 TPN only)"}}
 {"case": "DOL 10 with the same oral supplement: the total row prints target 1–1.7", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 40, "Glycophos": 2, "ปริมาณ elem Ca": 20, "ปริมาณ elem P": 10}, "expect": {"prints": "(target 1–1.7:1)"}}
 {"case": "Ca 31 / P 31 = 1.0: in range", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 31, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target"}}
-{"case": "Ca 30 / P 31 = 0.97: amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 30, "Glycophos": 2}, "expect": {"alert": "Ca:P ratio off target"}}
+{"case": "Ca 30 / P 31 = 0.97: amber", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 12, "Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 30, "Glycophos": 2}, "expect": {"no_alert": "Ca:P ratio off target", "shows": "Ca:P ratioLow0.97:1 (mass)"}}
 ```
 
 ### CR-TGT-PE · protein : energy
 
-2.8–3.6 g protein per 100 kcal. The tile and its alert show only on the enteral targets (`CR-U-SWITCH`):
+2.8–3.6 g protein per 100 kcal. The tile shows only on the enteral targets (its amber line went on 2026-12-18) (`CR-U-SWITCH`):
 a counted feed at or above `FULL_EN_ML_KG` (120) mL/kg/d or giving 75 % of the enteral energy and protein
 needs, never a MEN feed. Until 2026-11-10 they needed the feed above the switch (then 100), so at exactly
 100 the tiles were enteral and P:E was missing; Pp, 2026-11-10: "≥ 100 เหมือนกันหมด". The switch itself
@@ -1154,10 +1156,10 @@ moved on 2026-11-18 (Q17).
 Source: ESPGHAN 2022, Embleton Table 1.
 
 ```rule
-{"rule": "CR-TGT-PE", "kind": "target", "where": [{"file": "calculator.jsx", "line": 2582, "has": "if (calc.useEnteralTargets && sPE === \"warn\") alerts.push"}, {"file": "calculator.jsx", "line": 2186, "has": "const tPE  = RT.TARGETS.peRatio();"}]}
+{"rule": "CR-TGT-PE", "kind": "target", "where": [{"file": "calculator.jsx", "line": 4005, "has": "<Tile label=\"Protein : Energy\" value={calc.peRatio}"}, {"file": "calculator.jsx", "line": 2224, "has": "const tPE  = RT.TARGETS.peRatio();"}]}
 {"case": "Hi-Q LBW 24 at 152 mL/kg/d (3.3 g/100 kcal): in range", "side": "inside", "infant": {"g": 1000}, "fluid": 160, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 19, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target"}}
-{"case": "breast milk at 152 mL/kg/d (1.8 g/100 kcal): amber", "side": "outside", "infant": {"g": 1000}, "fluid": 160, "order": {"Volume(mL/feed)": 19, "Frequency": 8}, "expect": {"alert": "Protein : Energy off target", "level": "warn"}}
-{"case": "breast milk 15 mL × 8 = 120 mL/kg/d, the switch itself: amber", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"alert": "Protein : Energy off target", "level": "warn"}}
+{"case": "breast milk at 152 mL/kg/d (1.8 g/100 kcal): amber", "side": "outside", "infant": {"g": 1000}, "fluid": 160, "order": {"Volume(mL/feed)": 19, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target", "shows": "Protein : EnergyLow1.8 g/100kcal"}}
+{"case": "breast milk 15 mL × 8 = 120 mL/kg/d, the switch itself: amber", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target", "shows": "Protein : EnergyLow1.8 g/100kcal"}}
 {"case": "14.9 mL × 8 = 119.2 mL/kg/d, parenteral targets: no P:E tile or alert", "side": "inside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 14.9, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target", "hides": "Protein : Energy"}}
 ```
 
@@ -1170,7 +1172,7 @@ infant is below it, unless the attending types another (`CR-WT-MANUAL`, `CR-WT-R
 Source: KCMH bedside convention (the code's comment); typed override since 2026-09-15.
 
 ```rule
-{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 900, "has": "const autoWtG = (bwG > 0 && curWtG > 0 && curWtG < bwG) ? bwG : curWtG;"}, {"file": "calculator.jsx", "line": 901, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : autoWtG;"}]}
+{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 905, "has": "const autoWtG = (bwG > 0 && curWtG > 0 && curWtG < bwG) ? bwG : curWtG;"}, {"file": "calculator.jsx", "line": 906, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : autoWtG;"}]}
 {"case": "900 g, born 1,000 g: doses on 1,000 g (GIR 6.9, not 7.7)", "infant": {"g": 900, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": ["= birth weight (not yet regained)", "GIR6.9mg/kg/min"]}}
 {"case": "1,100 g, born 1,000 g: doses on 1,100 g (GIR 6.3)", "infant": {"g": 1100, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": "GIR6.3mg/kg/min"}}
 ```
@@ -1189,7 +1191,7 @@ Source: KCMH bedside convention (the floor); the tick: Pp, 2026-11-15, from the 
 days: "intake ต่างกันเยอะ"); unticked, on the nurses' card too, no new revision for it, and the same for a doctor and a nurse: Pp's choices the same day.
 
 ```rule
-{"rule": "CR-U-IO-DIVISOR", "kind": "unit", "where": [{"file": "data.js", "line": 3046, "has": "if (Number(tpnWtG) > 0) return { g: Number(tpnWtG), source: \"tpn\" };"}, {"file": "data.js", "line": 3068, "has": "return ci.ioUseTpnWt === true && isFinite(g) && g > 0 ? g : null;"}, {"file": "calculator.jsx", "line": 2086, "has": "const ioDivisor = D.ioDivisorG(patient, dol, curWtG, entries, ioUseTpnWt ? wtG : null);"}]}
+{"rule": "CR-U-IO-DIVISOR", "kind": "unit", "where": [{"file": "data.js", "line": 3077, "has": "if (Number(tpnWtG) > 0) return { g: Number(tpnWtG), source: \"tpn\" };"}, {"file": "data.js", "line": 3099, "has": "return ci.ioUseTpnWt === true && isFinite(g) && g > 0 ? g : null;"}, {"file": "calculator.jsx", "line": 2124, "has": "const ioDivisor = D.ioDivisorG(patient, dol, curWtG, entries, ioUseTpnWt ? wtG : null);"}]}
 {"case": "unticked: born 460 g, weighed 560 g on DOL 5, order on DOL 6 divides by 560", "fn": "ioDivisorG", "args": [{"bw": 460, "weights": [{"dol": 1, "w": 460}, {"dol": 5, "w": 560}]}, 6, 560, []], "want": {"g": 560, "source": "prevDay"}}
 {"case": "ticked, TPN calc. weight 460 g: divides by 460", "fn": "ioDivisorG", "args": [{"bw": 460, "weights": [{"dol": 1, "w": 460}, {"dol": 5, "w": 560}]}, 6, 560, [], 460], "want": {"g": 460, "source": "tpn"}}
 {"case": "below birth weight, unticked: birth weight", "fn": "ioDivisorG", "args": [{"bw": 1000, "weights": [{"dol": 1, "w": 1000}, {"dol": 3, "w": 900}]}, 4, 900, []], "want": {"g": 1000, "source": "birth"}}
@@ -1207,7 +1209,7 @@ is not counted (`CR-U-MEN`).
 Source: NeoFeed's own Step 1 fluid plan, not a guideline.
 
 ```rule
-{"rule": "CR-U-FLUID", "kind": "unit", "coded": {"KCMH_STOCK.smof20.gPerMl": 0.2}, "where": [{"file": "calculator.jsx", "line": 1865, "has": "const prescribedFluid = totalTPN_mL + lipidBagVol + otherIV_mL + drug_mL + enCounted;"}, {"file": "calculator.jsx", "line": 1790, "has": "const lipidVol = lipidG / 0.20;"}]}
+{"rule": "CR-U-FLUID", "kind": "unit", "coded": {"KCMH_STOCK.smof20.gPerMl": 0.2}, "where": [{"file": "calculator.jsx", "line": 1903, "has": "const prescribedFluid = totalTPN_mL + lipidBagVol + otherIV_mL + drug_mL + enCounted;"}, {"file": "calculator.jsx", "line": 1828, "has": "const lipidVol = lipidG / 0.20;"}]}
 {"case": "1 kg: TPN 100 + lipid 5 + Vitalipid 4 + feed 24 = 133", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 1, "Volume(mL/feed)": 3, "Frequency": 8}, "expect": {"shows": "Plan 150 · Prescribed 133 mL/d"}}
 {"case": "the same feed ticked MEN: 109", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 1, "Volume(mL/feed)": 3, "Frequency": 8}, "tick": {"MEN (trophic)": true}, "expect": {"shows": "Plan 150 · Prescribed 109 mL/d"}}
 ```
@@ -1229,7 +1231,7 @@ Source: the KCMH worksheet (C7 delivered, G7 prepared, G8 dead space, H9 Factor)
 next ten, always above).
 
 ```rule
-{"rule": "CR-U-FACTOR", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 1782, "has": "const preparedVol = D.preparedVolFor(totalTPN_mL, deadVol_mL);"}, {"file": "data.js", "line": 3472, "has": "return Math.floor(sum / 10) * 10 + 10;"}, {"file": "calculator.jsx", "line": 1784, "has": "const factor = wtKg * overfill;                                     // H9"}]}
+{"rule": "CR-U-FACTOR", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 1820, "has": "const preparedVol = D.preparedVolFor(totalTPN_mL, deadVol_mL);"}, {"file": "data.js", "line": 3503, "has": "return Math.floor(sum / 10) * 10 + 10;"}, {"file": "calculator.jsx", "line": 1822, "has": "const factor = wtKg * overfill;                                     // H9"}]}
 {"case": "1 kg, 100 mL + 30 mL dead space → 140 mL: Factor 1.4", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2}, "expect": {"shows": ["Prepared (เตรียมจริง)140 mL/daydelivered 100 mL + 30, ปัดขึ้นหลักสิบ", "Lipid volume10 mL/day"], "hides": "Factor1.4", "prints": ["Dextrose Final Conc.10% = 14 g in bag → 28 mL (D50W) · delivered 10 g = 10 g/kg/d", "Factor:1.4", "100 mL delivered / 140 mL prepared · ปริมาตรคาสาย 30 mL, ปัดขึ้นหลักสิบ"]}}
 {"case": "1 kg, 110 + 30 = 140 → 150 mL: the next ten above, never the sum itself", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 110, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": "Prepared (เตรียมจริง)150 mL/day"}}
 {"case": "no dead space: 100 mL is the bag, Factor 1", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": "Prepared (เตรียมจริง)100 mL/day", "prints": ["Factor:1 = weight (no overfill)", "100 mL delivered / 100 mL prepared"]}}
@@ -1251,7 +1253,7 @@ started at 30 then too.
 Source: Pp, 2026-09-18: "ใน SCN+NICU แก้เป็น +30 ml อัตโนมัติไปเลย".
 
 ```rule
-{"rule": "CR-U-DEAD-SPACE", "kind": "unit", "coded": {"NEWBORN_DEAD_VOL_ML": 30, "WARDS.0.deadVolMl": 30, "WARDS.1.deadVolMl": 30}, "where": [{"file": "data.js", "line": 3303, "has": "const NEWBORN_DEAD_VOL_ML = 30;"}, {"file": "data.js", "line": 3451, "has": "return ward ? ward.deadVolMl : NEWBORN_DEAD_VOL_ML;"}, {"file": "calculator.jsx", "line": 188, "has": "return v > 0 ? v : window.NEOFEED_DATA.defaultDeadVolFor(patient);"}]}
+{"rule": "CR-U-DEAD-SPACE", "kind": "unit", "coded": {"NEWBORN_DEAD_VOL_ML": 30, "WARDS.0.deadVolMl": 30, "WARDS.1.deadVolMl": 30}, "where": [{"file": "data.js", "line": 3334, "has": "const NEWBORN_DEAD_VOL_ML = 30;"}, {"file": "data.js", "line": 3482, "has": "return ward ? ward.deadVolMl : NEWBORN_DEAD_VOL_ML;"}, {"file": "calculator.jsx", "line": 190, "has": "return v > 0 ? v : window.NEOFEED_DATA.defaultDeadVolFor(patient);"}]}
 {"case": "a NICU bed starts at 30 mL", "fn": "defaultDeadVolFor", "args": [{"currentBed": "NICU 5"}], "want": 30}
 {"case": "an SCN bed: the SCN row's 30 mL", "fn": "defaultDeadVolFor", "args": [{"currentBed": "SCN 12"}], "want": 30}
 {"case": "an iso room is NICU's: 30 mL", "fn": "defaultDeadVolFor", "args": [{"currentBed": "iso 2-1"}], "want": 30}
@@ -1269,7 +1271,7 @@ dextrose g in the prepared bag ÷ 0.5, rounded as `CR-R-STOCK-ML` says. g/kg/d =
 Source: standard; matches the KCMH worksheet (D10, F10).
 
 ```rule
-{"rule": "CR-U-GIR", "kind": "unit", "coded": {"KCMH_STOCK.d50w.gPerMl": 0.5}, "where": [{"file": "calculator.jsx", "line": 1810, "has": "const gir = dexG * 1000 / (1440 * wtKg);"}, {"file": "data.js", "line": 1677, "has": "return gir * 1.44;  // mg/kg/min × 1.44 = g/kg/day"}]}
+{"rule": "CR-U-GIR", "kind": "unit", "coded": {"KCMH_STOCK.d50w.gPerMl": 0.5}, "where": [{"file": "calculator.jsx", "line": 1848, "has": "const gir = dexG * 1000 / (1440 * wtKg);"}, {"file": "data.js", "line": 1675, "has": "return gir * 1.44;  // mg/kg/min × 1.44 = g/kg/day"}]}
 {"case": "1 kg, 100 mL of D10: GIR 6.9", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": "GIR6.9mg/kg/min"}}
 {"case": "12 mg/kg/min = 17.28 g/kg/d", "fn": "girToGPerKg", "args": [12], "want": 17.28, "within": 1e-9}
 {"case": "17.28 g/kg/d at 1 kg = 12 mg/kg/min", "fn": "calcGIR", "args": [17.28, 1], "want": 12, "within": 1e-9}
@@ -1290,7 +1292,7 @@ moved with it: TPN kcal and kcal/kg/d on screen, on the order and in the copied 
 (protein per 100 kcal) falls; in the energy split the fat share rises.
 
 ```rule
-{"rule": "CR-U-ENERGY", "kind": "unit", "coded": {"LIPID_IV_KCAL_PER_G": 10}, "where": [{"file": "data.js", "line": 1519, "has": "const LIPID_IV_KCAL_PER_G = 10;"}, {"file": "calculator.jsx", "line": 1870, "has": "const dexKcal = dexG * 3.4;"}, {"file": "calculator.jsx", "line": 1871, "has": "const aaKcal = aaG * 4;"}, {"file": "calculator.jsx", "line": 1876, "has": "const lipidKcal = lipidG * D.LIPID_IV_KCAL_PER_G;"}]}
+{"rule": "CR-U-ENERGY", "kind": "unit", "coded": {"LIPID_IV_KCAL_PER_G": 10}, "where": [{"file": "data.js", "line": 1519, "has": "const LIPID_IV_KCAL_PER_G = 10;"}, {"file": "calculator.jsx", "line": 1908, "has": "const dexKcal = dexG * 3.4;"}, {"file": "calculator.jsx", "line": 1909, "has": "const aaKcal = aaG * 4;"}, {"file": "calculator.jsx", "line": 1914, "has": "const lipidKcal = lipidG * D.LIPID_IV_KCAL_PER_G;"}]}
 {"case": "1 kg: D10 100 mL (34) + AA 2 (8) + lipid 1 (10) = 52 kcal/kg/d", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 2, "20% lipid": 1}, "expect": {"shows": "Energy (total)Low52 kcal/kg/d"}}
 {"case": "1 kg: D10 100 mL (34) + AA 3 (12) + lipid 3 (30) = 76 kcal/kg/d, not 73", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 3}, "expect": {"shows": "76 kcal/kg/d", "hides": "73 kcal/kg/d"}}
 ```
@@ -1306,7 +1308,7 @@ the Thai CPG give no osmolarity equation, and the published neonatal ones use ot
 2004, PMID 14763792): Q16, answered.
 
 ```rule
-{"rule": "CR-U-OSM", "kind": "unit", "where": [{"file": "data.js", "line": 1658, "has": "function estimateOsmolarity({ dexPct, aaPct, naMeqPerL, kMeqPerL, caMgPerL = 0, mgMeqPerL = 0 }) {"}, {"file": "calculator.jsx", "line": 2034, "has": "}, osm = D.estimateOsmolarity(osmIn);"}]}
+{"rule": "CR-U-OSM", "kind": "unit", "where": [{"file": "data.js", "line": 1656, "has": "function estimateOsmolarity({ dexPct, aaPct, naMeqPerL, kMeqPerL, caMgPerL = 0, mgMeqPerL = 0 }) {"}, {"file": "calculator.jsx", "line": 2072, "has": "}, osm = D.estimateOsmolarity(osmIn);"}]}
 {"case": "D10, AA 2 %, Na 30, K 20, Ca 400 mg/L, Mg 3: 831", "fn": "estimateOsmolarity", "args": [{"dexPct": 10, "aaPct": 2, "naMeqPerL": 30, "kMeqPerL": 20, "caMgPerL": 400, "mgMeqPerL": 3}], "want": 831, "within": 1e-9}
 {"case": "1 kg, 100 mL of D10 with AA 3: 800", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3}, "expect": {"shows": "Osm 800 mOsm/L"}}
 ```
@@ -1347,7 +1349,7 @@ decimals of mL/kg at most on the order form and in the changes list; Center Poin
 (`glycoKg`, 0.645 where the form prints 0.6452). Both compute the stock mL from the unrounded dose.
 
 ```rule
-{"rule": "CR-U-SALTS", "kind": "unit", "coded": {"KCMH_STOCK.naCl.naMeqPerMl": 3.42, "KCMH_STOCK.naAcetate.naMeqPerMl": 3, "KCMH_STOCK.naAcetate.acetateMeqPerMl": null, "KCMH_STOCK.glycophos.naMeqPerMl": 2, "KCMH_STOCK.glycophos.pMgPerMl": 31, "KCMH_STOCK.kCl.kMeqPerMl": 2, "KCMH_STOCK.k2hpo4.kMeqPerMl": 1, "KCMH_STOCK.k2hpo4.pMgPerKMeq": 15.5, "KCMH_STOCK.mgso4_10.mgMeqPerMl": 0.812, "KCMH_STOCK.caGluconate.caMgPerMl": 9.01755, "KCMH_STOCK.aminoven10.gPerMl": 0.1}, "where": [{"file": "calculator.jsx", "line": 1112, "has": "const glycophosPerMl = glycophosBy === \"p\" ? S.glycophos.pMgPerMl : S.glycophos.naMeqPerMl;"}, {"file": "calculator.jsx", "line": 1114, "has": "const setGlycophosTyped = (v) => setGlycophosP(v / glycophosPerMl);"}, {"file": "calculator.jsx", "line": 1818, "has": "const p_glycophos  = glycophosP * wtKg * S.glycophos.pMgPerMl;"}, {"file": "calculator.jsx", "line": 1820, "has": "const p_k2hpo4 = k2hpo4 * wtKg * S.k2hpo4.pMgPerKMeq;"}]}
+{"rule": "CR-U-SALTS", "kind": "unit", "coded": {"KCMH_STOCK.naCl.naMeqPerMl": 3.42, "KCMH_STOCK.naAcetate.naMeqPerMl": 3, "KCMH_STOCK.naAcetate.acetateMeqPerMl": null, "KCMH_STOCK.glycophos.naMeqPerMl": 2, "KCMH_STOCK.glycophos.pMgPerMl": 31, "KCMH_STOCK.kCl.kMeqPerMl": 2, "KCMH_STOCK.k2hpo4.kMeqPerMl": 1, "KCMH_STOCK.k2hpo4.pMgPerKMeq": 15.5, "KCMH_STOCK.mgso4_10.mgMeqPerMl": 0.812, "KCMH_STOCK.caGluconate.caMgPerMl": 9.01755, "KCMH_STOCK.aminoven10.gPerMl": 0.1}, "where": [{"file": "calculator.jsx", "line": 1117, "has": "const glycophosPerMl = glycophosBy === \"p\" ? S.glycophos.pMgPerMl : S.glycophos.naMeqPerMl;"}, {"file": "calculator.jsx", "line": 1119, "has": "const setGlycophosTyped = (v) => setGlycophosP(v / glycophosPerMl);"}, {"file": "calculator.jsx", "line": 1856, "has": "const p_glycophos  = glycophosP * wtKg * S.glycophos.pMgPerMl;"}, {"file": "calculator.jsx", "line": 1858, "has": "const p_k2hpo4 = k2hpo4 * wtKg * S.k2hpo4.pMgPerKMeq;"}]}
 {"case": "the newborn set lists Aminoven only, on an SCN bed", "fn": "aaProductsFor", "args": [{"currentBed": "SCN 12"}], "want": ["aminoven10"]}
 {"case": "…and with no patient (Quick calc)", "fn": "aaProductsFor", "args": [null], "want": ["aminoven10"]}
 {"case": "1 kg, no dead space: 1 mL of each stock", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "20% NaCl": 3.42, "Glycophos": 2, "KCl": 2, "K₂HPO₄": 1, "10% Ca gluconate": 45.08775}, "expect": {"prints": ["3.4 mEq = 1 mL", "1 mLNa 2 mEq · P 31 mg", "K 1 mEqP 15.5 mg1 mEq = 1 mL", "2 mEq2 mEq = 1 mL", "45 mg = 5 mL"]}}
@@ -1375,11 +1377,11 @@ Avery's. Until 2026-11-18 the switch was 100 mL/kg/d, NeoFeed's own convention (
 which no source gave; WHO 2022's ≥ 100 mL/kg/d is when to start fortifier.
 
 ```rule
-{"rule": "CR-U-SWITCH", "kind": "unit", "coded": {"FULL_EN_ML_KG": 120, "FULL_EN_NEEDS_FRACTION": 0.75}, "where": [{"file": "calculator.jsx", "line": 1853, "has": "const useEnteralTargets = D.fullEnReached({ mlKg: enCounted / wtKg, kcalKg: enKcal / wtKg, proKg: enProteinG / wtKg },"}, {"file": "data.js", "line": 1220, "has": "function fullEnReached({ mlKg = 0, kcalKg = 0, proKg = 0 } = {}, { fullMlKg = FULL_EN_ML_KG, fraction = FULL_EN_NEEDS_FRACTION } = {}) {"}, {"file": "data.js", "line": 914, "has": "return fullEnReached({ mlKg, kcalKg: mix ? mlKg / 100 * mix.kcal : 0, proKg: mix ? mlKg / 100 * mix.pro : 0 });"}, {"file": "calculator.jsx", "line": 2148, "has": "const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;"}]}
-{"case": "breast milk 15 mL × 8 = 120 mL/kg/d: enteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"shows": "1.4 g/kg/d — target 3.5–4 g/kg/d"}}
-{"case": "breast milk 14.9 mL × 8 = 119.2: parenteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 14.9, "Frequency": 8}, "expect": {"shows": "1.4 g/kg/d — target 2.5–3.5 g/kg/d"}}
-{"case": "breast milk 12.5 mL × 8 = 100, the switch until 2026-11-18: parenteral now", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 12.5, "Frequency": 8}, "expect": {"shows": "1.2 g/kg/d — target 2.5–3.5 g/kg/d"}}
-{"case": "Hi-Q LBW 24, 13.5 mL × 8 = 108 mL/kg/d: 86.4 kcal and 2.85 g, 75 % of both: enteral", "infant": {"g": 1000}, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 13.5, "Frequency": 8}, "expect": {"shows": ["2.9 g/kg/d — target 3.5–4 g/kg/d", "Protein : Energy", "Full EN (≥120 mL/kg/d, or ≥75% of enteral energy and protein)"], "hides": "EN volumeLow"}}
+{"rule": "CR-U-SWITCH", "kind": "unit", "coded": {"FULL_EN_ML_KG": 120, "FULL_EN_NEEDS_FRACTION": 0.75}, "where": [{"file": "calculator.jsx", "line": 1891, "has": "const useEnteralTargets = D.fullEnReached({ mlKg: enCounted / wtKg, kcalKg: enKcal / wtKg, proKg: enProteinG / wtKg },"}, {"file": "data.js", "line": 1220, "has": "function fullEnReached({ mlKg = 0, kcalKg = 0, proKg = 0 } = {}, { fullMlKg = FULL_EN_ML_KG, fraction = FULL_EN_NEEDS_FRACTION } = {}) {"}, {"file": "data.js", "line": 914, "has": "return fullEnReached({ mlKg, kcalKg: mix ? mlKg / 100 * mix.kcal : 0, proKg: mix ? mlKg / 100 * mix.pro : 0 });"}, {"file": "calculator.jsx", "line": 2186, "has": "const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;"}]}
+{"case": "breast milk 15 mL × 8 = 120 mL/kg/d: enteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"shows": ["ProteinLow1.4 g/kg/d", "Range3.5–4"], "hides": "Range2.5–3.5"}}
+{"case": "breast milk 14.9 mL × 8 = 119.2: parenteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 14.9, "Frequency": 8}, "expect": {"shows": ["ProteinLow1.4 g/kg/d", "Range2.5–3.5"], "hides": "Range3.5–4"}}
+{"case": "breast milk 12.5 mL × 8 = 100, the switch until 2026-11-18: parenteral now", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 12.5, "Frequency": 8}, "expect": {"shows": ["ProteinLow1.2 g/kg/d", "Range2.5–3.5"], "hides": "Range3.5–4"}}
+{"case": "Hi-Q LBW 24, 13.5 mL × 8 = 108 mL/kg/d: 86.4 kcal and 2.85 g, 75 % of both: enteral", "infant": {"g": 1000}, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 13.5, "Frequency": 8}, "expect": {"shows": ["ProteinLow2.9 g/kg/d", "Range3.5–4", "Protein : Energy", "Full EN (≥120 mL/kg/d, or ≥75% of enteral energy and protein)"], "hides": "EN volumeLow"}}
 {"case": "Hi-Q LBW 24, 13.4 mL × 8 = 107.2: 85.8 kcal is under 86.25: parenteral", "infant": {"g": 1000}, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 13.4, "Frequency": 8}, "expect": {"hides": "Protein : Energy", "shows": "EN volumeLow", "no_alert": ["Protein off target", "Protein : Energy off target"]}}
 {"case": "120 mL/kg/d by volume alone", "fn": "fullEnReached", "args": [{"mlKg": 120}], "want": true}
 {"case": "119.99999999999999 (4.3 mL × 12 at 430 g) is 120", "fn": "fullEnReached", "args": [{"mlKg": 119.99999999999999}], "want": true}
@@ -1400,7 +1402,7 @@ K, Ca, P, Ca:P and everything saved or printed from them. Step 2 still shows wha
 Source: NICU team, 2026-09-18: "ติ๊ก MEN แล้ว ไม่ต้องเอาไปคิดสารอาหาร".
 
 ```rule
-{"rule": "CR-U-MEN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 1846, "has": "const enCounted = isMEN ? 0 : enVolTotal;"}]}
+{"rule": "CR-U-MEN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 1884, "has": "const enCounted = isMEN ? 0 : enVolTotal;"}]}
 {"case": "breast milk 3 mL × 8 ticked MEN: 0 kcal and 0 mL counted", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3, "Frequency": 8}, "tick": {"MEN (trophic)": true}, "expect": {"shows": ["Energy (total)0 kcal/kg/d", "Prescribed 0 mL/d"]}}
 ```
 
@@ -1431,8 +1433,8 @@ Source: Pp, 2026-11-01: "มุมติ๊กขวาบน ช่อง tpn �
 no TPN". Not a clinical threshold.
 
 ```rule
-{"rule": "CR-U-NO-TPN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 209, "has": "function withLegacyNoTpn(entry, src) {"}, {"file": "data.js", "line": 2397, "has": "function orderIsNoTpn(entry) {"}, {"file": "registry.jsx", "line": 538, "has": "&& D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))"}, {"file": "data.js", "line": 2431, "has": "function orderPrints(entry, previousEntry) {"}, {"file": "calculator.jsx", "line": 131, "has": "noTpn: src.noTpn === true,"}, {"file": "calculator.jsx", "line": 1189, "has": "const tickNoTpn = (on) => {"}]}
-{"case": "1 kg: a bag of 100 mL, lipid and KCl, then the tick: cleared, feeds 10 mL × 8 alone, saves", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "KCl": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason", "no_alert": "Amino acid not ordered", "shows": "Plan 150 · Prescribed 80 mL/d", "hides": ["TPN Aqueous Pump", "Lipid Pump", "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง"]}}
+{"rule": "CR-U-NO-TPN", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 211, "has": "function withLegacyNoTpn(entry, src) {"}, {"file": "data.js", "line": 2400, "has": "function orderIsNoTpn(entry) {"}, {"file": "registry.jsx", "line": 538, "has": "&& D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))"}, {"file": "data.js", "line": 2434, "has": "function orderPrints(entry, previousEntry) {"}, {"file": "calculator.jsx", "line": 133, "has": "noTpn: src.noTpn === true,"}, {"file": "calculator.jsx", "line": 1194, "has": "const tickNoTpn = (on) => {"}]}
+{"case": "1 kg: a bag of 100 mL, lipid and KCl, then the tick: cleared, feeds 10 mL × 8 alone, saves", "infant": {"g": 1000}, "route": "Central", "fluid": 100, "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "Amino acid": 3, "20% lipid": 2, "KCl": 2, "Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"submit": "no_reason", "no_alert": "Amino acid not ordered", "shows": "Plan 100 · Prescribed 80 mL/d", "hides": ["TPN Aqueous Pump", "Lipid Pump", "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง"]}}
 {"case": "the tick on, then KCl typed into Step 4: refused, and the line points at the tick", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 10, "Frequency": 8}, "tick": {"No TPN": true}, "then": {"KCl": 2}, "expect": {"submit": "blocked", "shows": "ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง: KCl — ลบส่วนประกอบ หรือเอาติ๊ก \"No TPN\" ออกแล้วใส่ปริมาตร"}}
 ```
 
@@ -1480,19 +1482,19 @@ each feed's mL/day (`enMixPer100mL`), which is the same sum. With one feed it is
 a one-feed order's figures do not move. Everything downstream reads the sum: prescribed fluid
 (`CR-U-FLUID`), the switch to enteral targets (`CR-U-SWITCH`), every tile and alert, and the MEN
 trophic ceiling (`CR-MEN-MAX`). The one MEN tick covers both feeds (`CR-U-MEN`): a MEN breast-milk feed
-beside a full formula feed takes the formula out of every total too, with only the amber MEN line to
-say so. Center Point's TPN packet holds one feed, so a Center Point order is not offered a second.
+beside a full formula feed takes the formula out of every total too, with only the MEN line (red with a
+reason since 2026-12-18) to say so. Center Point's TPN packet holds one feed, so a Center Point order is not offered a second.
 Source: Pp, 2026-10-28 ("ให้สามารถเลือกได้ 2 ชนิดนม"); one MEN tick for both feeds rather than one per
 feed: Pp, 2026-10-28, after Vera raised that case. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-U-EN-TWO-FEEDS", "kind": "unit", "where": [{"file": "data.js", "line": 697, "has": "function enMixPer100mL(feeds) {"}, {"file": "calculator.jsx", "line": 1836, "has": "const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;"}, {"file": "calculator.jsx", "line": 1837, "has": "const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);"}]}
+{"rule": "CR-U-EN-TWO-FEEDS", "kind": "unit", "where": [{"file": "data.js", "line": 697, "has": "function enMixPer100mL(feeds) {"}, {"file": "calculator.jsx", "line": 1874, "has": "const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;"}, {"file": "calculator.jsx", "line": 1875, "has": "const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);"}]}
 {"case": "1 kg: feed 1 6 mL × 4 + feed 2 4 mL × 4 = 40 mL counted in fluid", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 6, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 4, "Frequency": 4}, "expect": {"shows": "Plan 150 · Prescribed 40 mL/d"}}
-{"case": "breast milk 11 mL × 8 (88 mL/kg/d) alone: parenteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 11, "Frequency": 8}, "expect": {"shows": "target 2.5–3.5 g/kg/d"}}
-{"case": "breast milk 24 mL × 4 (96) with Enfalac Premature 24 at 6 mL × 4: 120 mL/kg/d together, enteral target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 24, "Frequency": 4}, "feed2": "ENFALAC_PREM_24", "order2": {"Volume(mL/feed)": 6, "Frequency": 4}, "expect": {"shows": "1.7 g/kg/d — target 3.5–4 g/kg/d"}}
-{"case": "breast milk 22 mL × 4 (88) with Enfalac Premature 24 at 6 mL × 4: 112 mL/kg/d together, 78 kcal and 1.6 g: parenteral target since 2026-11-18", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 22, "Frequency": 4}, "feed2": "ENFALAC_PREM_24", "order2": {"Volume(mL/feed)": 6, "Frequency": 4}, "expect": {"shows": "1.6 g/kg/d — target 2.5–3.5 g/kg/d"}}
+{"case": "breast milk 11 mL × 8 (88 mL/kg/d) alone: parenteral protein target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 11, "Frequency": 8}, "expect": {"shows": "Range2.5–3.5", "hides": "Range3.5–4"}}
+{"case": "breast milk 24 mL × 4 (96) with Enfalac Premature 24 at 6 mL × 4: 120 mL/kg/d together, enteral target", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 24, "Frequency": 4}, "feed2": "ENFALAC_PREM_24", "order2": {"Volume(mL/feed)": 6, "Frequency": 4}, "expect": {"shows": ["ProteinLow1.7 g/kg/d", "Range3.5–4"], "hides": "Range2.5–3.5"}}
+{"case": "breast milk 22 mL × 4 (88) with Enfalac Premature 24 at 6 mL × 4: 112 mL/kg/d together, 78 kcal and 1.6 g: parenteral target since 2026-11-18", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 22, "Frequency": 4}, "feed2": "ENFALAC_PREM_24", "order2": {"Volume(mL/feed)": 6, "Frequency": 4}, "expect": {"shows": ["ProteinLow1.6 g/kg/d", "Range2.5–3.5"], "hides": "Range3.5–4"}}
 {"case": "both feeds ticked MEN: 0 kcal and 0 mL counted", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 3, "Frequency": 4}, "tick": {"MEN (trophic)": true}, "expect": {"shows": ["Energy (total)0 kcal/kg/d", "Prescribed 0 mL/d"], "no_alert": "MEN ticked above trophic volume"}}
-{"case": "MEN 3 + 3.2 mL × 4 = 24.8 mL/kg/d together: above the trophic ceiling", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 3.2, "Frequency": 4}, "tick": {"MEN (trophic)": true}, "expect": {"alert": "MEN ticked above trophic volume", "level": "warn"}}
+{"case": "MEN 3 + 3.2 mL × 4 = 24.8 mL/kg/d together: above the trophic ceiling", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 3, "Frequency": 4}, "feed2": "PRENAN_22", "order2": {"Volume(mL/feed)": 3.2, "Frequency": 4}, "tick": {"MEN (trophic)": true}, "expect": {"alert": "MEN ticked above trophic volume", "level": "crit"}}
 ```
 
 ### CR-U-BREASTMILK · what NeoFeed assumes breast milk contains
@@ -1525,7 +1527,7 @@ real milk varies. It reads these values when it renders, so they change here and
 printed, and not in the quick calc's copied text.
 
 ```rule
-{"rule": "CR-U-BREASTMILK", "kind": "unit", "coded": {"EN_DB.BM_20.kcal": 67, "EN_DB.BM_20.pro": 1.2, "EN_HMF_PROTEIN_G_PER_DOSE": 1.1, "EN_SRC_CHULA_ENFAMIL_HMF_PER_G_PROTEIN.kcal": 13}, "where": [{"file": "data.js", "line": 209, "has": "const EN_HMF_PROTEIN_G_PER_DOSE = 1.1;"}, {"file": "data.js", "line": 191, "has": "const EN_SRC_WHO_TERM_MILK_PER_L = { kcal: 640, pro: 12, fat: 34, cho: 67, naMmol: 9.0, kMmol: 13.9, caMmol: 6.5, pMmol: 4.8 };"}, {"file": "data.js", "line": 224, "has": "return { kcal: 67, pro: w.pro / 10, fat: w.fat / 10, cho: w.cho / 10,"}, {"file": "calculator.jsx", "line": 5318, "has": "function MilkAssumption({ keys }) {"}]}
+{"rule": "CR-U-BREASTMILK", "kind": "unit", "coded": {"EN_DB.BM_20.kcal": 67, "EN_DB.BM_20.pro": 1.2, "EN_HMF_PROTEIN_G_PER_DOSE": 1.1, "EN_SRC_CHULA_ENFAMIL_HMF_PER_G_PROTEIN.kcal": 13}, "where": [{"file": "data.js", "line": 209, "has": "const EN_HMF_PROTEIN_G_PER_DOSE = 1.1;"}, {"file": "data.js", "line": 191, "has": "const EN_SRC_WHO_TERM_MILK_PER_L = { kcal: 640, pro: 12, fat: 34, cho: 67, naMmol: 9.0, kMmol: 13.9, caMmol: 6.5, pMmol: 4.8 };"}, {"file": "data.js", "line": 224, "has": "return { kcal: 67, pro: w.pro / 10, fat: w.fat / 10, cho: w.cho / 10,"}, {"file": "calculator.jsx", "line": 5470, "has": "function MilkAssumption({ keys }) {"}]}
 {"case": "breast milk: 67 kcal/100 mL", "fn": "EN_DB.BM_20.kcal", "want": 67}
 {"case": "donor milk: 17.7 kcal/oz × 100 / 30 = 59 kcal/100 mL", "fn": "EN_DB.DONOR_BM.kcal", "want": 59, "within": 1e-9}
 {"case": "donor milk: true protein 0.8 g/100 mL", "fn": "EN_DB.DONOR_BM.pro", "want": 0.8, "within": 1e-9}
@@ -1611,7 +1613,7 @@ unit's pharmacists, 2026-11-16: "Dextrose, amino, SWI ขอไม่มีท�
 the two D50W exceptions are Pp's, the same day.
 
 ```rule
-{"rule": "CR-R-STOCK-ML", "kind": "round", "where": [{"file": "calculator.jsx", "line": 21, "has": "const roundMl = (n) => Number(D.displayNum(n, 1));"}, {"file": "calculator.jsx", "line": 28, "has": "const roundWholeMl = (n) => Number(D.displayNum(n, 0));"}, {"file": "calculator.jsx", "line": 1929, "has": "d50wVol = Math.floor(d50wExact + 1e-9);"}]}
+{"rule": "CR-R-STOCK-ML", "kind": "round", "where": [{"file": "calculator.jsx", "line": 21, "has": "const roundMl = (n) => Number(D.displayNum(n, 1));"}, {"file": "calculator.jsx", "line": 28, "has": "const roundWholeMl = (n) => Number(D.displayNum(n, 0));"}, {"file": "calculator.jsx", "line": 1967, "has": "d50wVol = Math.floor(d50wExact + 1e-9);"}]}
 {"case": "700 g, no dead space: KCl 0.35 mL prints 0.4, K₂HPO₄ 0.4, MgSO₄ 0.3, ZnSO₄ 0.3", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "KCl": 1, "K₂HPO₄": 0.5, "MgSO₄": 4.861, "ZnSO₄": 0.4, "Heparin": 0.5, "10% Ca gluconate": 40}, "expect": {"prints": ["0.7 mEq = 0.4 mL", "P 7.8 mg0.4 mEq = 0.4 mL", "3.4 mg (0.28 mEq) = 0.3 mL", "ZnSO₄ (Zn 1 mg/mL)0.28 mg Zn0.3"]}}
 {"case": "1 kg, 100 + 30 → 140 mL of D10.25 % with amino acid 3.35: D50W 28.7 → 29 mL and amino acid 46.9 → 47 mL, whole", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10.25, "Amino acid": 3.35}, "expect": {"prints": ["14.4 g in bag → 29 mL (D50W)", "4.7 g in bag = 47 mL"]}}
 {"case": "2 kg, 130.45 mL of D20 with no dead space: D50W 52.18 → 52.2 mL, one decimal", "infant": {"g": 2000}, "route": "Central", "fluid": 120, "order": {"Volume(mL/day)": 130.45, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 20, "Amino acid": 3.5}, "expect": {"prints": "26.1 g in bag → 52.2 mL (D50W)"}}
@@ -1630,7 +1632,7 @@ Source: NF-17, Pp, 2026-10-11 (130.45 mL used to print 87.5 + 42.9 = 130.5). Who
 2026-11-16: "SWI ขอไม่มีทศนิยม".
 
 ```rule
-{"rule": "CR-R-BAG-SUM", "kind": "round", "where": [{"file": "calculator.jsx", "line": 2008, "has": "const componentVol = Math.round(componentHundredths / 10) / 10;"}, {"file": "calculator.jsx", "line": 2017, "has": "const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));"}, {"file": "calculator.jsx", "line": 2018, "has": "const wfiVol = wfiExact < 0 ? wfiExact : roundWholeMl(wfiExact);"}]}
+{"rule": "CR-R-BAG-SUM", "kind": "round", "where": [{"file": "calculator.jsx", "line": 2046, "has": "const componentVol = Math.round(componentHundredths / 10) / 10;"}, {"file": "calculator.jsx", "line": 2055, "has": "const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));"}, {"file": "calculator.jsx", "line": 2056, "has": "const wfiVol = wfiExact < 0 ? wfiExact : roundWholeMl(wfiExact);"}]}
 {"case": "130.45 mL, no dead space, Ca 37: 64 + 67 → 130.5 (66.5 left of the printed 130.5, not 66.45 of 130.45)", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 130.45, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "20% NaCl": 2, "KCl": 1, "10% Ca gluconate": 37, "Heparin": 0.5}, "expect": {"prints": "Components 64 mL + WFI 67 mL → 130.5 mL prepared"}}
 {"case": "700 g: ten stocks of 47.4 mL, 52.6 left, WFI 53", "infant": {"g": 700}, "route": "Central", "order": {"Volume(mL/day)": 100, "ปริมาตรคาสาย (dead space)": 0, "Dextrose final": 10, "Amino acid": 3, "KCl": 1, "K₂HPO₄": 0.5, "MgSO₄": 4.861, "ZnSO₄": 0.4, "Heparin": 0.5, "10% Ca gluconate": 40}, "expect": {"prints": "Components 47.4 mL + WFI 53 mL → 100 mL prepared"}}
 ```
@@ -1666,7 +1668,7 @@ critical alert"). The g/kg/h ceiling, the 0.5 mL floor and the 3-decimal print: 
 confirm. Not a clinical threshold.
 
 ```rule
-{"rule": "CR-R-LIPID-WHOLE-ML", "kind": "round", "where": [{"file": "data.js", "line": 1608, "has": "function lipidDoseAtWholeMl(lipidPerKg, wtKg, { hours = 24, vitalipidMl = 0 } = {}) {"}, {"file": "calculator.jsx", "line": 1167, "has": "const roundLipidToWholeMl = () => {"}]}
+{"rule": "CR-R-LIPID-WHOLE-ML", "kind": "round", "where": [{"file": "data.js", "line": 1606, "has": "function lipidDoseAtWholeMl(lipidPerKg, wtKg, { hours = 24, vitalipidMl = 0 } = {}) {"}, {"file": "calculator.jsx", "line": 1172, "has": "const roundLipidToWholeMl = () => {"}]}
 {"case": "1.68 kg, 2 g/kg/d = 16.8 mL: 17 mL, 2.02 g/kg/d", "side": "inside", "fn": "lipidDoseAtWholeMl", "args": [2, 1.68, {"vitalipidMl": 6}], "want": 2.02}
 {"case": "580 g, 3.7 g/kg/d = 10.7 mL: 11 mL is 0.18 at the pump but 0.16 over the 24 h ordered, so amber, and the tap keeps the nearest mL", "side": "inside", "fn": "lipidDoseAtWholeMl", "args": [3.7, 0.58, {"hours": 24, "vitalipidMl": 2}], "want": 3.79}
 {"case": "1.68 kg, 2.02 g/kg/d is 17 mL already: unchanged", "side": "inside", "fn": "lipidDoseAtWholeMl", "args": [2.02, 1.68, {"vitalipidMl": 6}], "want": 2.02}
@@ -1715,7 +1717,7 @@ Source: Pp, 2026-11-06: "Pump rate ให้ปรับเป็นทศนิ
 Not a clinical threshold.
 
 ```rule
-{"rule": "CR-R-PUMP-RATE", "kind": "round", "coded": {"PUMP_MAX_HOURS": 24, "TPN_OVER_NOTE_PCT": 5}, "where": [{"file": "data.js", "line": 1546, "has": "const PUMP_MAX_HOURS = 24;"}, {"file": "data.js", "line": 1547, "has": "function pumpRate(volMl, hours = 24) {"}, {"file": "calculator.jsx", "line": 2282, "has": "const tpnPump = D.pumpRate(totalTPN_mL, 24);"}, {"file": "calculator.jsx", "line": 1096, "has": "if (r >= 1) setLipidDripHours(Math.min(r, D.PUMP_MAX_HOURS));"}]}
+{"rule": "CR-R-PUMP-RATE", "kind": "round", "coded": {"PUMP_MAX_HOURS": 24, "TPN_OVER_NOTE_PCT": 5}, "where": [{"file": "data.js", "line": 1544, "has": "const PUMP_MAX_HOURS = 24;"}, {"file": "data.js", "line": 1545, "has": "function pumpRate(volMl, hours = 24) {"}, {"file": "calculator.jsx", "line": 2320, "has": "const tpnPump = D.pumpRate(totalTPN_mL, 24);"}, {"file": "calculator.jsx", "line": 1101, "has": "if (r >= 1) setLipidDripHours(Math.min(r, D.PUMP_MAX_HOURS));"}]}
 {"case": "100 mL over 24 h: 4.2 mL/hr", "side": "inside", "fn": "pumpRate", "args": [100, 24], "want": {"rate": 4.2, "hours": 23.80952380952381}}
 {"case": "130 mL: 5.4 would run 24.07 h, so 5.5", "side": "outside", "fn": "pumpRate", "args": [130, 24], "want": {"rate": 5.5, "hours": 23.636363636363637}}
 {"case": "lipid bag 22.8 mL over 24 h: 0.95 rounds half up to 1, 22.8 h", "side": "inside", "fn": "pumpRate", "args": [22.8, 24], "want": {"rate": 1, "hours": 22.8}}
@@ -1735,6 +1737,35 @@ Not a clinical threshold.
 ```
 
 ---
+
+## Amber alerts (2026-12-18)
+
+Pp, 2026-12-18 (product decision "Waiting-list review", from the insight review item "alert สีเหลืองต้องมี
+action และร่องรอย หรือเอาออก"): an amber alert that asks for no action and leaves no trace is removed, not
+logged. No amber line was saved with an order; only a critical's title is (`critOverride`). Asked which go,
+she chose by group:
+
+- **A line that repeats an amber tile goes; the tile stays amber.** "GIR off target", "Protein / Energy /
+  Lipid / Sodium / Potassium / Magnesium / Calcium / Phosphorus off target" (and the oral-supplement totals),
+  "Ca:P ratio off target" (and its "(TPN)" and "(รวม oral supp)" forms), "Protein : Energy off target",
+  "NPE:AA off target" (the IV figure below 20 and the total below 24; `NPE_IV_WARN_LO` is gone). Every band
+  and the answers that set it (Q5–Q7, Q9, Q10, Q13–Q15, Q23, Q25–Q28) still grade the tile.
+  The bag's NPE:AA below 20 had no tile of its own (the NPC : Protein tile grades the total with feeds), so on a
+  TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag. Pp, asked on PR #340
+  (2026-12-18), kept it removed: "เอาออกตามเดิม". Below 12 stays red (`NPE_IV_CRIT_LO`).
+- **A guard against a typing slip or a forgotten order turns red, with a reason**: `CR-HEPARIN`,
+  `CR-AA-MISSING`, `CR-MEN-MAX`, `CR-NO-TPN-PLAN`. Titles unchanged; `noPrintAck` (a reason at Submit, no
+  tick before Print), as most reason-only criticals since 2026-12-01. Pp, asked on PR #340 (2026-12-18), Heparin
+  first: "ขอเหตุผลอย่างเดียว".
+- **A caution near a limit goes**: "K⁺ concentration high" (`CR-K-BAG-RED`; the K⁺ in bag tile still turns
+  amber above 40 / 60 mEq/L), "Lipid rate near the ceiling" (`CR-LIPID-RATE`; the lipid card's g/kg/h still
+  turns amber), and two rules with nothing left to grade:
+  - **CR-VITD** · oral vitamin D above 1,000 IU/day (`VIT_D_MAX_IU_DAY`, nutrition unit 2026-10-25). The
+    constant stays: the Reference page prints it as ESPGHAN's maximum.
+  - **CR-CAPHOS-COMPAT** · calcium with K₂HPO₄ in one bag, "Calcium–phosphate compatibility not calculated"
+    (pharmacy checks it).
+- The ward pages (the Alerts page, with its per-device acknowledge, and "TPN ทั้งหอ") keep their amber
+  flags for now: Pp chose to change the Calculator alone in this PR.
 
 ## Not in this file
 
@@ -1758,7 +1789,7 @@ An answered question keeps its evidence, so it can be reopened.
 
 - **Q1 · `CR-K-BAG-MAX`, `CR-K-BAG-RED`:** answered, Pp 2026-10-28: keep as is for now. Central K⁺ maximum 200 and central amber 60 mEq/L have no
   published source; Fanaroff (Therapeutic Agents p. 8) and IWK give 120 as the central maximum, ANMF 80.
-  On a peripheral line 40–60 is orderable with an amber line, where Fanaroff and ANMF call 40 the
+  On a peripheral line 40–60 is orderable with an amber tile (an amber line until 2026-12-18), where Fanaroff and ANMF call 40 the
   maximum (IWK 60). Every source is for KCl or maintenance fluid; none is for a PN bag.
 - **Q2 · `CR-BAG-OVERFULL`:** answered, Pp 2026-10-28: "ถ้า WFI ติดลบ ให้ ไม่สามารถสั่งได้". A bag whose
   stocks exceed its volume was a critical alert, so a typed reason sent pharmacy a form with a negative WFI;

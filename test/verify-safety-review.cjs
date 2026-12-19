@@ -31,8 +31,9 @@ ok('SaltRow does not allow a minus sign', !/0-9\.\\-/.test(salt));
 console.log('\n── critical alerts remain visible ──');
 ok('alerts are ordered by clinical severity', /function sortClinicalAlerts\(/.test(calc));
 ok('the alert panel does not truncate to four items', !/alerts\.slice\(0,\s*4\)/.test(calc));
-ok('Ca plus inorganic phosphate raises a compatibility warning',
-  /calcium.phosphate compatibility not calculated/i.test(calc));
+// The Ca–phosphate compatibility caution went on 2026-12-18 (Pp: an amber line that asks nothing is removed).
+ok('the Ca–phosphate compatibility caution is gone (2026-12-18)',
+  !/calcium.phosphate compatibility not calculated/i.test(calc));
 
 console.log('\n── a back-fill never starts from a future order ──');
 ok('app owns a previous-entry selector', /function previousLogEntry\(/.test(app));

@@ -597,8 +597,9 @@ scenarios['empty'] = async (A) => {
 // #9 on a ward of its own, so the counts above stay as they are.
 scenarios['notpn'] = async (A) => {
   console.log('\n── #9 a No TPN order is not printed ──');
+  // 15 × 8 at 900 g is 133 mL/kg/d, within 20 of the plan of 150 (CR-NO-TPN-PLAN, red since 2026-12-18).
   const feeds = { totalTPN_mL: 0, dexPct: 0, aaPerKg: 0, lipidPerKg: 0, naCl: 0, kCl: 0, caPerKg: 0, glycophosP: 0,
-    enType: 'BM_20', enVol: 12, enFreq: 8 };
+    enType: 'BM_20', enVol: 15, enFreq: 8 };
   const t = boot({
     patients: [
       mkPatient({ sessionId: 'NA-1', name: 'NA', initials: 'NA', currentBed: 'NICU 1' }),   // TPN

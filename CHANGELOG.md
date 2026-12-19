@@ -63,6 +63,55 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Remaining box** (same ward message, Pp, 2026-12-18: "remaining volume ไปโชว์ด้านล่างก่อนจะเป็นหน้าช่องเตือนทั้งหลาย ก็คืออยู่ใต้การ์ด 6"). The Remaining / "สารน้ำเกินแผน" box leaves Step 1 (its grid is five columns now) and sits full width under Step 6, above the energy / alerts / Save row. Same tones (`FLUID_TONE`), words and figures; `verify-tpn-meeting-0928.cjs` § 7 pins where it is.
 - **Tests.** `verify-required-log-fields.cjs` § 8 (no history: not required, no tick, saves; history: required, tick clears it, typed volume clears the tick, unticking requires it again, reopen keeps the tick, a later drain does not bind an earlier day, next day starts unticked); `verify-review-0917-backend-writes.cjs` (the tick and a nurse's drain never move ฉบับ); `verify-save-draft.cjs` follows the new blank list.
 
+## Session 2026-12-18 (4) — Amber alert lines: removed, or made red with a reason
+
+`calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
+`.claude/skills/neofeed-clinical-rules/SKILL.md`, `docs/CLINICAL_CONSTANTS.md`, `tools/reference-tabs.json`,
+`REFERENCE.md`, 17 harnesses (`test/README.md` lists them). PR #340.
+
+- **Why.** Pp's decision of 2026-12-18, from the 2026-10-16 insight review ("alert สีเหลืองต้องมี action และร่องรอย
+  หรือเอาออก"): an amber alert that asks for no action and leaves no trace is removed, not logged. No amber line was
+  ever saved with the order, so none left a trace. Pp chose per group, after a table of every amber line:
+- **Removed, the tile stays amber.** Every "… off target" line that repeated an amber tile: GIR, protein, energy,
+  lipid, Na, K, Mg, Ca, P, Ca:P, P:E and NPE:AA (the bag below 20 and the total below 24). The tiles grade as
+  before. The empty state now reads "Nothing to confirm. A tile in amber is outside its target range."
+  One of these did not repeat a tile: the bag's NPE:AA below 20. The NPC : Protein tile grades the total with
+  feeds, so on a TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag now
+  (Vera and the new-agent check, 2026-12-18). Below 12 is still red. Pp, asked on the PR, kept it removed
+  ("เอาออกตามเดิม").
+- **Removed outright.** K⁺ concentration high (peripheral above 40, central above 60; the tile stays amber), Lipid
+  rate near the ceiling (the lipid card's g/kg/h keeps its colour), Vitamin D above 1,000 IU/day, and Calcium–phosphate
+  compatibility not calculated. `NPE_IV_WARN_LO` (20) goes with its line; `VIT_D_MAX_IU_DAY` stays for the
+  Reference page.
+- **Red with a reason.** Amino acid not ordered, MEN ticked above trophic volume, No TPN: feeds well below the fluid
+  plan, and Heparin above the usual dose. Titles and texts are unchanged. Each takes a reason at Submit, which is
+  saved and prints in the red box; none asks for a tick before Print (`noPrintAck`, as the other reason-only lines).
+  Pp, asked on the PR, chose a reason only, Heparin included ("ขอเหตุผลอย่างเดียว").
+- **Two red lines merged into one, twice.** Pp then asked to merge near-duplicate lines to cut alert fatigue, and
+  chose two pairs ("รวม Lipid", "รวม K"). IV lipid above 4 g/kg/d with the lipid rate above its ceiling raised
+  "Lipid critically out of range" and "Lipid rate above the ceiling"; now one line, "Lipid dose and rate above the
+  limit", names both figures. K⁺ above 5 mEq/kg/d with the bag's K⁺ concentration red raised "Potassium critically
+  out of range" and "K⁺ concentration too high"; now one line, "K⁺ dose and bag concentration too high". Above the
+  bag's maximum the stop keeps its title and adds the dose. Either value alone keeps its old line. Vera found that
+  merging under the kept title would have left the dose limit off the red box on the order and the TPN room page;
+  Pp chose a new title for each merged line ("ตั้งชื่อใหม่รวมสองค่า"), so both limits print. A saved order holding
+  both values is held at Print until it is saved again. At the default 24 h nearly every lipid dose above 4 g/kg/d is
+  rate-critical too, so most such orders take the merged line. Blue lines and NPE:AA's red line without a reason stay
+  as they are. Four cases added to `CR-LIPID-IV-MAX` and `CR-K-IV-MAX`; `verify-calc-oracle`,
+  `verify-review-0917-calc` §2–3, `verify-tpn-team-0922` and `verify-tpn-meeting-0928` follow the merge.
+- **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
+  reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
+  values with no reason for it is held at Print until it is saved with one, as for any new critical title; that
+  includes No TPN orders that print a short sheet (`verify-print-all-1028` showed it). The four titles and their
+  reasons reach the TPN room page ("ค่าวิกฤตที่หมอยืนยัน", `printJson.critical`) and the QI export's critical count,
+  as every reason-taking red line does, so that count rises.
+- **Not changed.** No dose, volume or printed figure moves; `CONSTANTS_VERSION` stays `2026-11-24.2` (the fifth
+  exception in `docs/CLINICAL_CONSTANTS.md` § When to bump). The ward Alerts page and TPN ทั้งหอ keep their amber
+  flags: Pp chose the Calculator only for this change. Frontend only; no `clasp` step.
+- **Second clinician.** None: the decisions are Pp's alone (change protocol step 3).
+- **Tests.** `verify-clinical-rules` 68 rules (1,288 checks), `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
+  `test/verify-*.cjs` passes in this tree, the newborn no-move test included.
+
 ## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
 
 `PRD.md` (§ 1 rewritten, § 2's table and its "not users" line, the header note). Branch `claude/epic-feynman-ce2203`.

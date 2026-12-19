@@ -2255,7 +2255,7 @@ the jsdom set above.
 ## Limits written out read data.js, 2026-11-10 — one harness added
 
 `verify-one-source-thresholds-1110.cjs`: plants other values for `TARGETS.girTarget`, `GIR_HARD_HI`,
-`OSM_PERIPHERAL_MAX`, `NPE_IV_WARN_LO`, `DEX_PERIPHERAL_MAX_PCT`, `MAX_DEXTROSE_G_KG` and
+`OSM_PERIPHERAL_MAX`, `NPE_IV_WARN_LO` (gone since 2026-12-18; § 3 now checks it stays gone), `DEX_PERIPHERAL_MAX_PCT`, `MAX_DEXTROSE_G_KG` and
 `HEPARIN_USUAL_MAX_U_ML` in `window.NEOFEED_DATA` and reads the GIR meter and its line, the dextrose-ceiling alert,
 the heparin hint and printed line, the printed route line, the quick calc's Copy, the NPE:AA alerts and the
 "Central only!" flag; then the real values print the same words as before (GIR, route line, NPE:AA, heparin hint,
@@ -2476,3 +2476,19 @@ parallel in order, one at a time on GitHub and at the hooks, `--jobs auto` at mo
 
 To see the old timing, run with `--jobs 1`. The cache lives in the system temp folder
 (`neofeed-babel-cache-v1`); deleting it only makes the next run slower.
+
+## Amber alert lines removed, 2026-12-18 — no harness added, 17 changed
+
+Pp's decision of 2026-12-18: an amber alert that asks for no action and leaves no trace is removed. The Calculator's
+"off target" lines (the tile still turns amber), the K⁺ concentration, lipid-rate, vitamin D, Ca–phosphate and NPE:AA
+cautions are gone; Amino acid not ordered, MEN above trophic volume, No TPN feeds well below the plan and Heparin
+above 1 U/mL are red with a reason. The harnesses that read those lines now read the tile, or the line's absence, or
+expect the red line and give a reason:
+`verify-calc-oracle`, `verify-calc-sum` (§ 4), `verify-center-point-entry`, `verify-incident-gaps-1021`,
+`verify-no-tpn-1101` (plan 110), `verify-one-source-thresholds-1110` (§ 3, P:E tile), `verify-print-all-1028`
+(feeds 15 × 8), `verify-print-one-page-1102` (26 red pushes; the fit list holds 15 titles: Amino acid not ordered, MEN and Heparin join it, No TPN feeds well below the plan stays out as a No TPN order has no bag, and one title stands for Ca:P with no P and the two Glycophos unit lines, which one order cannot raise together), `verify-review-0917-calc`,
+`verify-revise-phone-1103` and `verify-sticker-figures-1030` (feeds 26 × 8), `verify-safety-fixes-0923`,
+`verify-safety-review`, `verify-tpn-answers-1027`, `verify-tpn-meeting-0928`, `verify-tpn-team-0922`,
+`verify-ward-requests-0918`. Where a No TPN order's feeds were more than 20 mL/kg/d under the plan, the harness moved
+the feeds or the plan rather than give a reason, so its own subject stays what it tests. `verify-clinical-rules`
+runs the new cases from the skill.
