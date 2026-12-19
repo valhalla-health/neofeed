@@ -147,29 +147,26 @@ function normalizeSex(v) {
   return SEX_ALIASES[k] || (v == null ? "" : v);
 }
 
-// ── Idle logout ───────────────────────────────────────────────
-// A ward workstation left signed in used to stay signed in indefinitely: the
-// 4-minute poll is an authenticated request, and every authenticated request
-// slides the server's 6 h session window forward, so an unattended PC never
-// expired (review UP-S13 / SEC-F1). Decided 2026-09-17: log out after 30
-// minutes with no REAL input. Only a human counts — the poll, the edit-lock
-// heartbeat and every sync are deliberately invisible to this clock.
-const IDLE_LOGOUT_MS = 30 * 60 * 1000;
+// ── Session length (Pp, 2026-12-18) ───────────────────────────────
+// There is no idle logout any more: a sign-in lasts 3 days on the same device,
+// whatever the activity, then the server asks for a fresh login (it answers
+// reason "SessionMaxAge"; gas-backend.gs SESSION_MAX_AGE_MS). It replaces the
+// 30-minute idle logout and 12 h cap of 2026-09-17 (UP-S13 / SEC-F1 / SEC-B9),
+// and the session token now lives in localStorage so it survives closing the tab.
 // A second Back on the ward gate within this leaves the app (app.jsx goBack).
 const EXIT_WINDOW_MS = 2000;
-const IDLE_CHECK_MS  = 30000;
-const IDLE_INPUT_EVENTS = ["pointerdown", "keydown", "touchstart", "wheel"];
 // What the login screen says after a session ended without the user asking.
-// Unsaved calculator work survives both: calculator.jsx autosaves it as a
-// draft on every edit, and neither path clears neofeed_draft_*.
+// Unsaved calculator work survives all of them: calculator.jsx autosaves it as a
+// draft on every edit, and none of these paths clears neofeed_draft_*.
 const SESSION_NOTICES = {
-  idle:    { kind: "idle",    title: "ออกจากระบบอัตโนมัติ — ไม่มีการใช้งาน 30 นาที",
-             body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — เข้าสู่ระบบอีกครั้งเพื่อทำต่อ" },
+  // One account, one device: a later sign-in elsewhere replaced this one.
+  elsewhere: { kind: "elsewhere", title: "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว จึงออกจากระบบที่เครื่องนี้",
+               body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่างไว้ — ถ้าไม่ใช่คุณที่เข้า ให้แจ้งผู้ดูแล (บัญชีที่ใช้รหัสผ่านให้เปลี่ยนรหัสผ่านด้วย)" },
   expired: { kind: "expired", title: "เซสชันหมดอายุ — งานที่ยังไม่บันทึกถูกเก็บเป็นร่าง",
              body: "กรุณาเข้าสู่ระบบใหม่" },
-  // gas-backend.gs's absolute 12 h cap answers Unauthorized with
+  // gas-backend.gs's absolute 3-day cap answers Unauthorized with
   // reason "SessionMaxAge" — same logout, but "expired" would read as a fault.
-  maxAge:  { kind: "maxAge",  title: "เซสชันครบ 12 ชั่วโมง — กรุณาเข้าสู่ระบบใหม่",
+  maxAge:  { kind: "maxAge",  title: "เซสชันครบ 3 วัน — กรุณาเข้าสู่ระบบใหม่",
              body: "งานที่ยังไม่บันทึกถูกเก็บเป็นร่าง" },
   // The sync answered Forbidden: only a pharmacy role gets that from
   // getActivePatients (an admin changed the role, or a pharmacy session was
@@ -177,7 +174,10 @@ const SESSION_NOTICES = {
   pharmacy: { kind: "expired", title: "บัญชีนี้เป็นบัญชีเภสัช ใช้กับหน้าห้อง TPN เท่านั้น",
               body: "ออกจากระบบแล้ว" },
 };
-const unauthorizedReason = (data) => (data && data.reason === "SessionMaxAge") ? "maxAge" : "expired";
+const unauthorizedReason = (data) => {
+  const r = data && data.reason;
+  return r === "SessionMaxAge" ? "maxAge" : r === "SignedInElsewhere" ? "elsewhere" : "expired";
+};
 
 // The backend's retryable refusals (added 2026-09-17; an older server never
 // sends a `code`, so every branch on it is additive):
@@ -612,16 +612,55 @@ function SyncGate({ online, failed, detail, onRetry }) {
   );
 }
 
-// sessionStorage can throw on every access — a browser or group policy that
+// Web storage can throw on every access — a browser or group policy that
 // blocks site storage makes the getter itself raise SecurityError. Login used
 // to die on the unguarded write right after a successful server reply
 // ("The operation is insecure."), review UP-S12. Storage is a convenience that
 // survives a reload; the session itself lives in App state (userRef below).
+// Since 2026-12-18 the session is in localStorage, so it survives closing the tab
+// for the server's 3 days; before that it was sessionStorage. A session a tab
+// still holds in sessionStorage is moved across on read (readStoredSession).
 function writeSession(u) {
-  try { sessionStorage.setItem("neofeed_session", JSON.stringify(u)); } catch {}
+  const text = JSON.stringify(u);
+  try {
+    localStorage.setItem("neofeed_session", text);
+    try { sessionStorage.removeItem("neofeed_session"); } catch {}
+  } catch {
+    // A full localStorage (drafts and caches share it) must not lose the session:
+    // this tab keeps it in sessionStorage, as before 2026-12-18. The old saved
+    // session goes first: readStoredSession would prefer it over this newer one.
+    try { localStorage.removeItem("neofeed_session"); } catch {}
+    try { sessionStorage.setItem("neofeed_session", text); } catch {}
+  }
 }
-function clearSession() {
+// `onlyToken`: clear only if the saved session is still this tab's own, so a tab
+// whose token the server refused cannot wipe a newer one another tab just saved.
+function clearSession(onlyToken) {
+  try {
+    if (onlyToken) {
+      const s = localStorage.getItem("neofeed_session");
+      const saved = s ? JSON.parse(s) : null;
+      if (saved && saved.token && saved.token !== onlyToken) { sessionStorage.removeItem("neofeed_session"); return; }
+    }
+  } catch {}
+  try { localStorage.removeItem("neofeed_session"); } catch {}
   try { sessionStorage.removeItem("neofeed_session"); } catch {}
+}
+function readStoredSession() {
+  try {
+    const s = localStorage.getItem("neofeed_session");
+    if (s) {
+      // The tab's own old copy must not outlive this answer, or it comes back when
+      // localStorage is emptied.
+      try { sessionStorage.removeItem("neofeed_session"); } catch {}
+      return JSON.parse(s);
+    }
+  } catch {}
+  try {
+    const old = sessionStorage.getItem("neofeed_session");
+    if (old) { const u = JSON.parse(old); writeSession(u); return u; }
+  } catch {}
+  return null;
 }
 
 // ── A browser inside another app (2026-11-28) ─────────────────
@@ -758,14 +797,11 @@ function NoPatientCard({ onPick }) {
 
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
 
-  // user = { name, role, email, token } — stored in sessionStorage (clears on tab close)
-  // Login screen removed — default to a stub user so the app skips the gate.
-  // sessionStorage is still honored for compatibility with prior real Google sessions.
+  // user = { name, role, email, token } — stored in localStorage for the 3-day session
+  // (a session an older tab left in sessionStorage is moved across).
   const [user, setUser] = React.useState(() => {
-    try {
-      const s = sessionStorage.getItem("neofeed_session");
-      if (s) return JSON.parse(s);
-    } catch {}
+    const stored = readStoredSession();
+    if (stored) return stored;
     // GAS_ON → require real Google login; local dev → stub user
     return GAS_ON ? null : { name: "Local user", role: "doctor", email: "", token: "" };
   });
@@ -1166,13 +1202,15 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   //   manual  — the user chose ออกจากระบบ. Revoke the token, clear every
   //             neofeed_* clinical key on this device, drafts included (PDPA
   //             data minimisation on a shared NICU workstation).
-  //   idle    — 30 min with no input. Revoke and clear the same, EXCEPT
-  //             drafts: this user did not choose to abandon that order.
-  //   expired / maxAge — the server already refused the token. Nothing to
-  //             revoke; browser storage is left as it always was on expiry.
+  //   expired / maxAge / elsewhere — the server already refused the token (maxAge:
+  //             3 days; elsewhere: the account signed in on another device).
+  //             Nothing to revoke; the saved session is cleared, nothing else.
+  //   otherTab — another tab of this browser ended or replaced the shared
+  //             session: this tab just leaves, and touches no storage.
   //   pharmacy — the sync answered Forbidden: the role is pharmacy now. The
   //             token still opens the TPN room's actions, so revoke and clear
-  //             as idle does (2026-10-30).
+  //             all but drafts (this user did not choose to abandon that
+  //             order; 2026-10-30).
   // Then AppRoot remounts App, which is what actually wipes the previous
   // user's patients, log, view, ward and sync state off the screen.
   // Held in a ref so the sync/write callbacks can end a session without
@@ -1194,12 +1232,14 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const tok = userRef.current?.token || "";
     // "pharmacy": the token still works for the TPN room's actions, so it is
     // revoked here as at sign-in (loginRequest), and the calculator caches go
-    // as on an idle logout.
-    if (GAS_ON && tok && (reason === "manual" || reason === "idle" || reason === "pharmacy")) {
+    // as on a manual logout (drafts stay).
+    if (GAS_ON && tok && (reason === "manual" || reason === "pharmacy")) {
       gasRequest({ action: "logout", token: tok }, { timeoutMs: 10000 }).catch(() => {});
     }
-    clearSession();
-    if (reason === "manual" || reason === "idle" || reason === "pharmacy") {
+    // "otherTab" means another tab already wrote the storage this would clear
+    // (a sign-out, or a new account's sign-in): leave what it wrote alone.
+    if (reason !== "otherTab") clearSession(reason === "manual" || reason === "pharmacy" ? "" : tok);
+    if (reason === "manual" || reason === "pharmacy") {
       // The test store goes too (Vera, 2026-11-14): it holds names and orders,
       // and a ward PC is shared, so the next account must not inherit them.
       const prefixes = reason === "manual"
@@ -1218,29 +1258,20 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const endSessionRef = React.useRef(endSession);
   endSessionRef.current = endSession;
 
-  // ── Idle logout (30 min, decided 2026-09-17) ─────────────────
-  // Registered before the sync effects below, so on a tab coming back after
-  // half an hour the idle check runs before the focus refresh would pull
-  // patient data onto the screen of whoever just sat down.
-  const lastInputRef = React.useRef(Date.now());
+  // ── Another tab on this device ended or replaced the session ─────
+  // The session is in localStorage now, shared by every tab of this browser, so a
+  // sign-out in one tab ends the others at once (a ward PC is shared). Only the
+  // token matters: a profile write that keeps the token changes nothing here.
   React.useEffect(() => {
     if (!GAS_ON || !user) return;
-    lastInputRef.current = Date.now();
-    const mark = () => { lastInputRef.current = Date.now(); };
-    const check = () => {
-      if (Date.now() - lastInputRef.current >= IDLE_LOGOUT_MS) endSessionRef.current("idle");
+    const onStorage = (ev) => {
+      if (ev.key !== null && ev.key !== "neofeed_session") return; // null = localStorage.clear()
+      let next = null;
+      try { next = ev.newValue ? JSON.parse(ev.newValue) : null; } catch {}
+      if (!next || next.token !== userRef.current?.token) endSessionRef.current("otherTab");
     };
-    const opts = { capture: true, passive: true };
-    IDLE_INPUT_EVENTS.forEach(t => window.addEventListener(t, mark, opts));
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
-    const t = setInterval(check, IDLE_CHECK_MS);
-    return () => {
-      IDLE_INPUT_EVENTS.forEach(ev => window.removeEventListener(ev, mark, opts));
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("focus", check);
-      clearInterval(t);
-    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, [user?.email]);
 
   // Guards on the ONE request path that replaces client state wholesale.
@@ -4009,8 +4040,8 @@ function LoginScreen({ onLogin, notice = null }) {
       <NeoFeedWordmark className="login-app-name" lockup />
       <div className="login-tagline">Neonatal nutrition,<br />calculated precisely</div>
 
-      {/* Why this screen is showing, when the user did not ask for it: idle
-          logout, an expired session, the 12-hour cap (UP-S7 / UP-S13). A
+      {/* Why this screen is showing, when the user did not ask for it: an
+          expired session, the 3-day cap, a sign-in elsewhere (UP-S7 / UP-S13). A
           session that ended silently left the next person at the PC — or the
           same nurse — unsure whether their order had been saved. Warn
           colours, not crit: nothing is broken. Inline styles, so no CSS has to

@@ -158,8 +158,10 @@ T.section('§ 7 · a cache failure while dropping the copy does not undo the cha
   const g = boot();
   const email = 'f@redcross.or.th';
   tempAccount(g, email);
-  const first = login(g, email, 'Tmp-Old-Pass');
+  // One active device per account (2026-12-18): the later sign-in is the live one, so the
+  // device that changes the password signs in last and the earlier one is the "other".
   const other = login(g, email, 'Tmp-Old-Pass');   // a second device
+  const first = login(g, email, 'Tmp-Old-Pass');
   const cache = g.sb.CacheService.getScriptCache();
   const realRemove = cache.remove;
   cache.remove = (k) => {

@@ -248,7 +248,7 @@ const scenarios = {
     t.server.hooks.getActivePatients = () => ({ reply: { error: svc, code: 'ServiceUnavailable', retryable: true } });
     await t.click(t.syncButton());
     A.ok('7.1 ServiceUnavailable on a sync is not a logout', !hasLoginScreen() && /NICU/.test(t.text()));
-    A.ok('7.2 …the session is kept', !!window.sessionStorage.getItem('neofeed_session'));
+    A.ok('7.2 …the session is kept', !!window.localStorage.getItem('neofeed_session'));
     A.ok('7.3 …the pill tooltip carries the server message', (document.querySelector('.topbar .pill').getAttribute('title') || '').includes(svc));
     A.ok('7.4 …and it is shown once as a toast', t.toasts().some(x => x.includes(svc)));
     t.server.hooks = {};

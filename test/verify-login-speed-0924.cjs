@@ -57,7 +57,7 @@ const PATIENT = mkPatient();                       // AA-BW900, NICU 1
 const snapshot = { patients: [PATIENT], log: {} };
 const reply = (over) => Object.assign({ status: 'ok', name: 'Admin A', role: 'admin', email: 'a@test.th',
   token: 'tok-admin-abcdefg', authMethod: 'password' }, over);
-const storedSession = (t) => t.window.sessionStorage.getItem('neofeed_session') || '';
+const storedSession = (t) => t.window.localStorage.getItem('neofeed_session') || '';
 const onWorkspace = () => !!document.querySelector('.ward-gate');
 
 runScenarios(__filename, 'LOGIN SPEED 2026-09-24', {
@@ -169,7 +169,7 @@ runScenarios(__filename, 'LOGIN SPEED 2026-09-24', {
     A.ok('C1 …the workspace is up on the carried data', onWorkspace());
     await t.pickWard('NICU');
     A.ok('C1 …the infant is on the ward list', /AA/.test(t.text()));
-    A.ok('C2 sessionStorage holds the session, never the data', storedSession(t).includes('tok-admin') && !storedSession(t).includes('AA-BW900'));
+    A.ok('C2 localStorage holds the session, never the data', storedSession(t).includes('tok-admin') && !storedSession(t).includes('AA-BW900'));
     await t.rail(/Admin/);
     const line = (document.querySelector('.signin-timing') || {}).textContent || '';
     A.ok('C5 the admin dashboard says how long this sign-in took', /Sign-in on this device: [\d.]+ s/.test(line));
