@@ -636,6 +636,8 @@ function WardPrintBatch({ batch, patients = [], log = {}, onBack }) {
         )}
       </div>
 
+      <PrinterHelp />
+
       <div className="card print-batch-summary" style={{ padding: "12px 14px", maxWidth: 760 }}>
         {dayOverNow ? (
           <div className="print-batch-skipped" role="alert">
@@ -676,6 +678,88 @@ function WardPrintBatch({ batch, patients = [], log = {}, onBack }) {
       {/* The sheets themselves: never on screen, the only thing printed. */}
       <div className="print-batch" ref={sheetsRef} />
     </>
+  );
+}
+
+// The ward printer, and how a phone reaches it (Pp, 2026-12-18: "เริ่มทำด้วยวิธีที่ 1
+// Wi-Fi Direct ให้มีตัวเลือกอยู่ในแอปได้เลย"). A web page cannot join a Wi-Fi network or talk
+// to a printer, so this only tells the user the steps; the print itself is the existing
+// window.print() and the phone's own print sheet (AirPrint / Mopria). The Wi-Fi Direct
+// password is NOT here: this repo is public, so the card sends people to the sticker on the
+// printer. Printed on paper: never (it sits outside #print-form, so print.css hides it).
+const WARD_PRINTER = {
+  model: "HP Color LaserJet Pro MFP M479fnw",
+  ssidHint: "HP216726",
+};
+// How the card walks a phone user to the ward printer (Pp, 2026-12-18: "ทำให้กด Next ต่อไปเลย").
+// Three taps, one instruction on screen at a time. What a page cannot do for them: join a
+// Wi-Fi network, choose the printer or pick the paper (the phone's own print sheet does that).
+// `onPrint`, when the page has one print button (the Calculator), is the last step's button.
+function PrinterHelp({ onPrint = null }) {
+  const [open, setOpen] = React.useState(false);
+  const [n, setN] = React.useState(0);
+  const body = { margin: "8px 0 10px", fontSize: 14, lineHeight: 1.65 };
+  const steps = [
+    {
+      title: "1 เปิดใบสั่งไว้ก่อน",
+      body: <>เปิดใบสั่งที่จะพิมพ์ไว้ก่อน (บันทึกแล้ว ตรวจแล้ว) แล้วกด <strong>Next</strong> เพราะพอต่อ Wi-Fi เครื่องพิมพ์ มือถืออาจใช้ Wi-Fi ของ ward ไม่ได้</>,
+    },
+    {
+      title: "2 ต่อ Wi-Fi เครื่องพิมพ์",
+      body: <>
+        เปิด<strong>กล้องมือถือ</strong> (ไม่ต้องสแกนในแอปนี้) สแกน <strong>QR ที่ติดบนเครื่องพิมพ์</strong> แล้วกดเชื่อมต่อ
+        <div style={{ color: "var(--ink-3)", marginTop: 6, fontSize: 13 }}>
+          ถ้าไม่มี QR ให้เข้าเมนู Wi-Fi แล้วเลือกเครือข่ายที่ขึ้นต้นด้วย <strong className="num">DIRECT</strong> และมี{" "}
+          <strong className="num">{WARD_PRINTER.ssidHint}</strong> รหัสอยู่ที่สติกเกอร์บนเครื่อง ถ้ามือถือเตือนว่าไม่มีอินเทอร์เน็ต ให้กดอยู่ต่อ
+        </div>
+      </>,
+    },
+    {
+      title: "3 เปิดหน้าพิมพ์",
+      body: <>
+        กดปุ่มด้านล่าง พอหน้าพิมพ์ของมือถือขึ้นมา ให้
+        <ol style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+          <li>เลือกเครื่อง <strong>HP Color LaserJet…</strong></li>
+          <li>เปลี่ยน Paper size เป็น <strong>A4</strong> (Android มักขึ้น Letter)</li>
+          <li>เช็กในตัวอย่างว่าได้ 1 หน้า แล้วกดพิมพ์</li>
+        </ol>
+        <div style={{ color: "var(--ink-3)", marginTop: 6, fontSize: 13 }}>
+          ใช้ Safari หรือ Chrome ไม่ใช่เบราว์เซอร์ในแอป LINE พิมพ์เสร็จแล้วต่อ Wi-Fi เดิมกลับ
+        </div>
+      </>,
+    },
+  ];
+  const last = n === steps.length - 1;
+  const close = () => { setOpen(false); setN(0); };
+  if (!open) {
+    return (
+      <div className="printer-help" style={{ margin: "0 0 12px", maxWidth: 760 }}>
+        <button type="button" className="btn" style={{ minHeight: 44 }} onClick={() => setOpen(true)}>
+          <Icon name="pdf" size={14} /> พิมพ์จากมือถือ สแกน QR ต่อเครื่องพิมพ์ ward
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="printer-help card" role="group" aria-label="ต่อเครื่องพิมพ์ ward"
+      style={{ padding: "12px 14px", margin: "0 0 12px", maxWidth: 760 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+        <strong>{steps[n].title}</strong>
+        <span className="num" style={{ color: "var(--ink-3)", fontSize: 12.5 }}>{n + 1} / {steps.length}</span>
+      </div>
+      <div style={body}>{steps[n].body}</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {n > 0 && <button type="button" className="btn" style={{ minHeight: 44 }} onClick={() => setN(n - 1)}>← กลับ</button>}
+        {!last && <button type="button" className="btn primary" style={{ minHeight: 44 }} onClick={() => setN(n + 1)}>Next →</button>}
+        {last && onPrint && <button type="button" className="btn primary" style={{ minHeight: 44 }} onClick={onPrint}>
+          <Icon name="pdf" size={14} color="#fff" /> เปิดหน้าพิมพ์
+        </button>}
+        {last && !onPrint && <span style={{ alignSelf: "center", fontSize: 13, color: "var(--ink-3)" }}>
+          กดปุ่ม Print ในหน้านี้ได้เลย
+        </span>}
+        <button type="button" className="btn" style={{ minHeight: 44, marginLeft: "auto" }} onClick={close}>ปิด</button>
+      </div>
+    </div>
   );
 }
 
@@ -747,6 +831,8 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
           </button>
         )}
       </div>
+
+      <PrinterHelp />
 
       <div className="print-list">
         {pickable && (

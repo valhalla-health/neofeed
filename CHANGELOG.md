@@ -7,6 +7,24 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-18 (5) — Printer help card: a Next-by-Next guide to the ward's HP printer over Wi-Fi Direct
+
+`registry.jsx` (`PrinterHelp`, `WARD_PRINTER`), `app.jsx` (one use), rebuilt `compiled/` and both shells. Branch `claude/print-wifi-direct`.
+
+- **Why.** Pp asked on 2026-12-18 for a Wi-Fi Direct option inside the app for the ward printer (HP Color LaserJet Pro
+  MFP M479fnw), then for "กด Next ต่อไปเลย" and a QR to scan. A web page cannot join a network, pick the printer or set
+  the paper, so the card only walks the user through it; printing is the existing `window.print()` and the phone's own
+  print sheet (AirPrint, Mopria). The QR is read by the phone's camera, not by the app.
+- **What.** A button "พิมพ์จากมือถือ: สแกน QR ต่อเครื่องพิมพ์ของ ward" under the page head of the Calculator, the ward's Print
+  order list and the Print ทั้งหมด page (not while Print ทั้งหมด collects an order). It opens a three-step card with Next:
+  the order is ready; scan the QR on the printer with the phone camera (fallback: join the `DIRECT-…HP216726` network by
+  hand); open the print sheet, choose the HP, set Paper size to A4 (a phone's print sheet showed Letter), print. On the
+  Calculator the last step has the button that sends the same print request as Print order. The card sits outside
+  `#print-form`, so print CSS hides it.
+- **Not in the repo on purpose.** The printer's Wi-Fi Direct password: this repo is public, so the QR is made
+  from the ward's own sticker by a launcher in Pp's private folder (`NeoFeed\Product\Printer QR\`), never from this repo.
+- **Not touched.** No dose, limit or printed-order code; `CONSTANTS_VERSION` unchanged.
+
 ## Session 2026-12-18 (4) — Amber alert lines: removed, or made red with a reason
 
 `calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
@@ -41,8 +59,8 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   Pp chose a new title for each merged line ("ตั้งชื่อใหม่รวมสองค่า"), so both limits print. A saved order holding
   both values is held at Print until it is saved again. At the default 24 h nearly every lipid dose above 4 g/kg/d is
   rate-critical too, so most such orders take the merged line. Blue lines and NPE:AA's red line without a reason stay
-  as they are. Four cases added to `CR-LIPID-IV-MAX` and `CR-K-IV-MAX`; `verify-calc-oracle` and
-  `verify-review-0917-calc` §2–3 follow the merge.
+  as they are. Four cases added to `CR-LIPID-IV-MAX` and `CR-K-IV-MAX`; `verify-calc-oracle`,
+  `verify-review-0917-calc` §2–3, `verify-tpn-team-0922` and `verify-tpn-meeting-0928` follow the merge.
 - **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
   reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
   values with no reason for it is held at Print until it is saved with one, as for any new critical title; that

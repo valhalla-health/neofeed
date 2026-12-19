@@ -408,11 +408,12 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     click(button(/^Central$/));
     setField('KCl', 6.5);
     eq('KCl 6.5 in 100 mL on a central line: 130 mEq/L, critical', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag')], ['130 mEq/L', 'crit']);
-    const a = alertOf('K⁺ concentration too high');
-    ok('…the alert is critical and keeps its title', !!a && a.level === 'crit', alertRows());
+    // KCl 6.5 is above the 5 mEq/kg/d dose limit too, so one line names both (Pp, 2026-12-18).
+    const a = alertOf('K⁺ dose and bag concentration too high');
+    ok('…the alert is critical, one line with the dose', !!a && a.level === 'crit', alertRows());
     ok('…it says 130 against 120 for a central line', !!a && /130 mEq\/L/.test(a.text) && /120 mEq\/L for a central line/.test(a.text), a && a.text);
     const shown = await save('fixture — hypokalaemia, fluid restricted');
-    ok('Save stops on it', (shown || '').includes('K⁺ concentration too high'), shown);
+    ok('Save stops on it', (shown || '').includes('K⁺ dose and bag concentration too high'), shown);
     eq('…and saves with a reason', log.calls, 1);
   });
 

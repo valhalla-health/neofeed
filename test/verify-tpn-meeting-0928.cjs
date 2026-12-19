@@ -413,7 +413,7 @@ function baseOrder({ tf = 120 } = {}) {
     setField('ปริมาตรคาสาย', 0);
     // KCl alone in the bag: K⁺ mEq/L = KCl mEq/kg × 2 kg ÷ volume.
     const kAt = (ml, perKg) => { setField('Volume(mL/day)', ml); setField('KCl', perKg); };
-    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above)/.test(a.title)).map(a => `${a.level}:${a.title}`);
+    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above|dose and bag)/.test(a.title)).map(a => `${a.level}:${a.title}`);
     click(button(/^Peripheral$/));
     kAt(100, 1.75);   // 35
     eq('peripheral 35 mEq/L: green, no K⁺ alert', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts()], ['35 mEq/L', 'ok', []]);
@@ -582,7 +582,7 @@ function baseOrder({ tf = 120 } = {}) {
     eq('the constant: peripheral 40 / 60 / 60, central 60 / 120 / 200',
       [D.K_BAG_MEQ_PER_L.peripheral, D.K_BAG_MEQ_PER_L.central],
       [{ warn: 40, red: 60, hardMax: 60 }, { warn: 60, red: 120, hardMax: 200 }]);
-    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above)/.test(a.title)).map(a => `${a.level}:${a.title}`);
+    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above|dose and bag)/.test(a.title)).map(a => `${a.level}:${a.title}`);
     const submitOpen = () => !!saveBtn() && !saveBtn().disabled;
     const overMaxLine = () => text(container.querySelector('.k-over-max'));
     const order = (sid, { wtG = 2000, vol = 100, dead = 0, route = 'Peripheral', onLog = logger().onLog } = {}) => {
@@ -649,7 +649,7 @@ function baseOrder({ tf = 120 } = {}) {
     setField('KCl', 3.25);    // 65
     eq('central 65: amber', [tileStatus('K⁺ in bag'), kAlerts(), submitOpen()], ['warn', [], true]);
     setField('KCl', 10);      // 200
-    eq('central 200: red, a confirm with a reason, not the maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['200 mEq/L', ['crit:K⁺ concentration too high'], true]);
+    eq('central 200: red, a confirm with a reason, not the maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['200 mEq/L', ['crit:K⁺ dose and bag concentration too high'], true]);   // KCl 10 is above the 5 mEq/kg/d dose too: one line (Pp, 2026-12-18)
     setField('KCl', 10.05);   // 201
     eq('central 201: above the 200 maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['201 mEq/L', ['crit:K⁺ above the maximum'], false]);
     ok('…and the line names the central 200', /เกินค่าสูงสุด 200 mEq\/L ของสาย central/.test(overMaxLine()), overMaxLine());
