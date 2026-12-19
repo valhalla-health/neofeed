@@ -48,6 +48,7 @@ const propsApi = {
   getProperty: (k) => { if (propsThrow) throw new Error('Service error: PropertiesService'); propReads.push(k); return props.has(k) ? props.get(k) : null; },
   setProperty: (k, v) => { props.set(k, String(v)); },
   deleteProperty: (k) => { props.delete(k); },
+  getProperties: () => Object.fromEntries(props),
 };
 
 // A clock the test moves: the context's Date.now() is realNow + skew.
@@ -265,6 +266,37 @@ reset([['doc@hospital.th', 'doctor', 'Doc', true, sandbox.hashPwdV2('Old-Passwor
   sandbox.LockService.getScriptLock = realLock; staffSheet.getRange = getRange;
   eq('12.1 the reply is Busy', res.code, 'Busy');
   eq('12.2 and the Staff row was not written', wrote, 0);
+}
+
+console.log('\n── the TPN room page does not end the main-app session ──');
+reset([['boss@hospital.th', 'admin', 'Boss', true, 'h', 's', false, '']]);
+{
+  const main = login('boss@hospital.th', 'admin', 'Boss');
+  const room = sandbox.createSession('boss@hospital.th', 'admin', 'Boss', false, 'password', 'tpnRoom');
+  ok('13.1 the main-app session is still live', check(main).u !== null);
+  ok('13.2 and the TPN room session is live', check(room).u !== null);
+  const again = login('boss@hospital.th', 'admin', 'Boss');
+  ok('13.3 a later main sign-in does not end the TPN room one', check(room).u !== null);
+  eq('13.4 but ends the earlier main one', check(main).reason, 'SignedInElsewhere');
+  const post = (action) => JSON.parse(sandbox.doPost({ postData: { contents: JSON.stringify({ action, token: room }) } }).text);
+  eq('13.5 a TPN room session cannot read the registry', post('getActivePatients').error, 'Forbidden');
+  sandbox.bumpUserEpoch('boss@hospital.th');
+  eq('13.6 a password change still ends it', check(room).u, null);
+  eq('13.7 and ends the main one', check(again).u, null);
+}
+
+console.log('\n── old session records are swept ──');
+reset([DOCTOR, NURSE]);
+{
+  const old = login();
+  skew = 2 * DAY;
+  const fresh = login('nurse@hospital.th', 'nurse', 'Nan');
+  skew = 3 * DAY + H;
+  const epochKeys = [...props.keys()].filter(k => k.startsWith('epoch')).length;
+  eq('14.1 one record is past the cap and removed', sandbox.purgeSessionRecords(), 1);
+  ok('14.2 the newer record stays', [...props.keys()].filter(k => k.startsWith('sess3_')).length === 1);
+  eq('14.3 epoch keys and config are untouched', [...props.keys()].filter(k => k.startsWith('epoch')).length, epochKeys);
+  ok('14.4 the newer session still works after a cache miss', (cacheStore.delete('sess_' + fresh), check(fresh).u !== null));
 }
 
 console.log('\n── odd tokens and a service failure ──');

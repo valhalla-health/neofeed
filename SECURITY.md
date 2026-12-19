@@ -18,4 +18,6 @@ it survives a closed tab. One account has one active device: a later sign-in
 signs the earlier one out (`reason: "SignedInElsewhere"`). A password change
 signs every device out. These are `SESSION_MAX_AGE_MS` and the user epoch in
 `gas-backend.gs`; they replace the 12 h cap and 30-minute idle logout of
-2026-09-17.
+2026-09-17. Pp confirmed this trade-off for shared ward PCs on 2026-12-19 (users
+asked for it). The text filed for the KCMH IT security review may need updating;
+it has not been checked. The TPN room page is exempt from one-device.

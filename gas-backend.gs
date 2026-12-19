@@ -622,12 +622,40 @@ function _dropSessionRecord(token) {
   if (rec && rec.th === _sha256Hex(token)) props.deleteProperty(key); // only the token's own record
 }
 
-function createSession(email, role, name, mustChangePassword, authMethod) {
+// Records of sign-ins past the 3-day cap are useless and would fill the 500 KB
+// Script Properties store (Pp, 2026-12-19). Run daily by a time-driven trigger
+// added in the Apps Script editor (Triggers > Add trigger > purgeSessionRecords);
+// an editor-made trigger needs no new OAuth scope in appsscript.json. Under the
+// epoch lock, so a sign-in cannot write a record between the read and the delete.
+function purgeSessionRecords() {
+  return _withEpochLock(function () {
+    var props = PropertiesService.getScriptProperties();
+    var all = props.getProperties();
+    var cutoff = Date.now() - SESSION_MAX_AGE_MS;
+    var removed = 0;
+    Object.keys(all).forEach(function (key) {
+      if (key.indexOf("sess3_") !== 0) return;
+      var rec = _parseJson(all[key], null);
+      var issuedAt = rec && rec.session ? Number(rec.session.issuedAt) : 0;
+      if (issuedAt > cutoff) return;
+      props.deleteProperty(key);
+      removed++;
+    });
+    Logger.log("purgeSessionRecords: removed " + removed);
+    return removed;
+  });
+}
+
+function createSession(email, role, name, mustChangePassword, authMethod, surface) {
   var token = Utilities.getUuid() + "." + _emailKeyHash(email);
-  // A pharmacy account is the TPN room's, often one login on several PCs, and it
-  // keeps its own short session there: it is exempt from one-device and from the
-  // durable record (it keeps the 6 h cache window, though the 3-day cap now bounds it too).
-  var oneDevice = role !== "pharmacy";
+  // The TPN room is exempt from one-device and from the durable record (Pp,
+  // 2026-12-19): a pharmacy account is often one login on several PCs, and signing
+  // in on the TPN room page (surface "tpnRoom") must not end the same account's
+  // main-app session. It keeps the 6 h cache window, bounded by the 3-day cap, and
+  // doPost limits such a session to PHARMACY_ACTIONS, so a client that sends the
+  // flag to dodge one-device gets no more than a pharmacy account may do.
+  var tpnRoom = surface === "tpnRoom";
+  var oneDevice = role !== "pharmacy" && !tpnRoom;
   var session = {
     email: email,
     role: role,
@@ -637,6 +665,7 @@ function createSession(email, role, name, mustChangePassword, authMethod) {
     authMethod: authMethod,   // "google" | "password": what proved it (_passwordSession)
     issuedAt: Date.now(),
   };
+  if (tpnRoom) session.surface = "tpnRoom";
   if (oneDevice) {
     // The epoch and the record change together, under the lock, so two overlapping
     // sign-ins cannot leave the record from one and the epoch from the other.
@@ -702,7 +731,9 @@ function verifyToken(token, info) {
       return null;
     }
     var currentEpoch = getUserEpoch(parsed.email);
-    if (String(parsed.epoch || "0") !== currentEpoch) {
+    // A TPN room session is not ended by a sign-in elsewhere, only by a password change.
+    var exempt = parsed.surface === "tpnRoom" || parsed.role === "pharmacy";
+    if (exempt ? _epochParts(parsed.epoch).p !== _epochParts(currentEpoch).p : String(parsed.epoch || "0") !== currentEpoch) {
       cache.remove("sess_" + token); // stale — password changed, or a later sign-in took over
       // Same password counter, a later sign-in: this device was replaced.
       if (_epochParts(parsed.epoch).p === _epochParts(currentEpoch).p) info.reason = "SignedInElsewhere";
@@ -1587,7 +1618,7 @@ function doPost(e) {
         role = _staffRole(gd[1]);
         if (!role) return jsonOut({ status: "unauthorized", error: "บัญชีนี้ยังไม่ได้กำหนดสิทธิ์ที่ถูกต้อง — แจ้ง admin" });
         name = String(gd[2] || email);
-        var tok = createSession(email, role, name, false, "google");
+        var tok = createSession(email, role, name, false, "google", body.surface);
         logAudit("login", "", email);
         _primeStaffRow(email, gFound);
         tm.lap("session");
@@ -1673,7 +1704,7 @@ function doPost(e) {
       // account got a random temp password instead of one the user chose —
       // the client forces the change-password screen until this clears.
       var mustChange = (d[6] === true || String(d[6] || "").toUpperCase() === "TRUE");
-      var token = createSession(email, role, name, mustChange, "password");
+      var token = createSession(email, role, name, mustChange, "password", body.surface);
       logAudit("login", "", email);
       _primeStaffRow(email, found);
       tm.lap("session");
@@ -1734,7 +1765,7 @@ function doPost(e) {
     // are answered above, before the token is checked. hasOwnProperty, not a
     // plain lookup: toString, constructor and __proto__ must not pass as actions.
     var PHARMACY_ACTIONS = { changePassword: true, pharmacyOrders: true };
-    if (user.role === "pharmacy" && !Object.prototype.hasOwnProperty.call(PHARMACY_ACTIONS, action)) {
+    if ((user.role === "pharmacy" || user.surface === "tpnRoom") && !Object.prototype.hasOwnProperty.call(PHARMACY_ACTIONS, action)) {
       return jsonOut({ error: "Forbidden" });
     }
     // The wards this request may see and change (ward-scoped access, 2026-11-24):
@@ -1962,7 +1993,7 @@ function doPost(e) {
         // is invalidated immediately — verifyToken() checks epoch on every
         // call. Re-issue a fresh token so *this* device stays logged in.
         bumpUserEpoch(user.email);
-        rotatedToken = createSession(user.email, user.role, user.name, false, "password");
+        rotatedToken = createSession(user.email, user.role, user.name, false, "password", user.surface);
       });
       logAudit("changePassword", "", user.email);
       return jsonOut({ ok: true, token: rotatedToken, mustChangePassword: false });
