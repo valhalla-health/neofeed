@@ -394,8 +394,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     ok('under the tile: the central thresholds', /central: amber > 60 · red > 120 · max 200 mEq\/L/.test(text(container.querySelector('.k-conc-ref'))), text(container.querySelector('.k-conc-ref')));
     click(button(/^Peripheral$/));
     eq('…on a peripheral line: amber', tileStatus('K⁺ in bag'), 'warn');
-    const w = alertOf('K⁺ concentration high');
-    ok('…a caution naming 55 against 40 for a peripheral line', !!w && w.level === 'warn' && /55 mEq\/L/.test(w.text) && /40 mEq\/L for a peripheral line/.test(w.text), w && w.text);
+    ok('…and no amber line (removed 2026-12-18): the tile carries it', !alertOf('K⁺ concentration high'), alertTitles());
     // "· max 60" since 2026-10-08 (Praew: "เพดาน K⁺ สาย peripheral จะให้อยู่ที่ 60");
     // it was "max 200" from the review of PR #129. The red tier is not written
     // where it IS the maximum (peripheral, since the §15 change of 2026-10-11).
@@ -409,11 +408,12 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     click(button(/^Central$/));
     setField('KCl', 6.5);
     eq('KCl 6.5 in 100 mL on a central line: 130 mEq/L, critical', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag')], ['130 mEq/L', 'crit']);
-    const a = alertOf('K⁺ concentration too high');
-    ok('…the alert is critical and keeps its title', !!a && a.level === 'crit', alertRows());
+    // KCl 6.5 is above the 5 mEq/kg/d dose limit too, so one line names both (Pp, 2026-12-18).
+    const a = alertOf('K⁺ dose and bag concentration too high');
+    ok('…the alert is critical, one line with the dose', !!a && a.level === 'crit', alertRows());
     ok('…it says 130 against 120 for a central line', !!a && /130 mEq\/L/.test(a.text) && /120 mEq\/L for a central line/.test(a.text), a && a.text);
     const shown = await save('fixture — hypokalaemia, fluid restricted');
-    ok('Save stops on it', (shown || '').includes('K⁺ concentration too high'), shown);
+    ok('Save stops on it', (shown || '').includes('K⁺ dose and bag concentration too high'), shown);
     eq('…and saves with a reason', log.calls, 1);
   });
 

@@ -7,6 +7,8 @@
 //   node tools/run_checks.js --level ci --phase sources
 //   node tools/run_checks.js --level ci --phase sources --shard 2/3
 //                                                  one of CI's parallel jobs: its share of that phase
+//   node tools/run_checks.js --level ci --jobs 2   at most 2 steps at once in a phase marked "parallel"
+//                                                  (default here: auto, 2 or 3 by free RAM; on GitHub and at the hooks: 1)
 //   node tools/run_checks.js --validate            read tools/checks.json and stop
 //   node tools/run_checks.js --install-hooks       point this clone at .githooks/
 //
@@ -17,6 +19,7 @@
 // Exit: 0 gate open · 1 gate closed · 2 the config is wrong, or --hook and the
 // gate is closed (2 is the code that sends an agent back to work).
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
@@ -40,6 +43,7 @@ function parseArgs(argv) {
     else if (a === '--config') o.config = argv[++i];
     else if (a === '--changed') o.changed = argv[++i].split(',').filter(Boolean);
     else if (a === '--shard') o.shard = argv[++i] ?? '';
+    else if (a === '--jobs') o.jobs = argv[++i] ?? '';
     else if (a === '--hook') o.hook = true;
     else if (a === '--validate') o.validate = true;
     else if (a === '--install-hooks') o.install = true;
@@ -121,6 +125,7 @@ function load(o) {
   }
   for (const p of phases) {
     for (const g of cfg.phases[p].guards || []) if (!GUARDS[g]) fail2(`phase "${p}": unknown guard "${g}"`);
+    if ('parallel' in cfg.phases[p] && typeof cfg.phases[p].parallel !== 'boolean') fail2(`phase "${p}": parallel must be true or false`);
   }
   for (const [p, hints] of Object.entries(cfg.shard_seconds || {})) {
     if (p === 'about') continue;
@@ -210,6 +215,35 @@ function shareOf(plan, shard, seconds) {
   return plan.filter((_, i) => owner[i] === shard.k - 1);
 }
 
+// --jobs: how many steps of a phase marked "parallel" run at once. The steps are
+// the same either way; CI's shards already run them apart, in any split. On Pp's
+// PC (2026-12-18, 15 GB) one at a time took 38-47 min, two at once 30 min and
+// three 24 min, every check green, and three took free memory down to 2 MB. So
+// auto stops at 3: one job per 4 threads, per 5 GB of RAM, and per 1.5 GB free at
+// the start (a job peaks near 600 MB; calc-compare's two snapshots near 1.2 GB),
+// but not under 2 for free memory alone, as two at once passed with almost none
+// free. GitHub (each shard is already one job) and the hooks keep 1 unless asked.
+const MAX_AUTO_JOBS = 3;
+const GB = 2 ** 30;
+function jobsFor(o, isCi) {
+  if (o.jobs === undefined || o.jobs === 'auto') {
+    if (o.jobs === undefined && (!isCi || process.env.GITHUB_ACTIONS)) return 1;
+    const byCpu = Math.floor((os.availableParallelism ? os.availableParallelism() : os.cpus().length) / 4);
+    const byRam = Math.floor(os.totalmem() / (5 * GB));
+    const byFree = Math.max(2, Math.floor(os.freemem() / (1.5 * GB)));
+    return Math.max(1, Math.min(MAX_AUTO_JOBS, byCpu, byRam, byFree));
+  }
+  if (!/^[1-9]\d*$/.test(String(o.jobs))) fail2(`--jobs must be a whole number of 1 or more, or auto, not "${o.jobs}"`);
+  return Number(o.jobs);
+}
+
+// A buffer for a step that runs beside others: its output is printed whole when
+// it ends, so two steps' lines never interleave.
+function bufferSink() {
+  const parts = [];
+  return { write: (s) => { parts.push(String(s)); return true; }, text: () => parts.join('') };
+}
+
 function readHookInput() {
   try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { return {}; }
 }
@@ -239,6 +273,7 @@ async function main() {
     if (!isCi || !o.phase) fail2('--shard needs --level ci and one --phase');
     shard = { k: +m[1], n: +m[2] };
   }
+  const jobs = jobsFor(o, isCi);
   const changed = isCi ? null : changedFiles(o);
   if (changed && !changed.length) return 0;
 
@@ -248,19 +283,22 @@ async function main() {
   const grouped = isCi && !!process.env.GITHUB_ACTIONS;
   const phases = Object.keys(cfg.phases).filter(p => o.phase ? p === o.phase : (isCi || HOOK_PHASES.includes(p)));
   const results = [];
+  // Filled by plan position, not by finishing order, so a run with --jobs
+  // reports in the same order as one without.
+  const done = [];
   const tails = [];
 
-  const record = (c, label, r, why) => {
-    results.push({ dimension: c.dimension, label, ok: r, blocking: c.blocking, why });
-  };
-  async function step(c, label, fn) {
-    if (grouped) sink.write(`::group::${label}\n`);
-    const r = await fn();
+  // `alone`: the step runs beside others, so its output is held and printed whole.
+  async function step(s, alone) {
+    const out = alone ? bufferSink() : sink;
+    if (grouped && !alone) sink.write(`::group::${s.label}\n`);
+    const r = await s.fn(out);
+    if (alone) sink.write(grouped ? `::group::${s.label}\n${out.text()}` : `\n── ${s.label} ──\n${out.text()}`);
     if (grouped) sink.write('::endgroup::\n');
-    record(c, label, r.ok, r.why);
+    done[s.i] = { dimension: s.c.dimension, label: s.label, ok: r.ok, blocking: s.c.blocking, why: r.why };
     if (!r.ok) {
-      if (grouped) sink.write(`::error::${label}: ${r.why || 'failed'}\n`);
-      tails.push(`--- ${label}${r.why ? ` (${r.why})` : ''}\n${String(r.output || '').trim().split('\n').slice(-25).join('\n')}`);
+      if (grouped) sink.write(`::error::${s.label}: ${r.why || 'failed'}\n`);
+      tails[s.i] = `--- ${s.label}${r.why ? ` (${r.why})` : ''}\n${String(r.output || '').trim().split('\n').slice(-25).join('\n')}`;
     }
   }
 
@@ -281,20 +319,20 @@ async function main() {
           continue;
         }
       }
-      const ctx = { root: o.root, env, sink, quiet: !isCi };
+      const ctx = (out) => ({ root: o.root, env, sink: out, quiet: !isCi });
       if (c.builtin) {
-        plan.push({ phase, c, name: c.id, label: at(c.id), fn: () => BUILTINS[c.builtin](ctx) });
+        plan.push({ phase, c, name: c.id, label: at(c.id), fn: (out) => BUILTINS[c.builtin](ctx(out)) });
       } else if (c.cmd) {
-        plan.push({ phase, c, name: c.id, label: at(c.id), fn: async () => {
-          const r = await exec(c.cmd[0], c.cmd.slice(1), ctx);
+        plan.push({ phase, c, name: c.id, label: at(c.id), fn: async (out) => {
+          const r = await exec(c.cmd[0], c.cmd.slice(1), ctx(out));
           return { ok: r.code === 0, output: r.output, why: r.code === 0 ? '' : `exit ${r.code}` };
         } });
       } else {
         const list = files.get(c.id);
         for (const f of list) {
           const name = list.length === 1 && !c.harness.includes('*') ? c.id : path.posix.basename(f);
-          plan.push({ phase, c, name, label: at(name), fn: async () => {
-            const r = await exec('node', [f], ctx);
+          plan.push({ phase, c, name, label: at(name), fn: async (out) => {
+            const r = await exec('node', [f], ctx(out));
             if (r.code !== 0) return { ok: false, output: r.output, why: `exit ${r.code}` };
             const src = fs.readFileSync(path.join(o.root, f), 'utf8');
             for (const g of ph.guards || []) {
@@ -308,17 +346,35 @@ async function main() {
     }
   }
 
-  const mine = shard ? shareOf(plan, shard, cfg.shard_seconds || {}) : plan;
+  const mine = (shard ? shareOf(plan, shard, cfg.shard_seconds || {}) : plan).map((s, i) => ({ ...s, i }));
   const took = [];
-  for (const s of mine) {
+  const hint = (s) => ((cfg.shard_seconds || {})[s.phase] || {})[s.name];
+  async function timed(s, alone) {
     const t0 = Date.now();
-    await step(s.c, s.label, s.fn);
-    const hinted = ((cfg.shard_seconds || {})[s.phase] || {})[s.name] !== undefined;
-    took.push([s.label, Math.round((Date.now() - t0) / 1000), hinted]);
+    await step(s, alone);
+    took[s.i] = [s.label, Math.round((Date.now() - t0) / 1000), hint(s) !== undefined];
   }
+  // Phases run in order, as before. Inside a phase marked "parallel", up to
+  // `jobs` steps run at once, the longest (by shard_seconds) first so the long
+  // ones do not start last. Every other phase runs one step at a time, in order:
+  // pre's fresh build must come first, Center Point installs before it builds.
+  let widest = 1;
+  for (const phase of phases) {
+    const steps = mine.filter(s => s.phase === phase);
+    const width = cfg.phases[phase].parallel ? Math.min(jobs, steps.length) : 1;
+    if (width <= 1) { for (const s of steps) await timed(s, false); continue; }
+    widest = Math.max(widest, width);
+    const queue = steps.slice().sort((a, b) => ((hint(b) ?? DEFAULT_SECONDS) - (hint(a) ?? DEFAULT_SECONDS)) || (a.i - b.i));
+    await Promise.all(Array.from({ length: width }, async () => {
+      while (queue.length) await timed(queue.shift(), true);
+    }));
+  }
+  results.push(...done.filter(Boolean));
+  tails.splice(0, tails.length, ...tails.filter(Boolean));
+  took.splice(0, took.length, ...took.filter(Boolean));
 
   const out = (s) => sink.write(s + '\n');
-  out(`\nrun_checks · level ${o.level}${o.phase ? ` · phase ${o.phase}` : ''}${shard ? ` · shard ${shard.k}/${shard.n}: ${mine.length} of ${plan.length} steps` : ''}`);
+  out(`\nrun_checks · level ${o.level}${o.phase ? ` · phase ${o.phase}` : ''}${shard ? ` · shard ${shard.k}/${shard.n}: ${mine.length} of ${plan.length} steps` : ''}${widest > 1 ? ` · ${widest} at once` : ''}`);
   // The numbers tools/checks.json's shard_seconds is refreshed from: every step
   // of 10 s or more, and every hinted step however fast it ran this time.
   const slow = took.filter(([, s, hinted]) => s >= 10 || hinted).sort((a, b) => b[1] - a[1]);

@@ -189,7 +189,8 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     for (const [feed, vol, freq] of [['BM_HMF_24', 25, 8], ['FBM_PF_24', 30, 8], ['BM_20', 30, 8]]) {
       const log = logger();
       mount({ patient: pt('EN-1300', 1300), dol: 28, onLog: log.onLog });
-      setField('Current weight', 1500); fillRequired(160);
+      // Plan 150: BM_HMF_24 25 × 8 is 133 mL/kg/d, within 20 of it (CR-NO-TPN-PLAN is red since 2026-12-18).
+      setField('Current weight', 1500); fillRequired(150);
       selectFeed(feed); setField('Volume(mL/feed)', vol); setField('Frequency', freq);
       tickNoTpn();
       eq(`${feed} ${vol}×${freq}: no critical alert`, critTitles(), []);
@@ -209,11 +210,11 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     setField('Current weight', 1000); fillRequired(160);
     setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
     setField('KCl', 5.5); setField('10% Ca gluconate', 80); setField('Glycophos', 3);
-    ok('lipid 4.8 raises "Lipid critically out of range"', critTitles().includes('Lipid critically out of range'), critTitles());
-    ok('…showing the IV value against the limit', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d hard limit/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
+    ok('lipid 4.8 raises "Lipid dose and rate above the limit" (dose and 0.2 g/kg/h over 24 h, one line since 2026-12-18)', critTitles().includes('Lipid dose and rate above the limit'), critTitles());
+    ok('…showing the IV value against the limit', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d hard limit/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
     ok('K 5.5 raises "Potassium critically out of range"', critTitles().includes('Potassium critically out of range'), critTitles());
     ok('…showing the IV value against the limit', /K IV 5\.5 mEq\/kg\/d > 5 mEq\/kg\/d hard limit/.test(alertText('Potassium critically out of range')), alertText('Potassium critically out of range'));
-    ok('pure PN: no "total incl. EN" (IV and total are the same)', !/total incl\. EN/.test(alertText('Lipid critically out of range') + alertText('Potassium critically out of range')));
+    ok('pure PN: no "total incl. EN" (IV and total are the same)', !/total incl\. EN/.test(alertText('Lipid dose and rate above the limit') + alertText('Potassium critically out of range')));
     // "Lipid rate …" (2026-09-28) is the infusion-rate ceiling, a separate check — not a second dose line.
     eq('one line per nutrient (no extra Lipid/Potassium "off target")', alertRows().filter(a => /^(Lipid|Potassium)/.test(a.title) && !/^Lipid rate/.test(a.title)).length, 2);
     ok('the TOTAL tiles are not critical', ['ok', 'warn'].includes(tileStatus('Lipid (total)')) && ['ok', 'warn'].includes(tileStatus('Potassium')),
@@ -223,7 +224,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     eq('Save without a reason is refused', log.calls, 0);
     await save('attending aware — synthetic');
     eq('with a reason it saves', log.calls, 1);
-    ok('the override names both IV alerts', !!log.entry && ['Lipid critically out of range', 'Potassium critically out of range']
+    ok('the override names both IV alerts', !!log.entry && ['Lipid dose and rate above the limit', 'Potassium critically out of range']
       .every(t => log.entry.calcInput.critOverride.alerts.includes(t)), log.entry && log.entry.calcInput.critOverride);
     ok('…and the saved order prints with it', /สั่งทั้งที่มีค่าวิกฤต/.test(printText()));
   });
@@ -233,8 +234,8 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     setField('Current weight', 1000); fillRequired(160);
     setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
     selectFeed('BM_20'); setField('Volume(mL/feed)', 10); setField('Frequency', 8);
-    ok('still critical on the IV 4.8', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
-    ok('…with the TPN + EN total alongside', /total incl\. EN \d+(\.\d)? g\/kg\/d/.test(alertText('Lipid critically out of range')), alertText('Lipid critically out of range'));
+    ok('still critical on the IV 4.8', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
+    ok('…with the TPN + EN total alongside', /total incl\. EN \d+(\.\d)? g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
     f1('IV lipid 4.8 + EN');
   });
 
@@ -259,18 +260,17 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     selectFeed('BM_20'); setField('Volume(mL/feed)', 8); setField('Frequency', 8);
     setField('Volume(mL/day)', 80); setField('Dextrose final', 12.5); setField('Amino acid', 3); setField('20% lipid', 2);
     eq('the NPC : Protein TOTAL tile is in range', tileStatus('NPC : Protein'), 'ok');
-    ok('the bag\'s NPE:AA is still judged on the BAG, at 18', /NPE:AA IV 18 kcal\/g AA < 20/.test(alertText('NPE:AA off target')), alertRows());
-    eq('…as a warning, so an ordinary ramping order is not stopped',
-       alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), ['warn']);
-    ok('…naming the total too', /total incl\. EN 25 kcal\/g/.test(alertText('NPE:AA off target')), alertText('NPE:AA off target'));
+    // The amber NPE:AA lines (bag below 20, total below 24) went on 2026-12-18 (Pp); the red line below 12 stays.
+    eq('the bag\'s NPE:AA of 18 raises no line, so an ordinary ramping order is not stopped',
+       alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), []);
     f1('mixed PN + EN, IV NPE:AA 18');
     // Pure PN, 19.96 kcal/g (D9.6: 35.9 + 18 kcal over 2.7 g): never printed as
     // "20 < 20". Until 2026-11-18 the order was D10, 19.97 with lipid at 9 kcal/g.
     mount({ patient: pt('NP-850', 900), onLog: logger().onLog });
     setField('Current weight', 850); fillRequired(150);
     setField('Volume(mL/day)', 110); setField('Dextrose final', 9.6); setField('Amino acid', 3); setField('20% lipid', 2);
-    eq('pure PN: exactly one NPE:AA line, and it warns', alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), ['warn']);
-    ok('a value just under 20 is not shown as "20"', /NPE:AA IV 19\.\d+ kcal\/g AA < 20/.test(alertText('NPE:AA off target')), alertText('NPE:AA off target'));
+    eq('pure PN at 19.96: no NPE:AA line', alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), []);
+    eq('…and the NPC : Protein tile is amber', tileStatus('NPC : Protein'), 'warn');
     // Since 2026-10-27 (TPN team) there is no high side: ESPGHAN's 30–40
     // kcal/g is a minimum. The stop is on the low side instead, below 12.
     mount({ patient: pt('NP-HI', 1000), onLog: logger().onLog });
@@ -498,7 +498,8 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     const soluvit = [...container.querySelectorAll('input[type=checkbox]')].find(i => /Soluvit/.test(i.closest('label')?.textContent || ''));
     ok('…with Soluvit still ticked and heparin still 1 U/mL', !!soluvit?.checked && inputFor('Heparin').value === '1',
       { soluvit: soluvit?.checked, heparin: inputFor('Heparin').value });
-    await save(null);
+    // 96 mL/kg/d of feeds against a plan of 150: "No TPN: feeds well below the fluid plan" takes a reason (2026-12-18).
+    await save('synthetic: feeds advancing');
     eq('the feeds-only day saves', log.entry && log.entry.route, 'Enteral only');
 
     const legacy = { entryId: 'e-zv', lastModified: 'lm-zv', ts: '2026-09-15', dol: 18, weight: 1250,

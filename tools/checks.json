@@ -9,8 +9,12 @@
   },
   "phases": {
     "pre": {},
-    "sources": {},
+    "sources": {
+      "parallel": true,
+      "env": { "NODE_OPTIONS": "--require ./test/babel-cache.cjs" }
+    },
     "compiled": {
+      "parallel": true,
       "env": { "NODE_OPTIONS": "--require ./test/compiled-loader.cjs" },
       "guards": ["compiled-swapped", "no-browser-skip"]
     },
@@ -69,6 +73,8 @@
 
     { "id": "calc-compare", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources"], "harness": "test/verify-calc-compare.cjs",
       "note": "Sources pass only: it clears NODE_OPTIONS so the compiled loader never swaps its planted trees, so a compiled-pass run repeated the sources run (2026-11-16)." },
+    { "id": "babel-cache", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources"], "harness": "test/verify-babel-cache.cjs",
+      "note": "Sources pass only: it tests the sources pass's preload, and its children set their own NODE_OPTIONS, so the compiled loader would swap nothing (2026-12-18)." },
     { "id": "every-other-harness", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources", "compiled"], "harness": "test/verify-*.cjs" },
 
     { "id": "center-point-install", "dimension": "center-point", "blocking": true, "levels": ["ci"], "phases": ["center-point"], "cmd": ["npm", "ci", "--prefix", "center-point"] },

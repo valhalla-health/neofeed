@@ -347,14 +347,16 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     setField('Heparin', 1);
     eq('1 U/mL: no caution', alertNamed('Heparin above the usual dose'), null);
     setField('Heparin', 10);
-    eq('10 U/mL (tenfold): a caution', alertNamed('Heparin above the usual dose')?.level, 'warn');
+    // Red with a reason since 2026-12-18 (Pp).
+    eq('10 U/mL (tenfold): red', alertNamed('Heparin above the usual dose')?.level, 'crit');
     setField('Heparin', 1.5);
-    eq('1.5 U/mL: a caution', alertNamed('Heparin above the usual dose')?.level, 'warn');
+    eq('1.5 U/mL: red', alertNamed('Heparin above the usual dose')?.level, 'crit');
     setField('Volume(mL/day)', 0); setField('Dextrose final', 0); setField('Amino acid', 0);
     eq('no bag: no heparin caution', alertNamed('Heparin above the usual dose'), null);
   });
 
-  await section('§6 oral vitamin D above 1,000 IU/day is a caution', async () => {
+  // The caution was removed on 2026-12-18 (Pp: an amber line that asks nothing and leaves no trace goes).
+  await section('§6 oral vitamin D above 1,000 IU/day raises no line since 2026-12-18', async () => {
     mount({ patient: pt('VD-1500', 1500), onLog: logger().onLog });
     setField('Current weight', 1500); fillRequired(150);
     setField('Vitamin D', 400);
@@ -362,9 +364,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     tick('Munti-vim', true);
     eq('+ Munti-vim 400 = 1,000 IU/day: not above, no caution', alertNamed('Vitamin D above 1,000 IU/day'), null);
     setField('Vitamin D', 450);
-    const a = alertNamed('Vitamin D above 1,000 IU/day');
-    eq('675 + 400 = 1,075 IU/day: a caution', a && a.level, 'warn');
-    ok('…counting Munti-vim', !!a && /1075 IU\/day \(รวม Munti-vim 400 IU\)/.test(a.text), a && a.text);
+    eq('675 + 400 = 1,075 IU/day: no line either', alertNamed('Vitamin D above 1,000 IU/day'), null);
   });
 
   await section('§7 the Reference page and the trend bands read the new rows', async () => {

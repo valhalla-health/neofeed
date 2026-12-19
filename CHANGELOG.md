@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-18 (7) — a sign-in lasts 3 days on the device, one active device per account
+## Session 2026-12-18 (8) — a sign-in lasts 3 days on the device, one active device per account
 
 `gas-backend.gs` (`createSession`, `verifyToken`, `bumpDeviceEpoch`, the session record, logout), `app.jsx` (session storage, no idle logout, two notices), `compiled/app.js`, the auth harnesses. Branch `feat/login-3day-single-device`. Needs a backend `clasp deploy` as well as a release.
 
@@ -23,6 +23,34 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Pp's decision, 2026-12-19:** go ahead with 3 days, no idle logout and `localStorage` on shared ward PCs, because users asked for it; it replaces the 12 h rule. The KCMH IT security review text may need updating (not yet checked). This is not a go-ahead to release or to `clasp deploy`.
 - **Risks as raised.** A token that stays in `localStorage` for 3 days is readable by any script on the origin (CSP is the guard) and sits on a shared ward PC after the user walks away; the 30-minute idle logout was the control for that. This may conflict with the KCMH IT security review already filed (Flow A form). Other devices of the same account lose their session at the next sign-in, so a ward account shared by several people on several PCs will sign each other out.
 - **Deploy.** Backend half: `clasp push` and a new deployment version (Praew's go-ahead only). Until it is deployed the new client works against the old server (no `SignedInElsewhere`, 12 h cap). Rolling back the backend leaves `sess3_*` and `epoch2_*` values of the form `P.D`; the old code reads those as plain strings and still compares them, so nothing breaks.
+## Session 2026-12-18 (6) — The local gate runs three harnesses at once, keeps Babel's output, and calc-compare snapshots both sides together
+
+`tools/run_checks.js`, `tools/checks.json`, `tools/calc-compare.cjs`, `tools/dev-local.mjs`, `test/babel-cache.cjs` (new),
+`test/verify-babel-cache.cjs` (new), `test/verify-run-checks.cjs` § 5 and § 8, `test/verify-dev-local.cjs` #4,
+`test/README.md`, `AGENTS.md`. Branch `claude/check-run-speed-2a3554`.
+
+- **Why.** Pp asked (2026-12-18) whether the harness run has to take this long. On her PC the sources pass took 38 min
+  in one run and 47.2 min with each of its 162 steps timed alone; a 590 s limit had cut one run off inside
+  calc-compare. Measured: the runner ran every step one after another; a run starts about 380 Node processes, and in
+  them loading jsdom took 1,040 s and the Babel transform of the same six `.jsx` files 625 s (1,265 calls), over half
+  of all CPU; calc-compare took its base and head snapshots one after the other, 12 times. Two of CI's own shares side
+  by side took 30.0 min and three 24.2 min, every check green, with free RAM down to 2 MB at three. Pp: "ทำเลย".
+- **What changed.** `--jobs N` (default here `auto`: 2 or 3 by free RAM; 1 on GitHub and at the hooks) runs the steps of a phase
+  marked `"parallel"` (sources and compiled only) side by side and reports in plan order. The sources pass loads
+  `test/babel-cache.cjs`, which keeps each preset-react transform keyed by a SHA-256 of the text, file name and the
+  installed `@babel` versions and `node_modules/.package-lock.json`, and serves an entry only if its code still matches
+  its stored hash (2.3 s → 0.1 s a process); on GitHub it stays off. calc-compare runs its two snapshots at once.
+  `verify-dev-local.cjs` #4 keeps its count of `neofeed-dev-*` folders, now in a temp folder of its own, so a harness
+  beside it cannot move it.
+- **Review.** A reviewer that had not seen the work found that `verify-babel-cache.cjs` would have failed CI's compiled
+  pass (its source names `transformSync`, its children swap nothing), so it is now its own check in the sources pass
+  only; also that the cache reached CI's sources pass (now off on GitHub), that auto sized by total RAM (now free RAM
+  too), that the plan-order test never made a later step finish first (now it does, and reporting in finishing order
+  fails it), and that the key missed non-`@babel` packages (now the lock file's hash).
+- **Not changed.** The same steps run, with the same assertions, dimensions and blocking, plus one new check,
+  `babel-cache` (blocking, sources pass only); CI's workflow and shards are untouched and the cache is off on GitHub. No file either host serves changes, so nothing is released or deployed. Vera was not run: no dose file,
+  printed order, auth or patient-data code changed.
+
 ## Session 2026-12-18 (5) — Printer help card: a Next-by-Next guide to the ward's HP printer over Wi-Fi Direct
 
 `registry.jsx` (`PrinterHelp`, `WARD_PRINTER`), `app.jsx` (one use), rebuilt `compiled/` and both shells. Branch `claude/print-wifi-direct`.
@@ -50,6 +78,55 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 - **Saved as** `calcInput.noDrain` (I/O, like `ioUseTpnWt`): in `normalizeCalcInput`, outside `orderKeyWithoutIo`, kept by a nurse's I/O save, and listed in `IO_FREE_CALC_KEYS`, so ticking it never makes a new ฉบับ. A new day borrows the plan but not yesterday's tick (`NEW_DAY_IO`). The backend half only keeps `ฉบับ` steady; the screen works before it is deployed, but then a tick on a submitted order counts as a changed order until `clasp deploy` (Praew's go-ahead).
 - **Remaining box** (same ward message, Pp, 2026-12-18: "remaining volume ไปโชว์ด้านล่างก่อนจะเป็นหน้าช่องเตือนทั้งหลาย ก็คืออยู่ใต้การ์ด 6"). The Remaining / "สารน้ำเกินแผน" box leaves Step 1 (its grid is five columns now) and sits full width under Step 6, above the energy / alerts / Save row. Same tones (`FLUID_TONE`), words and figures; `verify-tpn-meeting-0928.cjs` § 7 pins where it is.
 - **Tests.** `verify-required-log-fields.cjs` § 8 (no history: not required, no tick, saves; history: required, tick clears it, typed volume clears the tick, unticking requires it again, reopen keeps the tick, a later drain does not bind an earlier day, next day starts unticked); `verify-review-0917-backend-writes.cjs` (the tick and a nurse's drain never move ฉบับ); `verify-save-draft.cjs` follows the new blank list.
+
+## Session 2026-12-18 (4) — Amber alert lines: removed, or made red with a reason
+
+`calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
+`.claude/skills/neofeed-clinical-rules/SKILL.md`, `docs/CLINICAL_CONSTANTS.md`, `tools/reference-tabs.json`,
+`REFERENCE.md`, 17 harnesses (`test/README.md` lists them). PR #340.
+
+- **Why.** Pp's decision of 2026-12-18, from the 2026-10-16 insight review ("alert สีเหลืองต้องมี action และร่องรอย
+  หรือเอาออก"): an amber alert that asks for no action and leaves no trace is removed, not logged. No amber line was
+  ever saved with the order, so none left a trace. Pp chose per group, after a table of every amber line:
+- **Removed, the tile stays amber.** Every "… off target" line that repeated an amber tile: GIR, protein, energy,
+  lipid, Na, K, Mg, Ca, P, Ca:P, P:E and NPE:AA (the bag below 20 and the total below 24). The tiles grade as
+  before. The empty state now reads "Nothing to confirm. A tile in amber is outside its target range."
+  One of these did not repeat a tile: the bag's NPE:AA below 20. The NPC : Protein tile grades the total with
+  feeds, so on a TPN + feed day with the bag at 12–19 and the total at 24 or more nothing flags the bag now
+  (Vera and the new-agent check, 2026-12-18). Below 12 is still red. Pp, asked on the PR, kept it removed
+  ("เอาออกตามเดิม").
+- **Removed outright.** K⁺ concentration high (peripheral above 40, central above 60; the tile stays amber), Lipid
+  rate near the ceiling (the lipid card's g/kg/h keeps its colour), Vitamin D above 1,000 IU/day, and Calcium–phosphate
+  compatibility not calculated. `NPE_IV_WARN_LO` (20) goes with its line; `VIT_D_MAX_IU_DAY` stays for the
+  Reference page.
+- **Red with a reason.** Amino acid not ordered, MEN ticked above trophic volume, No TPN: feeds well below the fluid
+  plan, and Heparin above the usual dose. Titles and texts are unchanged. Each takes a reason at Submit, which is
+  saved and prints in the red box; none asks for a tick before Print (`noPrintAck`, as the other reason-only lines).
+  Pp, asked on the PR, chose a reason only, Heparin included ("ขอเหตุผลอย่างเดียว").
+- **Two red lines merged into one, twice.** Pp then asked to merge near-duplicate lines to cut alert fatigue, and
+  chose two pairs ("รวม Lipid", "รวม K"). IV lipid above 4 g/kg/d with the lipid rate above its ceiling raised
+  "Lipid critically out of range" and "Lipid rate above the ceiling"; now one line, "Lipid dose and rate above the
+  limit", names both figures. K⁺ above 5 mEq/kg/d with the bag's K⁺ concentration red raised "Potassium critically
+  out of range" and "K⁺ concentration too high"; now one line, "K⁺ dose and bag concentration too high". Above the
+  bag's maximum the stop keeps its title and adds the dose. Either value alone keeps its old line. Vera found that
+  merging under the kept title would have left the dose limit off the red box on the order and the TPN room page;
+  Pp chose a new title for each merged line ("ตั้งชื่อใหม่รวมสองค่า"), so both limits print. A saved order holding
+  both values is held at Print until it is saved again. At the default 24 h nearly every lipid dose above 4 g/kg/d is
+  rate-critical too, so most such orders take the merged line. Blue lines and NPE:AA's red line without a reason stay
+  as they are. Four cases added to `CR-LIPID-IV-MAX` and `CR-K-IV-MAX`; `verify-calc-oracle`,
+  `verify-review-0917-calc` §2–3, `verify-tpn-team-0922` and `verify-tpn-meeting-0928` follow the merge.
+- **What the ward will notice.** A No TPN day whose feeds are more than 20 mL/kg/d under the fluid plan now asks a
+  reason (the default plan is the band's lower end, 120 mL/kg/d from DOL 8). A saved order holding one of the four
+  values with no reason for it is held at Print until it is saved with one, as for any new critical title; that
+  includes No TPN orders that print a short sheet (`verify-print-all-1028` showed it). The four titles and their
+  reasons reach the TPN room page ("ค่าวิกฤตที่หมอยืนยัน", `printJson.critical`) and the QI export's critical count,
+  as every reason-taking red line does, so that count rises.
+- **Not changed.** No dose, volume or printed figure moves; `CONSTANTS_VERSION` stays `2026-11-24.2` (the fifth
+  exception in `docs/CLINICAL_CONSTANTS.md` § When to bump). The ward Alerts page and TPN ทั้งหอ keep their amber
+  flags: Pp chose the Calculator only for this change. Frontend only; no `clasp` step.
+- **Second clinician.** None: the decisions are Pp's alone (change protocol step 3).
+- **Tests.** `verify-clinical-rules` 68 rules (1,288 checks), `verify-calc-oracle` 1,889 checks, `verify-calc-compare` 48, and every
+  `test/verify-*.cjs` passes in this tree, the newborn no-move test included.
 
 ## Session 2026-12-18 (3) — PRD § 1 told as the QI problem; pharmacists are users of the printed order
 
