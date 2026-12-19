@@ -463,10 +463,10 @@ const fieldInput = (label, scope) => [...(scope || document.getElementById('prob
        /critLowNPE = ivNpeN !== null && ivNpeN < D\.NPE_IV_CRIT_LO/.test(calcSrc) && D.NPE_IV_CRIT_LO === 12);
     ok('…no > 32 ceiling is left',
        !/hardHi: 32/.test(calcSrc) && !Number.isFinite(D.TARGETS.npePerGAA()[1]));
-    ok('…and 12–20 has its own warning (D.NPE_IV_WARN_LO, 20, since 2026-11-10)',
-       /lowNPE {2}= ivNpeN !== null && !critLowNPE && ivNpeN < D\.NPE_IV_WARN_LO;/.test(calcSrc) && D.NPE_IV_WARN_LO === 20);
-    ok('the low-side alert is pushed at level "warn"',
-       /if \(lowNPE\) alerts\.push\(\{ level: "warn"/.test(calcSrc));
+    // The 12–20 warning (NPE_IV_WARN_LO, 2026-11-10) went on 2026-12-18 (Pp): an amber line that asks
+    // nothing and leaves no trace is removed. Below 12 stays red.
+    ok('…and 12–20 raises no line since 2026-12-18 (NPE_IV_WARN_LO is gone)',
+       !/lowNPE/.test(calcSrc) && D.NPE_IV_WARN_LO === undefined);
     ok('…and the critical body no longer claims a < 20 hard limit',
        !/< 20 hard limit/.test(calcSrc));
   });

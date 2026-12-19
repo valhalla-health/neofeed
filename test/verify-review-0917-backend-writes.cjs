@@ -352,9 +352,17 @@ T.section('2026-11-15 · a doctor\'s I/O-only save keeps the order\'s ฉบั�
   const ord2 = (room2.orders || []).find(o => o.sessionId === 'NF-000460');
   T.eq('…and the room no longer counts the ฉบับ 1 row as the same bag', [ord2 && ord2.revision, !!ord2 && (ord2.sameBagEntryIds || []).includes(c.entryId)], [3, false]);
   T.eq('…and each answer names the number it stored', [io.orderRev, fig.orderRev, dose.orderRev], [1, 2, 3]);
+  // "ไม่มี drain" (Pp, 2026-12-18) is I/O as well: a doctor's or a nurse's tick never makes a new ฉบับ.
+  const base3 = { wtG: 1250, tpnWtG: 1250, stops: [], ioInput: 95, aaPerKg: 3.5 };
+  const nd = g.as(g.dt, { action: 'updateDailyNutrition', sessionId: 'NF-000460', entryId: dose.entryId, expectedLastModified: dose.lastModified,
+    entry: E({ ts: TODAY, gir: 7, ioInput: 95, drainContent: 0, calcInput: { ...base3, drainContent: 0, noDrain: true } }) });
+  T.eq('a doctor ticks "ไม่มี drain": still ฉบับ 3, the tick stored', [nd.ok, ci().orderRev, ci().noDrain], [true, 3, true]);
+  const ndOff = g.as(g.nt, { action: 'updateDailyNutrition', sessionId: 'NF-000460', entryId: nd.entryId, expectedLastModified: nd.lastModified,
+    entry: E({ ts: TODAY, gir: 7, ioInput: 95, drainContent: 12, calcInput: { ...base3, drainContent: 12 } }) });
+  T.eq('a nurse records a drain of 12 and the tick goes: still ฉบับ 3', [ndOff.ok, ci().orderRev, ci().noDrain, ci().drainContent], [true, 3, undefined, 12]);
   // A stop the save reports is never "I/O only": it goes through the stop refusal (verify-backend-stops-1028).
   const rowsBefore = g.rows('Daily_Log').length;
-  const stopped = g.as(g.dt, { action: 'updateDailyNutrition', sessionId: 'NF-000460', entryId: dose.entryId, expectedLastModified: dose.lastModified,
+  const stopped = g.as(g.dt, { action: 'updateDailyNutrition', sessionId: 'NF-000460', entryId: ndOff.entryId, expectedLastModified: ndOff.lastModified,
     entry: E({ ts: TODAY, gir: 7, ioInput: 96, calcInput: { wtG: 1250, tpnWtG: 1250, stops: ['CR-STOCK-ZERO'], ioInput: 96, aaPerKg: 3.5 } }) });
   T.eq('a submitted order: an I/O-only save that reports a stop is refused, nothing appended', [!!stopped.error, g.rows('Daily_Log').length], [true, rowsBefore]);
   // Vera, second review: a draft another account saved and someone locked (AH) is still a draft (column O).

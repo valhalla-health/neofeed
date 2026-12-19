@@ -16,7 +16,7 @@
 //       and GIR_HARD_HI; the GIR line's dextrose-only mg/kg/min follows MAX_DEXTROSE_G_KG
 //   §2  osmolarity: the printed form's route line and the quick calc's Copy
 //       follow OSM_PERIPHERAL_MAX
-//   §3  NPE:AA IV caution follows NPE_IV_WARN_LO (alert, its text, the zone)
+//   §3  NPE:AA IV caution: NPE_IV_WARN_LO and its line are gone since 2026-12-18
 //   §4  "Central only!" follows DEX_PERIPHERAL_MAX_PCT
 //   §5  with the real constants nothing moved: the same words as before
 //   §6  heparin: the hint and the printed form follow HEPARIN_USUAL_MAX_U_ML
@@ -89,7 +89,7 @@ for (const f of ['icons.jsx', 'calculator.jsx']) {
 }
 
 // ── planting values in data.js's exports ───────────────────────────────────
-const SCALARS = ['GIR_HARD_HI', 'OSM_PERIPHERAL_MAX', 'NPE_IV_WARN_LO', 'DEX_PERIPHERAL_MAX_PCT', 'MAX_DEXTROSE_G_KG',
+const SCALARS = ['GIR_HARD_HI', 'OSM_PERIPHERAL_MAX', 'DEX_PERIPHERAL_MAX_PCT', 'MAX_DEXTROSE_G_KG',
   'HEPARIN_USUAL_MAX_U_ML', 'PUMP_MAX_HOURS', 'FULL_EN_ML_KG'];
 const REAL = { girTarget: D.TARGETS.girTarget, mef: D.ESPGHAN_TARGETS.en.advancement.mef };
 for (const k of SCALARS) REAL[k] = D[k];
@@ -160,6 +160,8 @@ function order({ dex, aa }) {
 // The P:E tile by its own label cell (.metric .lbl): the alert "Protein : Energy
 // off target" carries the same words, so page text cannot tell the two apart.
 const peTile = () => [...container.querySelectorAll('.metric .lbl')].some(l => l.textContent.trim() === 'Protein : Energy');
+// The P:E tile in amber: its "off target" line went on 2026-12-18 (Pp), so the tile alone flags it.
+const peAmber = () => [...container.querySelectorAll('.metric.s-warn .lbl')].some(l => l.textContent.trim() === 'Protein : Energy');
 function tick(label, want) {
   const lab = [...container.querySelectorAll('label.chk-label')].find(l => l.textContent.includes(label));
   if (!lab) throw new Error('no checkbox labelled ' + JSON.stringify(label));
@@ -236,21 +238,13 @@ const printText = () => text(__printFormTicked(container));
     ok('Copy: "Route: Peripheral (<870 mOsm/L)"', line === 'Route: Peripheral (<870 mOsm/L)', line);
   });
 
-  await section('§3 NPE:AA IV caution follows NPE_IV_WARN_LO', async () => {
-    // IV NPE:AA 20 exactly (AA 1.7 g/kg in D10): no caution at 20, one at a planted 22.
-    plant({ NPE_IV_WARN_LO: 22 });
+  // The NPE:AA cautions (IV below NPE_IV_WARN_LO 20, total below 24) went on 2026-12-18 (Pp): an amber
+  // line that asks nothing and leaves no trace is removed. The tile still turns amber below 24.
+  await section('§3 NPE:AA IV caution: removed on 2026-12-18', async () => {
+    ok('NPE_IV_WARN_LO is gone from data.js', D.NPE_IV_WARN_LO === undefined);
     mountPatient('Central');
     order({ dex: 10, aa: 1.7 });
-    const all = alertTexts().join(' | ');
-    ok('IV 20 is below a planted 22: "kcal/g AA < 22"', all.includes('kcal/g AA < 22'), all);
-    ok('…and no "< 20" is left in its text', !all.includes('kcal/g AA < 20'), all);
-    // IV 22.7 (AA 1.5): above a planted 22, so no IV caution; the total figure
-    // (no feed, the same 22.7) is under 24 and names its zone. Both alerts share
-    // the title "NPE:AA off target", so the screen shows one at a time.
-    mountPatient('Central');
-    order({ dex: 10, aa: 1.5 });
-    const zone = alertTexts().find(t => t.includes('soft-alert zone'));
-    ok('IV 22.7, total under 24: the zone runs from the planted 22', !!zone && zone.includes('soft-alert zone 22–<24'), alertTexts());
+    ok('IV 20: no NPE:AA line', !alertTexts().some(t => /NPE:AA/.test(t)), alertTexts());
   });
 
   await section('§4 "Central only!" follows DEX_PERIPHERAL_MAX_PCT', async () => {
@@ -283,7 +277,7 @@ const printText = () => text(__printFormTicked(container));
     ok('the form prints "(<900 mOsm/L)"', printText().includes('☑ Peripheral (<900 mOsm/L)'), printText().match(/Route of Delivery[^W]*/)?.[0]);
     mountPatient('Central');
     order({ dex: 10, aa: 1.71 });
-    ok('IV 19.9 still reads "kcal/g AA < 20"', alertTexts().join(' | ').includes('NPE:AA IV 19.9 kcal/g AA < 20'), alertTexts());
+    ok('IV 19.9: no NPE:AA line (removed 2026-12-18)', !alertTexts().some(t => /NPE:AA/.test(t)), alertTexts());
     ok('heparin hint still reads "Normal 0.5–1 U/mL"', text(container).includes('Normal 0.5–1 U/mL'), (text(container).match(/Normal 0\.5–[^·]*/) || [])[0]);
     order({ dex: 20, aa: 2 });
     const gir = alertTexts().filter(t => t.includes('GIR critically high'));
@@ -331,7 +325,7 @@ const printText = () => text(__printFormTicked(container));
     feedOnly(11.5);   // 92 mL/kg/d
     ok('92 mL/kg/d is Full EN at a planted 90: "Full EN (≥90 mL/kg/d"', text(container).includes('Full EN (≥90 mL/kg/d, or ≥75% of enteral energy and protein)'), '');
     ok('…the P:E tile shows', peTile(), '');
-    ok('…and breast milk\'s P:E is flagged', alertTexts().some(t => t.includes('Protein : Energy off target')), alertTexts());
+    ok('…and breast milk\'s P:E tile is amber', peAmber(), alertTexts());
     // The show-working panels name the switch: "นมที่นับได้ถึง 90 mL/kg/d (CR-U-SWITCH)".
     act(() => { container.querySelectorAll('button.working-toggle').forEach(b => {
       if (b.getAttribute('aria-expanded') !== 'true') b.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); }); });
@@ -349,7 +343,7 @@ const printText = () => text(__printFormTicked(container));
     feedOnly(15);   // exactly 120: the switch and P:E together (CR-TGT-PE, Pp 2026-11-10; CR-U-SWITCH, Pp 2026-11-18)
     ok('exactly 120 mL/kg/d: "Full EN (≥120 mL/kg/d"', text(container).includes('Full EN (≥120 mL/kg/d'), '');
     ok('…the P:E tile shows at 120 itself', peTile(), '');
-    ok('…and its alert fires at 120 itself', alertTexts().some(t => t.includes('Protein : Energy off target')), alertTexts());
+    ok('…and it is amber at 120 itself', peAmber(), alertTexts());
     mountPatient('Central');
     feedOnly(15, true);
     ok('120 mL/kg/d ticked MEN: no P:E tile, no alert', !peTile() && !alertTexts().some(t => t.includes('Protein : Energy off target')), alertTexts());

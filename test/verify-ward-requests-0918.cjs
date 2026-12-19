@@ -298,7 +298,8 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
   });
 
   // ═══════════════════════ Praew's guard: MEN above trophic volume ═════════
-  await section('§4 MEN ticked above 24 mL/kg/d warns; it never stops the order', async () => {
+  // Red with a reason since 2026-12-18 (Pp: an amber line that asks nothing is removed or made red).
+  await section('§4 MEN ticked above 24 mL/kg/d is red and takes a reason', async () => {
     const TITLE = 'MEN ticked above trophic volume';
     eq('D.MEN_MAX_ML_KG is the Feeding Advancement card\'s MEF ceiling', D.MEN_MAX_ML_KG, 24);
     const log = logger();
@@ -309,13 +310,15 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     ok('24 mL/kg/d (the ceiling itself): no warning', !alertOf(TITLE), alertTitles());
     setField('Volume(mL/feed)', 7);                                        // 56 mL = 28 mL/kg/d
     const a = alertOf(TITLE);
-    ok('28 mL/kg/d: a warning', !!a && a.level === 'warn', alertRows().filter(r => /MEN/.test(r.title)));
+    ok('28 mL/kg/d: red', !!a && a.level === 'crit', alertRows().filter(r => /MEN/.test(r.title)));
     ok('…naming the volume and what MEN hides', !!a && /28 mL\/kg\/d/.test(a.text) && /fluid/.test(a.text) && /nutrition/.test(a.text), a && a.text);
     setChk('MEN', false);
     ok('unticked at 28 mL/kg/d: no warning', !alertOf(TITLE), alertTitles());
     setChk('MEN', true);
-    await save(null);                                                      // no reason given: must still save
-    ok('the warning does not stop Save (no reason asked)', log.calls === 1, toasts.slice(-2));
+    await save(null);                                                      // no reason given: not saved
+    ok('with no reason it is not saved', log.calls === 0, toasts.slice(-2));
+    await save('synthetic: MEN kept while feeds advance');
+    ok('with a reason it saves', log.calls === 1, toasts.slice(-2));
 
     // MEN at full-feed volume is a contradiction: it no longer switches the
     // tiles to the ESPGHAN 2022 enteral targets, and the guard says why.
@@ -373,12 +376,9 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
   await section('§6 an off-target Magnesium tile is an alert line (F1), sourced to ESPGHAN 2018', async () => {
     mount({ patient: pt('MC-2000', 2000), onLog: logger().onLog });
     screenshotOrder({ men: true });
-    const a = alertOf('Magnesium off target');
-    ok('7.29 at DOL 1: "Magnesium off target" warning', !!a && a.level === 'warn', alertRows());
-    ok('…with value and range in mg/kg/d', !!a && /7\.29 mg\/kg\/d — target 2\.5–5 mg\/kg\/d/.test(a.text), a && a.text);
-    ok('…citing ESPGHAN 2018 parenteral', !!a && /ESPGHAN 2018/.test(a.text), a && a.text);
-    const offTiles = [...container.querySelectorAll('.metric.s-warn, .metric.s-crit')].map(m => m.querySelector('.lbl')?.textContent);
-    ok('every off-target tile has its alert line (Magnesium included)', offTiles.includes('Magnesium') && !alertTitles().includes('No safety flags'), { offTiles });
+    // The amber "off target" lines went on 2026-12-18 (Pp): the tile alone turns amber.
+    eq('7.29 at DOL 1: the Magnesium tile is amber', tileStatus('Magnesium'), 'warn');
+    ok('…and no "Magnesium off target" line', !alertOf('Magnesium off target'), alertTitles());
     setField('MgSO₄', 3.6);
     ok('3.6 at DOL 1: no Magnesium alert', !alertTitles().some(t => /^Magnesium/.test(t)), alertTitles());
 
@@ -387,8 +387,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     mount({ patient: pt('MD-2000', 2000), dol: 10, onLog: logger().onLog });
     screenshotOrder({ men: false, vol: 30, freq: 8 });                   // 120 mL/kg/d, MgSO₄ 7.29 mg
     setField('MgSO₄', 3.6);                                               // DOL 10 range 5–7.5 mg
-    const b = alertOf('Magnesium off target');
-    ok('on full feeds the Magnesium line still cites ESPGHAN 2018, not 2022 enteral', !!b && /ESPGHAN 2018/.test(b.text) && !/2022/.test(b.text), b && b.text);
+    ok('on full feeds: the Magnesium tile is amber, with no line', tileStatus('Magnesium') === 'warn' && !alertOf('Magnesium off target'), alertTitles());
   });
 
   // ═══════════════════════ Aminoplasmal 15% — hidden on newborn wards ══════

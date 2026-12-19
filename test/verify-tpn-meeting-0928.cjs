@@ -329,6 +329,16 @@ function baseOrder({ tf = 120 } = {}) {
     setField('Target fluid', 60);   // plan 120 mL, prescribed 208
     ok('over it: "สารน้ำเกินแผน"', /สารน้ำเกินแผน\s*\+88\s*mL\/d over/.test(screenText()), screenText().match(/(Remaining|สารน้ำเกินแผน|Over target).{0,30}/));
     ok('"Over target" is gone', !/over target/i.test(screenText()), screenText().match(/.{0,30}over target.{0,30}/i));
+    // Pp, 2026-12-18 (ward request): the Remaining box sits under Step 6 and above the alerts, not in Step 1.
+    const box = container.querySelector('.fluid-remaining');
+    const cards = [...container.querySelectorAll('.card')];
+    const step1Card = cards.find(c => /Step 1 · Fluid plan/.test(c.querySelector('.card-h')?.textContent || ''));
+    const step6Card = cards.find(c => /Step 6 · Enteral Supplements/.test(c.querySelector('.card-h')?.textContent || ''));
+    const bottom = container.querySelector('.calc-bottom');
+    const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+    ok('the Remaining box exists once', container.querySelectorAll('.fluid-remaining').length === 1);
+    ok('…it is not inside Step 1', !!box && !!step1Card && !step1Card.contains(box));
+    ok('…it comes after Step 6 and before the alerts row', after(step6Card, box) && after(box, bottom));
     ok('Step 5 says the IV is over the fluid plan', /IV เกินแผนสารน้ำ 88 mL/.test(screenText()), screenText().match(/IV เกิน.{0,30}/));
   });
 
@@ -413,22 +423,22 @@ function baseOrder({ tf = 120 } = {}) {
     setField('ปริมาตรคาสาย', 0);
     // KCl alone in the bag: K⁺ mEq/L = KCl mEq/kg × 2 kg ÷ volume.
     const kAt = (ml, perKg) => { setField('Volume(mL/day)', ml); setField('KCl', perKg); };
-    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above)/.test(a.title)).map(a => `${a.level}:${a.title}`);
+    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above|dose and bag)/.test(a.title)).map(a => `${a.level}:${a.title}`);
     click(button(/^Peripheral$/));
     kAt(100, 1.75);   // 35
     eq('peripheral 35 mEq/L: green, no K⁺ alert', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts()], ['35 mEq/L', 'ok', []]);
     kAt(100, 2.5);    // 50
-    eq('peripheral 50: amber, a caution', [tileStatus('K⁺ in bag'), kAlerts()], ['warn', ['warn:K⁺ concentration high']]);
+    eq('peripheral 50: amber, a caution', [tileStatus('K⁺ in bag'), kAlerts()], ['warn', []]);
     kAt(100, 3.25);   // 65
     eq('peripheral 65: red, above the 60 maximum; Submit disabled', [tileStatus('K⁺ in bag'), kAlerts(), !!saveBtn() && saveBtn().disabled], ['crit', ['crit:K⁺ above the maximum'], true]);
     ok('the line under the tile gives the peripheral thresholds', /peripheral: amber > 40 · max 60 mEq\/L/.test(text(container.querySelector('.k-conc-ref'))), text(container.querySelector('.k-conc-ref')));
     click(button(/^Central$/));
-    eq('the same 65 on a central line: amber', [tileStatus('K⁺ in bag'), kAlerts()], ['warn', ['warn:K⁺ concentration high']]);
+    eq('the same 65 on a central line: amber', [tileStatus('K⁺ in bag'), kAlerts()], ['warn', []]);
     ok('…and the line under the tile gives the central ones', /central: amber > 60 · red > 120 · max 200 mEq\/L/.test(text(container.querySelector('.k-conc-ref'))), text(container.querySelector('.k-conc-ref')));
     kAt(100, 2.5);    // 50
     eq('central 50: green', [tileStatus('K⁺ in bag'), kAlerts()], ['ok', []]);
     kAt(30, 1.75);    // 117
-    eq('central 117: amber', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts()], ['117 mEq/L', 'warn', ['warn:K⁺ concentration high']]);
+    eq('central 117: amber', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts()], ['117 mEq/L', 'warn', []]);
     kAt(30, 1.95);    // 130
     eq('central 130: red, a critical alert', [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts()], ['130 mEq/L', 'crit', ['crit:K⁺ concentration too high']]);
     ok('…and Submit still works (with a reason)', !!saveBtn() && !saveBtn().disabled);
@@ -582,7 +592,7 @@ function baseOrder({ tf = 120 } = {}) {
     eq('the constant: peripheral 40 / 60 / 60, central 60 / 120 / 200',
       [D.K_BAG_MEQ_PER_L.peripheral, D.K_BAG_MEQ_PER_L.central],
       [{ warn: 40, red: 60, hardMax: 60 }, { warn: 60, red: 120, hardMax: 200 }]);
-    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above)/.test(a.title)).map(a => `${a.level}:${a.title}`);
+    const kAlerts = () => alertRows().filter(a => /^K⁺ (concentration|above|dose and bag)/.test(a.title)).map(a => `${a.level}:${a.title}`);
     const submitOpen = () => !!saveBtn() && !saveBtn().disabled;
     const overMaxLine = () => text(container.querySelector('.k-over-max'));
     const order = (sid, { wtG = 2000, vol = 100, dead = 0, route = 'Peripheral', onLog = logger().onLog } = {}) => {
@@ -632,7 +642,7 @@ function baseOrder({ tf = 120 } = {}) {
       if (k2) setField('K₂HPO₄', k2);
       eq(`peripheral 60 (${name}): amber, a caution only, Submit open`,
         [tileVal('K⁺ in bag'), tileStatus('K⁺ in bag'), kAlerts(), submitOpen(), !!container.querySelector('.k-over-max')],
-        ['60 mEq/L', 'warn', ['warn:K⁺ concentration high'], true, false]);
+        ['60 mEq/L', 'warn', [], true, false]);
     }
     // The last one saves with no reason asked, and prints.
     let asked = 0;
@@ -647,9 +657,9 @@ function baseOrder({ tf = 120 } = {}) {
     // Central is unchanged: red above 120 with a reason, 200 orderable, 201 not.
     order('KC-2000', { route: 'Central' });
     setField('KCl', 3.25);    // 65
-    eq('central 65: amber', [tileStatus('K⁺ in bag'), kAlerts(), submitOpen()], ['warn', ['warn:K⁺ concentration high'], true]);
+    eq('central 65: amber', [tileStatus('K⁺ in bag'), kAlerts(), submitOpen()], ['warn', [], true]);
     setField('KCl', 10);      // 200
-    eq('central 200: red, a confirm with a reason, not the maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['200 mEq/L', ['crit:K⁺ concentration too high'], true]);
+    eq('central 200: red, a confirm with a reason, not the maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['200 mEq/L', ['crit:K⁺ dose and bag concentration too high'], true]);   // KCl 10 is above the 5 mEq/kg/d dose too: one line (Pp, 2026-12-18)
     setField('KCl', 10.05);   // 201
     eq('central 201: above the 200 maximum', [tileVal('K⁺ in bag'), kAlerts(), submitOpen()], ['201 mEq/L', ['crit:K⁺ above the maximum'], false]);
     ok('…and the line names the central 200', /เกินค่าสูงสุด 200 mEq\/L ของสาย central/.test(overMaxLine()), overMaxLine());
@@ -685,7 +695,7 @@ function baseOrder({ tf = 120 } = {}) {
     reopen(savedRow('k-old-50', 2.5, before));
     ok('a peripheral order saved at 50 under 2026-09-28.1: held until saved again', !printForm() && /ปรับการคำนวณ/.test(text(container.querySelector('.print-blocked'))),
       text(container.querySelector('.print-blocked')));
-    reopen(savedRow('k-now-60', 3, { constantsVersion: D.CONSTANTS_VERSION }));
+    reopen(savedRow('k-now-60', 3, { constantsVersion: D.CONSTANTS_VERSION, aaPerKg: 2 }));   // with no amino acid, red since 2026-12-18
     ok('…while one saved at 60 under the new version prints', !!printForm());
   });
 
@@ -710,7 +720,7 @@ function baseOrder({ tf = 120 } = {}) {
 
     order('KW-P50', 'Peripheral', 2.5);   // 50, amber
     eq('peripheral, under the tile', ref(), 'peripheral: amber > 40 · max 60 mEq/L');
-    ok('…the caution names the maximum, not a critical tier', /above 40 mEq\/L for a peripheral line \(max 60\)/.test(kWarn()) && !/critical above/.test(kWarn()), kWarn());
+    eq('…and no amber line (removed 2026-12-18): the tile carries it', kWarn(), '');
     await save();
     ok('…the form: "K⁺ in bag: max 60 mEq/L (peripheral)"', /K⁺ in bag: max 60 mEq\/L \(peripheral\)/.test(text(frontSheet())), text(frontSheet()).match(/K⁺ in bag: .{0,40}/));
     ok('…the back sheet: "(max 60, peripheral)"', /K⁺ in bag 50 mEq\/L \(max 60, peripheral\)/.test(printText()), printText().match(/K⁺ in bag \d[^·]*/));
@@ -719,7 +729,7 @@ function baseOrder({ tf = 120 } = {}) {
 
     order('KW-C70', 'Central', 3.5);      // 70, amber
     eq('central, under the tile: unchanged', ref(), 'central: amber > 60 · red > 120 · max 200 mEq/L');
-    ok('…the caution: unchanged', /above 60 mEq\/L for a central line \(critical above 120\)/.test(kWarn()), kWarn());
+    eq('…and no amber line (removed 2026-12-18)', kWarn(), '');
     await save();
     ok('…the form: unchanged', /K⁺ in bag: confirm > 120 · max 200 mEq\/L \(central\)/.test(text(frontSheet())), text(frontSheet()).match(/K⁺ in bag: .{0,40}/));
     ok('…the back sheet: unchanged', /K⁺ in bag 70 mEq\/L \(confirm > 120, max 200, central\)/.test(printText()), printText().match(/K⁺ in bag \d[^·]*/));

@@ -205,7 +205,10 @@ ok_('…so a correction elsewhere can be saved straight away',
 console.log('\n── #6 the gate resets for the next patient ──');
 mount({ patient: { ...patient, sessionId: 'RQ-2', name: 'RQ2' } });
 ok_('Save is disabled again', saveButton()?.disabled === true, { disabled: saveButton()?.disabled });
-ok_('…with the same fields listed', /Drain content/.test(missingText()), missingText());
+ok_('…with the same fields listed', /Urine output/.test(missingText()), missingText());
+// Drain content is required only for an infant who has had a drain entered
+// before (Pp, 2026-12-18) — § 8 below. This patient has no history.
+ok_('…but Drain content is not one of them (no drain on record)', !/Drain content/.test(missingText()), missingText());
 
 // ── #7 the Center Point entry is held to the same gate ────────────────────
 // Center Point mounts this same <Calculator> with a `centerPoint` bridge that
@@ -244,6 +247,85 @@ window.prompt = () => 'attending aware';
 act(() => { saveButton()?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 ok_('with a reason, the order saves through Center Point', !!cpSaved, cpSaved);
 eq('…and never through the legacy onLog', cpLogged, null);
+
+// ── #8 Drain content: required once a drain has been entered (Pp, 2026-12-18) ──
+// "ถ้าไม่ใส่ สามารถ submit ได้ ถ้าเคยใส่ไปแล้ว ให้บังคับให้ใส่วันนั้น มีปุ่มเล็กๆ ว่าไม่มี
+// drain ไว้ให้ติ๊กเหมือนไม่มี TPN"
+console.log('\n── #8 Drain content is required only after a drain was entered ──');
+const noDrainBox = () => container.querySelector('input[name="noDrain"]');
+const clickBox = (el) => act(() => { el.click(); });
+const fillAllButDrain = () => REQUIRED.filter(l => l !== 'Drain content')
+  .forEach(l => setField(l, l === 'Target fluid' ? 130 : l === 'Current weight' ? 1150 : 0));
+const earlier = (ts, drain) => ({ entryId: 'old-' + ts, lastModified: 'x', ts, status: 'submitted', dol: 2, weight: 1150,
+  drainContent: drain, calcInput: { drainContent: drain, curWtG: 1150 } });
+const submitIt = () => { window.prompt = () => 'NPO, on IV fluid';
+  act(() => { saveButton()?.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); }); window.prompt = () => null; };
+
+// 8a. never had a drain: the box may stay empty, there is no tick, and Submit works.
+let noHist = null;
+mount({ entries: [earlier('2026-09-14', 0)], onLog(e) { noHist = e; return Promise.resolve({ ok: true, entryId: 'n-1', lastModified: 'n-1' }); } });
+fillAllButDrain();
+ok_('8a. no drain on record: the Drain box is not listed as missing', !/Drain content/.test(missingText()), missingText());
+ok_('8a. …no "ไม่มี drain" tick is offered', noDrainBox() === null);
+tickNoTpn();
+ok_('8a. …and Save is enabled with the box empty', saveButton()?.disabled === false, { disabled: saveButton()?.disabled });
+submitIt();
+ok_('8a. …the order saves, drain 0, no noDrain flag', !!noHist && noHist.drainContent === 0 && !('noDrain' in noHist.calcInput), noHist && { d: noHist.drainContent, n: noHist.calcInput.noDrain });
+
+// 8b. had a drain before: the box is required again, the tick answers it.
+let withHist = null;
+mount({ entries: [earlier('2026-09-14', 25)], onLog(e) { withHist = e; return Promise.resolve({ ok: true, entryId: 'h-1', lastModified: 'h-1' }); } });
+fillAllButDrain();
+ok_('8b. a drain entered before: Drain content is listed as missing', /Drain content/.test(missingText()), missingText());
+ok_('8b. …the tick is offered', noDrainBox() !== null);
+tickNoTpn();
+ok_('8b. …and Save is blocked until it is answered', saveButton()?.disabled === true, { disabled: saveButton()?.disabled });
+clickBox(noDrainBox());
+ok_('8b. ticking "ไม่มี drain" clears it from the list', !/Drain content/.test(missingText()), missingText());
+eq('8b. …and shows 0 in the box', inputFor('Drain content').value, '0');
+ok_('8b. …and Save is enabled', saveButton()?.disabled === false, { disabled: saveButton()?.disabled });
+setField('Urine output', 5);
+eq('8b. a typed Urine output keeps its value after the tick (only the Drain box remounts)', inputFor('Urine output').value, '5');
+setField('Urine output', 0);
+setField('Drain content', 40);
+ok_('8b. typing a drain volume clears the tick', noDrainBox().checked === false);
+ok_('8b. …and a typed volume satisfies the box', !/Drain content/.test(missingText()), missingText());
+setField('Drain content', '');
+ok_('8b. emptying the box puts it back in the list', /Drain content/.test(missingText()), missingText());
+clickBox(noDrainBox());
+clickBox(noDrainBox());
+ok_('8b. unticking leaves it required again', /Drain content/.test(missingText()), missingText());
+clickBox(noDrainBox());
+submitIt();
+ok_('8b. the ticked order saves with drain 0 and noDrain true', !!withHist && withHist.drainContent === 0 && withHist.calcInput.noDrain === true, withHist && { d: withHist.drainContent, n: withHist.calcInput.noDrain });
+
+// 8c. a saved ticked order reopens ticked and satisfied.
+mount({ entries: [earlier('2026-09-14', 25)],
+  editEntry: { entryId: 'h-1', lastModified: 'h-1', ts: '2026-09-15', dol: 3, weight: 1150, calcInput: withHist.calcInput }, logDate: null });
+ok_('8c. reopened: the tick is on', noDrainBox() && noDrainBox().checked === true);
+eq('8c. …nothing reads as missing', missingText(), '');
+
+// 8d. history is "up to this order's date": a drain entered AFTER a back-filled
+// day does not make that day require one.
+mount({ entries: [earlier('2026-09-20', 30)] });
+fillAllButDrain();
+ok_('8d. a later drain does not bind an earlier day', !/Drain content/.test(missingText()), missingText());
+
+// 8f. unticking a reopened ticked order asks again (the stored 0 is the tick's, not a typed one).
+mount({ entries: [earlier('2026-09-14', 25)],
+  editEntry: { entryId: 'h-1', lastModified: 'h-1', ts: '2026-09-15', dol: 3, weight: 1150, calcInput: withHist.calcInput }, logDate: null });
+clickBox(noDrainBox());
+ok_('8f. reopened ticked order, unticked: Drain content is required again', /Drain content/.test(missingText()), missingText());
+ok_('8f. …and Save is blocked', saveButton()?.disabled === true, { disabled: saveButton()?.disabled });
+
+// 8g. a draft is not an order: a drain that only a draft carries does not bind later days.
+mount({ entries: [{ ...earlier('2026-09-14', 30), status: 'draft' }] });
+fillAllButDrain();
+ok_('8g. a draft\'s drain does not make Drain content required', !/Drain content/.test(missingText()), missingText());
+// 8e. the tick is on a doctor's day only per day: the next day starts unticked.
+mount({ entries: [earlier('2026-09-14', 25)], baselineEntry: { ...withHist, entryId: 'h-1', ts: '2026-09-15', status: 'submitted', dol: 3, weight: 1150, calcInput: withHist.calcInput },
+  logDate: '2026-09-16', dol: 4 });
+ok_('8e. a new day borrows the plan but not yesterday\'s "ไม่มี drain"', noDrainBox() && noDrainBox().checked === false);
 
 console.log(`\n${fail === 0 ? 'REQUIRED LOG FIELDS: ALL PASS' : `REQUIRED LOG FIELDS: ${fail} FAILED`} (${pass} passed)`);
 process.exit(fail === 0 ? 0 : 1);
