@@ -31,13 +31,23 @@ function ok(name, cond, detail) {
 }
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-babel-cache-test-'));
-process.on('exit', () => fs.rmSync(cacheDir, { recursive: true, force: true }));
+const jobsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nf-babel-cache-jobs-'));
+process.on('exit', () => { for (const d of [cacheDir, jobsDir]) fs.rmSync(d, { recursive: true, force: true }); });
+// The jobs carry whole .jsx files, so they go in a file: Linux refuses to start a
+// process with one environment variable over 128 KB (E2BIG), and CI runs Linux.
+let jobsN = 0;
+function jobsFile(jobs) {
+  const f = path.join(jobsDir, `jobs-${++jobsN}.json`);
+  fs.writeFileSync(f, JSON.stringify(jobs));
+  return f;
+}
+const failed = (r) => r.error ? String(r.error) : (r.stdout || '') + (r.stderr || '');
 
 // One child per run, as harnesses are: `jobs` is a list of [file, code, opts-kind].
 // It prints the SHA-256 of each result's code and the cache's tallies.
 const CHILD = `
 const babel = require('@babel/core');
-const jobs = JSON.parse(process.env.JOBS);
+const jobs = JSON.parse(require('fs').readFileSync(process.env.JOBS_FILE, 'utf8'));
 const kinds = {
   standard: (f) => ({ presets: [[require('@babel/preset-react'), { runtime: 'classic' }]], filename: f, configFile: false, babelrc: false }),
   byName: (f) => ({ presets: ['@babel/preset-react'], filename: f, configFile: false, babelrc: false }),
@@ -50,10 +60,10 @@ try { stats = require(${JSON.stringify(PRELOAD)}).stats; } catch {}
 console.log(JSON.stringify({ out, stats }));
 `;
 function child(jobs, cached) {
-  const env = { ...process.env, JOBS: JSON.stringify(jobs), NEOFEED_BABEL_CACHE_DIR: cacheDir,
+  const env = { ...process.env, JOBS_FILE: jobsFile(jobs), NEOFEED_BABEL_CACHE_DIR: cacheDir,
     NODE_OPTIONS: cached ? `--require ${JSON.stringify(PRELOAD)}` : '' };
   const r = spawnSync(process.execPath, ['-e', CHILD], { cwd: DIR, env, encoding: 'utf8', maxBuffer: 1 << 26 });
-  try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return { error: r.stdout + r.stderr }; }
+  try { return JSON.parse(r.stdout.trim().split('\n').pop()); } catch { return { error: failed(r) }; }
 }
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 const entries = () => fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => f.endsWith('.js')) : [];
@@ -163,7 +173,7 @@ console.log('\n── #7 on GitHub it stays out of the way ──');
   // installs nothing. This harness names one for its own children, so CI still
   // tests the cache.
   const gh = spawnSync(process.execPath, ['-e', CHILD], { cwd: DIR, encoding: 'utf8', maxBuffer: 1 << 26,
-    env: { ...process.env, JOBS: JSON.stringify([['log.jsx', read('log.jsx'), 'standard']]), GITHUB_ACTIONS: 'true',
+    env: { ...process.env, JOBS_FILE: jobsFile([['log.jsx', read('log.jsx'), 'standard']]), GITHUB_ACTIONS: 'true',
       NEOFEED_BABEL_CACHE_DIR: '', NODE_OPTIONS: `--require ${JSON.stringify(PRELOAD)}` } });
   let r = null; try { r = JSON.parse(gh.stdout.trim().split('\n').pop()); } catch {}
   const on = spawnSync(process.execPath, ['-e', `console.log(require(${JSON.stringify(PRELOAD)}).on)`], { cwd: DIR, encoding: 'utf8',
