@@ -200,30 +200,31 @@ T.section('A5 / SEC-B7 · Google hd restriction ships on (since 2026-11-11); off
   T.eq('on: gmail.com is accepted', g.post({ action: 'login', googleToken: 't' }).status, 'ok');
 });
 
-T.section('A6 / SEC-B9 · absolute 12 h session age, legacy sessions stamped not dropped', () => {
+T.section('A6 / SEC-B9 · absolute 3-day session age (was 12 h until 2026-12-18), legacy sessions stamped not dropped', () => {
   const g = boot();
   g.addStaff('doc@kcmh.test', 'doctor', 'Doctor-Password-1');
   const t0 = Date.now();
   const tok = withNow(t0, () => g.session('doc@kcmh.test', 'doctor'));
   T.ok('createSession stores issuedAt', JSON.parse(g.cacheStore.get('sess_' + tok).v).issuedAt === t0);
-  let alive = [5, 10, 11.9].map(h => withNow(t0 + h * H, () => { g.expireStaffCache('doc@kcmh.test'); return !!g.sb.verifyToken(tok); }));
-  T.eq('used every few hours, it stays valid up to 12 h', alive, [true, true, true]);
-  const late = withNow(t0 + 12.05 * H, () => g.post({ action: 'getActivePatients', token: tok }));
-  T.eq('past 12 h doPost answers Unauthorized with reason SessionMaxAge', late, { error: 'Unauthorized', reason: 'SessionMaxAge' });
+  let alive = [5, 30, 71.9].map(h => withNow(t0 + h * H, () => { g.expireStaffCache('doc@kcmh.test'); return !!g.sb.verifyToken(tok); }));
+  T.eq('used every few hours, it stays valid up to 3 days', alive, [true, true, true]);
+  const late = withNow(t0 + 72.05 * H, () => g.post({ action: 'getActivePatients', token: tok }));
+  T.eq('past 3 days doPost answers Unauthorized with reason SessionMaxAge', late, { error: 'Unauthorized', reason: 'SessionMaxAge' });
   T.ok('…and the session is removed', !g.cacheStore.has('sess_' + tok));
 
   // A session issued before this deploy: no issuedAt in the cached value.
   const L0 = Date.now();
   const legacy = 'legacy-token-' + crypto.randomUUID();
   withNow(L0, () => g.sb.CacheService.getScriptCache().put('sess_' + legacy,
-    JSON.stringify({ email: 'doc@kcmh.test', role: 'doctor', name: 'D', epoch: '0', mustChangePassword: false }), 21600));
+    JSON.stringify({ email: 'doc@kcmh.test', role: 'doctor', name: 'D', epoch: g.sb.getUserEpoch('doc@kcmh.test'), mustChangePassword: false }), 21600));
   const first = withNow(L0 + 1 * H, () => g.post({ action: 'getActivePatients', token: legacy }));
   T.ok('a pre-deploy session is NOT logged out by the deploy', Array.isArray(first.patients), first);
   T.eq('…it is stamped issuedAt = its first verification', JSON.parse(g.cacheStore.get('sess_' + legacy).v).issuedAt, L0 + 1 * H);
-  const mid = withNow(L0 + 6 * H, () => !!g.sb.verifyToken(legacy));
-  const mid2 = withNow(L0 + 11 * H, () => !!g.sb.verifyToken(legacy));
-  T.ok('…and runs the full 12 h from then', mid && mid2);
-  const end = withNow(L0 + 13.2 * H, () => g.post({ action: 'getActivePatients', token: legacy }));
+  // A pre-deploy session has no durable record, so it lives by the 6 h cache window as it did: used every 5 h it runs on.
+  const mid = Array.from({ length: 14 }, (_, i) => 6 + 5 * i).every(h => withNow(L0 + h * H, () => !!g.sb.verifyToken(legacy)));
+  const mid2 = withNow(L0 + 71 * H, () => !!g.sb.verifyToken(legacy));
+  T.ok('…and runs the full 3 days from then', mid && mid2);
+  const end = withNow(L0 + 74.2 * H, () => g.post({ action: 'getActivePatients', token: legacy }));
   T.eq('…then gets SessionMaxAge like any other', end, { error: 'Unauthorized', reason: 'SessionMaxAge' });
 });
 

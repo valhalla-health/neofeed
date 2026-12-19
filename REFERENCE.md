@@ -1265,8 +1265,8 @@ the account in the sessionId column, written `staff:<email>`).
 hold per-patient clinical inputs (weight, fluids, labs) and NICU workstations
 are typically shared devices. The test area's store, `neofeed_test_ward_v1` (the
 names, orders, I/O and weights of patients registered with no bed, 2026-11-14), goes
-on a chosen, idle or pharmacy logout too. It names the account that wrote it, so a
-session that ends with no logout (expiry, a closed tab) leaves it only until another
+on a chosen or pharmacy logout too (there has been no idle logout since 2026-12-18). It names the account that wrote it, so a
+session that ends with no logout (expiry, a sign-in on another device) leaves it only until another
 account signs in on that browser, which deletes it unread.
 
 **Open items are tracked in `BACKLOG.md` § 2**, not here.

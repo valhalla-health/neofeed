@@ -2,14 +2,15 @@
 // REAL <App/> in jsdom against the fake Apps Script in review-0917-boot.cjs,
 // one scenario per process.
 //
-//   #1  UP-S13/SEC-F1  30 minutes without input logs out — background syncs do
-//                      not count as activity; the draft survives, the notice
-//                      says why
+//   #1  UP-S13/SEC-F1  NO idle logout any more (Pp, 2026-12-18: a session lasts 3
+//                      days on the device); the session sits in localStorage, so it
+//                      survives a closed tab; another tab's sign-out ends this one
 //   #2  SEC-F2         logout leaves nothing of the previous user on screen: the
 //                      next user gets the first-load gate, not the admin view
 //   #3  UP-S7          an expired session says so on the login screen, and its
 //                      toast is not thrown away with the workspace
-//   #4  maxAge         the 12-hour cap has its own notice
+//   #4  maxAge         the 3-day cap has its own notice; a sign-in on another
+//                      device (SignedInElsewhere) says so in Thai
 //   #5  UP-S12         login works when the browser blocks storage
 //   #6  UP-S11/UP-S8   Google Sign-In failing to load is said out loud; an HTML
 //                      login reply is a Thai sentence, not "Unexpected token"
@@ -49,47 +50,56 @@ const ctrlK = (t) => t.act(async () => {
 });
 
 const scenarios = {
-  async 'idle-logout'(A) {
-    console.log('\n── #1 UP-S13 / SEC-F1: 30 minutes without input ends the session ──');
+  async 'no-idle-logout'(A) {
+    console.log('\n── #1 Pp 2026-12-18: no idle logout; the session is kept in localStorage ──');
     const t = boot();
     t.quiet();
     seedStorage(t.window);
     await t.start();
     await t.pickWard('NICU');
     A.ok('1.0 signed in, on the ward list', /\d+ sessions · \d+ active/.test(t.text()));
+    A.ok('1.1 a session an older tab left in sessionStorage is moved to localStorage',
+      /tok-/.test(t.window.localStorage.getItem('neofeed_session') || '') && t.window.sessionStorage.getItem('neofeed_session') === null);
 
-    t.clock.advance(20 * MIN);
-    await t.tick(30000);                       // the 4-min poll is due: a background sync goes out
-    const syncsAt20 = t.syncCalls().length;
-    A.ok('1.1 20 idle minutes: still signed in (and the poll ran)', !hasLoginScreen() && syncsAt20 >= 2);
-
-    // Real input at minute 20 restarts the clock.
-    await t.act(async () => { document.body.dispatchEvent(new t.window.KeyboardEvent('keydown', { key: 'a', bubbles: true })); });
-    t.clock.advance(25 * MIN);
-    await t.tick(30000);                       // polls again — must NOT count as activity
-    A.ok('1.2 25 minutes after the last keypress: still signed in', !hasLoginScreen());
-    A.ok('1.3 …a background sync ran in that time', t.syncCalls().length > syncsAt20);
-
-    t.clock.advance(6 * MIN);                  // 31 minutes since the keypress
+    t.clock.advance(2 * 60 * MIN);             // two hours, no input at all
     await t.tick(30000);
-    A.ok('1.4 31 minutes after the last input: back at the login screen', hasLoginScreen());
-    A.ok('1.5 the notice says why', noticeText().includes('ออกจากระบบอัตโนมัติ — ไม่มีการใช้งาน 30 นาที'));
-    const logout = t.callsOf('logout').pop();
-    A.eq('1.6 the token was revoked server-side', logout && logout.token, DOCTOR.token);
-    A.eq('1.7 the stored session is gone', t.window.sessionStorage.getItem('neofeed_session'), null);
-    A.ok('1.8 the unsaved calculator draft is kept', !!t.window.localStorage.getItem(draftKey));
-    A.eq('1.9 the prefill and alert acks are cleared (as on logout)',
-      [t.window.localStorage.getItem('neofeed_calc_AA-BW900'), t.window.localStorage.getItem('neofeed_acked_AA-BW900')], [null, null]);
+    A.ok('1.2 two hours without input: still signed in', !hasLoginScreen());
+    t.clock.advance(20 * 60 * MIN);            // a night on a ward PC
+    await t.tick(30000);
+    A.ok('1.3 twenty-two hours without input: still signed in', !hasLoginScreen() && /\d+ sessions · \d+ active/.test(t.text()));
+    A.ok('1.4 …and the poll kept running', t.syncCalls().length >= 3);
+    A.eq('1.5 no logout request was sent', t.callsOf('logout').length, 0);
+
+    // The saved session is read back after the tab is gone: a new tab, same storage.
+    const saved = t.window.localStorage.getItem('neofeed_session');
+    const u = JSON.parse(saved);
+    A.eq('1.6 the saved session carries the token', u.token, DOCTOR.token);
+
+    // Another tab of this browser signs out: this tab leaves, and leaves storage alone.
+    await t.act(async () => {
+      t.window.localStorage.removeItem('neofeed_session');
+      t.window.dispatchEvent(new t.window.StorageEvent('storage', { key: 'neofeed_session', oldValue: saved, newValue: null }));
+    });
+    await t.flush();
+    A.ok('1.7 another tab\'s sign-out puts this tab on the login screen', hasLoginScreen());
+    A.ok('1.8 no revoke from this tab (the other tab already did it)', t.callsOf('logout').length === 0);
+    A.ok('1.9 the unsaved calculator draft is kept', !!t.window.localStorage.getItem(draftKey));
     A.ok('1.10 no patient data left on screen', !/AA|\d+ sessions · \d+ active/.test(t.text()));
-    // A pointer tap counts as input too.
+
+    // A second tab that signs in a different account must not be wiped by the first.
     await emailLogin(t);
-    A.ok('1.11 the notice goes once someone signs in', !document.querySelector('.login-notice'));
+    const nurse = t.window.localStorage.getItem('neofeed_session');
+    A.ok('1.11 a new sign-in is saved in localStorage', /tok-nurse/.test(nurse || ''));
     await t.pickWard('NICU');
-    t.clock.advance(29 * MIN);
-    await t.act(async () => { document.body.dispatchEvent(new t.window.Event('pointerdown', { bubbles: true })); });
-    t.clock.advance(29 * MIN);
-    await t.tick(30000);
-    A.ok('1.12 a pointerdown also restarts the clock', !hasLoginScreen());
+    await t.act(async () => {
+      const other = JSON.stringify({ ...JSON.parse(nurse), token: 'tok-from-another-tab' });
+      t.window.localStorage.setItem('neofeed_session', other);
+      t.window.dispatchEvent(new t.window.StorageEvent('storage', { key: 'neofeed_session', oldValue: nurse, newValue: other }));
+    });
+    await t.flush();
+    A.ok('1.12 another tab replacing the session ends this tab\'s own session, then it follows the saved one',
+      t.syncCalls().length > 0 && t.syncCalls().pop().token === 'tok-from-another-tab');
+    A.ok('1.13 …without clearing what the other tab saved', /tok-from-another-tab/.test(t.window.localStorage.getItem('neofeed_session') || ''));
   },
 
   async 'logout-resets-state'(A) {
@@ -140,7 +150,7 @@ const scenarios = {
     await t.flush(); await t.flush();
     A.ok('2b.1 the admin\'s late Unauthorized does not log the nurse out', !hasLoginScreen() && !!document.querySelector('.ward-gate'));
     A.ok('2b.2 …nor toasts "session expired" at the nurse', !t.toasts().some(x => /เซสชัน/.test(x)));
-    A.ok('2b.3 …and the nurse\'s session is still stored', /tok-nurse/.test(t.window.sessionStorage.getItem('neofeed_session') || ''));
+    A.ok('2b.3 …and the nurse\'s session is still stored', /tok-nurse/.test(t.window.localStorage.getItem('neofeed_session') || ''));
   },
 
   async 'expiry-notice'(A) {
@@ -170,15 +180,26 @@ const scenarios = {
   },
 
   async 'max-age-notice'(A) {
-    console.log('\n── #4 the 12-hour cap has its own notice ──');
+    console.log('\n── #4 the 3-day cap and a sign-in elsewhere have their own notices ──');
     const t = boot();
     t.quiet();
     await t.start();
     t.server.hooks.getActivePatients = () => ({ reply: { error: 'Unauthorized', reason: 'SessionMaxAge' } });
     await t.click(t.syncButton());
     A.ok('4.1 SessionMaxAge → login screen', hasLoginScreen());
-    A.ok('4.2 "เซสชันครบ 12 ชั่วโมง — กรุณาเข้าสู่ระบบใหม่"', noticeText().includes('เซสชันครบ 12 ชั่วโมง — กรุณาเข้าสู่ระบบใหม่'));
+    A.ok('4.2 "เซสชันครบ 3 วัน — กรุณาเข้าสู่ระบบใหม่"', noticeText().includes('เซสชันครบ 3 วัน — กรุณาเข้าสู่ระบบใหม่'));
     A.ok('4.3 not the generic expiry text', !noticeText().includes('เซสชันหมดอายุ'));
+    A.ok('4.3b no mention of 12 hours or idle time', !/12 ชั่วโมง|30 นาที/.test(noticeText()));
+    t.server.hooks = {};
+    await emailLogin(t);
+    await t.pickWard('NICU');
+    t.server.hooks.getActivePatients = () => ({ reply: { error: 'Unauthorized', reason: 'SignedInElsewhere' } });
+    await t.click(t.syncButton());
+    A.ok('4.4 SignedInElsewhere → login screen', hasLoginScreen());
+    A.ok('4.5 the notice says the account signed in on another device', noticeText().includes('บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว จึงออกจากระบบที่เครื่องนี้'));
+    A.ok('4.6 it is not the generic expiry text', !noticeText().includes('เซสชันหมดอายุ'));
+    A.ok('4.7 the saved session is cleared', t.window.localStorage.getItem('neofeed_session') === null);
+    A.ok('4.8 no logout request (the server already refused the token)', t.callsOf('logout').length === 0);
   },
 
   async 'storage-blocked'(A) {
@@ -239,7 +260,7 @@ const scenarios = {
     await t.flush(400); await t.flush();
     A.eq('7.1 one changePassword request, not two', t.callsOf('changePassword').length, 1);
     A.ok('7.2 still signed in after the successful change', !hasLoginScreen());
-    A.eq('7.3 the rotated token is kept', JSON.parse(t.window.sessionStorage.getItem('neofeed_session')).token, 'tok-rotated-000');
+    A.eq('7.3 the rotated token is kept', JSON.parse(t.window.localStorage.getItem('neofeed_session')).token, 'tok-rotated-000');
     // The non-forced dialog shows a refusal inside itself.
     t.server.hooks.changePassword = () => ({ reply: { error: 'รหัสผ่านเดิมไม่ถูกต้อง' } });
     await t.click(document.querySelector('.topbar .user'));

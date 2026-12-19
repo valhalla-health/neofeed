@@ -138,8 +138,8 @@ const text = () => document.getElementById('root').textContent;
   ok('the registry is no longer rendered', !/Patient registry/.test(text()));
 
   console.log('\n3 · The flag is persisted, so a reload does not bounce back');
-  const stored = JSON.parse(window.sessionStorage.getItem('neofeed_session') || '{}');
-  eq('sessionStorage carries mustChangePassword', stored.mustChangePassword, true);
+  const stored = JSON.parse(window.localStorage.getItem('neofeed_session') || '{}');
+  eq('the saved session carries mustChangePassword', stored.mustChangePassword, true);
   eq('the session itself is kept — this is not a logout', stored.token, 'tok-123456789');
 
   console.log(`\n${fail === 0 ? '✅' : '❌'}  ${pass} passed, ${fail} failed\n`);

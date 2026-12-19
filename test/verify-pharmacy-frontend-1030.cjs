@@ -34,7 +34,7 @@ const scenarios = {
     A.eq('…with the reason in Thai', /บัญชีเภสัช/.test(err && err.message), true);
     await new Promise(r => setTimeout(r, 0));
     A.eq('…and the session it opened is closed', sent, ['login', 'logout']);
-    A.eq('…and nothing is stored', window.sessionStorage.getItem('neofeed_session'), null);
+    A.eq('…and nothing is stored', window.localStorage.getItem('neofeed_session'), null);
 
     sent.length = 0; err = null;
     try { await globalThis.loginRequest({ googleToken: 'synthetic-credential' }); } catch (e) { err = e; }
@@ -58,7 +58,7 @@ const scenarios = {
     await t.flush(); await t.flush();
     A.eq('the form shows the reason', /บัญชีนี้เป็นบัญชีเภสัช/.test((document.querySelector('.login-error') || {}).textContent || ''), true);
     A.eq('…the ward app does not open', !!document.querySelector('.ward-gate'), false);
-    A.eq('…nothing is written to sessionStorage', window.sessionStorage.getItem('neofeed_session'), null);
+    A.eq('…nothing is written to sessionStorage', window.localStorage.getItem('neofeed_session'), null);
     A.eq('…the token it got was logged out', t.callsOf('logout').map(c => c.token), ['tok-pharmacy-form-1']);
   },
 
@@ -81,7 +81,7 @@ const scenarios = {
     await t.flush();
     A.eq('a Forbidden sync ends the session: the login screen', !!document.querySelector('.login-wrap'), true);
     A.eq('…nothing of the ward list remains', /\d+ sessions · \d+ active/.test(t.text()), false);
-    A.eq('…the session is gone from sessionStorage', t.window.sessionStorage.getItem('neofeed_session'), null);
+    A.eq('…the session is gone from sessionStorage', t.window.localStorage.getItem('neofeed_session'), null);
     A.eq('…and the notice says why', /หน้าห้อง TPN/.test((document.querySelector('.login-notice') || {}).textContent || ''), true);
     A.eq('…and its token is logged out (it still opens the TPN room\'s actions)',
       t.callsOf('logout').map(c => c.token), ['tok-doctor-123456']);
@@ -100,7 +100,7 @@ const scenarios = {
     await t.flush(); await t.flush();
     A.eq('the first sync ends the session: the login screen', !!document.querySelector('.login-wrap'), true);
     A.eq('…no retry loop on screen', /ลองใหม่/.test(t.text()) && /Forbidden/.test(t.text()), false);
-    A.eq('…the session is gone from sessionStorage', t.window.sessionStorage.getItem('neofeed_session'), null);
+    A.eq('…the session is gone from sessionStorage', t.window.localStorage.getItem('neofeed_session'), null);
     A.eq('…the notice gives the sign-in refusal\'s words', /บัญชีนี้เป็นบัญชีเภสัช ใช้กับหน้าห้อง TPN เท่านั้น/
       .test((document.querySelector('.login-notice') || {}).textContent || ''), true);
     A.eq('…and the token is logged out', t.callsOf('logout').map(c => c.token), ['tok-rx-restored-1']);

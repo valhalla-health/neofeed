@@ -107,7 +107,7 @@ function SignIn({ onUser, notice, googleReturn }) {
   const login = async (body) => {
     setBusy(true); setError("");
     try {
-      const r = await gas({ action: "login", ...body });
+      const r = await gas({ action: "login", surface: "tpnRoom", ...body });
       if (r.status !== "ok") { setError(String(r.error || "เข้าสู่ระบบไม่สำเร็จ")); return; }
       if (r.role !== "pharmacy" && r.role !== "admin") {
         gas({ action: "logout", token: r.token }).catch(() => {});
