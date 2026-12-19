@@ -122,6 +122,13 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     // Intake/Output per kg on the TPN calc. weight (Pp, 2026-11-15). Absent
     // from every row saved before then, which used the usual divisor.
     ioUseTpnWt: src.ioUseTpnWt === true,
+    // "ไม่มี drain" ticked (Pp, 2026-12-18): today's drain is 0 by choice, for an
+    // infant who has had a drain entered before. I/O, like ioUseTpnWt, not the
+    // order. Absent from every row saved before then: unticked.
+    // Written only when true: a save that carries `noDrain: false` would look like a
+    // changed order to a backend that does not know the key yet (gas-backend.gs
+    // IO_FREE_CALC_KEYS), and every row saved before today lacks it.
+    ...(src.noDrain === true ? { noDrain: true } : {}),
     // null = no route chosen yet: an infant's first order starts that way and
     // cannot be submitted with a bag until Peripheral or Central is pressed
     // (Pp, 2026-10-21). Only a row saved before then has no route key at all,
@@ -300,7 +307,7 @@ const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แ�
 // The fingerprint of an order without its Intake/Output: equal before and after
 // a nurse's save, or the nurse changed more than I/O.
 // The "I/O ใช้น้ำหนักคำนวณ TPN" tick is I/O too (Pp, 2026-11-15).
-const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false });
+const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
 
 // Top insight 3 (stakeholder walk, 2026-11-07): an order held because NeoFeed's
 // calculation or the dosing weight moved since it was saved lists each figure
@@ -400,6 +407,7 @@ function storedOrderWithIo(saved, e) {
   const ci = e.calcInput || {};
   out.calcInput = { ...(saved?.calcInput || {}), ioInput: ci.ioInput, ioOutput: ci.ioOutput, drainContent: ci.drainContent,
     ioUseTpnWt: ci.ioUseTpnWt === true ? true : undefined,
+    noDrain: ci.noDrain === true ? true : undefined,
     savedAt: ci.savedAt, orderBy: ci.orderBy, orderRev: ci.orderRev, orderAt: ci.orderAt };
   out.constantsVersion = saved?.calcInput?.constantsVersion || saved?.constantsVersion || "";
   // The patient's rule set, as every save sends it: the backend refuses an order
@@ -770,7 +778,7 @@ function Tile({ label, value, unit, decimals = 1, target, status, max, optimal, 
     </div>);
 }
 
-// Step 1's Remaining / Over-target box, by tone: on target (within ±1 mL/d),
+// The Remaining / Over-target box (under Step 6 since 2026-12-18), by tone: on target (within ±1 mL/d),
 // room left, over by 1–10 mL/d (a caution) and over by more than 10 (critical).
 const FLUID_TONE = {
   ok:   { bg: "var(--ok-bg)",    line: "var(--ok-line)",    ink: "var(--ok)" },
@@ -970,7 +978,20 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       return next;
     });
   }, []);
-  const missingFields = REQUIRED_FIELDS.filter(f => blankFields.has(f.key));
+  // "ไม่มี drain" (Pp, 2026-12-18): the small tick under Drain content. Drain is a
+  // required box only for an infant who has had a drain entered before
+  // (D.drainEverEntered, up to this order's date); on a day with none the tick
+  // says so instead of a typed 0. For an infant who never had one the box may
+  // stay empty and the order still submits.
+  const [noDrain, setNoDrain] = useState(false);
+  const [drainGen, setDrainGen] = useState(0);
+  // The baseline and previous orders count beside the ward's list, so the answer
+  // holds even where the list is not passed (a harness, a not-yet-synced row).
+  const drainHistory = React.useMemo(
+    () => D.drainEverEntered([...(Array.isArray(entries) ? entries : []), editEntry, baselineEntry, previousEntry].filter(Boolean), orderDateKey),
+    [entries, editEntry, baselineEntry, previousEntry, orderDateKey]);
+  const drainRequired = drainHistory && !noDrain;
+  const missingFields = REQUIRED_FIELDS.filter(f => blankFields.has(f.key) && !(f.key === "drainContent" && !drainRequired));
   // Which required fields the entry being edited actually RECORDED. A stored
   // 0 is a typed 0 — it renders as "0" (NumField `seedZero`) so fixing a typo
   // elsewhere doesn't mean re-entering every zero the row already holds. A
@@ -1009,6 +1030,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // a non-zero column is real data either way.
     ["ioInput", "ioOutput", "drainContent"].forEach(k => {
       if (draftBlank.has(k)) return;
+      // A ticked "ไม่มี drain" is the answer, not the stored 0: unticking must ask again.
+      if (k === "drainContent" && ci.noDrain === true) return;
       if (recorded(ci[k]) || (recorded(editEntry[k]) && Number(editEntry[k]) !== 0)) keys.add(k);
     });
     return keys;
@@ -1368,6 +1391,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     setRoute(n.route);
     setNoTpn(n.noTpn);
     setIoUseTpnWt(n.ioUseTpnWt);
+    setNoDrain(n.noDrain === true);
     noTpnStash.current = null;
     setTotalTPN_mL(n.totalTPN_mL);
     setDeadVol_mL(n.deadVol_mL);
@@ -1446,7 +1470,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     else if (dropped("ioInput")) markIoInputTouched(false);
     if (rec?.urineMl != null) { setIoOutput(Number(rec.urineMl)); keys.add("ioOutput"); }
     else if (dropped("ioOutput")) setIoOutput(0);
-    if (rec?.drainMl != null) { setDrainContent(Number(rec.drainMl)); keys.add("drainContent"); }
+    if (rec?.drainMl != null) { setDrainContent(Number(rec.drainMl)); keys.add("drainContent"); if (Number(rec.drainMl) > 0) setNoDrain(false); }
     else if (dropped("drainContent")) setDrainContent(0);
     if (!keys.size) { setNursingApplied(null); return false; }
     // Input needs BOTH halves: IV alone, with the enteral total not recorded,
@@ -1591,7 +1615,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // they filled the required boxes, so the gate passed and Save wrote
     // yesterday's figures as today's (review 2026-09-17, UP-C5). Input still
     // tracks today's prescribed total until typed (ioTouched false).
-    const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0 };
+    const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
 
     // A new order starts from the weight on record for its own day
     // (D.currentWeight — recordedWeight, above).
@@ -1677,7 +1701,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // The live inputs, in exactly the shape normalizeCalcInput produces.
   const currentInputs = () => normalizeCalcInput({
     curWtG, tpnWtOverrideG, fluidTargetPerKg, otherIV_mL, drug_mL,
-    ioInput, ioOutput, drainContent, ioUseTpnWt,
+    ioInput, ioOutput, drainContent, ioUseTpnWt, noDrain,
     route, noTpn: noTpnOn, totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaProduct: aaStockKey, lipidPerKg, lipidDripHours,
     naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
     enType, enVol, enFreq, enType2, enVol2, enFreq2, isMEN,
@@ -2224,7 +2248,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const tPE  = RT.TARGETS.peRatio();       // [2.8, 3.6]
 
   const sFluid = D.rangeStatus(calc.totalFluidPerKg, tFluid); // no hardHi — attending discretion, may go >200
-  // Step 1's Remaining / Over-target box (see FLUID_TONE).
+  // The Remaining / Over-target box under Step 6 (see FLUID_TONE).
   const fluidTone = Math.abs(calc.remaining) < 1 ? "ok"
     : calc.remaining < -10 ? "crit" : calc.remaining <= -1 ? "warn" : "left";
   // A tile's hard limit is named once and read twice: by its status and by
@@ -3429,7 +3453,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         // growthSkip: why the weekly length or HC is not in (growthStop). Not an input.
         ...(growthSkipSent ? { growthSkip: growthSkipSent } : {}),
         // Which required boxes were blank — they reopen blank (seededZeros).
-        ...(asDraft ? { blankFields: missingFields.map(f => f.key) } : {}) },
+        ...(asDraft ? { blankFields: [...new Set([...missingFields.map(f => f.key), ...(blankFields.has("drainContent") && !noDrain && REQUIRED_FIELDS.some(f => f.key === "drainContent") ? ["drainContent"] : [])])] } : {}) },
       // The sticker figures — kept out of calcInput on purpose: the doctor's
       // order carries no copy of what the TPN room prints.
       printJson: figures,
@@ -3721,7 +3745,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           </div>
         </div>
         <StepBody open={openSteps.has(1)}><div className="card-b">
-          <div className="s1-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr) 1.4fr", gap: 12, alignItems: "stretch" }}>
+          <div className="s1-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, alignItems: "stretch" }}>
             <div>
               <NumField label="Target fluid" unit="mL/kg/d" value={fluidTargetPerKg} onChange={setFluidTargetPerKg} step={5}
                 key={`${formIdentity}·fluidTargetPerKg`} name="fluidTargetPerKg" required seedZero={seedsZero("fluidTargetPerKg")} onBlankChange={reportBlank}
@@ -3748,30 +3772,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(autoWtG, 0)} g`
                 : usingBirthWeight ? "= birth weight (not yet regained)"
                 : curWtG > 0 ? weightSourceHint : "—"} />
-            {/* Over the plan by 1–10 mL/d is a caution, in the warn palette
-                (Praew, 2026-09-22: "สีพวก overtarget ...ให้เปลี่ยนสีให้ชัดเจน
-                ขึ้น"). It shared the brand tint with "Remaining", so being over
-                read exactly like having room left. Over by more than 10 stays
-                critical, within ±1 is on target, and room left keeps the tint.
-                Its words say which target (TPN team, 2026-09-28: "Over target"
-                could be read as over the bottle). */}
-            <div style={{ padding: "10px 14px", borderRadius: 8,
-              background: FLUID_TONE[fluidTone].bg,
-              border: `1px solid ${FLUID_TONE[fluidTone].line}`,
-              boxShadow: FLUID_TONE[fluidTone].stripe ? `inset 3px 0 0 ${FLUID_TONE[fluidTone].stripe}` : undefined,
-              display: "flex", flexDirection: "column", justifyContent: "center" }}>
-              <div style={{ fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 }}>
-                {fluidTone === "warn" || fluidTone === "crit" ? "สารน้ำเกินแผน" : "Remaining"}
-              </div>
-              <div className="num" style={{ fontSize: 26, fontWeight: 500,
-                color: FLUID_TONE[fluidTone].ink,
-                letterSpacing: "-0.02em" }}>
-                {calc.remaining >= 0 ? "" : "+"}{fmt(Math.abs(calc.remaining), 1)}<span style={{ fontSize: 12, color: "var(--ink-3)", marginLeft: 4 }}>mL/d {calc.remaining < 0 ? "over" : "left"}</span>
-              </div>
-              <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
-                Plan <span className="num">{fmt(fluidTargetPerKg * wtKg, 0)}</span> · Prescribed <span className="num">{fmt(calc.prescribedFluid, 0)}</span> mL/d
-              </div>
-            </div>
           </div>
           {tpnWtManual && (
             <div className="tpn-wt-manual" style={{ marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -3811,10 +3811,26 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               onChange={(v) => { releaseNursingKey("ioOutput"); setIoOutput(v); }}
               hint={`(${fmt(ioOutputPerKgH, 2)} mL/kg/h)`} />
             <NumField label="Drain content" unit="mL/d" value={drainContent} step={1}
-              onChange={(v) => { releaseNursingKey("drainContent"); setDrainContent(v); }}
-              key={`${formIdentity}·drainContent·${ioGen}`} name="drainContent" required seedZero={seedsZero("drainContent")} onBlankChange={reportBlank}
+              onChange={(v) => { releaseNursingKey("drainContent"); setDrainContent(v); if (v > 0) setNoDrain(false); }}
+              key={`${formIdentity}·drainContent·${ioGen}·${drainGen}`} name="drainContent" required seedZero={seedsZero("drainContent") || noDrain} onBlankChange={reportBlank}
               hint={`(${fmt(ioDrainPerKg, 1)} mL/kg/d)`} />
           </div>
+          {/* Pp, 2026-12-18: an infant who has had a drain entered before must say
+              so every day; this tick is the "no drain today" answer, like No TPN.
+              An infant who never had one can leave the box empty. */}
+          {drainHistory && !ordersReadOnly && (
+            <label className="no-drain-tick" style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6,
+              fontSize: 11.5, color: "var(--ink-3)", cursor: "pointer", justifyContent: "flex-end" }}>
+              <input type="checkbox" name="noDrain" checked={noDrain} style={{ width: 15, height: 15 }}
+                onChange={e => {
+                  const on = e.target.checked;
+                  setNoDrain(on);
+                  if (on) { releaseNursingKey("drainContent"); setDrainContent(0); }
+                  setDrainGen(g => g + 1);   // remount the Drain box only: a typed 0 in Input or Urine stays typed
+                }} />
+              ไม่มี drain วันนี้
+            </label>
+          )}
           {(ioInput > 0 || ioOutput > 0 || drainContent > 0) && (
             <div style={{ marginTop: 10, fontSize: 11.5, color: "var(--ink-3)" }}>
               Balance <span className="num" style={{ fontWeight: 600, color: "var(--ink-2)" }}>{ioBalance >= 0 ? "+" : ""}{fmt(ioBalance, 0)}</span> mL/d
@@ -4815,6 +4831,31 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             </div>
           )}
         </div></StepBody>
+      </div>
+
+      {/* Remaining / Over-plan fluid (Pp, 2026-12-18: the ward asked for it at the
+          bottom, under Step 6 and above the alerts, not in Step 1). Same box, same
+          tones (FLUID_TONE), same words as before. Over the plan by 1–10 mL/d is a
+          caution in the warn palette, not the brand tint "Remaining" has (Praew,
+          2026-09-22), over by more than 10 stays critical, within ±1 is on target;
+          the words say which target (TPN team, 2026-09-28: "Over target" could be
+          read as over the bottle). */}
+      <div className="fluid-remaining" style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8,
+        background: FLUID_TONE[fluidTone].bg,
+        border: `1px solid ${FLUID_TONE[fluidTone].line}`,
+        boxShadow: FLUID_TONE[fluidTone].stripe ? `inset 3px 0 0 ${FLUID_TONE[fluidTone].stripe}` : undefined,
+        display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 18, rowGap: 4 }}>
+        <div style={{ fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 }}>
+          {fluidTone === "warn" || fluidTone === "crit" ? "สารน้ำเกินแผน" : "Remaining"}
+        </div>
+        <div className="num" style={{ fontSize: 26, fontWeight: 500,
+          color: FLUID_TONE[fluidTone].ink,
+          letterSpacing: "-0.02em" }}>
+          {calc.remaining >= 0 ? "" : "+"}{fmt(Math.abs(calc.remaining), 1)}<span style={{ fontSize: 12, color: "var(--ink-3)", marginLeft: 4 }}>mL/d {calc.remaining < 0 ? "over" : "left"}</span>
+        </div>
+        <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
+          Plan <span className="num">{fmt(fluidTargetPerKg * wtKg, 0)}</span> · Prescribed <span className="num">{fmt(calc.prescribedFluid, 0)}</span> mL/d
+        </div>
       </div>
 
       {/* ===== Energy distribution + Alerts + Save ===== */}

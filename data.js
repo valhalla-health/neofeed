@@ -2416,6 +2416,21 @@ function orderHadTpn(entry) {
   if (!ci || typeof ci !== "object" || orderIsNoTpn(entry)) return false;
   return NO_TPN_BAG_KEYS.some(k => Number(ci[k]) > 0);
 }
+// Whether this infant has ever had a drain volume entered, on an order dated on
+// or before `onOrBeforeDate` (Pp, 2026-12-18). Drain content is then a required
+// box every day, with a "ไม่มี drain" tick for the days it is 0; for an infant
+// who never had one the box can stay empty and the order still submits.
+function drainEverEntered(entries, onOrBeforeDate) {
+  return (Array.isArray(entries) ? entries : []).some(e => {
+    if (!e || typeof e !== "object" || isDraftEntry(e)) return false;   // a draft is not an order
+    if (onOrBeforeDate) {
+      const d = normalizeDateStr(e.ts);
+      if (!d || d > onOrBeforeDate) return false;
+    }
+    const ci = e.calcInput && typeof e.calcInput === "object" ? e.calcInput : {};
+    return Number(e.drainContent) > 0 || Number(ci.drainContent) > 0;
+  });
+}
 // A No TPN order that replaces a submitted order of the same day that had TPN
 // (Vera, fifth review; Pp, 2026-11-01: "Yes, print it"). Pharmacy may already
 // hold that day's TPN sheet, so this order's short sheet tells it "TPN stopped
@@ -4260,7 +4275,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHasOralOrders, orderHadTpn, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHasOralOrders, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,

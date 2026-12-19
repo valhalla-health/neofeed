@@ -465,7 +465,7 @@ const scenarios = {
     // "ถ้าเข้าผ่าน ward หรือชื่อคนไข้ ให้ prefill น้ำหนัก"): the latest measured
     // weight — the store the nurses' form writes to.
     A.eq('4.1b the weight IS prefilled: the latest measured weight (1050 g, DOL 10)', val('Current weight'), '1050');
-    A.ok('4.2 …the gate still asks for every Intake/Output box', ['Input', 'Urine output', 'Drain content'].every(l => missingText().includes(l)), missingText());
+    A.ok('4.2 …the gate still asks for Input and Urine; Drain only after a drain was entered (none for this patient)', ['Input', 'Urine output'].every(l => missingText().includes(l)) && !missingText().includes('Drain content'), missingText());
     A.ok('4.3 …the record is offered, with the morning it closed',
       !!offer() && /ใช้ยอด I\/O จากบันทึกพยาบาล/.test(offer().textContent) && offer().textContent.includes(today), offer() && offer().textContent);
     A.ok('4.4 …and no note claims figures nobody took', !$('.nursing-prefill-note'));
@@ -475,7 +475,7 @@ const scenarios = {
     A.eq('4.7 …a urine output recorded as 0 shows as 0 …', val('Urine output'), '0');
     A.ok('4.8 …and counts as entered', !/Urine output/.test(missingText()) && !/Input/.test(missingText()), missingText());
     A.eq('4.9 a drain they left blank stays blank …', val('Drain content'), '');
-    A.ok('4.10 …and the gate still asks for it', /Drain content/.test(missingText()), missingText());
+    A.ok('4.10 …and, with no drain history, the gate does not ask for it', !/Drain content/.test(missingText()), missingText());
     const note = $('.nursing-prefill-note');
     A.ok('4.11 the card says where the figures came from, and which', !!note && /เติมจากบันทึกพยาบาล/.test(note.textContent) && /\(Input · Urine\)/.test(note.textContent));
     A.ok('4.12 …and the offer is gone', !offer());

@@ -25,6 +25,16 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   from the ward's own sticker by a launcher in Pp's private folder (`NeoFeed\Product\Printer QR\`), never from this repo.
 - **Not touched.** No dose, limit or printed-order code; `CONSTANTS_VERSION` unchanged.
 
+## Session 2026-12-18 (6) — Drain content required only after a drain was entered, with a "ไม่มี drain วันนี้" tick; the Remaining box moves under Step 6
+
+`calculator.jsx` (Intake / Output card, required-field gate, the Remaining box), `data.js` (`drainEverEntered`), `gas-backend.gs` (`IO_FREE_CALC_KEYS`, `_ioOnlyEntryFrom`). Branch `claude/order-screen-1218b`.
+
+- **Why.** Ward request relayed by Pp, 2026-12-18: an infant who never had a drain can submit with the Drain box empty; once a drain has been entered the box is required every day, with a small tick for "no drain today", the way No TPN answers a day without a bag.
+- **What.** `D.drainEverEntered(entries, orderDate)` is true when an order dated on or before this order's date carries a drain above 0 (the column or `calcInput`). While it is false, Drain content leaves the missing-fields list, the Submit gate and a draft's `blankFields`. While it is true the box is required as before and a tick under the card ("ไม่มี drain วันนี้") answers it: it sets the box to 0 and counts as entered. Typing a volume above 0, or taking the nurses' figure, clears the tick; unticking makes the box required again.
+- **Saved as** `calcInput.noDrain` (I/O, like `ioUseTpnWt`): in `normalizeCalcInput`, outside `orderKeyWithoutIo`, kept by a nurse's I/O save, and listed in `IO_FREE_CALC_KEYS`, so ticking it never makes a new ฉบับ. A new day borrows the plan but not yesterday's tick (`NEW_DAY_IO`). The backend half only keeps `ฉบับ` steady; the screen works before it is deployed, but then a tick on a submitted order counts as a changed order until `clasp deploy` (Praew's go-ahead).
+- **Remaining box** (same ward message, Pp, 2026-12-18: "remaining volume ไปโชว์ด้านล่างก่อนจะเป็นหน้าช่องเตือนทั้งหลาย ก็คืออยู่ใต้การ์ด 6"). The Remaining / "สารน้ำเกินแผน" box leaves Step 1 (its grid is five columns now) and sits full width under Step 6, above the energy / alerts / Save row. Same tones (`FLUID_TONE`), words and figures; `verify-tpn-meeting-0928.cjs` § 7 pins where it is.
+- **Tests.** `verify-required-log-fields.cjs` § 8 (no history: not required, no tick, saves; history: required, tick clears it, typed volume clears the tick, unticking requires it again, reopen keeps the tick, a later drain does not bind an earlier day, next day starts unticked); `verify-review-0917-backend-writes.cjs` (the tick and a nurse's drain never move ฉบับ); `verify-save-draft.cjs` follows the new blank list.
+
 ## Session 2026-12-18 (4) — Amber alert lines: removed, or made red with a reason
 
 `calculator.jsx`, `data.js` (`NPE_IV_WARN_LO` removed), `compiled/`, both shells,
