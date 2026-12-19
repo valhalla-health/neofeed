@@ -3359,7 +3359,7 @@ var NURSE_SUBMIT_REFUSAL = {
 // ioUseTpnWt, the "I/O ใช้น้ำหนักคำนวณ TPN" tick, is I/O too (Pp, 2026-11-15: "ถ้าแค่
 // เกี่ยวกับ I/O ไม่เกี่ยวกับถุง TPN ไม่ต้องปรับเป็น revision ใหม่"), and a nurse sets it as a
 // doctor does ("ทั้งของ doctor และ nurse ทำให้เหมือนกัน").
-var IO_FREE_CALC_KEYS = { ioInput: 1, ioOutput: 1, drainContent: 1, ioUseTpnWt: 1, savedAt: 1, savedByLabel: 1,
+var IO_FREE_CALC_KEYS = { ioInput: 1, ioOutput: 1, drainContent: 1, ioUseTpnWt: 1, noDrain: 1, savedAt: 1, savedByLabel: 1,
   stops: 1, replacesTpn: 1, printJsonV: 1, printedFigures: 1, blankFields: 1, orderBy: 1, orderRev: 1, orderAt: 1 };
 // Whose order a row is: calcInput.orderBy, the account that last changed it
 // beyond I/O, with that save's revision number (orderRev) and time (orderAt).
@@ -3489,6 +3489,9 @@ function _ioOnlyEntryFrom(cur, entry, status) {
   ci.ioInput = sent.ioInput; ci.ioOutput = sent.ioOutput; ci.drainContent = sent.drainContent;
   if (sent.ioUseTpnWt === true) ci.ioUseTpnWt = true;
   else delete ci.ioUseTpnWt;
+  // "ไม่มี drain" (Pp, 2026-12-18) is I/O too.
+  if (sent.noDrain === true) ci.noDrain = true;
+  else delete ci.noDrain;
   if (sent.savedAt) ci.savedAt = sent.savedAt;
   // Plain text: _buildLogRow and _provenanceFields escape it on the way in.
   var str = function (v) { return String(v == null ? "" : v); };
