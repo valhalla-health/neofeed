@@ -329,6 +329,16 @@ function baseOrder({ tf = 120 } = {}) {
     setField('Target fluid', 60);   // plan 120 mL, prescribed 208
     ok('over it: "สารน้ำเกินแผน"', /สารน้ำเกินแผน\s*\+88\s*mL\/d over/.test(screenText()), screenText().match(/(Remaining|สารน้ำเกินแผน|Over target).{0,30}/));
     ok('"Over target" is gone', !/over target/i.test(screenText()), screenText().match(/.{0,30}over target.{0,30}/i));
+    // Pp, 2026-12-18 (ward request): the Remaining box sits under Step 6 and above the alerts, not in Step 1.
+    const box = container.querySelector('.fluid-remaining');
+    const cards = [...container.querySelectorAll('.card')];
+    const step1Card = cards.find(c => /Step 1 · Fluid plan/.test(c.querySelector('.card-h')?.textContent || ''));
+    const step6Card = cards.find(c => /Step 6 · Enteral Supplements/.test(c.querySelector('.card-h')?.textContent || ''));
+    const bottom = container.querySelector('.calc-bottom');
+    const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+    ok('the Remaining box exists once', container.querySelectorAll('.fluid-remaining').length === 1);
+    ok('…it is not inside Step 1', !!box && !!step1Card && !step1Card.contains(box));
+    ok('…it comes after Step 6 and before the alerts row', after(step6Card, box) && after(box, bottom));
     ok('Step 5 says the IV is over the fluid plan', /IV เกินแผนสารน้ำ 88 mL/.test(screenText()), screenText().match(/IV เกิน.{0,30}/));
   });
 
