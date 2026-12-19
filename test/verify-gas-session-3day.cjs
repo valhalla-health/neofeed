@@ -251,6 +251,22 @@ ok('11.6 and its durable record is dropped', !props.has(recKey));
 staffRows = [DOCTOR]; forgetStaff(); cacheStore.delete('sess_' + rv);
 eq('11.7 re-enabled within 3 days, the old token stays dead', check(rv).u, null);
 
+console.log('\n── a busy lock during a password change changes nothing ──');
+reset([['doc@hospital.th', 'doctor', 'Doc', true, sandbox.hashPwdV2('Old-Password-1', 'salt-1'), 'salt-1', false, '']]);
+{
+  const tok = login();
+  const getRange = staffSheet.getRange; let wrote = 0;
+  staffSheet.getRange = () => ({ setValue() { wrote++; }, setValues() { wrote++; }, clearContent() {}, getValue: () => 'doc@hospital.th', getValues: () => [['doc@hospital.th']] });
+  const realLock = sandbox.LockService.getScriptLock;
+  let calls = 0;
+  // the password-attempt counter takes the lock first; the epoch lock is the next one
+  sandbox.LockService.getScriptLock = () => ({ waitLock() { calls++; if (calls > 1) throw new Error('Lock timeout'); }, releaseLock() {} });
+  const res = JSON.parse(sandbox.doPost({ postData: { contents: JSON.stringify({ action: 'changePassword', token: tok, currentPassword: 'Old-Password-1', oldPassword: 'Old-Password-1', newPassword: 'New-Password-2026' }) } }).text);
+  sandbox.LockService.getScriptLock = realLock; staffSheet.getRange = getRange;
+  eq('12.1 the reply is Busy', res.code, 'Busy');
+  eq('12.2 and the Staff row was not written', wrote, 0);
+}
+
 console.log('\n── odd tokens and a service failure ──');
 reset([DOCTOR]);
 const real = login();

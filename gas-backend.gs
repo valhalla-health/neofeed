@@ -1945,19 +1945,25 @@ function doPost(e) {
       // write — a successful change always resolves any pending forced-
       // change state, whether this call came from the normal "เปลี่ยนรหัสผ่าน"
       // menu or from the forced first-login screen.
-      var _staffChg = getSheetStaff();
-      _assertRowStillHolds(_staffChg, sf.row, 1, user.email);   // BE-2: don't write to a shifted row
-      _staffChg.getRange(sf.row, 5, 1, 4).setValues([[newHash, newSalt, false, ""]]);
-      // This request came through verifyToken, so its cached copy of the row
-      // still says col G TRUE: drop it, or the rotated token is refused as
-      // PasswordChangeRequired for up to a minute (2026-09-22).
-      _forgetStaffRow(user.email);
-      // Bump the session epoch so every OTHER token issued for this user
-      // (e.g. one that leaked, or is sitting on a shared NICU workstation)
-      // is invalidated immediately — verifyToken() checks epoch on every
-      // call. Re-issue a fresh token so *this* device stays logged in.
-      bumpUserEpoch(user.email);
-      var rotatedToken = createSession(user.email, user.role, user.name, false, "password");
+      // The lock is taken BEFORE the sheet write (cold re-check, 2026-12-19): if it
+      // is busy, nothing has changed and the user can simply retry. Taken after the
+      // write, a Busy left the new password saved and every old session alive.
+      var rotatedToken;
+      _withEpochLock(function () {
+        var _staffChg = getSheetStaff();
+        _assertRowStillHolds(_staffChg, sf.row, 1, user.email);   // BE-2: don't write to a shifted row
+        _staffChg.getRange(sf.row, 5, 1, 4).setValues([[newHash, newSalt, false, ""]]);
+        // This request came through verifyToken, so its cached copy of the row
+        // still says col G TRUE: drop it, or the rotated token is refused as
+        // PasswordChangeRequired for up to a minute (2026-09-22).
+        _forgetStaffRow(user.email);
+        // Bump the session epoch so every OTHER token issued for this user
+        // (e.g. one that leaked, or is sitting on a shared NICU workstation)
+        // is invalidated immediately — verifyToken() checks epoch on every
+        // call. Re-issue a fresh token so *this* device stays logged in.
+        bumpUserEpoch(user.email);
+        rotatedToken = createSession(user.email, user.role, user.name, false, "password");
+      });
       logAudit("changePassword", "", user.email);
       return jsonOut({ ok: true, token: rotatedToken, mustChangePassword: false });
     }

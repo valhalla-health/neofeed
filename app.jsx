@@ -627,7 +627,9 @@ function writeSession(u) {
     try { sessionStorage.removeItem("neofeed_session"); } catch {}
   } catch {
     // A full localStorage (drafts and caches share it) must not lose the session:
-    // this tab keeps it in sessionStorage, as before 2026-12-18.
+    // this tab keeps it in sessionStorage, as before 2026-12-18. The old saved
+    // session goes first: readStoredSession would prefer it over this newer one.
+    try { localStorage.removeItem("neofeed_session"); } catch {}
     try { sessionStorage.setItem("neofeed_session", text); } catch {}
   }
 }

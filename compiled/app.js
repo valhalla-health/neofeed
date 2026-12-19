@@ -375,6 +375,10 @@ function writeSession(u) {
     }
   } catch {
     try {
+      localStorage.removeItem("neofeed_session");
+    } catch {
+    }
+    try {
       sessionStorage.setItem("neofeed_session", text);
     } catch {
     }
