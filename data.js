@@ -3080,7 +3080,7 @@ function growthVelocity(patient, entries) {
     if (bw > 0 && latest.w < bw) {
       return { status: "belowBirthWeight", vel: null, days: to.dol - from.dol, to: latest,
         bw, atBirthWeight: false,
-        reason: `น้ำหนักลดลงต่ำกว่าน้ำหนักแรกเกิด (${bw} g) อีกครั้ง หลังจากเคยเกินแล้ว` };
+        reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };
     }
     return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
       reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
