@@ -3072,7 +3072,7 @@ function growthVelocity(patient, entries) {
   // the regain, and there is nothing further back to reach for.
   if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
     return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
-      reason: `น้ำหนักที่ใช้คำนวณห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
+      reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
   }
   const days = Math.max(1, to.dol - from.dol);
   const avgKg = (from.w + to.w) / 2 / 1000;

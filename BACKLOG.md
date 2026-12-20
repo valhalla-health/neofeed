@@ -495,9 +495,11 @@ clinical judgement. Everything else is engineering sequencing.
          so (`data.js` `GROWTH_VEL_TARGET` / `GROWTH_VEL_CRITICAL`). ESPGHAN gives a GA-specific fetal band
          (20–23 g/kg/d at 23–25 wk down to 10–13 at 35–37), so a median-tracking infant reads amber from
          about 33 wk and red from about 37.
-      3. **The length/HC cm/wk colours** (`fenton.jsx` `GrowthVelocity`: 0.5–1.0 green, red outside
-         0.3–1.3) have no source, and Fenton 2025 Table 2 puts the median length gain at 1.4–1.5 cm/wk
-         at 23–31 wk, which shows red.
+      3. **The length/HC cm/wk colours** (`fenton.jsx` `GrowthVelocity`: 0.5–1.0 green, amber 0.3–0.5
+         and 1.0–1.3, red below 0.3; above 1.3 length is amber with "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ" and
+         head is red, since 2026-12-20) have no source, and Fenton 2025 Table 2 puts the median length
+         gain at 1.4–1.5 cm/wk at 23–31 wk, which now reads "faster than normal, measure again" at the
+         reference median. The wording needs Pp's call with the colours.
 - [ ] **cleanup · `confirmOverwrite` is unused since 2026-09-27.** `registerPatient` still accepts it and
       writes a registration over the record that holds the id, which would file one infant's Daily_Log
       under another's name. No client sends it: a taken id is drawn again. Remove it, and the 2026-09-24

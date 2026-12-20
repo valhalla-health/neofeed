@@ -8,7 +8,8 @@
 //       points (fenton.jsx GrowthVelocity, LEN_HC_MIN_DAYS). When the last
 //       five points span less, the slope starts at the newest point a week or
 //       more back; with none, the readout says so instead of a figure.
-//   §3  Faster than 1.3 cm/wk is amber with "ลองวัดซ้ำ", not red.
+//   §3  Length faster than 1.3 cm/wk is amber with "ลองวัดซ้ำ", not red;
+//       head circumference above 1.3 stays red (her call named length).
 //   §4  The Alerts page raises nothing for a "shortSpan" weight.
 //
 // ── NEGATIVE CONTROL ───────────────────────────────────────────────────────
@@ -192,7 +193,7 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
   });
 
   // ══════════════════════════════════════════════════════════════════════
-  await section('§3 Faster than 1.3 cm/wk: amber with "measure again"', async () => {
+  await section('§3 Length faster than 1.3 cm/wk: amber with "measure again"; head stays red', async () => {
     const fast = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 36.5]]) });
     await chartOn(fast, 'Length', 8);
     let t = velocityText();
@@ -209,6 +210,17 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     const slow = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 35.2]]) });
     await chartOn(slow, 'Length', 8);
     eq('control: 0.20 cm/wk is still red', velocityColor(), 'var(--crit)');
+
+    // Pp's call named length only: head circumference above 1.3 cm/wk stays
+    // red (fast head growth can mean ventricular dilatation), no re-measure line.
+    const hcFast = infant(1000, 8, [], { hcs: lengths([[1, 26.0], [8, 27.5]]) });
+    await chartOn(hcFast, 'HC', 8);
+    t = velocityText();
+    eq('head circumference 1.5 cm/wk stays red', velocityColor(), 'var(--crit)');
+    ok('…without the measure-again line', !/ลองวัดซ้ำ/.test(t || ''), t);
+    const hcQuick = infant(1000, 8, [], { hcs: lengths([[1, 26.0], [8, 27.1]]) });
+    await chartOn(hcQuick, 'HC', 8);
+    eq('control: head circumference 1.1 cm/wk is amber, as before', velocityColor(), 'var(--warn-ink)');
   });
 
   // ══════════════════════════════════════════════════════════════════════

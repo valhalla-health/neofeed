@@ -675,18 +675,21 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
   const first = farEnough(recent[0]) ? recent[0] : points.slice(0, -1).filter(farEnough).pop();
   if (!first) {
     return <div style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45, maxWidth: 230 }}>
-      {`ต้องวัดห่างกันอย่างน้อย ${LEN_HC_MIN_DAYS} วันจึงคำนวณได้`}
+      {`ต้องวัดห่างกันอย่างน้อย ${LEN_HC_MIN_DAYS} วัน ถึงจะคำนวณได้`}
     </div>;
   }
   const days = spanDays(first);
   const dCm = last.value - first.value;
   const wks = days / 7;
   const cmPerWk = dCm / wks;
-  // Faster than 1.3 cm/wk is amber with a prompt to measure again, not red
-  // (Pp, 2026-12-20): a jump that size is more often a measuring difference
-  // than growth.
-  const tooFast = cmPerWk > 1.3;
-  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : (cmPerWk >= 0.3 && cmPerWk < 0.5) ? "warn" : cmPerWk > 1 ? "warn" : "crit";
+  // Length faster than 1.3 cm/wk is amber with a prompt to measure again, not
+  // red (Pp, 2026-12-20): a jump that size is more often a measuring
+  // difference than growth. Her call named length only, so head circumference
+  // above 1.3 cm/wk stays red: fast head growth can be the first sign of
+  // post-haemorrhagic ventricular dilatation.
+  const tooFast = metric === "length" && cmPerWk > 1.3;
+  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : (cmPerWk >= 0.3 && cmPerWk < 0.5) ? "warn"
+    : (cmPerWk > 1 && cmPerWk <= 1.3) || tooFast ? "warn" : "crit";
   return (
     <div>
       <div className="num" style={{ fontSize: 22, fontWeight: 500, color:
