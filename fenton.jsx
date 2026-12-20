@@ -624,12 +624,15 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
     // (data.js growthVelocity, point 3). A weight exactly AT birth weight says
     // "at", because "below" would contradict the two numbers on screen. Amber
     // past DOL 14, matching the Alerts page's caution; neutral before it.
-    if (gv.status === "physiologicalLoss" || gv.status === "notRegained") {
+    // "belowBirthWeight": fell back under it after rising above, inside the
+    // 5-day span; red, matching the Alerts page (Pp, 2026-12-21).
+    if (gv.status === "physiologicalLoss" || gv.status === "notRegained" || gv.status === "belowBirthWeight") {
       const late = gv.status === "notRegained";
+      const fell = gv.status === "belowBirthWeight";
       const pct = (gv.to.w - gv.bw) / gv.bw * 100;
       return (
         <div>
-          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: late ? "var(--warn-ink)" : "var(--ink-2)" }}>
+          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: fell ? "var(--crit)" : late ? "var(--warn-ink)" : "var(--ink-2)" }}>
             {gv.atBirthWeight ? "Weight at birth weight" : "Weight below birth weight"}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>

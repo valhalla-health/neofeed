@@ -202,6 +202,15 @@ function computeAlerts(patient, allEntries) {
       dol: gv.to.dol,
       ref: "ESPGHAN 2022"
     });
+  } else if (gv.status === "belowBirthWeight") {
+    alerts.push({
+      id: "growth-velocity",
+      level: "crit",
+      title: "Weight back below birth weight",
+      body: gv.reason,
+      dol: gv.to?.dol,
+      ref: "ESPGHAN 2022"
+    });
   } else if (gv.status === "notRegained") {
     alerts.push({
       id: "growth-regain",

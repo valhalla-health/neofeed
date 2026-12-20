@@ -11,6 +11,8 @@
 //   §3  Length faster than 1.3 cm/wk is amber with "ลองวัดซ้ำ", not red;
 //       head circumference above 1.3 stays red (her call named length).
 //   §4  The Alerts page raises nothing for a "shortSpan" weight.
+//   §5  Pp's call of 2026-12-21: a weight back below birth weight inside the
+//       five days is "belowBirthWeight", a critical alert, red on the chart.
 //
 // ── NEGATIVE CONTROL ───────────────────────────────────────────────────────
 // Run against origin/main before this change (06d0a5a); §1–§3 must go red:
@@ -228,6 +230,34 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     const short2 = infant(1150, 10, [{ dol: 8, w: 1200 }, { dol: 10, w: 1200 }]);
     const alerts = global.computeAlerts(short2, []);
     ok('no "Growth velocity critically low"', !alerts.find(a => a.id === 'growth-velocity'), alerts.map(a => a.title));
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  // Pp, 2026-12-21 ("เตือน"): back under birth weight inside the five days is
+  // still alerted. Vera's case: BW 1000, DOL 9 1000, DOL 10 1050, DOL 12 950.
+  await section('§5 Back below birth weight inside five days: still alerted', async () => {
+    const fell = infant(1000, 12, [{ dol: 5, w: 920 }, { dol: 9, w: 1000 }, { dol: 10, w: 1050 }, { dol: 12, w: 950 }]);
+    const g = D.growthVelocity(fell);
+    eq('status is belowBirthWeight, not shortSpan', g.status, 'belowBirthWeight');
+    eq('…no g/kg/d figure over three days', g.vel, null);
+    ok('…the reason names birth weight', /ต่ำกว่าน้ำหนักแรกเกิด \(1000 g\)/.test(g.reason || ''), g.reason);
+
+    const alerts = global.computeAlerts(fell, []);
+    const a = alerts.find(x => x.id === 'growth-velocity');
+    ok('Alerts page raises it', !!a, alerts.map(x => x.title));
+    eq('…as critical', a && a.level, 'crit');
+    eq('…titled "Weight back below birth weight"', a && a.title, 'Weight back below birth weight');
+
+    // §3 left the chart on HC (same component, its state survives), so switch back.
+    await chartOn(fell, 'Weight', 12);
+    const t = velocityText();
+    ok('chart readout says "Weight below birth weight"', /Weight below birth weight/.test(t || ''), t);
+    const head = velocityBlock()?.querySelector('div[style*="font-weight: 600"]');
+    eq('…in red', head ? head.style.color : null, 'var(--crit)');
+
+    // Control: a dip that stays above birth weight inside five days is shortSpan.
+    const dip = infant(1000, 12, [{ dol: 5, w: 920 }, { dol: 9, w: 1000 }, { dol: 10, w: 1050 }, { dol: 12, w: 1010 }]);
+    eq('control: a dip that stays above birth weight is still shortSpan', D.growthVelocity(dip).status, 'shortSpan');
   });
 
   console.log(`\nVELOCITY SPAN 2026-12-20: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed)`);

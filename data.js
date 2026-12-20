@@ -3000,6 +3000,8 @@ function currentWeight(patient, entries, asOfDol) {
 //   "beyondReference"                  — past PMA_REFERENCE_MAX weeks
 //   "insufficientData"                 — fewer than two usable weights
 //   "shortSpan"                        — usable weights span < GROWTH_VEL_MIN_DAYS
+//   "belowBirthWeight"                 — short span, but the latest weight has
+//                                        fallen back under birth weight (alerted)
 // `reason` is ward-readable text for the non-gradeable cases. The two
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
@@ -3071,6 +3073,15 @@ function growthVelocity(patient, entries) {
   // six days: a window shorter than GROWTH_VEL_MIN_DAYS means fewer rows since
   // the regain, and there is nothing further back to reach for.
   if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
+    // A weight back BELOW birth weight after it had risen above it is still
+    // flagged, short span or not (Pp, 2026-12-21: "เตือน"). Before point 4 the
+    // negative slope graded it critical; that slope is noise over two or three
+    // days, but the drop under birth weight is a fact. Words, not g/kg/d.
+    if (bw > 0 && latest.w < bw) {
+      return { status: "belowBirthWeight", vel: null, days: to.dol - from.dol, to: latest,
+        bw, atBirthWeight: false,
+        reason: `น้ำหนักลดลงต่ำกว่าน้ำหนักแรกเกิด (${bw} g) อีกครั้ง หลังจากเคยเกินแล้ว` };
+    }
     return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
       reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
   }
