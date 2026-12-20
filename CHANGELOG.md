@@ -7,6 +7,16 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-20 (1) — Growth velocity needs time between its two measurements: weight 5 days, length and head 7; fast length is amber with "ลองวัดซ้ำ"
+
+`data.js` (`growthVelocity` point 4, `GROWTH_VEL_MIN_DAYS`), `fenton.jsx` (`GrowthVelocity`, length and HC), `compiled/fenton.js`, both shells' `?v=` tokens, new `test/verify-velocity-span-1220.cjs`, two cases in `test/verify-weight-chip-and-bw-velocity.cjs`. Branch `fix/growth-velocity-span`. Goes live with a release; no backend change, no `CONSTANTS_VERSION` bump (nothing printed, saved or dosed reads it).
+
+- **Why.** Two measurements a day or two apart turned a day's noise into a velocity. Two order weights of 1,200 g two days apart read "0 g/kg/d" in critical red, and two lengths a day apart with a 0.5 cm measuring difference read 3.5 cm/wk in red. Fenton's review advises weight gain over at least 5 to 7 days and notes that a tape can differ from a length board by about 2 cm (Fenton TR, Merlino Barr S, Elmrayed S, Alshaikh B. Adv Nutr 2024;15:100220).
+- **Pp's calls, 2026-12-20.** Weight: at least 5 days between the two weights. Length and head circumference: at least 7 days. Length or head faster than 1.3 cm/wk: amber with "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ" instead of red.
+- **Weight.** `growthVelocity` still takes the last seven weighed rows since the regain of birth weight. When they span fewer than `GROWTH_VEL_MIN_DAYS` (5) it returns the new status `shortSpan`, with no figure and a reason ("น้ำหนักที่ใช้คำนวณห่างกันไม่ถึง 5 วัน ..."). `weightSeries` keeps one weight a day, so seven rows always span six days and daily weighing is graded as before. The Growth chart shows the reason; the Alerts page raises nothing for `shortSpan`.
+- **Length and head.** The slope still uses the last five points. When they span less than 7 days it starts at the newest point a week or more before the last one (a ward that measures daily keeps a figure); with none, the readout says "ต้องวัดห่างกันอย่างน้อย 7 วันจึงคำนวณได้". The day count now shows beside the target. Below 0.3 cm/wk, and a fall, stay red.
+- **Tests.** New `test/verify-velocity-span-1220.cjs`, 27 cases; against 06d0a5a 17 of them fail (header). In `verify-weight-chip-and-bw-velocity.cjs` § 2 two controls that graded weights two days apart now use five days (DOL 8 → 13); what they check is unchanged.
+
 ## Session 2026-12-18 (8) — a sign-in lasts 3 days on the device, one active device per account
 
 `gas-backend.gs` (`createSession`, `verifyToken`, `bumpDeviceEpoch`, the session record, logout), `app.jsx` (session storage, no idle logout, two notices), `compiled/app.js`, the auth harnesses. Branch `feat/login-3day-single-device`. Needs a backend `clasp deploy` as well as a release.

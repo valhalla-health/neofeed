@@ -1,0 +1,223 @@
+// verify-velocity-span-1220.cjs — Pp's three growth-velocity calls of
+// 2026-12-20 (CHANGELOG.md 2026-12-20 (1)):
+//
+//   §1  Weight velocity needs at least five days between its two weights
+//       (data.js growthVelocity point 4, GROWTH_VEL_MIN_DAYS). Two weights a
+//       day or two apart are "shortSpan": no figure, no alert.
+//   §2  Length and head velocity need at least seven days between their two
+//       points (fenton.jsx GrowthVelocity, LEN_HC_MIN_DAYS). When the last
+//       five points span less, the slope starts at the newest point a week or
+//       more back; with none, the readout says so instead of a figure.
+//   §3  Faster than 1.3 cm/wk is amber with "ลองวัดซ้ำ", not red.
+//   §4  The Alerts page raises nothing for a "shortSpan" weight.
+//
+// ── NEGATIVE CONTROL ───────────────────────────────────────────────────────
+// Run against origin/main before this change (06d0a5a); §1–§3 must go red:
+//   d=$(mktemp -d)
+//   git -c core.autocrlf=false archive --format=tar 06d0a5a | tar -x -C "$d"
+//   cp test/verify-velocity-span-1220.cjs "$d/test/"
+//   ( cd "$d" && NODE_PATH=<main checkout>/node_modules TZ=Asia/Bangkok node test/verify-velocity-span-1220.cjs )
+// Expected there: §1 grades two weights two days apart (critical, 0 g/kg/d),
+// §2 prints a cm/wk figure for two lengths a day apart, §3 colours 1.5 cm/wk
+// red, and §4 finds the critical alert. The controls pass on both.
+//
+// Same dev-only dependencies as the other jsdom harnesses (test/README.md).
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const babel = require('@babel/core');
+const { JSDOM } = require('jsdom');
+
+const DIR = path.join(__dirname, '..') + '/';
+
+let pass = 0, fail = 0, n = 0;
+function eq(name, got, want) {
+  const yes = JSON.stringify(got) === JSON.stringify(want);
+  console.log(`  ${yes ? 'PASS' : 'FAIL'}  ${String(++n).padStart(3)}. ${name.padEnd(72)}${yes ? '' : ` got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`);
+  yes ? pass++ : fail++;
+}
+function ok(name, cond, detail) {
+  console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${String(++n).padStart(3)}. ${name.padEnd(72)}${cond ? '' : '  ' + JSON.stringify(detail ?? '')}`);
+  cond ? pass++ : fail++;
+}
+async function section(title, fn) {
+  console.log(`\n── ${title} ──`);
+  try { await fn(); } catch (e) { ok(`(section ran to the end) ${e.message}`, false, e.stack.split('\n').slice(0, 4)); }
+}
+
+// ── jsdom + the real modules ──────────────────────────────────────────────
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div><div id="probe"></div></body></html>',
+  { url: 'https://localhost/', pretendToBeVisual: true });
+const { window } = dom;
+Object.assign(global, {
+  window, document: window.document, self: window,
+  HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+  getComputedStyle: window.getComputedStyle,
+  sessionStorage: window.sessionStorage, localStorage: window.localStorage,
+  Event: window.Event, CustomEvent: window.CustomEvent, MouseEvent: window.MouseEvent,
+  requestAnimationFrame: (cb) => setTimeout(cb, 0), cancelAnimationFrame: clearTimeout,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+global.ResizeObserver = window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+global.showToast = () => {};
+window.print = () => {};
+window.confirm = () => true;
+const React = require('react');
+const ReactDOM = require('react-dom/client');
+const { act } = require('react');
+global.React = React; window.React = React;
+global.ReactDOM = ReactDOM; window.ReactDOM = ReactDOM;
+window.NEOFEED_CLIENT_ID = 'test-client';
+window.NEOFEED_GAS_URL = '';           // GAS off: no network from this harness
+
+const load = (f) => vm.runInThisContext(babel.transformSync(fs.readFileSync(DIR + f, 'utf8'), {
+  presets: [[require('@babel/preset-react'), { runtime: 'classic' }]],
+  filename: f, configFile: false, babelrc: false,
+}).code);
+vm.runInThisContext(fs.readFileSync(DIR + 'data.js', 'utf8'));
+['icons.jsx', 'calculator.jsx', 'fenton.jsx', 'registry.jsx', 'log.jsx'].forEach(load);
+load('app.jsx');
+const D = window.NEOFEED_DATA;
+
+const root = ReactDOM.createRoot(document.getElementById('probe'));
+const flush = async () => { await act(async () => { await new Promise(r => setTimeout(r, 20)); }); };
+const render = async (el) => { await act(async () => { root.render(el); }); await flush(); };
+const probe = () => document.getElementById('probe');
+
+// ── Fixtures: made-up shapes only, no real infant ─────────────────────────
+const TODAY = D.todayLocal();
+const ago = (days) => D.addDaysToDateStr(TODAY, -days);
+const infant = (bw, dol, weights, extra = {}) => ({
+  sessionId: `T-VS${bw}-${dol}`, name: 'ทด', initials: 'ทด', bw, ga: 30.0, sex: 'boys',
+  dob: ago(dol - 1), admissionDate: ago(dol - 1), status: 'Active', currentBed: 'NICU 3',
+  weights: [{ dol: 1, w: bw }, ...weights], lengths: [], hcs: [], ...extra,
+});
+
+// The Growth chart side panel's "Growth velocity" block, as text and node.
+const velocityBlock = () => {
+  const h = [...probe().querySelectorAll('.sub-h')].find(e => /growth velocity/i.test(e.textContent));
+  return h ? h.parentElement : null;
+};
+const velocityText = () => {
+  const b = velocityBlock();
+  return b ? b.textContent.replace(/^growth velocity/i, '').trim() : null;
+};
+const velocityColor = () => {
+  const num = velocityBlock()?.querySelector('.num');
+  return num ? num.style.color : null;
+};
+// Render the chart and switch it to Length or HC with its own control.
+const chartOn = async (p, label, dol) => {
+  await render(React.createElement(window.FentonChart, { patient: p, entries: [], currentDol: dol }));
+  const btn = [...probe().querySelectorAll('button')].find(b => b.textContent.trim() === label);
+  if (!btn) throw new Error(`no "${label}" button`);
+  await act(async () => { btn.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
+  await flush();
+};
+const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
+
+(async () => {
+
+  // ══════════════════════════════════════════════════════════════════════
+  await section('§1 Weight: at least five days between the two weights', async () => {
+    eq('GROWTH_VEL_MIN_DAYS is exported as 5', D.GROWTH_VEL_MIN_DAYS, 5);
+
+    const two = infant(1000, 20, [{ dol: 8, w: 1000 }, { dol: 18, w: 1100 }, { dol: 20, w: 1100 }]);
+    // regain at DOL 8, so the window is DOL 8..20: 12 days, graded.
+    ok('control: a window from the regain longer than five days is graded', D.growthVelocity(two).vel != null, D.growthVelocity(two));
+
+    const short2 = infant(1150, 10, [{ dol: 8, w: 1200 }, { dol: 10, w: 1200 }]);
+    const g2 = D.growthVelocity(short2);
+    eq('two weights above birth weight, two days apart: shortSpan', g2.status, 'shortSpan');
+    eq('…no figure', g2.vel, null);
+    eq('…the span is reported', g2.days, 2);
+    ok('…with a reason that names the five days', /ไม่ถึง 5 วัน/.test(g2.reason || ''), g2.reason);
+
+    const short4 = infant(1150, 12, [{ dol: 8, w: 1200 }, { dol: 12, w: 1240 }]);
+    eq('four days apart: still shortSpan', D.growthVelocity(short4).status, 'shortSpan');
+
+    const five = infant(1150, 13, [{ dol: 8, w: 1200 }, { dol: 13, w: 1290 }]);
+    const g5 = D.growthVelocity(five);
+    ok('five days apart: graded', g5.vel != null && ['ok', 'low', 'critical'].includes(g5.status), g5);
+    eq('…over five days', g5.days, 5);
+
+    // Daily weights: the window stays the last seven rows (six days), as before.
+    const daily = infant(1000, 22, Array.from({ length: 12 }, (_, i) => ({ dol: 11 + i, w: 1050 + 20 * i })));
+    const gd = D.growthVelocity(daily);
+    eq('control: daily weights keep the last-seven-rows window (DOL 16→22)', [gd.from && gd.from.dol, gd.to && gd.to.dol], [16, 22]);
+
+    // Regain on DOL 10, weighed on 10, 12, 13: since the regain only three days.
+    const afterRegain = infant(1000, 13, [{ dol: 5, w: 920 }, { dol: 10, w: 1000 }, { dol: 12, w: 1030 }, { dol: 13, w: 1050 }]);
+    eq('never reaches back before the regain: three days since it is shortSpan', D.growthVelocity(afterRegain).status, 'shortSpan');
+
+    // The loss-window states are untouched.
+    const losing = infant(1000, 6, [{ dol: 3, w: 930 }, { dol: 6, w: 950 }]);
+    eq('control: below birth weight is still physiologicalLoss', D.growthVelocity(losing).status, 'physiologicalLoss');
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  await section('§1b Weight: the Growth chart readout for shortSpan', async () => {
+    const short2 = infant(1150, 10, [{ dol: 8, w: 1200 }, { dol: 10, w: 1200 }]);
+    await render(React.createElement(window.FentonChart, { patient: short2, entries: [], currentDol: 10 }));
+    const t = velocityText();
+    ok('the readout gives the reason, not a g/kg/d figure', /ไม่ถึง 5 วัน/.test(t || '') && !/g\/kg\/d/.test(t || ''), t);
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  await section('§2 Length and head: at least seven days between the two points', async () => {
+    const p1 = infant(1000, 2, [], { lengths: lengths([[1, 35.0], [2, 35.5]]) });
+    await chartOn(p1, 'Length', 2);
+    let t = velocityText();
+    ok('two lengths a day apart: no cm/wk figure', !/cm\/wk\s*$/.test(t || '') && !/\d\s*cm\/wk/.test(t || ''), t);
+    ok('…the readout says a week is needed', /อย่างน้อย 7 วัน/.test(t || ''), t);
+
+    const p7 = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 35.7]]) });
+    await chartOn(p7, 'Length', 8);
+    t = velocityText();
+    ok('seven days apart: 0.7 cm/wk', /0\.7\s*cm\/wk/.test(t || ''), t);
+    ok('…over 7 days', /·\s*7 วัน/.test(t || ''), t);
+    eq('…in green', velocityColor(), 'var(--ok)');
+
+    // Measured daily from DOL 4: the last five points (DOL 4–8) span 4 days,
+    // so the slope reaches back to DOL 1, seven days before DOL 8.
+    const pd = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [4, 35.6], [5, 35.0], [6, 35.9], [7, 35.2], [8, 35.7]]) });
+    await chartOn(pd, 'Length', 8);
+    t = velocityText();
+    ok('daily lengths: the slope starts a week back (DOL 1→8), 0.7 cm/wk', /0\.7\s*cm\/wk/.test(t || '') && /·\s*7 วัน/.test(t || ''), t);
+
+    const ph = infant(1000, 3, [], { hcs: lengths([[1, 26.0], [3, 26.5]]) });
+    await chartOn(ph, 'HC', 3);
+    t = velocityText();
+    ok('head circumference two days apart: no figure either', /อย่างน้อย 7 วัน/.test(t || '') && !/\d\s*cm\/wk/.test(t || ''), t);
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  await section('§3 Faster than 1.3 cm/wk: amber with "measure again"', async () => {
+    const fast = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 36.5]]) });
+    await chartOn(fast, 'Length', 8);
+    let t = velocityText();
+    ok('1.5 cm/wk is shown', /1\.5\s*cm\/wk/.test(t || ''), t);
+    eq('…in amber, not red', velocityColor(), 'var(--warn-ink)');
+    ok('…with "ลองวัดซ้ำ"', /ลองวัดซ้ำ/.test(t || ''), t);
+
+    const quick = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 36.1]]) });
+    await chartOn(quick, 'Length', 8);
+    t = velocityText();
+    eq('control: 1.10 cm/wk stays amber', velocityColor(), 'var(--warn-ink)');
+    ok('…without the measure-again line', !/ลองวัดซ้ำ/.test(t || ''), t);
+
+    const slow = infant(1000, 8, [], { lengths: lengths([[1, 35.0], [8, 35.2]]) });
+    await chartOn(slow, 'Length', 8);
+    eq('control: 0.20 cm/wk is still red', velocityColor(), 'var(--crit)');
+  });
+
+  // ══════════════════════════════════════════════════════════════════════
+  await section('§4 Alerts page: nothing for a shortSpan weight', async () => {
+    const short2 = infant(1150, 10, [{ dol: 8, w: 1200 }, { dol: 10, w: 1200 }]);
+    const alerts = global.computeAlerts(short2, []);
+    ok('no "Growth velocity critically low"', !alerts.find(a => a.id === 'growth-velocity'), alerts.map(a => a.title));
+  });
+
+  console.log(`\nVELOCITY SPAN 2026-12-20: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed)`);
+  process.exit(fail === 0 ? 0 : 1);
+})();

@@ -161,14 +161,17 @@ const velocityText = () => {
     eq('…at birth weight', gf.atBirthWeight, true);
 
     // Controls: nothing changes once a weight is really above birth weight.
-    const crossed = infant(1000, 10, [{ dol: 8, w: 1000 }, { dol: 10, w: 1020 }]);
+    // DOL 8 to 13, not 8 to 10: since 2026-12-20 the two weights must be at
+    // least GROWTH_VEL_MIN_DAYS (5) apart (verify-velocity-span-1220.cjs).
+    const crossed = infant(1000, 13, [{ dol: 8, w: 1000 }, { dol: 13, w: 1020 }]);
     const gc = D.growthVelocity(crossed);
     ok('the first weight above birth weight is graded', gc.vel != null && ['ok', 'low', 'critical'].includes(gc.status), gc);
     eq('…measured from the regain (DOL 8), not from the crossing', gc.from && gc.from.dol, 8);
 
-    const above = infant(1150, 10, []);
-    const ga = D.growthVelocity(above, [order(above, 8, 1200), order(above, 10, 1200)]);
-    eq('above birth weight and flat for two days is still graded', ga.status, 'critical');
+    const above = infant(1150, 13, []);
+    // Five days flat, not two: two days apart is now "shortSpan" (2026-12-20).
+    const ga = D.growthVelocity(above, [order(above, 8, 1200), order(above, 13, 1200)]);
+    eq('above birth weight and flat for five days is still graded', ga.status, 'critical');
     eq('…at 0 g/kg/d', ga.vel, 0);
 
     const dropped = infant(1000, 20, [{ dol: 10, w: 1050 }, { dol: 15, w: 1100 }, { dol: 20, w: 990 }]);

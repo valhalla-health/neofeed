@@ -328,15 +328,22 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
   if (points.length < 2) {
     return /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "Need ≥ 2 measurements");
   }
+  const LEN_HC_MIN_DAYS = 7;
   const recent = points.slice(-Math.min(points.length, 5));
-  const first = recent[0];
   const last = recent[recent.length - 1];
-  const days = Math.max(1, (last.pma - first.pma) * 7);
+  const spanDays = (p) => (last.pma - p.pma) * 7;
+  const farEnough = (p) => spanDays(p) >= LEN_HC_MIN_DAYS - 1e-6;
+  const first = farEnough(recent[0]) ? recent[0] : points.slice(0, -1).filter(farEnough).pop();
+  if (!first) {
+    return /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45, maxWidth: 230 } }, `ต้องวัดห่างกันอย่างน้อย ${LEN_HC_MIN_DAYS} วันจึงคำนวณได้`);
+  }
+  const days = spanDays(first);
   const dCm = last.value - first.value;
   const wks = days / 7;
-  const cmPerWk = dCm / Math.max(wks, 0.01);
-  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : cmPerWk >= 0.3 && cmPerWk < 0.5 ? "warn" : cmPerWk > 1 && cmPerWk <= 1.3 ? "warn" : "crit";
-  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 22, fontWeight: 500, color: status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn-ink)" : "var(--crit)" } }, D_F.displayNum(cmPerWk, 2), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4 } }, "cm/wk")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "Target 0.5–1 cm/wk"));
+  const cmPerWk = dCm / wks;
+  const tooFast = cmPerWk > 1.3;
+  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : cmPerWk >= 0.3 && cmPerWk < 0.5 ? "warn" : cmPerWk > 1 ? "warn" : "crit";
+  return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 22, fontWeight: 500, color: status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn-ink)" : "var(--crit)" } }, D_F.displayNum(cmPerWk, 2), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4 } }, "cm/wk")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "Target 0.5–1 cm/wk · ", D_F.displayNum(days, 0), " วัน"), tooFast && /* @__PURE__ */ React.createElement("div", { className: "velocity-remeasure", style: { fontSize: 11.5, color: "var(--warn-ink)", marginTop: 2 } }, "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ"));
 }
 function MeasurementLogger({ patient, currentDol, onUpdate }) {
   const weights = patient.weights || [];

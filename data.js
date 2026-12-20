@@ -2985,12 +2985,21 @@ function currentWeight(patient, entries, asOfDol) {
 //      weight rises ABOVE birth weight. It is still measured from the regain,
 //      so a week spent flat at birth weight still counts against it.
 //
+//   4. **At least five days between the two weights** (Pp, 2026-12-20). Two
+//      weights a day or two apart turned a day's fluid or stool into a figure:
+//      the same 1,200 g twice, two days apart, read "0 g/kg/d" in critical red.
+//      Fenton's review advises weight gain over at least 5 to 7 days (Fenton
+//      TR et al., Adv Nutr 2024;15:100220, citing ref 51). The slope runs over
+//      the last seven weighed rows since the regain, as before; when those
+//      span fewer than GROWTH_VEL_MIN_DAYS it is not graded ("shortSpan").
+//
 // Returns { status, vel, days, from, to, reason } where status is one of
 //   "ok" | "low" | "critical"          — a real, gradeable velocity
 //   "physiologicalLoss"                — not yet above birth weight, DOL <= 14
 //   "notRegained"                      — not yet above birth weight past DOL 14
 //   "beyondReference"                  — past PMA_REFERENCE_MAX weeks
 //   "insufficientData"                 — fewer than two usable weights
+//   "shortSpan"                        — usable weights span < GROWTH_VEL_MIN_DAYS
 // `reason` is ward-readable text for the non-gradeable cases. The two
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
@@ -2999,6 +3008,7 @@ const PMA_REFERENCE_MAX = 42;            // Fenton 2025 stops here (fenton.jsx G
 const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
+const GROWTH_VEL_MIN_DAYS = 5;           // days between the two weights (point 4)
 function growthVelocity(patient, entries) {
   // Both stores (weightSeries): a ward that records weight only in the order
   // otherwise had no velocity at all, or one computed from two points weeks
@@ -3057,6 +3067,13 @@ function growthVelocity(patient, entries) {
   const usable = wts.slice(Math.max(regainIdx, wts.length - 7));
   if (usable.length < 2) return { status: "insufficientData", vel: null, days: 0, to: latest };
   const from = usable[0], to = usable[usable.length - 1];
+  // Point 4. weightSeries keeps one weight a day, so seven rows always span
+  // six days: a window shorter than GROWTH_VEL_MIN_DAYS means fewer rows since
+  // the regain, and there is nothing further back to reach for.
+  if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
+    return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
+      reason: `น้ำหนักที่ใช้คำนวณห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
+  }
   const days = Math.max(1, to.dol - from.dol);
   const avgKg = (from.w + to.w) / 2 / 1000;
   if (!avgKg) return { status: "insufficientData", vel: null, days: 0, to: latest };
@@ -4252,6 +4269,7 @@ window.NEOFEED_DATA = {
   // reference at 42 weeks PMA. REGAIN_EXPECTED_BY_DOL (14) splits the
   // not-yet-above case into the expected window and a caution past it.
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
+  GROWTH_VEL_MIN_DAYS,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
   WARDS, WARD_BED_RUNS, wardByKey,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
