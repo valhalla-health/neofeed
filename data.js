@@ -3078,6 +3078,15 @@ function growthVelocity(patient, entries) {
     // negative slope graded it critical; that slope is noise over two or three
     // days, but the drop under birth weight is a fact. Words, not g/kg/d.
     if (bw > 0 && latest.w < bw) {
+      // Unless this is still the first-week loss (point 1): the "regain" came
+      // before any weight below birth weight (a DOL 2 weight just above the
+      // DOL 1 seed), and it is not yet past REGAIN_EXPECTED_BY_DOL. That dip is
+      // the nadir arriving, not a weight lost again (Vera, PR 348).
+      const hadNadir = wts.slice(0, regainIdx).some(w => w.w < bw);
+      if (!hadNadir && latest.dol <= REGAIN_EXPECTED_BY_DOL) {
+        return { status: "physiologicalLoss", vel: null, days: 0, to: latest, bw, atBirthWeight: false,
+          reason: `ยังไม่กลับถึงน้ำหนักแรกเกิด (${bw} g) — DOL ${latest.dol} อยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
+      }
       return { status: "belowBirthWeight", vel: null, days: to.dol - from.dol, to: latest,
         bw, atBirthWeight: false,
         reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };

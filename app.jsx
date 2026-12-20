@@ -315,7 +315,9 @@ function computeAlerts(patient, allEntries) {
     // Back under birth weight within GROWTH_VEL_MIN_DAYS of rising above it:
     // too short a span for a g/kg/d figure, but still critical (Pp, 2026-12-21).
     alerts.push({
-      id: "growth-velocity", level: "crit",
+      // Its own id: sharing "growth-velocity" would share the acknowledge key
+      // growth-velocity:<dol>, so an acknowledged "low" could hide it (Vera).
+      id: "growth-below-bw", level: "crit",
       title: "Weight back below birth weight",
       body: gv.reason, dol: gv.to?.dol, ref: "ESPGHAN 2022"
     });

@@ -500,6 +500,11 @@ clinical judgement. Everything else is engineering sequencing.
          head is red, since 2026-12-20) have no source, and Fenton 2025 Table 2 puts the median length
          gain at 1.4–1.5 cm/wk at 23–31 wk, which now reads "faster than normal, measure again" at the
          reference median. Pp kept the wording on 2026-12-21; the colours still have no source.
+      4. **Under birth weight again, but climbing, grades green** (Vera, PR 348, older than it). BW 1000 g,
+         above it on DOL 10, back under on DOL 11 and rising daily to 985 g on DOL 17: the DOL 11→17 window
+         reads about 19 g/kg/d "ok" with no alert, where an infant that never regained gets the amber
+         "Birth weight not regained" at the same weight. Option: past `REGAIN_EXPECTED_BY_DOL`, a warn
+         whenever the latest weight is under birth weight, whatever the velocity. Pp to decide.
 - [ ] **cleanup · `confirmOverwrite` is unused since 2026-09-27.** `registerPatient` still accepts it and
       writes a registration over the record that holds the id, which would file one infant's Daily_Log
       under another's name. No client sends it: a taken id is drawn again. Remove it, and the 2026-09-24

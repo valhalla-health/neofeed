@@ -12,7 +12,9 @@
 //       head circumference above 1.3 stays red (her call named length).
 //   §4  The Alerts page raises nothing for a "shortSpan" weight.
 //   §5  Pp's call of 2026-12-21: a weight back below birth weight inside the
-//       five days is "belowBirthWeight", a critical alert, red on the chart.
+//       five days is "belowBirthWeight", a critical alert (own id, growth-below-bw), red
+//       on the chart; in week one with no nadir before the "regain" it stays
+//       physiologicalLoss (Vera, PR 348).
 //
 // ── NEGATIVE CONTROL ───────────────────────────────────────────────────────
 // Run against origin/main before this change (06d0a5a); §1–§3 must go red:
@@ -230,6 +232,7 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     const short2 = infant(1150, 10, [{ dol: 8, w: 1200 }, { dol: 10, w: 1200 }]);
     const alerts = global.computeAlerts(short2, []);
     ok('no "Growth velocity critically low"', !alerts.find(a => a.id === 'growth-velocity'), alerts.map(a => a.title));
+    ok('…and no "Weight back below birth weight"', !alerts.find(a => a.id === 'growth-below-bw'), alerts.map(a => a.title));
   });
 
   // ══════════════════════════════════════════════════════════════════════
@@ -243,8 +246,9 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     ok('…the reason names birth weight', /ต่ำกว่าน้ำหนักแรกเกิด \(1000 g\)/.test(g.reason || ''), g.reason);
 
     const alerts = global.computeAlerts(fell, []);
-    const a = alerts.find(x => x.id === 'growth-velocity');
-    ok('Alerts page raises it', !!a, alerts.map(x => x.title));
+    const a = alerts.find(x => x.id === 'growth-below-bw');
+    ok('Alerts page raises it, under its own id', !!a, alerts.map(x => x.title));
+    ok('…and not as "growth-velocity"', !alerts.find(x => x.id === 'growth-velocity'), alerts.map(x => x.id));
     eq('…as critical', a && a.level, 'crit');
     eq('…titled "Weight back below birth weight"', a && a.title, 'Weight back below birth weight');
 
@@ -258,6 +262,23 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     // Control: a dip that stays above birth weight inside five days is shortSpan.
     const dip = infant(1000, 12, [{ dol: 5, w: 920 }, { dol: 9, w: 1000 }, { dol: 10, w: 1050 }, { dol: 12, w: 1010 }]);
     eq('control: a dip that stays above birth weight is still shortSpan', D.growthVelocity(dip).status, 'shortSpan');
+
+    // Vera, PR 348: an acknowledged "growth-velocity" on the same DOL must not
+    // hide it (the acknowledge key is id:dol).
+    const before = global.alertBadgeFor(fell, []).crit;
+    localStorage.setItem(`neofeed_acked_${fell.sessionId}`, JSON.stringify({ 'growth-velocity:12': new Date().toISOString() }));
+    eq('an acknowledged growth-velocity:12 leaves the badge\'s criticals as they were', global.alertBadgeFor(fell, []).crit, before);
+    localStorage.removeItem(`neofeed_acked_${fell.sessionId}`);
+
+    // Vera, PR 348: week one, a DOL 2 weight just above the DOL 1 seed and then
+    // the usual loss. No nadir came before that "regain", DOL <= 14: still the
+    // physiological loss, not a critical alarm (data.js point 1).
+    const wk1 = infant(1000, 4, [{ dol: 2, w: 1010 }, { dol: 4, w: 950 }]);
+    eq('week one, no nadir before the "regain": physiologicalLoss', D.growthVelocity(wk1).status, 'physiologicalLoss');
+    ok('…no "Weight back below birth weight" alarm', !global.computeAlerts(wk1, []).find(x => x.id === 'growth-below-bw'),
+      global.computeAlerts(wk1, []).map(x => x.title));
+    const late = infant(1000, 16, [{ dol: 12, w: 1010 }, { dol: 14, w: 1020 }, { dol: 16, w: 990 }]);
+    eq('control: past DOL 14 the same shape is belowBirthWeight', D.growthVelocity(late).status, 'belowBirthWeight');
   });
 
   console.log(`\nVELOCITY SPAN 2026-12-20: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed)`);

@@ -204,7 +204,9 @@ function computeAlerts(patient, allEntries) {
     });
   } else if (gv.status === "belowBirthWeight") {
     alerts.push({
-      id: "growth-velocity",
+      // Its own id: sharing "growth-velocity" would share the acknowledge key
+      // growth-velocity:<dol>, so an acknowledged "low" could hide it (Vera).
+      id: "growth-below-bw",
       level: "crit",
       title: "Weight back below birth weight",
       body: gv.reason,
