@@ -2993,6 +2993,13 @@ function currentWeight(patient, entries, asOfDol) {
 //      the last seven weighed rows since the regain, as before; when those
 //      span fewer than GROWTH_VEL_MIN_DAYS it is not graded ("shortSpan").
 //
+//   5. **Back below birth weight is alerted** (Pp, 2026-12-21: "เตือน"), when
+//      the weight rose above it fewer than GROWTH_VEL_MIN_DAYS ago: that slope
+//      is noise, but the drop is a fact, so words and no g/kg/d. A rise by DOL 7
+//      is not the regain (Pp, 2026-12-21: "ภายใน DOL 7"): a drop after it, up to
+//      REGAIN_EXPECTED_BY_DOL, is the normal loss of the first days (point 1).
+//      A rise 5 days ago or more is graded by the slope, as before.
+//
 // Returns { status, vel, days, from, to, reason } where status is one of
 //   "ok" | "low" | "critical"          — a real, gradeable velocity
 //   "physiologicalLoss"                — not yet above birth weight, DOL <= 14
@@ -3000,8 +3007,8 @@ function currentWeight(patient, entries, asOfDol) {
 //   "beyondReference"                  — past PMA_REFERENCE_MAX weeks
 //   "insufficientData"                 — fewer than two usable weights
 //   "shortSpan"                        — usable weights span < GROWTH_VEL_MIN_DAYS
-//   "belowBirthWeight"                 — short span, but the latest weight has
-//                                        fallen back under birth weight (alerted)
+//   "belowBirthWeight"                 — fell back under birth weight < 5 days
+//                                        after rising above it (alerted; point 5)
 // `reason` is ward-readable text for the non-gradeable cases. The two
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
@@ -3011,6 +3018,7 @@ const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
 const GROWTH_VEL_MIN_DAYS = 5;           // days between the two weights (point 4)
+const EARLY_RISE_MAX_DOL = 7;            // a rise above birth weight this early is not the regain (point 5)
 function growthVelocity(patient, entries) {
   // Both stores (weightSeries): a ward that records weight only in the order
   // otherwise had no velocity at all, or one computed from two points weeks
@@ -3033,6 +3041,27 @@ function growthVelocity(patient, entries) {
   // Measure from the regain of birth weight, not from whatever row happens to
   // be seven back. Before regain there is nothing to grade.
   const bw = Number(patient?.bw) || 0;
+  // Point 5: a weight back BELOW birth weight after it had risen above it. Read
+  // before the regain and the seven-row window, because an early weight just
+  // above birth weight counts as the regain and the window then starts at the
+  // nadir, so a fall under birth weight yesterday read "ok" in green.
+  if (bw > 0 && latest.w < bw) {
+    let rise = wts.length - 1;
+    while (rise >= 0 && !(wts[rise].w > bw)) rise--;
+    while (rise > 0 && wts[rise - 1].w > bw) rise--;   // the first day of that spell above it
+    if (rise >= 0) {
+      const riseDol = wts[rise].dol;
+      if (riseDol <= EARLY_RISE_MAX_DOL && latest.dol <= REGAIN_EXPECTED_BY_DOL) {
+        return { status: "physiologicalLoss", vel: null, days: 0, to: latest, bw, atBirthWeight: false,
+          reason: `ยังไม่กลับถึงน้ำหนักแรกเกิด (${bw} g) — DOL ${latest.dol} อยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
+      }
+      if (latest.dol - riseDol < GROWTH_VEL_MIN_DAYS) {
+        return { status: "belowBirthWeight", vel: null, days: latest.dol - riseDol, to: latest,
+          bw, atBirthWeight: false,
+          reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };
+      }
+    }
+  }
   // Skip the loss window only when there is one to skip: either the series
   // dipped below birth weight, or its first point sits exactly AT birth weight
   // (the birth point itself, which is not a "regain"). A series that begins
@@ -3073,24 +3102,6 @@ function growthVelocity(patient, entries) {
   // six days: a window shorter than GROWTH_VEL_MIN_DAYS means fewer rows since
   // the regain, and there is nothing further back to reach for.
   if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
-    // A weight back BELOW birth weight after it had risen above it is still
-    // flagged, short span or not (Pp, 2026-12-21: "เตือน"). Before point 4 the
-    // negative slope graded it critical; that slope is noise over two or three
-    // days, but the drop under birth weight is a fact. Words, not g/kg/d.
-    if (bw > 0 && latest.w < bw) {
-      // Unless this is still the first-week loss (point 1): the "regain" came
-      // before any weight below birth weight (a DOL 2 weight just above the
-      // DOL 1 seed), and it is not yet past REGAIN_EXPECTED_BY_DOL. That dip is
-      // the nadir arriving, not a weight lost again (Vera, PR 348).
-      const hadNadir = wts.slice(0, regainIdx).some(w => w.w < bw);
-      if (!hadNadir && latest.dol <= REGAIN_EXPECTED_BY_DOL) {
-        return { status: "physiologicalLoss", vel: null, days: 0, to: latest, bw, atBirthWeight: false,
-          reason: `ยังไม่กลับถึงน้ำหนักแรกเกิด (${bw} g) — DOL ${latest.dol} อยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
-      }
-      return { status: "belowBirthWeight", vel: null, days: to.dol - from.dol, to: latest,
-        bw, atBirthWeight: false,
-        reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };
-    }
     return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
       reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
   }

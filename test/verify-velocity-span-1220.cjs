@@ -13,8 +13,8 @@
 //   §4  The Alerts page raises nothing for a "shortSpan" weight.
 //   §5  Pp's call of 2026-12-21: a weight back below birth weight inside the
 //       five days is "belowBirthWeight", a critical alert (own id, growth-below-bw), red
-//       on the chart; in week one with no nadir before the "regain" it stays
-//       physiologicalLoss (Vera, PR 348).
+//       on the chart; after a rise by DOL 7 it stays physiologicalLoss up to
+//       DOL 14 (Pp, 2026-12-21).
 //
 // ── NEGATIVE CONTROL ───────────────────────────────────────────────────────
 // Run against origin/main before this change (06d0a5a); §1–§3 must go red:
@@ -271,14 +271,33 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
     localStorage.removeItem(`neofeed_acked_${fell.sessionId}`);
 
     // Vera, PR 348: week one, a DOL 2 weight just above the DOL 1 seed and then
-    // the usual loss. No nadir came before that "regain", DOL <= 14: still the
-    // physiological loss, not a critical alarm (data.js point 1).
+    // the usual loss: still the physiological loss, not a critical alarm
+    // (data.js point 5).
     const wk1 = infant(1000, 4, [{ dol: 2, w: 1010 }, { dol: 4, w: 950 }]);
-    eq('week one, no nadir before the "regain": physiologicalLoss', D.growthVelocity(wk1).status, 'physiologicalLoss');
+    eq('up on DOL 2, down on DOL 4: physiologicalLoss', D.growthVelocity(wk1).status, 'physiologicalLoss');
     ok('…no "Weight back below birth weight" alarm', !global.computeAlerts(wk1, []).find(x => x.id === 'growth-below-bw'),
       global.computeAlerts(wk1, []).map(x => x.title));
     const late = infant(1000, 16, [{ dol: 12, w: 1010 }, { dol: 14, w: 1020 }, { dol: 16, w: 990 }]);
     eq('control: past DOL 14 the same shape is belowBirthWeight', D.growthVelocity(late).status, 'belowBirthWeight');
+
+    // Pp, 2026-12-21: only a rise above birth weight by DOL 7 leads to the normal
+    // loss ("ภายใน DOL 7"). Each row: the status, and whether the alarm shows.
+    const daily = (ws) => ws.map((w, i) => ({ dol: i + 2, w }));
+    const cases = [
+      ['no low weight recorded, up on DOL 10, down on DOL 12', 12, [{ dol: 10, w: 1050 }, { dol: 12, w: 950 }], 'belowBirthWeight'],
+      ['daily, a DOL 2 bump, up on DOL 11, down on DOL 12', 12, daily([1010, 960, 930, 910, 900, 915, 930, 960, 985, 1005, 990]), 'belowBirthWeight'],
+      ['995 g, up on DOL 3, down on DOL 5', 5, [{ dol: 2, w: 995 }, { dol: 3, w: 1005 }, { dol: 5, w: 940 }], 'physiologicalLoss'],
+      ['up on DOL 2, down on DOL 7 (five days)', 7, [{ dol: 2, w: 1010 }, { dol: 7, w: 930 }], 'physiologicalLoss'],
+      ['up on DOL 7, down on DOL 9', 9, [{ dol: 4, w: 930 }, { dol: 7, w: 1010 }, { dol: 9, w: 960 }], 'physiologicalLoss'],
+      ['up on DOL 8, down on DOL 10', 10, [{ dol: 4, w: 930 }, { dol: 8, w: 1010 }, { dol: 10, w: 960 }], 'belowBirthWeight'],
+      ['up on DOL 7, still above on DOL 14, down on DOL 15', 15, [{ dol: 4, w: 930 }, { dol: 7, w: 1010 }, { dol: 14, w: 1100 }, { dol: 15, w: 990 }], 'critical'],
+    ];
+    for (const [name, dol, ws, want] of cases) {
+      const p = infant(1000, dol, ws);
+      eq(name, D.growthVelocity(p).status, want);
+      eq('…its critical alerts', global.computeAlerts(p, []).filter(x => x.level === 'crit' && /^growth-/.test(x.id)).map(x => x.id),
+        want === 'belowBirthWeight' ? ['growth-below-bw'] : want === 'critical' ? ['growth-velocity'] : []);
+    }
   });
 
   console.log(`\nVELOCITY SPAN 2026-12-20: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed)`);
