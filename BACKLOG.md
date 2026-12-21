@@ -495,9 +495,18 @@ clinical judgement. Everything else is engineering sequencing.
          so (`data.js` `GROWTH_VEL_TARGET` / `GROWTH_VEL_CRITICAL`). ESPGHAN gives a GA-specific fetal band
          (20–23 g/kg/d at 23–25 wk down to 10–13 at 35–37), so a median-tracking infant reads amber from
          about 33 wk and red from about 37.
-      3. **The length/HC cm/wk colours** (`fenton.jsx` `GrowthVelocity`: 0.5–1.0 green, red outside
-         0.3–1.3) have no source, and Fenton 2025 Table 2 puts the median length gain at 1.4–1.5 cm/wk
-         at 23–31 wk, which shows red.
+      3. **The length/HC cm/wk colours** (`fenton.jsx` `GrowthVelocity`: 0.5–1.0 green, amber 0.3–0.5
+         and 1.0–1.3, red below 0.3; above 1.3 length is amber with "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ" and
+         head is red, since 2026-12-20) have no source, and Fenton 2025 Table 2 puts the median length
+         gain at 1.4–1.5 cm/wk at 23–31 wk, which now reads "faster than normal, measure again" at the
+         reference median. Pp kept the wording on 2026-12-21; the colours still have no source.
+      4. **Under birth weight again, but climbing, grades green** (Vera, PR 348, older than it). BW 1000 g,
+         above it on DOL 10, back under on DOL 11 and rising daily to 985 g on DOL 17: the DOL 11→17 window
+         reads about 19 g/kg/d "ok" with no alert, where an infant that never regained gets the amber
+         "Birth weight not regained" at the same weight. Option: past `REGAIN_EXPECTED_BY_DOL`, a warn
+         whenever the latest weight is under birth weight, whatever the velocity. Pp to decide. The same gap
+         hides a fresh fall when weights are sparse: DOL 5 850, 6 860, 8 900, 9 950, 10 1005, 12 1040, 15 990
+         reads 15.2 g/kg/d "ok", since the rise was five days ago and the window starts at the nadir.
 - [ ] **cleanup · `confirmOverwrite` is unused since 2026-09-27.** `registerPatient` still accepts it and
       writes a registration over the record that holds the id, which would file one infant's Daily_Log
       under another's name. No client sends it: a taken id is drawn again. Remove it, and the 2026-09-24

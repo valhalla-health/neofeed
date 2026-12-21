@@ -624,12 +624,15 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
     // (data.js growthVelocity, point 3). A weight exactly AT birth weight says
     // "at", because "below" would contradict the two numbers on screen. Amber
     // past DOL 14, matching the Alerts page's caution; neutral before it.
-    if (gv.status === "physiologicalLoss" || gv.status === "notRegained") {
+    // "belowBirthWeight": fell back under it after rising above, inside the
+    // 5-day span; red, matching the Alerts page (Pp, 2026-12-21).
+    if (gv.status === "physiologicalLoss" || gv.status === "notRegained" || gv.status === "belowBirthWeight") {
       const late = gv.status === "notRegained";
+      const fell = gv.status === "belowBirthWeight";
       const pct = (gv.to.w - gv.bw) / gv.bw * 100;
       return (
         <div>
-          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: late ? "var(--warn-ink)" : "var(--ink-2)" }}>
+          <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: fell ? "var(--crit)" : late ? "var(--warn-ink)" : "var(--ink-2)" }}>
             {gv.atBirthWeight ? "Weight at birth weight" : "Weight below birth weight"}
           </div>
           <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>
@@ -658,21 +661,46 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
   if (points.length < 2) {
     return <div style={{ fontSize: 12, color: "var(--ink-3)" }}>Need ≥ 2 measurements</div>;
   }
+  // At least LEN_HC_MIN_DAYS between the two measurements (Pp, 2026-12-20).
+  // The slope ran over the last five points whatever their spacing, so two
+  // lengths a day apart with a 0.5 cm measuring difference read 3.5 cm/wk in
+  // red. Length and head are measured weekly on the ward, and a tape can
+  // differ from a length board by about 2 cm (Fenton TR et al., Adv Nutr
+  // 2024;15:100220). When the last five points span less than a week, the
+  // slope starts at the newest point a week or more before the last one; with
+  // none, there is no figure.
+  const LEN_HC_MIN_DAYS = 7;
   const recent = points.slice(-Math.min(points.length, 5));
-  const first = recent[0];
   const last = recent[recent.length - 1];
-  const days = Math.max(1, (last.pma - first.pma) * 7);
+  const spanDays = (p) => (last.pma - p.pma) * 7;
+  // pma is decimal weeks, so allow a hair under 7 days for float error.
+  const farEnough = (p) => spanDays(p) >= LEN_HC_MIN_DAYS - 1e-6;
+  const first = farEnough(recent[0]) ? recent[0] : points.slice(0, -1).filter(farEnough).pop();
+  if (!first) {
+    return <div style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.45, maxWidth: 230 }}>
+      {`ต้องวัดห่างกันอย่างน้อย ${LEN_HC_MIN_DAYS} วัน ถึงจะคำนวณได้`}
+    </div>;
+  }
+  const days = spanDays(first);
   const dCm = last.value - first.value;
   const wks = days / 7;
-  const cmPerWk = dCm / Math.max(wks, 0.01);
-  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : (cmPerWk >= 0.3 && cmPerWk < 0.5) ? "warn" : (cmPerWk > 1 && cmPerWk <= 1.3) ? "warn" : "crit";
+  const cmPerWk = dCm / wks;
+  // Length faster than 1.3 cm/wk is amber with a prompt to measure again, not
+  // red (Pp, 2026-12-20): a jump that size is more often a measuring
+  // difference than growth. Her call named length only, so head circumference
+  // above 1.3 cm/wk stays red: fast head growth can be the first sign of
+  // post-haemorrhagic ventricular dilatation.
+  const tooFast = metric === "length" && cmPerWk > 1.3;
+  const status = cmPerWk >= 0.5 && cmPerWk <= 1 ? "ok" : (cmPerWk >= 0.3 && cmPerWk < 0.5) ? "warn"
+    : (cmPerWk > 1 && cmPerWk <= 1.3) || tooFast ? "warn" : "crit";
   return (
     <div>
       <div className="num" style={{ fontSize: 22, fontWeight: 500, color:
         status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn-ink)" : "var(--crit)" }}>
         {D_F.displayNum(cmPerWk, 2)}<span style={{ fontSize: 11, color: "var(--ink-3)", marginLeft: 4 }}>cm/wk</span>
       </div>
-      <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>Target 0.5–1 cm/wk</div>
+      <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>Target 0.5–1 cm/wk · {D_F.displayNum(days, 0)} วัน</div>
+      {tooFast && <div className="velocity-remeasure" style={{ fontSize: 11.5, color: "var(--warn-ink)", marginTop: 2 }}>เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ</div>}
     </div>
   );
 }
