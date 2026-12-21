@@ -3002,7 +3002,8 @@ function currentWeight(patient, entries, asOfDol) {
 //
 // Returns { status, vel, days, from, to, reason } where status is one of
 //   "ok" | "low" | "critical"          — a real, gradeable velocity
-//   "physiologicalLoss"                — not yet above birth weight, DOL <= 14
+//   "physiologicalLoss"                — not yet above birth weight, DOL <= 14, or
+//                                        fell back after a rise by DOL 7 (point 5)
 //   "notRegained"                      — not yet above birth weight past DOL 14
 //   "beyondReference"                  — past PMA_REFERENCE_MAX weeks
 //   "insufficientData"                 — fewer than two usable weights
@@ -3045,6 +3046,7 @@ function growthVelocity(patient, entries) {
   // before the regain and the seven-row window, because an early weight just
   // above birth weight counts as the regain and the window then starts at the
   // nadir, so a fall under birth weight yesterday read "ok" in green.
+  let fellFromFirst = false;
   if (bw > 0 && latest.w < bw) {
     let rise = wts.length - 1;
     while (rise >= 0 && !(wts[rise].w > bw)) rise--;
@@ -3053,13 +3055,16 @@ function growthVelocity(patient, entries) {
       const riseDol = wts[rise].dol;
       if (riseDol <= EARLY_RISE_MAX_DOL && latest.dol <= REGAIN_EXPECTED_BY_DOL) {
         return { status: "physiologicalLoss", vel: null, days: 0, to: latest, bw, atBirthWeight: false,
-          reason: `ยังไม่กลับถึงน้ำหนักแรกเกิด (${bw} g) — DOL ${latest.dol} อยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
+          reason: `น้ำหนักต่ำกว่าน้ำหนักแรกเกิด (${bw} g) DOL ${latest.dol} ยังอยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
       }
       if (latest.dol - riseDol < GROWTH_VEL_MIN_DAYS) {
         return { status: "belowBirthWeight", vel: null, days: latest.dol - riseDol, to: latest,
           bw, atBirthWeight: false,
           reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };
       }
+      // A history whose first weight is already above birth weight has no regain
+      // to find: measure the fall from that first weight, or it goes ungraded.
+      fellFromFirst = rise === 0;
     }
   }
   // Skip the loss window only when there is one to skip: either the series
@@ -3070,7 +3075,7 @@ function growthVelocity(patient, entries) {
   // and two such points now grade instead of returning insufficientData
   // (2026-09-24). A record that did lose and regain is unaffected.
   const hasLossWindow = wts.some(w => w.w < bw) || (wts[0]?.w ?? Infinity) <= bw;
-  const regainIdx = bw > 0
+  const regainIdx = bw > 0 && !fellFromFirst
     ? (hasLossWindow ? wts.findIndex(w => w.w >= bw && w.dol > (wts[0]?.dol ?? 1)) : 0)
     : 0;
   // Graded only once a weight on or after the regain is ABOVE birth weight

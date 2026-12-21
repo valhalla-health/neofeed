@@ -298,6 +298,11 @@ const lengths = (pairs) => pairs.map(([dol, v]) => ({ dol, v }));
       eq('…its critical alerts', global.computeAlerts(p, []).filter(x => x.level === 'crit' && /^growth-/.test(x.id)).map(x => x.id),
         want === 'belowBirthWeight' ? ['growth-below-bw'] : want === 'critical' ? ['growth-velocity'] : []);
     }
+    // No DOL 1 weight at birth weight on record: the first weight is already above it.
+    const unseeded = (ws) => D.growthVelocity({ ...infant(1000, ws[ws.length - 1].dol, ws), weights: ws }).status;
+    eq('unseeded, 1050 on DOL 10, 980 on DOL 14', unseeded([{ dol: 10, w: 1050 }, { dol: 12, w: 1080 }, { dol: 14, w: 980 }]), 'belowBirthWeight');
+    eq('…and still critical on DOL 15 at 970', unseeded([{ dol: 10, w: 1050 }, { dol: 12, w: 1080 }, { dol: 14, w: 980 }, { dol: 15, w: 970 }]), 'critical');
+    eq('unseeded, up on DOL 8, 950 on DOL 13', unseeded([{ dol: 8, w: 1050 }, { dol: 13, w: 950 }]), 'critical');
   });
 
   console.log(`\nVELOCITY SPAN 2026-12-20: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed)`);
