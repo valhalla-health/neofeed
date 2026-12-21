@@ -460,7 +460,7 @@ const tryFig = (o) => { try { return D.stickerFigures(o); } catch (e) { return '
     eq('an unlocked order a month old: Submit only locks it', shape(old.calls), [['publish', 'e1', 'lm1']]);
   });
 
-  // A No TPN order that prints a short sheet for an oral order is a saved order with nothing to re-save.
+  // A No TPN order with an oral order (no sheet since 2026-12-19) is a saved order with nothing to re-save.
   await section('§2c6 a No TPN order with an oral order: no notice, and Submit as for any saved order', async () => {
     const box = logger();
     order1600(box);

@@ -39,9 +39,11 @@ clinical judgement. Everything else is engineering sequencing.
         cells, `restorable: true`; the copy held the script lock 25 s (a save waits 10 s, a password sign-in 5 s,
         then "Busy"), so the trigger took the 2am to 3am starting slot. Watch the nightly run's time in Executions
         as the Sheet grows.
-      - **Rehearse the real restore** (copy a backup, point `SPREADSHEET_ID` at it, set it back) on a quiet
-        night. Never done on production, so the nine steps are untested. Pp's call.
-      - **DPO: is 14 days in backups acceptable for an erased infant, and what about version history?** Each
+      - ~~**Rehearse the real restore** (copy a backup, point `SPREADSHEET_ID` at it, set it back) on a quiet
+        night.~~ **Done, per Pp (Pp, 2026-12-19).**
+      - **DPO: is 14 days in backups acceptable for an erased infant, and what about version history?**
+        Pp says it was asked and answered (Pp, 2026-12-19); the DPO's answer is not written here yet: record
+        it, and any change it asks for, before ticking this. Each
         backup book, and the live Sheet, keeps erased names in File ▸ Version history, which the backend cannot
         clear. Name the backups in the retention answer the PDPA items below still owe.
       - **Same account.** The backups do not survive losing the Google account that owns the Sheet. A copy
@@ -64,19 +66,22 @@ clinical judgement. Everything else is engineering sequencing.
       - **"ไม่มี PN แล้ว"**: one button that fills an enteral-only order, and a TPN / no-TPN tag on the
         ward list. Full-feed infants are entered every 3 days or at each step-up. ⏳ **PR #206** builds the
         button as Step 3's "No TPN" tick (it clears the bag and the order saves as `calcInput.noTpn`). A No
-        TPN order prints only a short sheet: for its oral orders, the day TPN stopped, or a same-day TPN
-        order it cancels (`D.orderPrints`, Pp 2026-11-01); otherwise the ward's Print order list tags it
+        TPN order prints only a short sheet: the day TPN stopped, or a same-day TPN order it cancels
+        (`D.orderPrints`, Pp 2026-11-01; oral orders alone stopped printing on Pp's word of 2026-12-19); otherwise the ward's Print order list tags it
         "No TPN — ไม่ต้องพิมพ์". The tag on the ward list itself: built 2026-11-08, a grey "No TPN" from
         the latest Submitted order. Every 3 days: built 2026-11-14 (`D.needsEntryOn`; an order Submitted
         with the feeds-below critical is still entered every day).
-      - **Pp to decide · which No TPN short sheets survive.** Pp, 2026-11-14: "ถ้าไม่มี TPN ไม่ต้องมีอะไร
+      - ~~**Pp to decide · which No TPN short sheets survive.**~~ **Decided (Pp, 2026-12-19): "TPN stopped
+        today" and "cancels a same-day bag" survive; oral orders alone no longer print**, and such an order
+        gets the ward list's "No TPN — ไม่ต้องพิมพ์" tag. Built in the PR that ticks this. Pp, 2026-11-14: "ถ้าไม่มี TPN ไม่ต้องมีอะไร
         พิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด". Read literally it drops all three short sheets above,
         including "TPN stopped today", which is how pharmacy learns a same-day bag is cancelled (Vera,
         2026-11-14). Ask which survive (oral orders, TPN stopped, cancels a same-day bag) before changing
         `D.orderPrints`.
       - **Pp to decide · a readmission inside the 3 days.** An infant readmitted under the same ID within
         2 days of a No TPN order gets no NEEDS ENTRY until the 3 days are up: `D.needsEntryOn` reads the
-        log, not the admission (Vera, 2026-11-14). Rare; left as is until Pp says otherwise.
+        log, not the admission (Vera, 2026-11-14). Rare; left as is until Pp says otherwise. Asked again:
+        Pp keeps it as is for now (Pp, 2026-12-19).
       - **The Dashboard counts pending TPN orders** (joins 19 · 27, the pharmacist view, under C below).
         `pharmacyOrders` already returns a date's counts (TPN-room stickers, PR A #212, live via release #214 and backend `@67`).
         Pp, 2026-11-01: a No TPN order never counts as waiting for TPN, so pharmacy sees in real time how
@@ -91,10 +96,12 @@ clinical judgement. Everything else is engineering sequencing.
         sterile water เรื่อง rate" and "ตั้ง fat ให้ปัดลง", meaning not recorded. Item 22 (Mg in mg) is built.
       - **Next phase:** the stickers are now `openspec/changes/tpn-room-stickers` (PR A #212 live via release #214; PR B, the page, #219,
         live via release #221, `STATUS.md`; retention of the name file, tasks.md 2.8a), not the pharmacy sheet printed again. `.print-back` stays hidden in print, not removed.
-      - **Tell pharmacy and the ward:** released on 2026-10-29 (#201, backend `@66`) and not yet told.
+      - ~~**Tell pharmacy and the ward:** released on 2026-10-29 (#201, backend `@66`) and not yet told.~~
+        **Done: Pp told pharmacy and the ward (Pp, 2026-12-19).**
         Mg is in mg, Vitalipid is whole mL with a 1 mL minimum, only the front prints, a revision is
         marked, and every open NeoFeed tab needs a reload (a stale tab's Submit is refused).
-      - **A second clinician has not reviewed #200's calculations** (Mg in mg, Vitalipid rounded down).
+      - ~~**A second clinician has not reviewed #200's calculations** (Mg in mg, Vitalipid rounded down).~~
+        **Done: a second clinician reviewed them, per Pp (Pp, 2026-12-19).**
 - [x] 🚦 **release · NF-05 left two things for Pp** (PR #179; `REFERENCE.md` § Before and after, and
       rolling back).
       - [x] Push the tag of the release live now, `release-2026-10-27-pr172` on `342123d`. It is the next
@@ -114,7 +121,8 @@ clinical judgement. Everything else is engineering sequencing.
         feed labels (Enfalac Premature and Pre Nan at 24 kcal/oz) and its digest was re-pinned. Until CP's
         copy has them, a CP order with either feed fails CP's packet check. A CP-repo PR. Synced, with
         PR #175's `tpnBagOverfull`, on NICU-Center-Point branch `claude/tpn-overfull-stop-1028` (2026-10-28).
-      - **Photograph the ZnSO₄ stock label before this release** (Vera, 2026-10-27). The printed ZnSO₄ mL
+      - ~~**Photograph the ZnSO₄ stock label before this release** (Vera, 2026-10-27).~~ **Done: the label
+        reads elemental Zn 1 mg/mL, matching NeoFeed, and pharmacy was told (Pp, 2026-12-19).** The printed ZnSO₄ mL
         and the WFI now rest on pharmacy's written "1 mg/mL" of elemental Zn; a label reading 1 mg/mL of
         zinc sulfate salt would make the printed mL about 4.4× too small. **Pp's to do**, with the notice
         to pharmacy that this release prints ZnSO₄ mL and new Normal Requirement bands (Na, K, Ca, P, Mg).
@@ -145,7 +153,7 @@ clinical judgement. Everything else is engineering sequencing.
 - [ ] 🩺 **safety · What the 2026-10-08 outside review left open** (`CHANGELOG.md` 2026-10-08 (2)). Its
       advice: hold routine pharmacy use until these close. Fixed already: the peripheral K⁺ maximum (#137,
       released by #138) and the dosing weight (that entry). The 0.1 mL rounding is the pharmacy item below.
-      - **Ward acceptance before the first routine order**, with synthetic infants on the ward's own phone,
+      - ~~**Ward acceptance before the first routine order**~~ **Done, per Pp (Pp, 2026-12-19).** With synthetic infants on the ward's own phone,
         workstation and printer: ELBW small-volume salts; dosing below birth weight; outborn admission and
         DOL; peripheral K⁺ at and above 60, central at and above 200; lipid either side of the ceiling; MEN
         and feeds-only days; mixed PN/EN; a revision of a published order. Pharmacy reconciles the printed
@@ -195,7 +203,8 @@ clinical judgement. Everything else is engineering sequencing.
         60". Orders saved before that release must be saved again before they print (`CONSTANTS_VERSION`
         2026-10-08.1), and a peripheral order saved at 61–200 only once its K⁺ is 60 or below. **It goes out
         after the release that carries it**, not before.
-- [ ] 🩺 **safety · Tell pharmacy: the pharmacy form changed on 2026-09-18 at 11:17 ICT** (PR #77,
+- [x] 🩺 **safety · Tell pharmacy: the pharmacy form changed on 2026-09-18 at 11:17 ICT** **Done: Pp told
+      pharmacy (Pp, 2026-12-19).** (PR #77,
       `STATUS.md`). Every new NICU/SCN TPN order starts with 30 mL dead space and prints PREPARED
       figures, and Soluvit and Peditrace are × Factor, so on an overfilled bag their printed mL (and the
       components and WFI) differ from the KCMH worksheet's G43/G45 — 2.5 against 2.0 mL for a 2 kg
@@ -775,7 +784,8 @@ clinical judgement. Everything else is engineering sequencing.
         2026-08-27.1). Worth saying before the team reads the Calcium tile against the mg column.
       - **Feed magnesium.** `EN_DB` has no Mg for any feed, so the Magnesium tile is the TPN's Mg only
         (it says so). Counting feeds needs a sourced Mg value per feed.
-      - **Tell pharmacy before this release ships: Soluvit and Peditrace are now × Factor** (Praew decided
+      - ~~**Tell pharmacy before this release ships: Soluvit and Peditrace are now × Factor**~~ **Done: Pp told
+        pharmacy (Pp, 2026-12-19).** (Praew decided
         2026-09-18; `CHANGELOG.md` 2026-09-18 (2) §5). On an overfilled bag the printed mL are higher than
         the KCMH worksheet's G43/G45 give — 2.5 vs 2.0 mL for a 2 kg infant on a 120 mL day — so that the
         infant receives the full 1 mL/kg. The form's vitamin rows say "× Factor → delivers …" and name the

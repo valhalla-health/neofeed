@@ -2787,10 +2787,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // A No TPN order is never printed (Pp, 2026-11-01: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท
   // order"): there is no TPN order for pharmacy, and the form would tick a route,
   // Soluvit, Peditrace and heparin for a bag nobody makes. It is still saved.
-  // Two answers of Pp's the same day: a No TPN order with oral orders prints a
-  // short sheet for them ("Print orals only"), and so does the first No TPN day
-  // after a day with TPN, to tell pharmacy it has stopped ("TPN stopped"). The
-  // ward's Print order list reads the same rule, D.orderPrints.
+  // Pp's answer the same day: the first No TPN day after a day with TPN prints a
+  // short sheet, to tell pharmacy it has stopped ("TPN stopped"). Oral orders
+  // (Step 6) alone print nothing (Pp, 2026-12-19; from 2026-11-01 they printed a
+  // "No TPN today" sheet). The ward's Print order list
+  // reads the same rule, D.orderPrints.
   const noTpnNoPrintText = "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์";
   const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousEntry);
   // Saving over a submitted order appends a revision of it (gas-backend.gs
@@ -2814,7 +2815,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const revisingForRoom = (dirty || calcMoved || dosingWeightChanged || uncoveredCritical.length > 0 || growthStop)
     && !scratch && !centerPoint && !ordersReadOnly && savedStatus === "submitted" && (savedHadTpn || bagOrdered)
     && (daysToOrder === 0 || daysToOrder === 1);
-  const noTpnSheet = noTpnOn && (D.orderHasOralOrders(liveInputs) || tpnStoppedToday || tpnCancelledToday);
+  const noTpnSheet = noTpnOn && (tpnStoppedToday || tpnCancelledToday);
   // orderSettled: saved, unchanged and held by nothing that needs a new save. It is
   // printable without the No TPN term, because a No TPN order with no short sheet
   // never prints, and Submit reads "nothing left to submit" from this, not from
@@ -5341,7 +5342,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         targets={{ na: tNa, k: tK, ca: tCa, p: tP, mg: tMg, source: tileRef }}
         savedMeta={savedMeta} critOverride={critOverride} orderChanges={orderChanges}
         previousDol={previousEntry ? D.entryDol(patient, previousEntry) : null}
-        noTpnSheet={noTpnOn ? { tpnStopped: tpnStoppedToday || tpnCancelledToday } : null}
+        noTpnSheet={noTpnSheet}
         patient={patient} dol={dol} wtG={wtG} wtKg={wtKg} curWtG={curWtG} usingBirthWeight={usingBirthWeight}
         tpnWtManual={tpnWtManual} autoWtG={autoWtG} route={route}
         orderDate={editEntry?.ts || logDate || newOrderDate}
@@ -5907,14 +5908,14 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
       </table>
 
       {/* A No TPN order's short sheet (Pp, 2026-11-01): no TPN lines, route,
-          vitamins or heparin, only one of two lines and the oral orders, which
-          ride on this sheet. "Just these two, as short as possible, because
-          people don't bother to read" (Pp): "TPN stopped today" on the first
-          No TPN day after a TPN day or when it cancels the day's TPN order,
-          else "No TPN today". */}
+          vitamins or heparin, only "TPN stopped today" and any oral orders,
+          which ride on this sheet. It prints on the first No TPN day after a
+          TPN day or when it cancels the day's TPN order (D.orderPrints); its
+          other line, "No TPN today", went with the oral-only sheet (Pp,
+          2026-12-19). */}
       {noTpnSheet ? (<>
-      <div className={noTpnSheet.tpnStopped ? "print-no-tpn print-tpn-stopped" : "print-no-tpn"} style={{ fontWeight:700, border:"1.5px solid #000", padding:"4px 8px", margin:"4px 0", fontSize:11 }}>
-        {noTpnSheet.tpnStopped ? "TPN stopped today" : "No TPN today"}
+      <div className="print-no-tpn print-tpn-stopped" style={{ fontWeight:700, border:"1.5px solid #000", padding:"4px 8px", margin:"4px 0", fontSize:11 }}>
+        TPN stopped today
       </div>
       <table style={{ width:"100%", borderCollapse:"collapse", marginTop:4, fontSize:10 }}>
         <tbody>

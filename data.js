@@ -2392,9 +2392,9 @@ function hasDraftOnDate(entries, date) {
 // tick, or it is a SUBMITTED order saved before the tick existed that recorded
 // its TPN volume and has neither a bag nor lipid. A draft is not read that way
 // (its TPN may only not have been filled in yet), nor is a row whose calcInput
-// never recorded a TPN volume (missing data). Such an order is never printed
-// (Pp: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order"): the Calculator's Print and the
-// ward's Print ทั้งหมด both read this rule.
+// never recorded a TPN volume (missing data). Such an order prints no TPN
+// order (Pp: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order"), at most the short sheet of
+// orderPrints below, which the ward's Print ทั้งหมด reads.
 const NO_TPN_BAG_KEYS = ["totalTPN_mL", "dexPct", "aaPerKg", "lipidPerKg", "naCl", "naAcet", "glycophosP",
   "kCl", "k2hpo4", "mgPerKg", "caPerKg", "znPerKg"];
 function orderIsNoTpn(entry) {
@@ -2404,11 +2404,6 @@ function orderIsNoTpn(entry) {
   if (has("noTpn")) return ci.noTpn === true;
   if (isDraftEntry(entry) || !has("totalTPN_mL")) return false;
   return !NO_TPN_BAG_KEYS.some(k => Number(ci[k]) > 0);
-}
-// Oral orders (Step 6), which print under "8. Other" on the order's front sheet.
-const ORAL_ORDER_KEYS = ["suppVitD", "suppCa", "suppPO4", "suppFerdek"];
-function orderHasOralOrders(ci) {
-  return !!ci && typeof ci === "object" && (ORAL_ORDER_KEYS.some(k => Number(ci[k]) > 0) || ci.suppMTV === true || Number(ci.suppMTV) > 0);
 }
 // A saved order that had TPN: a bag or lipid, and not read as No TPN.
 function orderHadTpn(entry) {
@@ -2440,15 +2435,17 @@ function orderCancelsTpn(entry) {
   return orderIsNoTpn(entry) && entry.calcInput.replacesTpn === true;
 }
 // Whether a saved order prints (Pp, 2026-11-01). An order with TPN does. A No
-// TPN order prints a short sheet only for its oral orders ("Print orals only"),
-// on the first No TPN day after a day with TPN, to tell pharmacy the TPN has
-// stopped ("Yes, a 'TPN stopped' line"), or when it cancels a TPN order
-// submitted the same day (orderCancelsTpn); both say "TPN stopped today", the
-// rest "No TPN today". Otherwise it does not print at all.
+// TPN order prints a short sheet only when pharmacy must hear the TPN has
+// stopped: on the first No TPN day after a day with TPN ("Yes, a 'TPN stopped'
+// line"), or when it cancels a TPN order submitted the same day
+// (orderCancelsTpn). The sheet says "TPN stopped today", with any oral orders
+// (Step 6: vitamin D, Ca, PO4, iron, MTV) under "8. Other". Oral orders alone
+// print nothing (Pp, 2026-12-19; from 2026-11-01 they printed a "No TPN today"
+// sheet).
 // `previousEntry` is the order before it (previousFinalEntry).
 function orderPrints(entry, previousEntry) {
   if (!orderIsNoTpn(entry)) return true;
-  return orderHasOralOrders(entry.calcInput) || orderHadTpn(previousEntry) || orderCancelsTpn(entry);
+  return orderHadTpn(previousEntry) || orderCancelsTpn(entry);
 }
 // The last submitted order strictly before `targetDate`: the order a new one is
 // copied from and compared with. A draft is not yesterday's order. One rule for
@@ -4329,7 +4326,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHasOralOrders, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,
