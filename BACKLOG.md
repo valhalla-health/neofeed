@@ -41,8 +41,9 @@ clinical judgement. Everything else is engineering sequencing.
         as the Sheet grows.
       - ~~**Rehearse the real restore** (copy a backup, point `SPREADSHEET_ID` at it, set it back) on a quiet
         night.~~ **Done, per Pp (Pp, 2026-12-19).**
-      - ~~**DPO: is 14 days in backups acceptable for an erased infant, and what about version history?**~~
-        **Asked and answered, per Pp (Pp, 2026-12-19).** Each
+      - **DPO: is 14 days in backups acceptable for an erased infant, and what about version history?**
+        Pp says it was asked and answered (Pp, 2026-12-19); the DPO's answer is not written here yet: record
+        it, and any change it asks for, before ticking this. Each
         backup book, and the live Sheet, keeps erased names in File ▸ Version history, which the backend cannot
         clear. Name the backups in the retention answer the PDPA items below still owe.
       - **Same account.** The backups do not survive losing the Google account that owns the Sheet. A copy

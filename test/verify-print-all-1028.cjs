@@ -605,12 +605,13 @@ scenarios['notpn'] = async (A) => {
       mkPatient({ sessionId: 'NA-1', name: 'NA', initials: 'NA', currentBed: 'NICU 1' }),   // TPN
       mkPatient({ sessionId: 'NB-1', name: 'NB', initials: 'NB', currentBed: 'NICU 2' }),   // ticked No TPN
       mkPatient({ sessionId: 'NC-1', name: 'NC', initials: 'NC', currentBed: 'NICU 3' }),   // feeds only, before the tick
-      mkPatient({ sessionId: 'ND-1', name: 'ND', initials: 'ND', currentBed: 'NICU 4' }),   // No TPN, with vitamin D
+      mkPatient({ sessionId: 'ND-1', name: 'ND', initials: 'ND', currentBed: 'NICU 4' }),   // No TPN with vitamin D, No TPN yesterday
       mkPatient({ sessionId: 'NE-1', name: 'NE', initials: 'NE', currentBed: 'NICU 5' }),   // No TPN, TPN yesterday
       mkPatient({ sessionId: 'NF-1', name: 'NF', initials: 'NF', currentBed: 'NICU 6' }),   // No TPN revision of today's TPN order
     ],
     log: { 'NA-1': [order('e-na')], 'NB-1': [order('e-nb', {}, { ...feeds, noTpn: true })], 'NC-1': [order('e-nc', {}, feeds)],
-      'ND-1': [order('e-nd', {}, { ...feeds, noTpn: true, suppVitD: 400 })],
+      // Pp, 2026-12-19: oral orders alone print nothing, after a No TPN day too.
+      'ND-1': [order('e-nd0', { ts: addDays(TODAY, -1) }, { ...feeds, noTpn: true }), order('e-nd', {}, { ...feeds, noTpn: true, suppVitD: 400 })],
       'NE-1': [order('e-ne0', { ts: addDays(TODAY, -1) }), order('e-ne', {}, { ...feeds, noTpn: true })],
       // Vera, fifth review: no order before today, and today's TPN order revised
       // to No TPN with no oral orders. Pp: "Yes, print it".

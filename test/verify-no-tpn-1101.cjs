@@ -260,9 +260,9 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
     await act(async () => { document.dispatchEvent(new window.Event('__neofeed_print')); await new Promise(r => setTimeout(r, 30)); });
     window.print = () => {}; return n; };
   const feedsTicked = () => { fillRequired(); setField('Volume(mL/feed)', 12); setField('Frequency', 8); setNoTpn(true); };
-  // Pp, 2026-12-19: oral orders alone no longer print a sheet. Oral EN is made
-  // on the ward, so the TPN room gets nothing (Pp, 2026-11-14: "ถ้าไม่มี TPN
-  // ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด").
+  // Pp, 2026-12-19: oral orders alone (Step 6) no longer print a sheet; they
+  // are ordered another way (Pp, 2026-12-21). Her note of 2026-11-14: "ถ้าไม่มี TPN
+  // ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด".
   mount(); feedsTicked(); setField('Vitamin D', 400);
   await clickAsync(button('Submit'));
   ok('No TPN with vitamin D, no TPN day before it: nothing prints', !sheet() && (await printNow()) === 0 && toast === 'No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์', { sheet: !!sheet(), toast });

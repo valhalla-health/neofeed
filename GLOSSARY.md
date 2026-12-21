@@ -169,7 +169,7 @@ The doctor's order sheet, printed in the layout of the KCMH paper form.
 _Avoid_: order form, doctor's sheet
 
 **Short sheet**:
-The Printed order of a No TPN order. It prints only when the Order has oral orders, follows an Order that had TPN, or cancels a same-day Order that had TPN; the last two say "TPN stopped today". Any other No TPN order prints nothing.
+The Printed order of a No TPN order. It prints only when the Order follows an Order that had TPN, or cancels a same-day Order that had TPN, and it says "TPN stopped today". Any other No TPN order prints nothing, oral orders or not (Pp, 2026-12-19).
 
 **Nursing log**:
 A nurse's daily record for a Patient. It is not an Order.

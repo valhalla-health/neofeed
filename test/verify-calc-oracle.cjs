@@ -852,9 +852,6 @@ async function run(scIn) {
   const form = __printFormTicked(container);
   // A No TPN order with no order before it prints nothing (Pp, 2026-12-19).
   same(sc, 'print form rendered after save', !!form, orderable && !noTpnScenario(sc));
-  if (form && noTpnScenario(sc)) {
-    same(sc, 'No TPN: the short sheet, with no TPN lines', !!form.querySelector('.print-no-tpn') && !/PARENTERAL NUTRITION FLUID/.test(form.textContent), true);
-  }
   if (form) {
     const p = form.textContent.replace(/\s+/g, ' ');
     // the form prints "—" for a zero figure (f/f0), so "—" reads as 0 here

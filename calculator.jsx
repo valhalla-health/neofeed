@@ -2789,8 +2789,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // Soluvit, Peditrace and heparin for a bag nobody makes. It is still saved.
   // Pp's answer the same day: the first No TPN day after a day with TPN prints a
   // short sheet, to tell pharmacy it has stopped ("TPN stopped"). Oral orders
-  // alone print nothing (Pp, 2026-12-19: oral EN is made on the ward; from
-  // 2026-11-01 they printed a "No TPN today" sheet). The ward's Print order list
+  // (Step 6) alone print nothing (Pp, 2026-12-19; from 2026-11-01 they printed a
+  // "No TPN today" sheet). The ward's Print order list
   // reads the same rule, D.orderPrints.
   const noTpnNoPrintText = "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์";
   const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousEntry);

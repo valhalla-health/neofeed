@@ -13,7 +13,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 `tools/calc-compare.cjs`, rebuilt `compiled/` and both shells, `test/verify-no-tpn-1101.cjs` §8 and §10,
 `test/verify-print-all-1028.cjs` #9, `test/verify-calc-oracle.cjs`, `test/verify-sticker-figures-1030.cjs` (comment),
 `test/README.md`, the clinical-rules skill (`CR-U-NO-TPN`, six new `orderPrints` cases), `REFERENCE.md` § The printed
-order, `BACKLOG.md`. Branch `claude/no-tpn-print-two-cases`.
+order, `GLOSSARY.md` (Short sheet), `BACKLOG.md`. Branch `claude/no-tpn-print-two-cases`.
 
 - **Why.** Pp, 2026-11-14: "ถ้าไม่มี TPN ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด". Read literally that
   dropped all three No TPN short sheets, including the one that tells pharmacy a same-day bag is cancelled (Vera,
@@ -34,8 +34,17 @@ order, `BACKLOG.md`. Branch `claude/no-tpn-print-two-cases`.
 - **BACKLOG, Pp's answers of 2026-12-19.** Done: telling pharmacy and the ward about #201, and the older pharmacy
   notices (the form of 2026-09-18, Soluvit and Peditrace × Factor, ZnSO₄ mL with the new bands); the ZnSO₄ label
   (elemental Zn 1 mg/mL, as NeoFeed assumes); ward acceptance; a second clinician's check of #200; the real
-  restore rehearsal; the DPO's answer on 14 days of backups. Decided: which No TPN short sheets survive (above).
-  Kept as is: a readmission inside the 3 days. Every other open item stays open.
+  restore rehearsal. The DPO question on 14 days of backups stays open until the DPO's answer is written in it
+  (Pp says it was asked and answered). Decided: which No TPN short sheets survive (above). Kept as is: a
+  readmission inside the 3 days. Every other open item stays open.
+- **Review.** Vera: NO BLOCK, with two notes. The orders an oral-only sheet carried are Step 6 medicines (vitamin
+  D, Ca, PO₄, iron, MTV), not oral EN, so the docs now name them and no longer give "oral EN is made on the
+  ward" as the reason; Pp confirmed on 2026-12-21 that those medicines are already ordered another way on a
+  No TPN day. And the DPO line was struck with no answer recorded, so it is open again. A
+  new agent's check found no error in the rule; it found `GLOSSARY.md`'s Short sheet still saying three cases
+  (fixed), no rendered test of orals after a No TPN day (print-all #9's ND now has a No TPN order the day
+  before), and dead code: `orderHasOralOrders` had no caller left and is removed, as is the calc-oracle short-sheet
+  check that could no longer run.
 
 ## Session 2026-12-18 (8) — a sign-in lasts 3 days on the device, one active device per account
 
