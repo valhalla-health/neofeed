@@ -689,7 +689,7 @@ tile (the ones the account does not hold are empty), and this frontend against a
 shows every ward, as before. **To roll back,** move the deployment to the previous version; the `wards` column stays
 and the older backend never reads it. A Staff row an admin adds later starts with no ward: give it one on the Admin
 page (`setStaffWards`), or type ward keys into its `wards` cell (comma separated, any case; seen within a minute).
-The sync cache key carries the ward set (`sync3_`), so no ward's cached reply reaches another.
+The sync cache key carries the ward set (`sync4_` since 2026-12-23), so no ward's cached reply reaches another.
 
 **The rule set (2026-11-25, `paediatric-wards` group 3) needs no migration.** `registerPatient` writes the record's
 rule set into Patient_Registry V (`ruleSet`) on its next save, and an order is checked against the set the backend
@@ -699,6 +699,24 @@ which is read as newborn, and an older backend ignores the one this frontend sen
 so this is cosmetic. From this backend on, a new registration needs a date of birth no later than the admission
 date (the Register form always sends one, derived from the admit date and DOL แรกรับ). **To roll back,** move the
 deployment to the previous version; column V stays and the older backend never reads it.
+
+**A rule set this release does not hold (2026-12-23) needs no migration.** The backend and the frontend can go in
+either order: an older frontend ignores the sync's `ruleSet`, and this frontend reads a missing one as newborn. Until a
+second set is released, no record has one and nothing below is used.
+
+- **The switch.** Script Property `PAED_ENABLED`, exactly `true` to open every set but newborn. Leave it unset. A rollback
+  of the code does not roll the property back: check it by hand.
+- **Rolling back below this release** while any record is on a set other than newborn is not safe on its own: an older
+  version reads that child as a newborn. First, from the Apps Script editor:
+  1. `parkOlderChildRows` (dry run: `toPark` is the count), then `applyParkOlderChildRows`. `parked` must equal it and
+     `idTaken` must be 0; a row counted there is still in the registry.
+  2. Tell the ward: those infants leave every screen, and their orders go on paper.
+  3. Roll back.
+- **Bringing them back**, once this release or a later one is live again: `unparkOlderChildRows`, then
+  `applyUnparkOlderChildRows`. A row counted in `bedTaken` waits until that bed is free; run it again.
+- The editor runs the project's HEAD code, not the deployed version, so the functions stay available after the rollback
+  as long as HEAD is not pushed back.
+- To erase the identifiers of a parked infant, unpark the row first: `pseudonymizePatient` looks in the registry only.
 
 Redeploys are live and NICU staff are on them: **always confirm before the redeploy step.**
 

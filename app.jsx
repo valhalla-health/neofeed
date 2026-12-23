@@ -232,6 +232,7 @@ function previousLogEntry(entries, targetDate) {
 // its own hand-rolled copy of this logic and they drifted (e.g. the badge
 // never counted the electrolyte-audit reminder that the page always shows),
 // so the badge silently under-counted what the Alerts page displayed.
+const RULE_SET_UNKNOWN_TEXT = "รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin ข้อมูลที่บันทึกไว้ยังอยู่ครบ";
 function computeAlerts(patient, allEntries) {
   // Nobody can act on an alert about an infant who has left the unit: the last
   // order is no longer running, and "weight >7 days overdue" only ever grows
@@ -239,6 +240,12 @@ function computeAlerts(patient, allEntries) {
   // the admin tile summed it with the ward's (2026-09-23 review). It raises
   // nothing now — the same "still here" test the bed guard uses.
   if (!D_A.isOnUnit(patient)) return [];
+  // Every band below is a newborn one. A record of a rule set this release does not hold
+  // is not graded on them; it says so, in red, so its tile never reads as clear.
+  if (!D_A.ruleSetKnown(patient)) {
+    return [{ id: "rule-set-unknown", level: "crit", title: "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้",
+      body: RULE_SET_UNKNOWN_TEXT, dol: D_A.liveDol(patient), ref: "NeoFeed" }];
+  }
   const alerts = [];
   // Drafts are half-typed orders, not what the infant received (D.isDraftEntry).
   const entries = D_A.finalEntries(allEntries);
@@ -805,6 +812,17 @@ function NoPatientCard({ onPick }) {
   );
 }
 
+// In place of every patient page when the record's rule set is not in this release (data.js
+// ruleSetKnown): each of those pages draws, grades or prints on the newborn tables.
+function RuleSetUnknownCard() {
+  return (
+    <div className="card rule-set-unknown" role="alert" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
+      <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้</div>
+      <div style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 }}>{RULE_SET_UNKNOWN_TEXT}</div>
+    </div>
+  );
+}
+
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
 
   // user = { name, role, email, token } — stored in localStorage for the 3-day session
@@ -963,6 +981,11 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       return;
     }
     const p = patients.find(x => x.sessionId === item.sessionId);
+    if (p && !D_A.ruleSetKnown(p)) {
+      setPrintQueue({ ...printQueue, index: printQueue.index + 1,
+        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }] });
+      return;
+    }
     const order = wardPrintableOrder(p, log[item.sessionId], printWard, D_A.todayLocal());
     if (!order || order.entryId !== item.entryId) {
       setPrintQueue({ ...printQueue, index: printQueue.index + 1,
@@ -1027,6 +1050,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     : null;
 
   const active = patients.find((p) => p.sessionId === activeId);
+  // The infant a patient page may draw: null for one whose rule set this release does not hold.
+  const shown = active && D_A.ruleSetKnown(active) ? active : null;
   // Today's DOL, from the anchor (data.js liveDol → dolAtDate) — the one every
   // patient view shows.
   const dol = D_A.liveDol(active);
@@ -2843,7 +2868,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             }} />}
           {PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") &&
             <NoPatientCard onPick={() => setPickerOpen(true)} />}
-          {view === "calculator" && active && (
+          {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard />}
+          {view === "calculator" && shown && (
             <CalculatorView active={active} dol={dol} editEntry={editEntry} logDate={logDate}
               log={log} activeId={activeId} token={user?.token} role={role}
               nursing={nursingLive ? (nursing[activeId] || []) : null} ordersReadOnly={ordersReadOnly}
@@ -2857,7 +2883,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
               printAll={printAllStep} onPrintAllResult={printAllResult}
               goTo={goTo} />
           )}
-          {view === "fenton" && active &&
+          {view === "fenton" && shown &&
           <>
               <div className="page-head">
                 <div>
@@ -2891,14 +2917,14 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
               <GrowthPrintSheet patient={active} entries={log[activeId] || []} currentDol={dol} />
             </>
           }
-          {view === "log" && active && <DailyLog patient={active} log={log} dol={dol}
+          {view === "log" && shown && <DailyLog patient={active} log={log} dol={dol}
             // "New log" opens a new ORDER, which a nurse no longer writes (D5).
             onAddToday={ordersReadOnly ? undefined : startAddToday} onEditEntry={startEditEntry}
             onDeleteEntry={role === "admin" ? handleDeleteEntry : undefined}
             nursing={nursingLive ? (nursing[activeId] || []) : null}
             onSaveNursing={handleNursingSave}
             onDeleteNursing={role === "admin" ? handleNursingDelete : undefined} />}
-          {view === "alerts" && active && <AlertCenter patient={active} log={log} onAckChange={() => setAckVersion(v => v + 1)} />}
+          {view === "alerts" && shown && <AlertCenter patient={active} log={log} onAckChange={() => setAckVersion(v => v + 1)} />}
           {/* Quick calc — no patient, no role gate: it is a calculator over a
               typed weight, it reads no record and writes nothing, so there is
               no access it could grant that the ESPGHAN reference panels below

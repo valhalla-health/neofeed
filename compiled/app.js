@@ -170,8 +170,19 @@ const isParenteralEntry = (e) => {
 function previousLogEntry(entries, targetDate) {
   return D_A.previousFinalEntry(entries, targetDate);
 }
+const RULE_SET_UNKNOWN_TEXT = "รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin ข้อมูลที่บันทึกไว้ยังอยู่ครบ";
 function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
+  if (!D_A.ruleSetKnown(patient)) {
+    return [{
+      id: "rule-set-unknown",
+      level: "crit",
+      title: "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้",
+      body: RULE_SET_UNKNOWN_TEXT,
+      dol: D_A.liveDol(patient),
+      ref: "NeoFeed"
+    }];
+  }
   const alerts = [];
   const entries = D_A.finalEntries(allEntries);
   const last = entries[entries.length - 1];
@@ -503,6 +514,9 @@ const PATIENT_VIEWS = ["log", "calculator", "fenton", "alerts"];
 function NoPatientCard({ onPick }) {
   return /* @__PURE__ */ React.createElement("div", { className: "card", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "ยังไม่ได้เลือกผู้ป่วย"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", marginBottom: 16, lineHeight: 1.5 } }, "หน้านี้แสดงข้อมูลของผู้ป่วยทีละราย — เลือกผู้ป่วยก่อน"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: onPick, style: { justifyContent: "center", minWidth: 160 } }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 14, color: "#fff" }), " เลือกผู้ป่วย"));
 }
+function RuleSetUnknownCard() {
+  return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown", role: "alert", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, RULE_SET_UNKNOWN_TEXT));
+}
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const [user, setUser] = React.useState(() => {
     const stored = readStoredSession();
@@ -601,6 +615,14 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       return;
     }
     const p = patients.find((x) => x.sessionId === item.sessionId);
+    if (p && !D_A.ruleSetKnown(p)) {
+      setPrintQueue({
+        ...printQueue,
+        index: printQueue.index + 1,
+        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }]
+      });
+      return;
+    }
     const order = wardPrintableOrder(p, log[item.sessionId], printWard, D_A.todayLocal());
     if (!order || order.entryId !== item.entryId) {
       setPrintQueue({
@@ -665,6 +687,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const queuedOrder = printQueue && !printQueue.opening ? printQueue.items[printQueue.index] : null;
   const printAllStep = queuedOrder && view === "calculator" && autoPrint && printWard && editEntry && autoPrint === printQueue.token && editEntry.entryId === queuedOrder.entryId && activeId === queuedOrder.sessionId ? { position: printQueue.index + 1, total: printQueue.items.length, label: queuedOrder.label || "" } : null;
   const active = patients.find((p) => p.sessionId === activeId);
+  const shown = active && D_A.ruleSetKnown(active) ? active : null;
   const dol = D_A.liveDol(active);
   const [ackVersion, setAckVersion] = React.useState(0);
   const alertBadge = React.useMemo(
@@ -1862,7 +1885,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         syncFromGAS();
       }
     }
-  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), view === "calculator" && active && /* @__PURE__ */ React.createElement(
+  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), PATIENT_VIEWS.includes(view) && active && !shown && /* @__PURE__ */ React.createElement(RuleSetUnknownCard, null), view === "calculator" && shown && /* @__PURE__ */ React.createElement(
     CalculatorView,
     {
       active,
@@ -1887,7 +1910,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       onPrintAllResult: printAllResult,
       goTo
     }
-  ), view === "fenton" && active && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Fenton 2025 growth chart"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "Plot weight, length, and HC by post-menstrual age · Fenton TR et al. 2025 (PMID 40534585)"))), D_A.weeklyGrowthDue(active, role) && (() => {
+  ), view === "fenton" && shown && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Fenton 2025 growth chart"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "Plot weight, length, and HC by post-menstrual age · Fenton TR et al. 2025 (PMID 40534585)"))), D_A.weeklyGrowthDue(active, role) && (() => {
     const missing = (D_A.weeklyGrowthMissing(active)?.missing || []).join(" และ ");
     return /* @__PURE__ */ React.createElement("div", { className: "growth-due", role: "status", style: {
       padding: "12px 14px",
@@ -1903,7 +1926,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       fontSize: 13.5,
       lineHeight: 1.5
     } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "วันจันทร์: วัด Length และ HC ประจำสัปดาห์"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังไม่มี ", missing, " ของสัปดาห์นี้ (วัดล่าสุดเกิน ", D_A.GROWTH_FRESH_DAYS, " วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => goTo("log") }, "ไว้ทีหลัง"));
-  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => handleWeightUpdate(active.sessionId, weights), onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && active && /* @__PURE__ */ React.createElement(
+  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => handleWeightUpdate(active.sessionId, weights), onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
     DailyLog,
     {
       patient: active,
@@ -1916,7 +1939,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       onSaveNursing: handleNursingSave,
       onDeleteNursing: role === "admin" ? handleNursingDelete : void 0
     }
-  ), view === "alerts" && active && /* @__PURE__ */ React.createElement(AlertCenter, { patient: active, log, onAckChange: () => setAckVersion((v) => v + 1) }), view === "quickcalc" && /* @__PURE__ */ React.createElement(QuickCalcView, { onBack: () => goTo("registry") }), view === "guidelines" && /* @__PURE__ */ React.createElement(GuidelinesPanel, null), view === "formulas" && /* @__PURE__ */ React.createElement(FormulasPanel, null)))), pickerOpen && /* @__PURE__ */ React.createElement(
+  ), view === "alerts" && shown && /* @__PURE__ */ React.createElement(AlertCenter, { patient: active, log, onAckChange: () => setAckVersion((v) => v + 1) }), view === "quickcalc" && /* @__PURE__ */ React.createElement(QuickCalcView, { onBack: () => goTo("registry") }), view === "guidelines" && /* @__PURE__ */ React.createElement(GuidelinesPanel, null), view === "formulas" && /* @__PURE__ */ React.createElement(FormulasPanel, null)))), pickerOpen && /* @__PURE__ */ React.createElement(
     PatientPicker,
     {
       patients,

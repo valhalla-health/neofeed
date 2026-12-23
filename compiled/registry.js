@@ -199,6 +199,8 @@ function wardTpnFlagText(f, r) {
         text: "No TPN",
         title: `คำสั่งล่าสุดไม่มี TPN · คำสั่งล่าสุดที่มี TPN ${wtpnDayMonth(r.lastTpnDate)} · อยู่ในหน้านี้ถึง ${wtpnDayMonth(r.listedUntil)}`
       };
+    case "ruleSet":
+      return { text: "แอปรุ่นนี้ยังไม่มีเกณฑ์", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ จึงไม่ได้ตรวจค่าให้" };
     default:
       return { text: f.key, title: "" };
   }

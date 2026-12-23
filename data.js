@@ -2678,6 +2678,8 @@ function wardTpnRow(p, entries, today) {
     if ((num(ci.dexPct) > 0 || aa > 0 || lipid > 0) && en >= stopAt)
       flags.push({ key: "pnAfterEn", level: "warn", stopAt });
   }
+  // Every flag above is a newborn line: a record of a set this release does not hold carries this one only.
+  if (!ruleSetKnown(p)) flags.splice(0, flags.length, { key: "ruleSet", level: "crit" });
   const level = flags.some(f => f.level === "crit") ? "crit" : flags.some(f => f.level === "warn") ? "warn" : "none";
   return {
     p, sessionId: p.sessionId, latest, dol, onTpn, noTpn, flags, level,
@@ -3505,6 +3507,14 @@ const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
   return "newborn";
 }
+// Whether this release holds the set the server stored on the record (the sync's `ruleSet`; blank on a
+// row no save has written since the column was added). A record of a set from a later release must not be
+// graded or ordered here: app.jsx opens a notice instead of a patient page, and gas-backend.gs refuses it.
+function ruleSetKnown(patient) {
+  const stored = patient ? patient.ruleSet : null;
+  const s = String(stored == null ? "" : stored).trim().toLowerCase();
+  return s === "" || RULE_SETS.includes(s);
+}
 // The target tables of a patient's rule set. The Calculator reads its bands
 // from here, never from TARGETS, TPN_TARGETS or ENTERAL_TARGETS by name, so a
 // second set's tables can sit beside these without a newborn band moving.
@@ -4276,7 +4286,7 @@ window.NEOFEED_DATA = {
   KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
-  RULE_SETS, ruleSetFor, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
+  RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
   // Provenance — which constants and which frontend produced a printed number.
   // Written to Daily_Log AF/AG and printed on the order form. Bump
   // CONSTANTS_VERSION whenever a value above can move a dose.

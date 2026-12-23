@@ -1220,6 +1220,24 @@ var RULE_SET_STORED_MSG = "บันทึกไม่ได้ — ชุดเ
 var RULE_SET_SENT_MSG = "แอปในแท็บนี้คำนวณด้วยชุดเกณฑ์ที่ไม่ตรงกับผู้ป่วยรายนี้ — รีเฟรชหน้าแล้วบันทึกใหม่";
 var RULE_SET_UNREADABLE_MSG = "ตรวจชุดเกณฑ์ของผู้ป่วยไม่ได้ชั่วคราว — ยังไม่ได้บันทึก ลองใหม่อีกครั้ง";
 var RULE_SET_EDIT_MSG = "บันทึกไม่ได้ — การแก้นี้เปลี่ยนชุดเกณฑ์ของผู้ป่วยรายนี้ ให้ admin เป็นผู้แก้ และบันทึกใบสั่งใหม่ทุกใบ";
+// A stored set this version has no tables for (a record a later release wrote, met after a rollback, or a
+// cell typed by hand). It is refused for every role and never read as newborn; an admin's edit keeps it
+// (registerPatient), so a bed move or a discharge cannot turn an older child into a newborn record.
+var RULE_SET_UNKNOWN_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่รองรับชุดเกณฑ์ของผู้ป่วยรายนี้ รีเฟรชหน้าก่อน ถ้ายังไม่ได้ ให้สั่งบนกระดาษแล้วแจ้ง admin";
+function _ruleSetIsKnown(set) { return RULE_SETS_GS.indexOf(set) >= 0; }
+// The switch on every set but newborn: the Script Property PAED_ENABLED, open only when it is exactly
+// "true". Absent, any other value, or unreadable is closed. Closed refuses a new registration on the set,
+// an edit that moves a record onto it, and a save or a Submit under it; what is stored stays readable.
+// Newborn never asks. A rollback of the code does not roll this property back.
+var RULE_SET_CLOSED_MSG = "ยังไม่ได้บันทึก ตอนนี้ยังไม่เปิดใช้เกณฑ์เด็กโต ให้สั่งบนกระดาษไปก่อน";
+function _paedEnabled() {
+  try {
+    return PropertiesService.getScriptProperties().getProperty("PAED_ENABLED") === "true";
+  } catch (e) {
+    return false;
+  }
+}
+function _ruleSetOpen(set) { return set === "newborn" || _paedEnabled(); }
 var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true };
 // The refusal for an order on `row`, or null. `entry` is the order sent
 // (logDailyNutrition, updateDailyNutrition); publishLog sends none and is checked
@@ -1227,12 +1245,14 @@ var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, pu
 function _ruleSetRefusal(row, entry, checksEntry) {
   var derived = _ruleSetOfRow(row);
   var stored = _storedRuleSet(row);
+  if (stored && !_ruleSetIsKnown(stored)) return { error: RULE_SET_UNKNOWN_MSG, code: "RuleSet" };
   if (stored && stored !== derived) return { error: RULE_SET_STORED_MSG, code: "RuleSet" };
   if (checksEntry) {
     var sentRaw = entry && typeof entry === "object" ? entry.ruleSet : undefined;
     var sent = sentRaw == null || String(sentRaw).trim() === "" ? "newborn" : String(sentRaw).trim().toLowerCase();
     if (sent !== derived) return { error: RULE_SET_SENT_MSG, code: "RuleSet" };
   }
+  if (!_ruleSetOpen(derived)) return { error: RULE_SET_CLOSED_MSG, code: "RuleSetClosed" };
   return null;
 }
 
@@ -2403,6 +2423,8 @@ function getActivePatients(opts) {
       pnIndication:  String(p[18] || ""),
       liverDysfunction: p[19] === true,
       renalDysfunction: p[20] === true,
+      // V as stored, "" when blank: data.js ruleSetKnown opens no patient page on a set it does not hold.
+      ruleSet:       _storedRuleSet(p),
     });
   }
   var out = { patients: patients, log: logMap, ts: new Date().toISOString() };
@@ -2454,10 +2476,11 @@ var DATA_VERSION_KEY = "DATA_VERSION";
 // wards' patients, so the key carries the ward set (_scopeKey: "*" every ward,
 // "-" none, else "NICU+SCN"), and one ward's reply is never served to another
 // (test/verify-ward-scope.cjs § 3). `scopeKey` left out is "*".
+// sync4_ since 2026-12-23, when each patient gained `ruleSet`.
 function _syncCacheKey(includeArchived, todayKey, version, nursingOn, scopeKey) {
   // "+n": the nursing switch is part of the shape, so flipping it is seen on
   // the very next sync — no write has to bump DATA_VERSION first.
-  return "sync3_" + (includeArchived ? "all" : "ward") + (nursingOn ? "+n" : "") + "@" + (scopeKey || "*") + "_" + todayKey + "_" + version;
+  return "sync4_" + (includeArchived ? "all" : "ward") + (nursingOn ? "+n" : "") + "@" + (scopeKey || "*") + "_" + todayKey + "_" + version;
 }
 // Every ward set a reply can be cached under: every ward, none, and each
 // non-empty set of the table's keys (2^n - 1 of them; 3 for NICU and SCN). Past
@@ -4715,6 +4738,93 @@ function applyPatHeaderColumns() {
   return ensurePatHeaderColumns(true);
 }
 
+// ── Parking the rows of every set but newborn (2026-12-23) ───────────────────
+// For a rollback to a version that would read an older child as a newborn. Run it BEFORE that rollback:
+// it moves each Patient_Registry row whose stored set (V) is neither blank nor "newborn", whole, to the tab
+// Patient_Registry_Parked, and the unpark moves them back. A parked infant is on no screen, for an admin
+// too, and their orders stay in Daily_Log untouched, because the sync sends only the orders of infants it
+// lists. Erasing a parked infant's identifiers needs the row back in the registry first.
+//
+// Editor-run only; no web action reaches it. The bare functions are dry runs that write nothing; the
+// apply… variants do the move. Results hold counts only, and each move leaves an Audit_Log row.
+//
+// A row is appended to the other tab and read back before it is deleted here, so a run that stops half-way
+// leaves a copy in both tabs, never in neither; the next run finds the identical copy and only deletes. Two
+// rows with one id that are NOT identical are left alone and counted (idTaken): a new registration can draw
+// a parked id. An unpark also leaves a row whose bed another infant now holds (bedTaken).
+var PARKED_TAB = "Patient_Registry_Parked";
+function parkOlderChildRows(apply) { return _moveRuleSetRows(true, apply === true); }
+function applyParkOlderChildRows() { return parkOlderChildRows(true); }
+function unparkOlderChildRows(apply) { return _moveRuleSetRows(false, apply === true); }
+function applyUnparkOlderChildRows() { return unparkOlderChildRows(true); }
+// A row's content without its trailing blanks, so tabs of different widths compare.
+function _rowKey(row) {
+  var out = row.slice();
+  while (out.length && (out[out.length - 1] === "" || out[out.length - 1] == null)) out.pop();
+  return JSON.stringify(out);
+}
+function _rowsById(rows, id) {
+  return rows.filter(function (r, i) { return i > 0 && String(r[0]) === id; });
+}
+function _moveRuleSetRows(parking, apply) {
+  var lock = LockService.getScriptLock();
+  _waitLockOrBusy(lock, 30000);
+  try {
+    var ss = _book();
+    var reg = getSheetPat(ss);
+    _assertSchema(reg, "Patient_Registry");
+    var parked = ss.getSheetByName(PARKED_TAB);
+    var out = { applied: apply, idTaken: 0 };
+    out[parking ? "toPark" : "toUnpark"] = 0;
+    if (!parking) out.bedTaken = 0;
+    var regRows = reg.getDataRange().getValues();
+    if (parking && apply && !parked) {
+      parked = ss.insertSheet(PARKED_TAB);
+      parked.appendRow(regRows[0].map(_sheetSafeRoundTrip));
+    }
+    var parkedRows = parked ? parked.getDataRange().getValues() : [];
+    var from = parking ? reg : parked, fromRows = parking ? regRows : parkedRows;
+    var to = parking ? parked : reg, toRows = parking ? parkedRows : regRows;
+    var gone = [];   // sheet row numbers to delete, ascending
+    for (var i = 1; i < fromRows.length; i++) {
+      var row = fromRows[i], id = String(row[0] || ""), set = _storedRuleSet(row);
+      if (!id || (parking && (!set || set === "newborn"))) continue;
+      var there = _rowsById(toRows, id);
+      var copied = there.length === 1 && _rowKey(there[0]) === _rowKey(row);
+      if ((there.length && !copied) || _rowsById(fromRows, id).length > 1) { out.idTaken++; continue; }
+      if (!parking && !copied && _bedConflict(toRows, { sessionId: id, status: row[9], currentBed: row[10] })) {
+        out.bedTaken++; continue;
+      }
+      out[parking ? "toPark" : "toUnpark"]++;
+      if (!copied) toRows.push(row);   // the next row's id and bed are checked against this one too
+      if (!apply) continue;
+      _logAuditStrict(parking ? "parkPatientRow" : "unparkPatientRow", id, "editor");
+      if (!copied) to.appendRow(row.map(_sheetSafeRoundTrip));
+      gone.push(i + 1);
+    }
+    if (apply) {
+      SpreadsheetApp.flush();
+      var landed = to ? to.getDataRange().getValues() : [];
+      gone.forEach(function (n) {
+        var back = _rowsById(landed, String(fromRows[n - 1][0]));
+        if (back.length !== 1 || _rowKey(back[0]) !== _rowKey(fromRows[n - 1])) {
+          throw new Error("A copied row does not match its original; nothing was deleted. Run the same function again, or compare the two tabs by hand.");
+        }
+      });
+      for (var k = gone.length - 1; k >= 0; k--) {
+        _assertRowStillHolds(from, gone[k], 1, fromRows[gone[k] - 1][0]);
+        from.deleteRow(gone[k]);
+      }
+      out[parking ? "parked" : "unparked"] = gone.length;
+    }
+    Logger.log(JSON.stringify(out));
+    return out;
+  } finally {
+    if (apply) _bumpDataVersion();
+    lock.releaseLock();
+  }
+}
+
 // ── sheetHealthReport — run from the Apps Script editor (2026-09-17) ─────────
 // COUNTS, plus the sheet row and column of each measurement cell to fix: no
 // email, name, initials, sessionId, bed or date of any patient or staff member,
@@ -5294,6 +5404,9 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     var ruleSet = _ruleSetOf(m.dob, m.admissionDate);
     var storedSet = stored ? _storedRuleSet(stored) : "";
     if (storedSet && storedSet !== ruleSet && scope !== null) throw _codedError(RULE_SET_EDIT_MSG, "RuleSet", false);
+    // A stored set this version does not hold stays as it is, whoever edits.
+    if (storedSet && !_ruleSetIsKnown(storedSet)) ruleSet = storedSet;
+    if (ruleSet !== storedSet && !_ruleSetOpen(ruleSet)) throw _codedError(RULE_SET_CLOSED_MSG, "RuleSetClosed", false);
     _checkPatientText(m, stored);
     // Two letters of each name part, as the client stores it (_shortPatientName),
     // after the length guard above, so an over-long name is still refused, not cut.
@@ -5337,7 +5450,7 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
       // S–U, 2026-11-05: no formula-injection risk (a fixed enum and two
       // booleans, never free text), so plain values rather than _sheetSafe.
       _sheetSafe(m.pnIndication || ""), m.liverDysfunction === true, m.renalDysfunction === true,
-      // V, 2026-11-25: the derived rule set (one of RULE_SETS_GS, never free text).
+      // V, 2026-11-25: the derived rule set (one of RULE_SETS_GS), or the stored one kept (2026-12-23).
       ruleSet,
     ];
     if (stored) {
@@ -6971,7 +7084,7 @@ var BACKUP_PLACEHOLDER_TAB = "_neofeed_backup_placeholder";
 // whether a backup is good, and their cells decide the drill. Any other tab (a
 // chart Pp built by hand, with formulas that recalculate) is copied and
 // compared too, but only reported.
-var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export"];
+var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Patient_Registry_Parked", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export"];
 // …of which these two are appended outside the script lock.
 var BACKUP_APPEND_TABS = ["Audit_Log", "Usage_Log"];
 

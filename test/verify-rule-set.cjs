@@ -15,7 +15,8 @@
 //        record with no date of birth still saves
 //   § 5  orders: a stale tab that sends no set is newborn; a set that differs is refused; a stored
 //        set that differs is refused, for every order action and every role, before any sheet changes
-//   § 6  a stored set that differs: a doctor's edit is refused, an admin's rewrites it
+//   § 6  a stored set that differs: a doctor's edit is refused, an admin's goes through and keeps the
+//        stored set (since 2026-12-23; it rewrote it as newborn before: verify-paed-floor-1223.cjs § 4)
 //   § 5b a registry read that fails: an order is refused, for an admin too
 //   § 7  the Calculator sends its set with every save, a nurse's I/O save too
 //
@@ -218,7 +219,7 @@ T.section('§ 6 a stored set that differs, on a registry edit', () => {
   T.ok('6.2 …and wrote nothing', sheetsNow(g) === before);
   const admin = g.as('admin', { action: 'updatePatient', patient: Object.assign({}, p, { diagnosis: 'RDS, PDA' }) });
   T.ok('6.3 an admin\'s edit goes through', admin.ok === true, admin);
-  T.eq('6.4 …and V holds the derived set', regRow(g, 'NF-LEG20')[V], 'newborn');
+  T.eq('6.4 …and V keeps the stored set, which this version does not hold', regRow(g, 'NF-LEG20')[V], 'paediatric');
 });
 
 T.section('§ 7 the Calculator sends its set', () => {
