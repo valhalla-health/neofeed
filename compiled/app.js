@@ -77,6 +77,7 @@ function loadTestStore(email) {
       localStorage.removeItem(D_A.TEST_STORE_KEY);
       return empty;
     }
+    if (!D_A.TEST_AREA_OPEN) return empty;
     return {
       patients: raw.patients.filter((x) => x && D_A.isTestSession(x.sessionId)),
       log: D_A.normalizeLogMap(onlyTestKeys(raw.log)),
@@ -87,7 +88,7 @@ function loadTestStore(email) {
   }
 }
 function saveTestStore(email, patients, log, nursing) {
-  if (!email) return;
+  if (!email || !D_A.TEST_AREA_OPEN) return;
   try {
     const tests = patients.filter((x) => D_A.isTestSession(x.sessionId));
     if (!tests.length) {
@@ -1451,7 +1452,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     return D_A.bedTakenMsg(D_A.normalizeBed(p.currentBed), holder);
   };
   const handleAddPatient = (pIn, extra) => {
-    const asTest = GAS_ON && D_A.wardGroup(pIn.currentBed) === "other";
+    const noBed = D_A.wardGroup(pIn.currentBed) === "other";
+    if (noBed && !D_A.TEST_AREA_OPEN) return Promise.resolve({ ok: false, refused: true, error: "เลือกเตียงก่อนลงทะเบียน" });
+    const asTest = GAS_ON && noBed;
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });

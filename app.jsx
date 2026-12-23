@@ -111,6 +111,7 @@ function loadTestStore(email) {
       localStorage.removeItem(D_A.TEST_STORE_KEY);
       return empty;
     }
+    if (!D_A.TEST_AREA_OPEN) return empty;   // closed: left on the device, not shown
     return {
       patients: raw.patients.filter(x => x && D_A.isTestSession(x.sessionId)),
       log: D_A.normalizeLogMap(onlyTestKeys(raw.log)),
@@ -119,7 +120,7 @@ function loadTestStore(email) {
   } catch { return empty; }
 }
 function saveTestStore(email, patients, log, nursing) {
-  if (!email) return;
+  if (!email || !D_A.TEST_AREA_OPEN) return;
   try {
     const tests = patients.filter(x => D_A.isTestSession(x.sessionId));
     // No test patient, no key: nothing left behind for the next account.
@@ -2238,8 +2239,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // Save was pressed, so a refusal (a bed taken on another device, a duplicate
   // sessionId) was a toast over an empty screen and everything typed was gone.
   const handleAddPatient = (pIn, extra) => {
-    // No bed → a test patient (2026-11-14): a TEST- id, kept in this browser.
-    const asTest = GAS_ON && D_A.wardGroup(pIn.currentBed) === "other";
+    // No bed → a test patient (2026-11-14): a TEST- id, kept in this browser. Refused while the area is closed.
+    const noBed = D_A.wardGroup(pIn.currentBed) === "other";
+    if (noBed && !D_A.TEST_AREA_OPEN) return Promise.resolve({ ok: false, refused: true, error: "เลือกเตียงก่อนลงทะเบียน" });
+    const asTest = GAS_ON && noBed;
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });

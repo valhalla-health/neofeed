@@ -263,7 +263,7 @@ one. A paediatric ward's row lands with its rule set (group 5), on Pp's word. Un
 to try the steps, on dev local or in a harness, and take it out again.
 
 1. **The row.** Add one line to `WARDS`, in the place the ward should be listed (table order is screen order;
-   ทดสอบระบบ always comes last):
+   ไม่มีเตียง, shown only when a record has no bed, always comes last):
    ```js
    { key: "DEMO", label: "DEMO", sub: "DEMO 1–4", stickerLabel: "DEMO(ทดลอง)", beds: [{ prefix: "DEMO", count: 4 }], deadVolMl: 30 },
    ```
@@ -277,7 +277,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    - `beds` is a list of runs, each `{ prefix, count }` (`DEMO 1` … `DEMO 4`) or `{ prefix, rooms }`, beds per
      room (`{ prefix: "iso", rooms: [2, 2, 4] }` is `iso 1-1` … `iso 3-4`). A prefix is letters only and no other
      run's, in any case. Before a real ward: a bed already in the sheet that the new prefix matches (a free-text
-     `DEMO 9`) moves from ทดสอบระบบ to the new ward; the census's off-list count shows it.
+     `DEMO 9`) moves from ไม่มีเตียง to the new ward; the census's off-list count shows it.
 2. **The copies.** `node tools/ward-table.cjs --write` rewrites the marked block in `gas-backend.gs` and
    `tpn-room-core.js`. Never edit either block by hand.
 3. **The build.** `node tools/build.mjs`: `data.js` and `tpn-room-core.js` sit under `?v=` tokens in both shells and
@@ -289,7 +289,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    - `node test/verify-ward-table.cjs`: NICU and SCN answer as before for every bed and spelling, and its own fixture
      ward (`FIX`, three beds) reaches every screen, the backend and the TPN room. A ward of yours is left out of its
      NICU/SCN sections, so this harness needs no edit for it.
-   - `node test/verify-newborn-unmoved-wards.cjs`: NICU's, SCN's and ทดสอบระบบ's screens read as on `main` before the
+   - `node test/verify-newborn-unmoved-wards.cjs`: NICU's, SCN's and ไม่มีเตียง's screens read as on `main` before the
      table (`test/newborn-unmoved-wards.json`). With another ward in the table it cuts both readings to those three
      and leaves out the two sums over every ward (the unit's census total, the editor's usage table).
    - `node tools/run_checks.js --level ci --phase sources` before the PR, as always. Six older harnesses pin the
@@ -302,7 +302,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    tile, its tab on "TPN ทั้งหอ", its beds in the picker and its button in the transfer dialog are there, and an
    order from one of its beds reaches `/tpn-room.html` under its own group with its sticker label.
 6. **Taking it out** is the same steps backwards: delete the row, `--write`, build, checks. A patient still in one of
-   its beds moves to ทดสอบระบบ, so move them first.
+   its beds moves to ไม่มีเตียง, which only admins see, so move them first.
 
 ## Pre-PR review (Vera)
 

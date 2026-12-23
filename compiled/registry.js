@@ -90,9 +90,9 @@ function multiplesLabel(p) {
   const term = MULTIPLES_COUNT_TERM[p.multiplesCount] || MULTIPLES_LETTER_FALLBACK[p.twinSuffix] || "Multiple";
   return `${term} ${p.twinSuffix}`;
 }
-const TEST_WARD_NAME = "ทดสอบระบบ";
+const otherWardName = () => D_R.TEST_AREA_OPEN ? "ทดสอบระบบ" : "ไม่มีเตียง";
 function wardTitle(ward) {
-  if (ward === "other") return TEST_WARD_NAME;
+  if (ward === "other") return otherWardName();
   const w = D_R.wardByKey(ward);
   return w ? w.label : ward;
 }
@@ -150,13 +150,13 @@ function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList 
 function heldWards(wards) {
   return Array.isArray(wards) ? D_R.WARDS.filter((w) => wards.includes(w.key)) : D_R.WARDS;
 }
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null }) {
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null }) {
   const groups = Object.fromEntries([...D_R.WARDS.map((w) => [w.key, []]), ["other", []]]);
   const active = patients.filter(isActivePatient);
   active.forEach((p) => groups[D_R.patientWard(p)].push(p));
   const tile = (ward) => ({ ward, list: groups[ward], log, today, onPick: () => onPick(ward), onPrintList });
   const mine = heldWards(wards);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Ward"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, active.length, " active sessions · ", today))), mine.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card ward-none", role: "status", style: { padding: "14px 16px", marginBottom: 14, maxWidth: 760, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "บัญชีนี้ยังไม่มีหอ"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-2)", fontSize: 13 } }, "ให้ admin กำหนดหอให้บัญชีนี้ในหน้า Admin ก่อน แล้วจะเห็นผู้ป่วยของหอนั้น ระหว่างนี้ลองใช้แอปกับคนไข้ทดสอบได้")), /* @__PURE__ */ React.createElement("div", { className: "ward-gate", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 } }, mine.map((w) => /* @__PURE__ */ React.createElement(WardGateCell, { key: w.key, label: w.label, sub: w.sub, ...tile(w.key) })), /* @__PURE__ */ React.createElement(WardGateCell, { label: TEST_WARD_NAME, sub: "ไม่มีเตียง · ไม่บันทึกเข้าระบบ", ...tile("other"), onPrintList: null })));
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Ward"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, active.length, " active sessions · ", today))), mine.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card ward-none", role: "status", style: { padding: "14px 16px", marginBottom: 14, maxWidth: 760, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "บัญชีนี้ยังไม่มีหอ"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-2)", fontSize: 13 } }, "ให้ admin กำหนดหอให้บัญชีนี้ในหน้า Admin ก่อน แล้วจะเห็นผู้ป่วยของหอนั้น")), /* @__PURE__ */ React.createElement("div", { className: "ward-gate", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 } }, mine.map((w) => /* @__PURE__ */ React.createElement(WardGateCell, { key: w.key, label: w.label, sub: w.sub, ...tile(w.key) })), role === "admin" && /* @__PURE__ */ React.createElement("div", { className: "ward-soon", style: { padding: "22px 24px", borderRadius: 12, border: "1px dashed var(--line)" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, fontWeight: 600, color: "var(--ink-3)" } }, "สก."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)", marginTop: 6 } }, "ยังไม่เปิดใช้")), (D_R.TEST_AREA_OPEN || patients.some((p) => D_R.patientWard(p) === "other")) && /* @__PURE__ */ React.createElement(WardGateCell, { label: otherWardName(), sub: D_R.TEST_AREA_OPEN ? "ไม่มีเตียง · ไม่บันทึกเข้าระบบ" : "เลือกเตียงให้ก่อนจึงจะสั่งได้", ...tile("other"), onPrintList: null })));
 }
 function NoTpnTag({ p, entries }) {
   if (!isActivePatient(p) || !D_R.latestOrderIsNoTpn(entries)) return null;
@@ -164,7 +164,7 @@ function NoTpnTag({ p, entries }) {
   const dueText = due ? ` · ลงนมใหม่ ${due.slice(8, 10)}/${due.slice(5, 7)}` : "";
   return /* @__PURE__ */ React.createElement("span", { className: "log-badge is-no-tpn", title: `ใบสั่งล่าสุดไม่มี TPN${dueText}` }, "No TPN");
 }
-const WARD_TPN_WARDS = [...D_R.WARDS.map((w) => [w.key, w.label]), ["other", TEST_WARD_NAME]];
+const wardTpnWards = () => [...D_R.WARDS.map((w) => [w.key, w.label]), ["other", otherWardName()]];
 const WARD_TPN_RANK = { crit: 0, warn: 1 };
 const wtpnNum = (v, dp) => v == null ? "—" : D_R.displayNum(v, dp);
 const wtpnDayMonth = (d) => d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "—";
@@ -244,9 +244,10 @@ function wtpnWho(p) {
 }
 function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards = null }) {
   const today = D_R.useTodayLocal();
-  const tabs = WARD_TPN_WARDS.filter(([w]) => w === "other" || !Array.isArray(wards) || wards.includes(w));
-  const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs[0][0]);
-  const wardName = (WARD_TPN_WARDS.find(([w]) => w === ward) || [])[1] || ward;
+  const otherShown = D_R.TEST_AREA_OPEN || patients.some((p) => D_R.patientWard(p) === "other");
+  const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : !Array.isArray(wards) || wards.includes(w));
+  const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs.length ? tabs[0][0] : "");
+  const wardName = ward ? wardTitle(ward) : "บัญชีนี้ยังไม่มีหอ";
   const rank = (r) => WARD_TPN_RANK[r.level] ?? (r.onTpn ? 2 : 3);
   const rows = D_R.wardTpnRows(patients, log, ward, today).sort((a, b) => rank(a) - rank(b) || bedSort(a.p, b.p));
   const onTpn = rows.filter((r) => r.onTpn).length;
@@ -602,6 +603,7 @@ function PatientRegistry({
       log,
       today,
       wards,
+      role,
       onPick: (w) => {
         setStatFilter(null);
         onWardChange?.(w);
@@ -1112,7 +1114,7 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
   const [twin, setTwin] = React.useState("");
   const [multiplesCount, setMultiplesCount] = React.useState("");
   const [sex, setSex] = React.useState("");
-  const [bed, setBed] = React.useState(() => ward === "other" ? "" : D_R.nextFreeBed(patients, D_R.WARD_BED_RUNS[0].prefix));
+  const [bed, setBed] = React.useState(() => ward === "other" && D_R.TEST_AREA_OPEN ? "" : D_R.nextFreeBed(patients, D_R.WARD_BED_RUNS[0].prefix));
   const occupancy = React.useMemo(() => D_R.bedOccupancy(patients), [patients]);
   const bedTaken = occupancy.get(D_R.normalizeBed(bed)) || null;
   const [dx, setDx] = React.useState("");
@@ -1126,7 +1128,7 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
   const ga = gaW !== "" ? parseInt(gaW) + parseInt(gaD || 0) / 10 : 0;
   const initials = nameOk ? D_R.nameInitials(nameIn.first, nameIn.last) : "";
   const [sessionId] = React.useState(() => D_R.newSessionId());
-  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue;
+  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue && (D_R.TEST_AREA_OPEN || !!D_R.normalizeBed(bed));
   const { busy, error: submitError, submit, asked: duplicateAskedFor, duplicateAsk, confirmNewInfant } = useModalSubmit(onSubmit, onClose);
   const dob = React.useMemo(() => {
     if (!admitDate) return today;
@@ -1182,7 +1184,7 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
         setAdmitDol(v === "" ? "" : Math.max(1, parseInt(v, 10) || 1));
       }
     }
-  ), admitDol > 1 && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", whiteSpace: "nowrap" } }, "DOB: ", dob)))), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "row-2" }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Length at birth ", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(cm)")), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", className: "inp", step: 0.1, value: len || "", onChange: (e) => setLen(Math.max(0, parseFloat(e.target.value) || 0)), placeholder: "0" })), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "HC at birth ", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(cm)")), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", className: "inp", step: 0.1, value: hc || "", onChange: (e) => setHc(Math.max(0, parseFloat(e.target.value) || 0)), placeholder: "0" }))), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "row-2" }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Bed"), /* @__PURE__ */ React.createElement(BedSelect, { value: bed, onChange: setBed, allowUnassigned: true, occupancy }), !D_R.normalizeBed(bed) && /* @__PURE__ */ React.createElement("div", { className: "test-bed-note", style: { fontSize: 11, color: "var(--warn)", marginTop: 4 } }, "ไม่เลือกเตียง = คนไข้ทดสอบ เก็บในเครื่องนี้ ไม่บันทึกเข้าระบบ"), bedTaken && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--crit)", marginTop: 4 } }, D_R.bedTakenMsg(D_R.normalizeBed(bed), bedTaken))), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Diagnosis"), /* @__PURE__ */ React.createElement("input", { className: "inp", value: dx, onChange: (e) => setDx(e.target.value), placeholder: "ELBW · RDS …" }))), /* @__PURE__ */ React.createElement(
+  ), admitDol > 1 && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", whiteSpace: "nowrap" } }, "DOB: ", dob)))), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "row-2" }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Length at birth ", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(cm)")), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", className: "inp", step: 0.1, value: len || "", onChange: (e) => setLen(Math.max(0, parseFloat(e.target.value) || 0)), placeholder: "0" })), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "HC at birth ", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(cm)")), /* @__PURE__ */ React.createElement("input", { type: "number", min: "0", className: "inp", step: 0.1, value: hc || "", onChange: (e) => setHc(Math.max(0, parseFloat(e.target.value) || 0)), placeholder: "0" }))), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "row-2" }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Bed"), /* @__PURE__ */ React.createElement(BedSelect, { value: bed, onChange: setBed, allowUnassigned: D_R.TEST_AREA_OPEN, occupancy }), D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed) && /* @__PURE__ */ React.createElement("div", { className: "test-bed-note", style: { fontSize: 11, color: "var(--warn)", marginTop: 4 } }, "ไม่เลือกเตียง = คนไข้ทดสอบ เก็บในเครื่องนี้ ไม่บันทึกเข้าระบบ"), bedTaken && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--crit)", marginTop: 4 } }, D_R.bedTakenMsg(D_R.normalizeBed(bed), bedTaken))), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Diagnosis"), /* @__PURE__ */ React.createElement("input", { className: "inp", value: dx, onChange: (e) => setDx(e.target.value), placeholder: "ELBW · RDS …" }))), /* @__PURE__ */ React.createElement(
     PnIndicationFields,
     {
       indication: pnIndication,
@@ -1199,7 +1201,7 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
     borderRadius: 8,
     fontSize: 12,
     lineHeight: 1.5
-  } }, /* @__PURE__ */ React.createElement("div", { style: { whiteSpace: "pre-line", marginBottom: 6 } }, duplicateAsk), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", disabled: busy, onClick: confirmNewInfant }, "เป็นคนละคน — ลงทะเบียนเป็นรายใหม่")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 } }, !canSubmit && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" } }, bedTaken ? "เลือกเตียงที่ว่างก่อนลงทะเบียน" : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้" : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน" : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Cancel"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", disabled: !canSubmit || busy, onClick: () => submit(registerPayload()) }, /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14, color: "#fff" }), " ", busy ? "กำลังบันทึก…" : "Register")))));
+  } }, /* @__PURE__ */ React.createElement("div", { style: { whiteSpace: "pre-line", marginBottom: 6 } }, duplicateAsk), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", disabled: busy, onClick: confirmNewInfant }, "เป็นคนละคน — ลงทะเบียนเป็นรายใหม่")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 } }, !canSubmit && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" } }, bedTaken || !D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed) ? "เลือกเตียงที่ว่างก่อนลงทะเบียน" : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้" : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน" : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"), /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "Cancel"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", disabled: !canSubmit || busy, onClick: () => submit(registerPayload()) }, /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14, color: "#fff" }), " ", busy ? "กำลังบันทึก…" : "Register")))));
 }
 function PatientPicker({ patients, activeId, onSelect, onClose }) {
   const [q, setQ] = React.useState("");

@@ -29,12 +29,15 @@ const { printFormTicked } = require('./print-acks-helper.cjs');
 const REAL = RB.mkPatient({ sessionId: 'NF-000001', name: 'สม จด', currentBed: 'NICU 1' });
 const NOBED = RB.mkPatient({ sessionId: 'NF-000777', name: 'บุญ มา', currentBed: '', bedHistory: [] });
 const STORE = 'neofeed_test_ward_v1';
+const ADMIN = { ...RB.DOCTOR, role: 'admin', email: 'admin@test.th' };
 const leaked = (t) => t.server.calls.filter(c => JSON.stringify(c).includes('TEST-'));
 const writes = (t) => t.server.calls.filter(c => !['getActivePatients', 'login', 'logout', 'getUsageWeekly'].includes(c.action)
   && !/Lock/i.test(c.action || ''));
 
-function boot(extraPatients = []) {
-  const t = RB.boot({ patients: [REAL, NOBED, ...extraPatients] });
+// Closed since 2026-12-23 (Pp: "ปิดกลุ่มทดสอบระบบ"), kept behind data.js TEST_AREA_OPEN. §§ 1–7 read
+// the area as it is when open; § 8 is what ships: closed.
+function boot(extraPatients = [], opts = {}) {
+  const t = RB.boot({ patients: [REAL, NOBED, ...extraPatients], testArea: true, ...opts });
   t.store = () => { try { return JSON.parse(t.window.localStorage.getItem(STORE) || 'null'); } catch { return null; } };
   t.modal = () => t.window.document.querySelector('.picker');
   t.settle = async () => { for (let i = 0; i < 8; i++) await t.flush(20); };
@@ -330,5 +333,65 @@ const scenarios = {
     restore();
   },
 };
+
+Object.assign(scenarios, {
+  async 'closed-admin'(A) {
+    console.log('\n── § 8 closed: an admin, one server record with no bed ──');
+    const t = boot([], { testArea: false, session: ADMIN });
+    const restore = t.quiet();
+    const tp = RB.mkPatient({ sessionId: 'TEST-NF-818181', name: 'ทด เก่า', currentBed: '' });
+    const raw = JSON.stringify({ owner: ADMIN.email, patients: [tp], log: {}, nursing: {} });
+    t.window.localStorage.setItem(STORE, raw);
+    await t.start(); await t.settle();
+    const gate = t.window.document.querySelector('.ward-gate');
+    A.ok('8.1 no ทดสอบระบบ on the first page', !/ทดสอบระบบ/.test(t.text()));
+    A.eq('8.2 สก. is named, not yet open, and is no button', [...gate.querySelectorAll('.ward-soon')].map(x => [x.textContent, !!x.querySelector('button')]), [['สก.ยังไม่เปิดใช้', false]]);
+    const cell = t.gateCell(/ไม่มีเตียง/);
+    A.ok('8.3 the record with no bed keeps a tile, with no Print order', !!cell && !cell.querySelector('.ward-print'));
+    await t.pickWard('ไม่มีเตียง');
+    A.ok('8.4 it lists there', /บุญ มา/.test(t.text()));
+    A.ok('8.5 a test patient left on this device is not read', !/ทด เก่า/.test(t.text()));
+    A.eq('8.6 …nor rewritten', t.window.localStorage.getItem(STORE), raw);
+    await t.click(t.btn(/New session/));
+    A.eq('8.7 New session starts on a real bed, even from this tile', t.fieldInput('Bed', t.modal()).value, 'NICU 2');
+    A.ok('8.8 …and offers no "no bed"', ![...t.fieldInput('Bed', t.modal()).options].some(o => o.value === ''));
+    restore();
+  },
+
+  async 'closed-doctor'(A) {
+    console.log('\n── § 8b closed: a doctor whose wards are all bedded ──');
+    const t = RB.boot({ patients: [REAL] });
+    const restore = t.quiet();
+    await t.start(); for (let i = 0; i < 8; i++) await t.flush(20);
+    const tiles = [...t.window.document.querySelectorAll('.ward-tile')].map(x => x.textContent.match(/^(NICU|SCN|.*)/)[1]);
+    A.eq('8b.1 the wards only', tiles.map(x => x.slice(0, 3)), ['NIC', 'SCN']);
+    A.ok('8b.2 no สก., no ทดสอบระบบ, no ไม่มีเตียง', !/สก\.|ทดสอบระบบ|ไม่มีเตียง/.test(t.window.document.querySelector('.ward-gate').textContent));
+    restore();
+  },
+
+  async 'closed-full'(A) {
+    console.log('\n── § 8c closed: NICU full, so the form opens with no bed ──');
+    const beds = Array.from({ length: 12 }, (_, i) => RB.mkPatient({ sessionId: `NF-0010${String(i).padStart(2, '0')}`, name: `กข ค${i}`, currentBed: `NICU ${i + 1}` }));
+    const t = RB.boot({ patients: beds });
+    t.modal = () => t.window.document.querySelector('.picker');
+    const restore = t.quiet();
+    await t.start(); for (let i = 0; i < 8; i++) await t.flush(20);
+    await t.pickWard('NICU');
+    await t.click(t.btn(/New session/));
+    const m = t.modal();
+    A.eq('8c.1 no bed is picked', t.fieldInput('Bed', m).value, '');
+    const names = m.querySelectorAll('.name-fields input.inp');
+    await t.typeInto(names[0], 'ทด'); await t.typeInto(names[1], 'ลอง');
+    await t.typeInto(t.fieldInput('Birth weight', m), 1200);
+    const ga = [...m.querySelectorAll('.field')].find(f => /^GA/.test(f.querySelector('label').textContent.trim())).querySelectorAll('select');
+    await t.selectVal(ga[0], 30); await t.selectVal(ga[1], 0);
+    await t.selectVal(t.fieldInput('Sex', m), 'boys');
+    A.ok('8c.2 Register stays off', t.btn(/Register/, m).disabled);
+    A.ok('8c.3 …and says to pick a bed', /เลือกเตียงที่ว่างก่อนลงทะเบียน/.test(m.textContent));
+    await t.selectVal(t.fieldInput('Bed', m), 'SCN 1');
+    A.ok('8c.4 with a bed it opens', !t.btn(/Register/, m).disabled);
+    restore();
+  },
+});
 
 RB.runScenarios(__filename, 'verify-test-ward-1114', scenarios);

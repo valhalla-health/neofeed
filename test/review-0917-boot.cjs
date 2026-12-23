@@ -277,7 +277,14 @@ function boot(opts = {}) {
   const presets = [[require('@babel/preset-react'), { runtime: 'classic' }]];
   const load = (f) => vm.runInThisContext(babel.transformSync(fs.readFileSync(DIR + f, 'utf8'),
     { presets, filename: f, configFile: false, babelrc: false }).code);
-  vm.runInThisContext(fs.readFileSync(DIR + 'data.js', 'utf8'));
+  // `testArea`: data.js TEST_AREA_OPEN flipped to true (it is closed since 2026-12-23).
+  let dataSrc = fs.readFileSync(DIR + 'data.js', 'utf8');
+  if (opts.testArea) {
+    const open = dataSrc.replace('const TEST_AREA_OPEN = false;', 'const TEST_AREA_OPEN = true;');
+    if (open === dataSrc) throw new Error('data.js: TEST_AREA_OPEN = false not found');
+    dataSrc = open;
+  }
+  vm.runInThisContext(dataSrc);
   ['icons.jsx', 'calculator.jsx', 'fenton.jsx', 'registry.jsx', 'log.jsx'].forEach(load);
   const appSrc = babel.transformSync(fs.readFileSync(DIR + 'app.jsx', 'utf8'),
     { presets, filename: 'app.jsx', configFile: false, babelrc: false }).code;

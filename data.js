@@ -3482,7 +3482,7 @@ function bedWard(bed) {
 // Which ward the registry's entry screen puts a patient under: the table row
 // that holds the bed's run, so the iso rooms are NICU's. Everything with no
 // bed, or a free-text bed typed straight into the sheet, falls into "other",
-// the ทดสอบระบบ tile, so no patient can be made unreachable by a bed label
+// the ไม่มีเตียง tile, so no patient can be made unreachable by a bed label
 // nobody recognizes.
 function wardGroup(bed) {
   const w = bedWard(bed);
@@ -4079,6 +4079,10 @@ function newSessionId() {
 // bed. A record the SERVER already holds with no bed (or a bed typed straight
 // into the sheet) still lists under "อื่นๆ", read-only: nothing can be saved
 // against it until it is given a real bed, or deleted.
+// Closed since 2026-12-23 (Pp): no ทดสอบระบบ tile or tab, no test patient is read or made, and a
+// registration needs a bed. True opens it again as it was. The bedless records above are then the only
+// ones in "other", under the name ไม่มีเตียง, and only an admin's sync carries them.
+const TEST_AREA_OPEN = false;
 const TEST_SESSION_PREFIX = "TEST-";
 const TEST_STORE_KEY = "neofeed_test_ward_v1";
 function isTestSession(id) { return String(id == null ? "" : id).startsWith(TEST_SESSION_PREFIX); }
@@ -4360,6 +4364,6 @@ window.NEOFEED_DATA = {
   NAME_PART_CHARS, namePart, nameComplete, composePatientName, splitPatientName, nameInitials,
   newSessionId, patientName,
   // The test area ("อื่นๆ", 2026-11-14)
-  TEST_SESSION_PREFIX, TEST_STORE_KEY, isTestSession, testSessionId, isReadOnlyOther,
+  TEST_AREA_OPEN, TEST_SESSION_PREFIX, TEST_STORE_KEY, isTestSession, testSessionId, isReadOnlyOther,
   searchFold, qwertyToThai, patientSearchRank, searchPatients,
 };
