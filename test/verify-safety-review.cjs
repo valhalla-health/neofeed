@@ -80,6 +80,14 @@ ok('the print form renders only while the form matches the saved row',
 ok('Peditrace guidance is 1 mL/kg/day (maximum 15 mL)',
   /Peditrace[^\n]*1 mL\/kg\/day[^\n]*max(?:imum)? 15 mL/i.test(data) &&
   !/Peditrace[^\n]*1[–-]2 mL\/kg\/day/i.test(data + '\n' + app));
+// R8 (2026-12-23): the cap is a daily one, and both places a clinician reads it say so,
+// as the Soluvit row above it on the order already does.
+ok('the printed order gives the Peditrace cap per day',
+  /Peditrace \{S\.peditrace\.mlPerKg\} mL\/kg\/day \(max \{S\.peditrace\.maxMl\} mL\/day\)/.test(calc));
+ok('the Step 5 hint gives the Peditrace cap per day',
+  /\$\{S\.peditrace\.mlPerKg\} mL\/kg\/day \(max \$\{S\.peditrace\.maxMl\} mL\/day\)/.test(calc));
+ok('no Peditrace cap is left without its period',
+  !/S\.peditrace\.maxMl\}? mL\)/.test(calc));
 
 console.log('\n── deploy-shell consistency ──');
 ok('the two hand-synced HTML shells remain byte-identical', html === htmlTwin);
