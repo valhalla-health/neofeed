@@ -178,7 +178,7 @@ function describeOrderValue(key, v) {
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (key === "enType2" && v == null) return "none";
   if (key === "enType" || key === "enType2") return (window.NEOFEED_DATA.EN_DB[v]?.label || v).split(" (")[0];
-  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.short || v;
+  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.label || v;
   if (key === "mgPerKg" && typeof v === "number") return window.NEOFEED_DATA.displayNum(v * window.NEOFEED_DATA.MG_MG_PER_MEQ, 2);
   if (key === "glycophosP" && typeof v === "number" && isFinite(v)) return window.NEOFEED_DATA.displayNum(v, 4);
   if (typeof v === "number" && isFinite(v)) return String(Number(v.toPrecision(12)));

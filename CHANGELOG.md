@@ -16,7 +16,8 @@ the harnesses and rule cases that find the field by its label, `tools/calc-compa
 - **Changed.** Step 3's field was "Amino acid (Aminoven 10%)" and is now "10% Amino acid"; the copied order text reads
   "AA (10% Amino acid)". The stock is still 0.10 g/mL: no dose, mL or limit moves, `CONSTANTS_VERSION` stays.
 - **Not changed.** The printed order still reads "10% Aminoven infant / PED AMINE", and the TPN room's page and Center
-  Point's packet keep the product name: they tell pharmacy which bottle to use.
+  Point's packet keep the product name: they tell pharmacy which bottle to use. A change of amino-acid product in the
+  changes list names both products by the form's own labels (Vera); no patient is offered a second one today.
 - `tools/calc-compare.cjs` finds the field by either label, so a release can still be compared with the one before it.
 
 ## Session 2026-12-23 (3) — The deploy steps name the clasp login that can deploy

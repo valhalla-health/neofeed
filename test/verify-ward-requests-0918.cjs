@@ -470,7 +470,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
       const t = printText();
       ok('print: "☑ 15% Aminoplasmal = 2 g/kg/d = 4 g in bag = 27 mL"', /☑ 15% Aminoplasmal = 2 g\/kg\/d = 4 g in bag = 27 mL/.test(t), t.match(/☑ [^=]+=[^=]+=[^=]+= [\d.]+ mL/));
       ok('…and the prescription line is not Aminoven', !/☑ 10% Aminoven/.test(t), t.match(/☑ [^=]+=/g));
-      ok('print lists the product change vs the previous order', /Amino acid product 10% Amino acid→Aminoplasmal 15%/.test(t), t.match(/เปลี่ยนแปลงจากคำสั่ง[^บ]*/));
+      ok('print lists the product change vs the previous order', /Amino acid product 10% Aminoven infant \/ PED AMINE→15% Aminoplasmal/.test(t), t.match(/เปลี่ยนแปลงจากคำสั่ง[^บ]*/));
 
       // Reopening the saved row restores the product and prints as saved.
       mount({ patient: pt('FW-2000', 2000, { currentBed: 'future ward' }), editEntry: { entryId: 'e-1', lastModified: 'lm-1', ts: '2026-09-18', dol: 1, weight: 2000,

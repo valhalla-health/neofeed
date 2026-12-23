@@ -265,7 +265,7 @@ function describeOrderValue(key, v) {
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (key === "enType2" && v == null) return "none";
   if (key === "enType" || key === "enType2") return (window.NEOFEED_DATA.EN_DB[v]?.label || v).split(" (")[0];
-  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.short || v;
+  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.label || v;   // names the product: a change of stock
   // Stored in mEq, read in mg (Pp, 2026-10-28).
   if (key === "mgPerKg" && typeof v === "number") return window.NEOFEED_DATA.displayNum(v * window.NEOFEED_DATA.MG_MG_PER_MEQ, 2);
   // Glycophos typed by P has no end to its decimals (20 mg = 0.645161… mL/kg):
