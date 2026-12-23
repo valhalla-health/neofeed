@@ -2678,6 +2678,8 @@ function wardTpnRow(p, entries, today) {
     if ((num(ci.dexPct) > 0 || aa > 0 || lipid > 0) && en >= stopAt)
       flags.push({ key: "pnAfterEn", level: "warn", stopAt });
   }
+  // Every flag above is a newborn line: a record of a set this release does not hold carries this one only.
+  if (!ruleSetKnown(p)) flags.splice(0, flags.length, { key: "ruleSet", level: "crit" });
   const level = flags.some(f => f.level === "crit") ? "crit" : flags.some(f => f.level === "warn") ? "warn" : "none";
   return {
     p, sessionId: p.sessionId, latest, dol, onTpn, noTpn, flags, level,
@@ -3480,7 +3482,7 @@ function bedWard(bed) {
 // Which ward the registry's entry screen puts a patient under: the table row
 // that holds the bed's run, so the iso rooms are NICU's. Everything with no
 // bed, or a free-text bed typed straight into the sheet, falls into "other",
-// the ทดสอบระบบ tile, so no patient can be made unreachable by a bed label
+// the ยังไม่ได้เลือกเตียง tile, so no patient can be made unreachable by a bed label
 // nobody recognizes.
 function wardGroup(bed) {
   const w = bedWard(bed);
@@ -3504,6 +3506,14 @@ function wardGroup(bed) {
 const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
   return "newborn";
+}
+// Whether this release holds the set the server stored on the record (the sync's `ruleSet`; blank on a
+// row no save has written since the column was added). A record of a set from a later release must not be
+// graded or ordered here: app.jsx opens a notice instead of a patient page, and gas-backend.gs refuses it.
+function ruleSetKnown(patient) {
+  const stored = patient ? patient.ruleSet : null;
+  const s = String(stored == null ? "" : stored).trim().toLowerCase();
+  return s === "" || RULE_SETS.includes(s);
 }
 // The target tables of a patient's rule set. The Calculator reads its bands
 // from here, never from TARGETS, TPN_TARGETS or ENTERAL_TARGETS by name, so a
@@ -4069,6 +4079,10 @@ function newSessionId() {
 // bed. A record the SERVER already holds with no bed (or a bed typed straight
 // into the sheet) still lists under "อื่นๆ", read-only: nothing can be saved
 // against it until it is given a real bed, or deleted.
+// Closed since 2026-12-23 (Pp): no ทดสอบระบบ tile or tab, no test patient is read or made, and a
+// registration needs a bed. True opens it again as it was. The bedless records above are then the only
+// ones in "other", under the name ยังไม่ได้เลือกเตียง, and only an admin's sync carries them.
+const TEST_AREA_OPEN = false;
 const TEST_SESSION_PREFIX = "TEST-";
 const TEST_STORE_KEY = "neofeed_test_ward_v1";
 function isTestSession(id) { return String(id == null ? "" : id).startsWith(TEST_SESSION_PREFIX); }
@@ -4276,7 +4290,7 @@ window.NEOFEED_DATA = {
   KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
-  RULE_SETS, ruleSetFor, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
+  RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
   // Provenance — which constants and which frontend produced a printed number.
   // Written to Daily_Log AF/AG and printed on the order form. Bump
   // CONSTANTS_VERSION whenever a value above can move a dose.
@@ -4350,6 +4364,6 @@ window.NEOFEED_DATA = {
   NAME_PART_CHARS, namePart, nameComplete, composePatientName, splitPatientName, nameInitials,
   newSessionId, patientName,
   // The test area ("อื่นๆ", 2026-11-14)
-  TEST_SESSION_PREFIX, TEST_STORE_KEY, isTestSession, testSessionId, isReadOnlyOther,
+  TEST_AREA_OPEN, TEST_SESSION_PREFIX, TEST_STORE_KEY, isTestSession, testSessionId, isReadOnlyOther,
   searchFold, qwertyToThai, patientSearchRank, searchPatients,
 };

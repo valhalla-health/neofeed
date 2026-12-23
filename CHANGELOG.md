@@ -7,6 +7,51 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (2) — The ward page shows the wards an account holds; ทดสอบระบบ is closed; สก. is named for admins
+
+`data.js` (`TEST_AREA_OPEN`), `registry.jsx` (ward page, TPN ทั้งหอ, New session), `app.jsx` (test store, `handleAddPatient`),
+rebuilt `compiled/` and both shells, eight test files, `REFERENCE.md` § Adding a ward. Branch `claude/paed-floor-2a`,
+PR #352. Frontend only for this part.
+
+- **Asked for by Pp, 2026-12-23:** close the ทดสอบระบบ group, split the first page into สก., NICU and SCN, and let each
+  doctor see only the wards an admin allows.
+- **ทดสอบระบบ is closed** (it opened 2026-11-14), behind `TEST_AREA_OPEN = false`. No tile, no tab, no test patient is made
+  or read, and New session cannot register without a bed. A test patient already stored on a device
+  is not shown and stays there until logout or another account signs in. To try the app on a made-up infant, use dev local.
+- **A record with no bed, or a typed bed in no ward, stays reachable.** When the sync holds one, a "ยังไม่ได้เลือกเตียง" tile and tab show it, read-only until it
+  has a bed, as before. The server sends such a record to admins only, so a doctor does not see the tile.
+- **สก. is a label, not a ward.** An admin sees a card "สก. ยังไม่เปิดใช้" that cannot be opened. `WARDS` has no such row: its
+  beds, sticker label and dead space are not known and no rule set for older children exists, so nothing can be
+  registered or ordered there, and no account can be given it yet.
+- **Wards by account.** The server has sent only the wards an admin gave since backend `@80`, and the ward page draws those.
+  New session now offers only those wards' beds and starts on the first free one; it used to start every account on NICU,
+  which the server then refused for an SCN account. A transfer may still go to any ward.
+
+## Session 2026-12-23 — A record of a rule set this release does not hold is refused and named, never read as newborn
+
+`gas-backend.gs`, `data.js` (`ruleSetKnown`), `app.jsx` (`RuleSetUnknownCard`, `computeAlerts`, the print queue),
+`registry.jsx` (one flag text), rebuilt `compiled/` and both shells, new `test/verify-paed-floor-1223.cjs`, § 6 of
+`test/verify-rule-set.cjs`, the sync-key prefix in two harnesses, `test/mutate-sheet-backup.cjs`, `REFERENCE.md`
+§ Backend (GAS). Branch `claude/paed-floor-2a`. Goes live with a release and a `clasp` deploy, in either order.
+
+- **Why.** Only the newborn rule set exists. A second one means a later release may have to be rolled back while records
+  of that set are in the Sheet. This release is the oldest one such a rollback may land on, so it has to meet those
+  records safely. No NICU or SCN screen, figure or printed order changes; `CONSTANTS_VERSION` stays.
+- **A hole closed.** An admin's edit of a record whose stored set differed rewrote column V as "newborn", and the next
+  newborn order on that child then saved (§ 4 of the new harness, red on `main`). A stored set this version does not
+  hold is now kept by every edit, so an admin can still move the bed or discharge, and orders stay refused with their
+  own message. Consequence: a set typed wrongly by hand in column V is fixed in the Sheet, no longer by an admin's save.
+- **The app.** The ward sync carries each patient's stored set (`ruleSet`; cache key `sync4_`). For a set the release does
+  not hold, Dashboard, Calculator, Growth chart and Alerts show one notice instead of the page, the alert list and TPN
+  ทั้งหอ show one red line instead of newborn grading, and Print ทั้งหมด skips the order by name.
+- **The switch.** Script Property `PAED_ENABLED`: only exactly `true` opens a set other than newborn. Closed, or unreadable,
+  refuses a new registration on it, a date change onto it, a save and a Submit (code `RuleSetClosed`). An edit that leaves
+  both dates alone goes through and keeps the stored set. An order of a set other than newborn needs that set in column V:
+  a blank cell reads as newborn only. Nothing reaches the switch yet.
+- **Parking rows.** `parkOlderChildRows` / `applyParkOlderChildRows` and `unpark…` move every row of a non-newborn set to
+  `Patient_Registry_Parked` and back, for a rollback to a version older than this one. The nightly backup copies the tab.
+- **Not built.** No second set, table, ward, form or clinical number.
+
 ## Session 2026-12-20 (1) — Growth velocity needs time between its two measurements: weight 5 days, length and head 7; fast length is amber with "ลองวัดซ้ำ"
 
 `data.js` (`growthVelocity` point 4, `GROWTH_VEL_MIN_DAYS`), `fenton.jsx` (`GrowthVelocity`, length and HC), `compiled/fenton.js`, `app.jsx` and `compiled/app.js` (the below-birth-weight alert), both shells' `?v=` tokens, new `test/verify-velocity-span-1220.cjs`, two cases in `test/verify-weight-chip-and-bw-velocity.cjs`. Branch `fix/growth-velocity-span`. Goes live with a release; no backend change, no `CONSTANTS_VERSION` bump (nothing printed, saved or dosed reads it).
