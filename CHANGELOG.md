@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (7) — The Peditrace cap reads "max 15 mL/day" on the order and in Step 5
+
+Frontend only: `calculator.jsx`, two strings. No figure moves and `CONSTANTS_VERSION` stays.
+
+The Normal Requirement cell of the printed order read `Peditrace 1 mL/kg/day (max 15 mL)`, and Step 5's
+hint under the Peditrace row read the same. The cap is a daily one (`CR-PEDITRACE-CAP`: the KCMH worksheet
+and the SmPC's "maximum daily dose of 15 ml"), and the Soluvit N cell one row up already says
+`(max 10 mL/day)`. Both places now end `mL/day)`. Pp chose this wording on 2026-12-23.
+
+- `data.js` already said "maximum 15 mL/day" in its three places (the reference card, the guidance
+  line and a comment), and `app.jsx`'s reference page too. They are unchanged.
+- `test/verify-safety-review.cjs` gains three checks: the order's cell and the hint each carry the
+  period, and no Peditrace cap in `calculator.jsx` is left without one. All three fail on the code
+  before this change.
+- The rule's block in the `neofeed-clinical-rules` skill is unchanged: it records the 15 and where it
+  is coded, not this wording, and no line it points at moved.
+
+Checked: `run_checks --level ci --phase pre` and `--phase sources` on this branch. The compiled pass
+runs in CI.
+
 ## Session 2026-12-23 (6) — Corrections to (5), from the review of its branch
 
 Documents only: `STATUS.md`, `STATUS-HISTORY.md`, `AGENTS.md`. A reader who had not seen the work checked (5)
