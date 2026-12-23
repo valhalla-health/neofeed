@@ -1,6 +1,6 @@
 {
  "about": "The newborn wards' screens and answers before the ward table, read by test/verify-newborn-unmoved-wards.cjs. Made-up infants, a fixed clock.",
- "recordedFrom": "this PR's head (TPN ทั้งหอ says flag, not ธง, on purpose; rest as 2bfe040)",
+ "recordedFrom": "this PR's head (ทดสอบระบบ closed 2026-12-23; TPN ทั้งหอ says flag; rest as 2bfe040)",
  "screens": {
   "today": "2026-11-22",
   "gate": [
@@ -13,7 +13,7 @@
     "print": "Print order SCN — submit แล้ว 2 ราย"
    },
    {
-    "tile": "ทดสอบระบบไม่มีเตียง · ไม่บันทึกเข้าระบบ3 active0 needs entry",
+    "tile": "ยังไม่ได้เลือกเตียงเลือกเตียงก่อนถึงจะสั่งได้3 active0 needs entry",
     "print": null
    }
   ],
@@ -44,10 +44,10 @@
      "SCN 12",
      "รอเตียง จาก SCN 4"
     ],
-    "miss": "ไม่พบ “ทด ส1” ใน SCNพบใน NICU 1 ราย · ไปดู →พบใน ทดสอบระบบ 2 ราย · ไปดู →"
+    "miss": "ไม่พบ “ทด ส1” ใน SCNพบใน NICU 1 ราย · ไปดู →พบใน ยังไม่ได้เลือกเตียง 2 ราย · ไปดู →"
    },
    "other": {
-    "head": "ทดสอบระบบ",
+    "head": "ยังไม่ได้เลือกเตียง",
     "beds": [
      "OR 1",
      "",
@@ -319,7 +319,7 @@
   "newSessionBed": {
    "NICU": "NICU 2",
    "SCN": "NICU 2",
-   "other": ""
+   "other": "NICU 2"
   },
   "transfer": {
    "NICU 1": [
@@ -354,7 +354,7 @@
     "tabs": [
      "NICU",
      "SCN",
-     "ทดสอบระบบ"
+     "ยังไม่ได้เลือกเตียง"
     ],
     "page": "TPN ทั้งหอ · NICUทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน 14 วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน3ทารกในหน้านี้ได้ TPN 3 · หยุดแล้ว 00ต้องดูวันนี้มี flag อย่างน้อย 1 ข้อเตียงทารกDOLวัน PNAAg/kg/dLipidg/kg/dGIRmg/kg/minENmL/kg/dFlagSubmit ล่าสุดNICU 1ทด ส1GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้NICU 10ทด ส4GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้NICU-5ทด ส5GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้NICU 1 ทด ส1วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagNICU 10 ทด ส4วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagNICU-5 ทด ส5วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagFlag บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ · AA < 2.5: preterm (GA < 37 wk) DOL 2–7 ที่ EN < 50 mL/kg/d นับตาม DOL ของวันนี้ แม้ทารก admit ทีหลัง และนับคำสั่ง No TPN เป็น AA 0 (ESPGHAN 2018 PN, R 3.2) · DOL 2 ยังไม่มี lipid: preterm รวมคำสั่ง No TPN (ESPGHAN 2018 PN, R 4.2) · GIR เกิน 12 แดง ต่ำกว่า 2.5 เหลือง ตามแถบ GIR ของแอป ไม่ขึ้น flag GIR ต่ำเมื่อนมที่นับได้เกินครึ่งของ fluid ทั้งวัน · EN ≥ เกณฑ์หยุด PN แต่ยังมี PN: 140 mL/kg/d ใน GA < 28 wk และ 120 ตั้งแต่ 28 wk (NICE NG154 rec 1.8.2–1.8.3) · No TPN: คำสั่งล่าสุดไม่มี TPN อยู่ในหน้านี้ 14 วันนับจากคำสั่งล่าสุดที่มี TPNAA, lipid, GIR และ EN เป็นค่าที่สั่ง ไม่ใช่ค่าที่ทารกได้รับจริง · GIR นับเฉพาะ dextrose ทาง IV"
    },
@@ -362,7 +362,7 @@
     "tabs": [
      "NICU",
      "SCN",
-     "ทดสอบระบบ"
+     "ยังไม่ได้เลือกเตียง"
     ],
     "page": "TPN ทั้งหอ · SCNทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน 14 วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน2ทารกในหน้านี้ได้ TPN 2 · หยุดแล้ว 01ต้องดูวันนี้มี flag อย่างน้อย 1 ข้อเตียงทารกDOLวัน PNAAg/kg/dLipidg/kg/dGIRmg/kg/minENmL/kg/dFlagSubmit ล่าสุดSCN 1ทด ส6GA 29+0 · BW 1,100 g1313213.520GIR 13.5 > 12วันนี้รอเตียง จาก SCN 4ทด ส8GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้SCN 1 ทด ส6วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min13.5ENmL/kg/d20GIR 13.5 > 12รอเตียง · จาก SCN 4 ทด ส8วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagFlag บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ · AA < 2.5: preterm (GA < 37 wk) DOL 2–7 ที่ EN < 50 mL/kg/d นับตาม DOL ของวันนี้ แม้ทารก admit ทีหลัง และนับคำสั่ง No TPN เป็น AA 0 (ESPGHAN 2018 PN, R 3.2) · DOL 2 ยังไม่มี lipid: preterm รวมคำสั่ง No TPN (ESPGHAN 2018 PN, R 4.2) · GIR เกิน 12 แดง ต่ำกว่า 2.5 เหลือง ตามแถบ GIR ของแอป ไม่ขึ้น flag GIR ต่ำเมื่อนมที่นับได้เกินครึ่งของ fluid ทั้งวัน · EN ≥ เกณฑ์หยุด PN แต่ยังมี PN: 140 mL/kg/d ใน GA < 28 wk และ 120 ตั้งแต่ 28 wk (NICE NG154 rec 1.8.2–1.8.3) · No TPN: คำสั่งล่าสุดไม่มี TPN อยู่ในหน้านี้ 14 วันนับจากคำสั่งล่าสุดที่มี TPNAA, lipid, GIR และ EN เป็นค่าที่สั่ง ไม่ใช่ค่าที่ทารกได้รับจริง · GIR นับเฉพาะ dextrose ทาง IV"
    },
@@ -370,9 +370,9 @@
     "tabs": [
      "NICU",
      "SCN",
-     "ทดสอบระบบ"
+     "ยังไม่ได้เลือกเตียง"
     ],
-    "page": "TPN ทั้งหอ · ทดสอบระบบทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน 14 วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน3ทารกในหน้านี้ได้ TPN 3 · หยุดแล้ว 00ต้องดูวันนี้มี flag อย่างน้อย 1 ข้อเตียงทารกDOLวัน PNAAg/kg/dLipidg/kg/dGIRmg/kg/minENmL/kg/dFlagSubmit ล่าสุดOR 1ทด ส10GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้ทด ส9GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้ทด ส12TESTGA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้OR 1 ทด ส10วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flag ทด ส9วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flag ทด ส12TESTวันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagFlag บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ · AA < 2.5: preterm (GA < 37 wk) DOL 2–7 ที่ EN < 50 mL/kg/d นับตาม DOL ของวันนี้ แม้ทารก admit ทีหลัง และนับคำสั่ง No TPN เป็น AA 0 (ESPGHAN 2018 PN, R 3.2) · DOL 2 ยังไม่มี lipid: preterm รวมคำสั่ง No TPN (ESPGHAN 2018 PN, R 4.2) · GIR เกิน 12 แดง ต่ำกว่า 2.5 เหลือง ตามแถบ GIR ของแอป ไม่ขึ้น flag GIR ต่ำเมื่อนมที่นับได้เกินครึ่งของ fluid ทั้งวัน · EN ≥ เกณฑ์หยุด PN แต่ยังมี PN: 140 mL/kg/d ใน GA < 28 wk และ 120 ตั้งแต่ 28 wk (NICE NG154 rec 1.8.2–1.8.3) · No TPN: คำสั่งล่าสุดไม่มี TPN อยู่ในหน้านี้ 14 วันนับจากคำสั่งล่าสุดที่มี TPNAA, lipid, GIR และ EN เป็นค่าที่สั่ง ไม่ใช่ค่าที่ทารกได้รับจริง · GIR นับเฉพาะ dextrose ทาง IV"
+    "page": "TPN ทั้งหอ · ยังไม่ได้เลือกเตียงทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน 14 วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน3ทารกในหน้านี้ได้ TPN 3 · หยุดแล้ว 00ต้องดูวันนี้มี flag อย่างน้อย 1 ข้อเตียงทารกDOLวัน PNAAg/kg/dLipidg/kg/dGIRmg/kg/minENmL/kg/dFlagSubmit ล่าสุดOR 1ทด ส10GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้ทด ส9GA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้ทด ส12TESTGA 29+0 · BW 1,100 g13132620ไม่มี flagวันนี้OR 1 ทด ส10วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flag ทด ส9วันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flag ทด ส12TESTวันนี้GA 29+0 · BW 1,100 g · DOL 13 · วัน PN 1AAg/kg/d3Lipidg/kg/d2GIRmg/kg/min6ENmL/kg/d20ไม่มี flagFlag บอกเรื่องที่คำสั่งวันนี้ยังแก้ได้ · AA < 2.5: preterm (GA < 37 wk) DOL 2–7 ที่ EN < 50 mL/kg/d นับตาม DOL ของวันนี้ แม้ทารก admit ทีหลัง และนับคำสั่ง No TPN เป็น AA 0 (ESPGHAN 2018 PN, R 3.2) · DOL 2 ยังไม่มี lipid: preterm รวมคำสั่ง No TPN (ESPGHAN 2018 PN, R 4.2) · GIR เกิน 12 แดง ต่ำกว่า 2.5 เหลือง ตามแถบ GIR ของแอป ไม่ขึ้น flag GIR ต่ำเมื่อนมที่นับได้เกินครึ่งของ fluid ทั้งวัน · EN ≥ เกณฑ์หยุด PN แต่ยังมี PN: 140 mL/kg/d ใน GA < 28 wk และ 120 ตั้งแต่ 28 wk (NICE NG154 rec 1.8.2–1.8.3) · No TPN: คำสั่งล่าสุดไม่มี TPN อยู่ในหน้านี้ 14 วันนับจากคำสั่งล่าสุดที่มี TPNAA, lipid, GIR และ EN เป็นค่าที่สั่ง ไม่ใช่ค่าที่ทารกได้รับจริง · GIR นับเฉพาะ dextrose ทาง IV"
    }
   },
   "census": {

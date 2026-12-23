@@ -1,7 +1,7 @@
 // verify-newborn-unmoved-wards.cjs — the newborn no-move proof for the ward table
 // (openspec/changes/paediatric-wards, task 1.4, design D8).
 //
-// Moving the ward and bed lists into data.js WARDS must leave NICU, SCN and ทดสอบระบบ exactly as
+// Moving the ward and bed lists into data.js WARDS must leave NICU, SCN and ยังไม่ได้เลือกเตียง (ทดสอบระบบ until 2026-12-23) exactly as
 // they were. This reads every screen and answer that names a ward or a bed (test/ward-screens.cjs,
 // a fixed clock, made-up infants) and compares it with the same reading taken from main at
 // c5b9050, before the table: test/newborn-unmoved-wards.json.
@@ -100,7 +100,7 @@ if (argv[0] === '--part') {
     backend: '§ 3 the backend: beds, usage, QI',
   };
   // A ward the table holds besides NICU and SCN (a fixture, or a paediatric ward from task 5.1)
-  // adds a tile, a tab, beds and a census card; NICU's, SCN's and ทดสอบระบบ's must still read
+  // adds a tile, a tab, beds and a census card; NICU's, SCN's and ยังไม่ได้เลือกเตียง (ทดสอบระบบ until 2026-12-23)'s must still read
   // as before. Both readings are cut to them, and the two figures that sum every ward (the
   // unit's census total and the editor's usage table) are left out.
   const extra = (loadData(W.ROOT).WARDS || []).filter(w => !['NICU', 'SCN'].includes(w.key))
@@ -138,7 +138,7 @@ if (argv[0] === '--part') {
     return r;
   };
   if (extra.length) {
-    console.log(`The table also holds ${extra.map(w => w.key).join(', ')}: NICU, SCN and ทดสอบระบบ are compared, and the unit total and the editor's usage table are left out.`);
+    console.log(`The table also holds ${extra.map(w => w.key).join(', ')}: NICU, SCN and ยังไม่ได้เลือกเตียง (ทดสอบระบบ until 2026-12-23) are compared, and the unit total and the editor's usage table are left out.`);
   }
   const compare = (A, part, gotAll, wantAll, from) => {
     console.log(`\n── ${TITLES[part]} ──`);

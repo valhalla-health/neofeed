@@ -109,7 +109,7 @@ function __refGetActivePatients(opts) {
       multiplesCount: Number(p[17] || 0),
       pnIndication:  String(p[18] || ""),
       liverDysfunction: p[19] === true,
-      renalDysfunction: p[20] === true,
+      renalDysfunction: p[20] === true, ruleSet: String(p[21] || '').trim().toLowerCase(),
     });
   }
   return { patients: patients, log: logMap, ts: new Date().toISOString() };
@@ -291,7 +291,7 @@ T.section('A2 · 5-minute cache: hit/miss, fresh ts, audited, every write visibl
   // ticked between two fast syncs (CI run 35302157754).
   T.eq('…with a fresh ts: the time of this request, not the cached one', JSON.parse(second).ts, new Date(at).toISOString());
   T.eq('…and is audited exactly like a sheet read', g.rows('Audit_Log').length, auditRows + 1);
-  // ward scope (2026-11-24): the key now carries the ward set after "@" (sync3_ward@NICU+SCN_<day>_<version>)
+  // ward scope (2026-11-24): the key now carries the ward set after "@" (sync4_ward@NICU+SCN_<day>_<version>)
   const head = [...g.cacheStore.entries()].find(([k]) => /^sync\d+_ward(@[^_]+)?_/.test(k) && g.cacheStore.has(k + '_0'));
   T.ok('cached under the ward date + DATA_VERSION, for 300 s', head && head[0].includes(TODAY) && head[1].ttl === 300, head && head[0]);
   const expired = withNow(Date.now() + 301e3, () => { const c = sheetsCells(); syncText(); return sheetsCells() > c; });

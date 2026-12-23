@@ -265,7 +265,7 @@ T.section('§6 The sync carries it — blanks null, zeros 0, window-scoped, fres
   const g3 = ward();
   g3.as(g3.nt, { action: 'logNursingEntry', sessionId: 'BB-900', entry: N({ ts: addDays(TODAY, -3) }) });
   sync(g3);
-  // ward scope (2026-11-24): the key now carries the ward set after "@" (sync3_ward+n@NICU+SCN_<day>_<version>)
+  // ward scope (2026-11-24): the key now carries the ward set after "@" (sync4_ward+n@NICU+SCN_<day>_<version>)
   const head = [...g3.cacheStore.keys()].find(k => /^sync\d+_ward(\+n)?(@[^_]+)?_[^_]+_[^_]+$/.test(k));
   T.ok('fixture: the sync cached its payload', !!head, [...g3.cacheStore.keys()]);
   // What the code before this change would have stored for the same version.

@@ -155,10 +155,11 @@ function multiplesLabel(p) {
 }
 
 // What a ward is called on screen: its label in the ward table (data.js
-// WARDS), and "other" (no bed, or a bed in no ward) is the test area.
-const TEST_WARD_NAME = "ทดสอบระบบ";
+// WARDS), and "other" (no bed, or a bed in no ward) is the test area while it
+// is open, else the records that still need a bed (data.js TEST_AREA_OPEN).
+const otherWardName = () => (D_R.TEST_AREA_OPEN ? "ทดสอบระบบ" : "ยังไม่ได้เลือกเตียง");
 function wardTitle(ward) {
-  if (ward === "other") return TEST_WARD_NAME;
+  if (ward === "other") return otherWardName();
   const w = D_R.wardByKey(ward);
   return w ? w.label : ward;
 }
@@ -172,7 +173,7 @@ function wardTitle(ward) {
 //
 // The two tiles are always shown even when a ward is empty (an empty NICU is
 // information, and the tile is where you register the first admission into
-// it). A third "other" tile appears only when patients exist with no bed or
+// it). An "other" tile appears only when patients exist with no bed or
 // an unrecognized one — those patients would otherwise be reachable from no
 // tile at all, which is the one failure mode a gate like this can introduce.
 // Module level, not nested inside WardGate — a component defined inside
@@ -240,7 +241,7 @@ function heldWards(wards) {
   return Array.isArray(wards) ? D_R.WARDS.filter(w => wards.includes(w.key)) : D_R.WARDS;
 }
 
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null }) {
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null }) {
   // One list per ward in the table, then "other" (the test area).
   const groups = Object.fromEntries([...D_R.WARDS.map(w => [w.key, []]), ["other", []]]);
   const active = patients.filter(isActivePatient);
@@ -267,16 +268,25 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null }) {
       {mine.length === 0 && (
         <div className="card ward-none" role="status" style={{ padding: "14px 16px", marginBottom: 14, maxWidth: 760, lineHeight: 1.55 }}>
           <div style={{ fontWeight: 600 }}>บัญชีนี้ยังไม่มีหอ</div>
-          <div style={{ color: "var(--ink-2)", fontSize: 13 }}>ให้ admin กำหนดหอให้บัญชีนี้ในหน้า Admin ก่อน แล้วจะเห็นผู้ป่วยของหอนั้น ระหว่างนี้ลองใช้แอปกับคนไข้ทดสอบได้</div>
+          <div style={{ color: "var(--ink-2)", fontSize: 13 }}>แจ้ง admin ให้กำหนดหอในหน้า Admin แล้วจะเห็นผู้ป่วยของหอนั้น</div>
         </div>
       )}
       <div className="ward-gate" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 }}>
         {/* One tile per ward the account holds (data.js WARDS order). */}
         {mine.map(w => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)} />)}
-        {/* The test area (Pp, 2026-11-14): always shown, so anyone can try
-            the app on a made-up infant; register with no bed to land here.
-            No Print order: a test order is never a pharmacy order. */}
-        <WardGateCell label={TEST_WARD_NAME} sub="ไม่มีเตียง · ไม่บันทึกเข้าระบบ" {...tile("other")} onPrintList={null} />
+        {/* สก. (Pp, 2026-12-23) has no ward in the table yet, so it takes no patient and no account
+            can hold it: an admin sees that it is coming, a doctor sees the wards they hold. */}
+        {role === "admin" && (
+          <div className="ward-soon" style={{ padding: "22px 24px", borderRadius: 12, border: "1px dashed var(--line)" }}>
+            <div style={{ fontSize: 22, fontWeight: 600, color: "var(--ink-3)" }}>สก.</div>
+            <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 6 }}>ยังไม่เปิดใช้</div>
+          </div>
+        )}
+        {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
+            bed, which no other tile reaches. No Print order: neither kind prints for the pharmacy. */}
+        {(D_R.TEST_AREA_OPEN || patients.some(p => D_R.patientWard(p) === "other")) && (
+          <WardGateCell label={otherWardName()} sub={D_R.TEST_AREA_OPEN ? "ไม่มีเตียง · ไม่บันทึกเข้าระบบ" : "เลือกเตียงก่อนถึงจะสั่งได้"} {...tile("other")} onPrintList={null} />
+        )}
       </div>
     </>
   );
@@ -301,7 +311,7 @@ function NoTpnTag({ p, entries }) {
 // 2026-11-14: QI stays in the back end, admin only, until the indicators are
 // chosen), so no rate over days and no run chart.
 // One tab per ward in the table, then the test area.
-const WARD_TPN_WARDS = [...D_R.WARDS.map(w => [w.key, w.label]), ["other", TEST_WARD_NAME]];
+const wardTpnWards = () => [...D_R.WARDS.map(w => [w.key, w.label]), ["other", otherWardName()]];
 const WARD_TPN_RANK = { crit: 0, warn: 1 };
 const wtpnNum = (v, dp) => (v == null ? "—" : D_R.displayNum(v, dp));
 const wtpnDayMonth = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "—");
@@ -329,6 +339,7 @@ function wardTpnFlagText(f, r) {
     case "noTpn": return {
       text: "No TPN",
       title: `คำสั่งล่าสุดไม่มี TPN · คำสั่งล่าสุดที่มี TPN ${wtpnDayMonth(r.lastTpnDate)} · อยู่ในหน้านี้ถึง ${wtpnDayMonth(r.listedUntil)}` };
+    case "ruleSet": return { text: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของรายนี้", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ เลยไม่ได้ตรวจค่าให้" };
     default: return { text: f.key, title: "" };
   }
 }
@@ -369,10 +380,11 @@ function wtpnWho(p) {
 
 function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards = null }) {
   const today = D_R.useTodayLocal();
-  // Tabs for the wards this account holds, then the test area (ward-scoped access).
-  const tabs = WARD_TPN_WARDS.filter(([w]) => w === "other" || !Array.isArray(wards) || wards.includes(w));
-  const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs[0][0]);
-  const wardName = (WARD_TPN_WARDS.find(([w]) => w === ward) || [])[1] || ward;
+  // Tabs for the wards this account holds, then "other" as the ward page shows it (ward-scoped access).
+  const otherShown = D_R.TEST_AREA_OPEN || patients.some(p => D_R.patientWard(p) === "other");
+  const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : !Array.isArray(wards) || wards.includes(w));
+  const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs.length ? tabs[0][0] : "");
+  const wardName = wardTitle(ward);
   const rank = (r) => WARD_TPN_RANK[r.level] ?? (r.onTpn ? 2 : 3);
   const rows = D_R.wardTpnRows(patients, log, ward, today)
     .sort((a, b) => rank(a) - rank(b) || bedSort(a.p, b.p));
@@ -385,7 +397,7 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
     <div className="wtpn">
       <div className="page-head" style={{ marginBottom: 12 }}>
         <div>
-          <h1>TPN ทั้งหอ · {wardName}</h1>
+          <h1>TPN ทั้งหอ{ward ? ` · ${wardName}` : ""}</h1>
           <div className="sub">
             ทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน {D_R.WARD_TPN_RECENT_DAYS} วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน
           </div>
@@ -412,7 +424,7 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
       <div className="card">
         <div className="card-b">
           {rows.length === 0 ? (
-            <div className="wtpn-empty">ยังไม่มีทารกที่ได้ TPN ใน {wardName}</div>
+            <div className="wtpn-empty">{ward ? `ยังไม่มีทารกที่ได้ TPN ใน ${wardName}` : "บัญชีนี้ยังไม่มีหอ"}</div>
           ) : (<>
             <div className="patient-table wtpn-table">
               <table className="tbl">
@@ -991,7 +1003,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       onOpenPatient={onSelect}
       onShowNeeds={() => { setFilter(""); setStatFilter("needs"); onPrintWard?.(null); onWardChange?.(printWard); }} />
   );
-  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards}
+  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role}
     onPick={(w) => { setStatFilter(null); onWardChange?.(w); }}
     onPrintList={onPrintOrder ? onPrintWard : undefined} />;
 
@@ -1539,7 +1551,8 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
             this is where the other ward's match is offered. */}
         {(q ? activeSorted.length === 0 : sorted.length === 0) && (
           <div style={{ padding: "48px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 }}>
-            {q ? miss : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`}
+            {q ? miss : ward === "other" && !D_R.TEST_AREA_OPEN ? "ยังไม่มีผู้ป่วยในกลุ่มนี้"
+              : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`}
           </div>
         )}
         {activeSorted.length > 0 && shownActive.length === 0 && (
@@ -1553,7 +1566,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
           occupied by whoever is in it, including a patient the ward gate is
           currently hiding from view. */}
       {/* Each modal closes itself once its request succeeds (useModalSubmit). */}
-      {showAdd          && <NewPatientModal patients={patients} ward={ward} onClose={() => setShowAdd(false)} onSubmit={(p, extra) => onAdd(p, extra)} />}
+      {showAdd          && <NewPatientModal patients={patients} ward={ward} wards={wards} onClose={() => setShowAdd(false)} onSubmit={(p, extra) => onAdd(p, extra)} />}
       {editPatient      && <EditPatientModal patient={editPatient} patients={patients} onClose={() => setEditPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} onDelete={onDelete}
         canDeleteHop={role === "doctor" || role === "admin"} />}
@@ -1617,7 +1630,8 @@ const GA_WEEK_OPTIONS = Array.from({ length: 22 }, (_, i) => 22 + i);
 // with Confirm disabled. A disabled option cannot be chosen at all, so from
 // 2026-09-23 to 2026-09-27 that answer was written but never seen: only a
 // harness that set the value by script ever reached it.
-function BedSelect({ value, onChange, allowUnassigned = false, style, occupancy, occupiedSelectable = false }) {
+// `wards`: list only these wards' beds (New session). Moves leave it out: a transfer may go to any ward.
+function BedSelect({ value, onChange, allowUnassigned = false, style, occupancy, occupiedSelectable = false, wards = null }) {
   const current = D_R.normalizeBed(value);
   const isKnown = current === "" || D_R.BED_OPTIONS.includes(current);
   const takenBy = (b) => occupancy?.get(b);
@@ -1626,7 +1640,7 @@ function BedSelect({ value, onChange, allowUnassigned = false, style, occupancy,
       onChange={e => onChange(e.target.value)}>
       {(allowUnassigned || current === "") &&
         <option value="">— ยังไม่ระบุเตียง —</option>}
-      {D_R.BED_OPTIONS.map(b => {
+      {D_R.BED_OPTIONS.filter(b => !Array.isArray(wards) || wards.includes(D_R.wardGroup(b))).map(b => {
         const holder = takenBy(b);
         // The patient's own current bed is never disabled: `occupancy` is
         // built with their sessionId excluded, so this can only fire for
@@ -1860,7 +1874,7 @@ function PnIndicationFields({ indication, onIndication, liverDx, onLiverDx, rena
   );
 }
 
-function NewPatientModal({ patients, ward, onClose, onSubmit }) {
+function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   const today = D_R.todayLocal();   // local date, not UTC
   // ชื่อ + นามสกุล, two characters each (NameFields). Registration needs both.
   const [nameIn, setNameIn]     = React.useState({ first: "", last: "", foreign: false });
@@ -1887,8 +1901,10 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
   // that is someone else's.
   // Opened from the test tile, no bed: that is what makes a test patient
   // (2026-11-14), so the form must not pre-pick a real one there.
-  // "NICU" is the table's first run of beds (data.js WARD_BED_RUNS), from any tile.
-  const [bed, setBed]           = React.useState(() => (ward === "other" ? "" : D_R.nextFreeBed(patients, D_R.WARD_BED_RUNS[0].prefix)));
+  // The first run of beds (data.js WARD_BED_RUNS) of a ward the account holds, from any tile: an SCN
+  // account does not receive NICU's infants, so NICU's beds would all read as free to it (2026-12-23).
+  const [bed, setBed]           = React.useState(() => (ward === "other" && D_R.TEST_AREA_OPEN ? "" : D_R.nextFreeBed(patients,
+    (D_R.WARD_BED_RUNS.find(r => !Array.isArray(wards) || wards.includes(r.ward)) || {}).prefix)));
   // Who is in which bed right now. No exclusion: a session being registered
   // holds no bed yet, so every occupied bed belongs to somebody else.
   const occupancy = React.useMemo(() => D_R.bedOccupancy(patients), [patients]);
@@ -1928,7 +1944,8 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
   // corrupt every subsequent dose for this patient, so block submission on it.
   // …and one infant per bed: registering onto an occupied bed would leave two
   // patients reading as the same bed on every board and handover sheet.
-  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue;
+  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue
+    && (D_R.TEST_AREA_OPEN || !!D_R.normalizeBed(bed));
   const { busy, error: submitError, submit, asked: duplicateAskedFor, duplicateAsk, confirmNewInfant } = useModalSubmit(onSubmit, onClose);
 
   // DOB = admitDate − (admitDol − 1) days
@@ -2055,8 +2072,8 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
           <div className="row-2">
             <div className="field">
               <label>Bed</label>
-              <BedSelect value={bed} onChange={setBed} allowUnassigned occupancy={occupancy} />
-              {!D_R.normalizeBed(bed) && (
+              <BedSelect value={bed} onChange={setBed} allowUnassigned={D_R.TEST_AREA_OPEN} occupancy={occupancy} wards={wards} />
+              {D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed) && (
                 <div className="test-bed-note" style={{ fontSize: 11, color: "var(--warn)", marginTop: 4 }}>
                   ไม่เลือกเตียง = คนไข้ทดสอบ เก็บในเครื่องนี้ ไม่บันทึกเข้าระบบ
                 </div>
@@ -2087,7 +2104,7 @@ function NewPatientModal({ patients, ward, onClose, onSubmit }) {
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 }}>
             {!canSubmit && (
               <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" }}>
-                {bedTaken ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
+                {bedTaken || (!D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed)) ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
                 : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้"
                 : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน"
                 : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"}

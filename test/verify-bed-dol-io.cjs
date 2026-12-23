@@ -163,8 +163,8 @@ const registrySrc = fs.readFileSync(DIR + 'registry.jsx', 'utf8');
 const bedSelectBody = registrySrc.slice(
   registrySrc.indexOf('function BedSelect'),
   registrySrc.indexOf('function NewPatientModal'));
-const rawSelects = (registrySrc.match(/BED_OPTIONS\.map/g) || []).length;
-const rawSelectsInPicker = (bedSelectBody.match(/BED_OPTIONS\.map/g) || []).length;
+const rawSelects = (registrySrc.match(/BED_OPTIONS\.(?:map|filter)/g) || []).length;
+const rawSelectsInPicker = (bedSelectBody.match(/BED_OPTIONS\.(?:map|filter)/g) || []).length;
 // registry.jsx must not re-declare the list either: data.js and registry.jsx
 // are two <script> tags in one global lexical scope, so a top-level
 // `const BED_OPTIONS` in both is a redeclaration that fails the whole page.

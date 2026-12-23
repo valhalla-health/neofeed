@@ -316,13 +316,12 @@ const scenarios = {
 
   async 'none'(A) {
     console.log('\n── #6 nothing to print ──');
-    // Since 2026-11-14 the no-bed tile is the test area (ทดสอบระบบ) and has no
-    // Print order, so XX and YY, the two unprintable rows, sit on SCN beds
+    // The no-bed tile has no Print order, so XX and YY, the two unprintable rows, sit on SCN beds
     // here, alone on the ward.
     const t = setup(patients.filter(p => ['XX-1', 'YY-1'].includes(p.sessionId))
       .map((p, i) => ({ ...p, currentBed: 'SCN ' + (3 + i) })));
     await t.start();
-    A.ok('6.00 the test tile has no Print order', !wardPrint('ทดสอบระบบ'));
+    A.ok('6.00 no ทดสอบระบบ tile (closed 2026-12-23)', !/ทดสอบระบบ/.test(document.body.textContent));
     await t.click(wardPrint('SCN'));
     A.ok('6.0 SCN lists a saving row and a two-orders day', printRows().length === 2);
     A.ok('6.1 Print ทั้งหมด is there but off, counting none', !!printAll() && printAll().disabled
