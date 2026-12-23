@@ -263,7 +263,7 @@ one. A paediatric ward's row lands with its rule set (group 5), on Pp's word. Un
 to try the steps, on dev local or in a harness, and take it out again.
 
 1. **The row.** Add one line to `WARDS`, in the place the ward should be listed (table order is screen order;
-   ยังไม่ได้เลือกเตียง, shown only when a record has no bed, always comes last):
+   ยังไม่ได้เลือกเตียง, shown only when a record has no bed or a bed in no ward, always comes last):
    ```js
    { key: "DEMO", label: "DEMO", sub: "DEMO 1–4", stickerLabel: "DEMO(ทดลอง)", beds: [{ prefix: "DEMO", count: 4 }], deadVolMl: 30 },
    ```
