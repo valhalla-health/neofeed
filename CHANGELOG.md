@@ -7,6 +7,18 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (3) — The deploy steps name the clasp login that can deploy
+
+`REFERENCE.md` (rollback, deploy steps 2 and 5), `.github/PULL_REQUEST_TEMPLATE/release.md`, `STATUS.md`, `BACKLOG.md`.
+Branch `fix/clasp-chula-login`. Docs only.
+
+- **What happened.** `clasp push` and `create-version` for `@83` worked, then `update-deployment` was refused twice
+  with "Only users in the same domain as the script owner may deploy this script." Plain `clasp` was using its default login,
+  a Gmail account. The Chula login was stored beside it under the name `chula`, and `clasp --user chula update-deployment`
+  moved the ward deployment from `@82` to `@83` at the first try.
+- **Fixed.** The steps and the release template now say `clasp --user chula update-deployment`, and how to check who that is.
+- **Still open from #346:** no record says the daily `purgeSessionRecords` trigger was ever added; it is in `BACKLOG.md` now.
+
 ## Session 2026-12-23 (2) — The ward page shows the wards an account holds; ทดสอบระบบ is closed; สก. is named for admins
 
 `data.js` (`TEST_AREA_OPEN`), `registry.jsx` (ward page, TPN ทั้งหอ, New session), `app.jsx` (test store, `handleAddPatient`),
