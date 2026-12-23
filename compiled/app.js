@@ -202,6 +202,17 @@ function computeAlerts(patient, allEntries) {
       dol: gv.to.dol,
       ref: "ESPGHAN 2022"
     });
+  } else if (gv.status === "belowBirthWeight") {
+    alerts.push({
+      // Its own id: sharing "growth-velocity" would share the acknowledge key
+      // growth-velocity:<dol>, so an acknowledged "low" could hide it (Vera).
+      id: "growth-below-bw",
+      level: "crit",
+      title: "Weight back below birth weight",
+      body: gv.reason,
+      dol: gv.to?.dol,
+      ref: "ESPGHAN 2022"
+    });
   } else if (gv.status === "notRegained") {
     alerts.push({
       id: "growth-regain",

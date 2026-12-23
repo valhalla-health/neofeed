@@ -2073,14 +2073,14 @@ ticked and a new day copied from it starts ticked; a submitted feeds-only row sa
 reopens ticked and is not printed, the same row as a draft unticked, a row with a bag unticked, and a row with an empty `calcInput` unticked. §6: the changes
 list names "No TPN: no → yes". §7: with the tick on and no route chosen, a salt typed into Step 4 raises no
 route stop (the tick hides those buttons); the no-volume stop points at the tick. §8: the short sheet, titled
-"NO TPN — ORAL / STOP ORDER" and dated "วันที่สั่ง", prints for oral orders, on the first No TPN day after a TPN
+"NO TPN — ORAL / STOP ORDER" and dated "วันที่สั่ง", prints on the first No TPN day after a TPN
 day and for a same-day revision of a submitted TPN order (both "TPN stopped today"; `calcInput.replacesTpn`,
-also when reopened), else "No TPN today"; a draft TPN order ticked and submitted, or a No TPN day after one, prints nothing. §9: Center Point offers
+also when reopened); oral orders alone print nothing (Pp, 2026-12-19), nor does a draft TPN order ticked and submitted, or a No TPN day after one. §9: Center Point offers
 no tick, holds no such stop, and its no-volume line offers no tick. §10 (`CHANGELOG.md` 2026-11-02): a No TPN
 order with no short sheet, locked and unchanged, has Submit disabled and a press sends no update and no lock;
 unlocked, a press only locks; a feed changed on the locked order, or a calculation that moved since it was
 saved, keeps Submit enabled and takes the full save; Print still says there is no TPN order and prints
-nothing; with vitamin D, or on the day TPN stopped, locked is disabled and unlocked only locks. What the feeds must
+nothing; with vitamin D only (no sheet), or on the day TPN stopped (the sheet prints), locked is disabled and unlocked only locks. What the feeds must
 reach (`CR-NO-TPN-EN`, `CR-NO-TPN-PLAN`) runs in `verify-clinical-rules.cjs`. On `5a8bfe1` it stops at
 once: there is no tick. On `6ed5428`, §10 fails four checks (the locked order's Submit is enabled and a press
 writes a revision; the unlocked order's press writes one too, and Submit stays enabled).

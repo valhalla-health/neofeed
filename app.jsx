@@ -311,6 +311,16 @@ function computeAlerts(patient, allEntries) {
       body: `${D_A.displayNum(gv.vel, 1)} g/kg/d over ${gv.days} d (DOL ${gv.from.dol}→${gv.to.dol}, measured from the regain of birth weight) — target ≥${D_A.GROWTH_VEL_TARGET} g/kg/d (ESPGHAN 2022 ≥17–20 for catch-up).`,
       dol: gv.to.dol, ref: "ESPGHAN 2022"
     });
+  } else if (gv.status === "belowBirthWeight") {
+    // Back under birth weight within GROWTH_VEL_MIN_DAYS of rising above it:
+    // too short a span for a g/kg/d figure, but still critical (Pp, 2026-12-21).
+    alerts.push({
+      // Its own id: sharing "growth-velocity" would share the acknowledge key
+      // growth-velocity:<dol>, so an acknowledged "low" could hide it (Vera).
+      id: "growth-below-bw", level: "crit",
+      title: "Weight back below birth weight",
+      body: gv.reason, dol: gv.to?.dol, ref: "ESPGHAN 2022"
+    });
   } else if (gv.status === "notRegained") {
     // Not yet ABOVE birth weight past DOL 14. That includes an infant sitting
     // exactly at it, which is not "not regained" in the usual sense, so it gets

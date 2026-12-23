@@ -1,5 +1,7 @@
 # NeoFeed — Status
 
+> 📝 **2026-12-20 (1) — Growth velocity is graded only with time between its two measurements: weight at least 5 days apart (else "shortSpan", no figure, no alert, unless the weight is back below birth weight: then a critical alert, except up to DOL 14 after a rise by DOL 7), length and head at least 7 days (else the readout says so); length faster than 1.3 cm/wk is amber with "ลองวัดซ้ำ", not red (head stays red); branch `fix/growth-velocity-span`, goes live with a release (`CHANGELOG.md` 2026-12-20 (1)).**
+> 📝 **2026-12-19 — A No TPN order prints its short sheet ("TPN stopped today") only on the day TPN stopped or when it cancels a same-day TPN order; oral orders alone no longer print and get the ward list's "No TPN — ไม่ต้องพิมพ์" tag (Pp, 2026-12-19); branch `claude/no-tpn-print-two-cases`, live with the release after it.** Frontend only; no printed figure moves, `CONSTANTS_VERSION` stays. BACKLOG records Pp's other answers of the same day. `CHANGELOG.md` 2026-12-19.
 > 📝 **2026-12-18 (8) — A sign-in lasts 3 days on the same device (no idle logout, session kept in `localStorage`) and one account has one active device: a later sign-in signs the old device out with "บัญชีนี้เข้าสู่ระบบจากอุปกรณ์อื่นแล้ว"; replaces the 12 h cap and 30-minute idle logout of 2026-09-17; branch `feat/login-3day-single-device`, Pp confirmed the shared-PC trade-off 2026-12-19; KCMH IT review text not yet checked; needs a backend `clasp deploy` and the cleanup trigger at release (`CHANGELOG.md` 2026-12-18 (8)).**
 > 📝 **2026-12-18 (6) — Off GitHub, `run_checks --level ci` runs up to three harnesses at once in the sources and compiled passes (`--jobs`, `--jobs 1` for one at a time), the sources pass keeps Babel's output between processes, and calc-compare takes its two snapshots side by side; branch `claude/check-run-speed-2a3554`.** Test tooling only: the same checks run plus one new one, `babel-cache` (sources pass); CI's workflow is unchanged and the cache is off there; nothing either host serves changes. `CHANGELOG.md` 2026-12-18 (6).
 
@@ -571,7 +573,7 @@ with #204 by PR #205, and with #206's merge and #208's release by PR #207.
   (`CR-NO-TPN-EN`); more than 20 below the fluid plan is amber (`CR-NO-TPN-PLAN`). An NPO day now needs
   the tick and a reason. **A No TPN order prints no TPN order** (Pp): only a short sheet, for its oral orders,
   on the day TPN stopped, or as a same-day revision of a TPN order; it says only "No TPN today" or, those
-  two days, "TPN stopped today"; otherwise nothing, and the ward's Print order list marks it "No
+  two days, "TPN stopped today" (oral orders alone stopped printing on 2026-12-19, entry above); otherwise nothing, and the ward's Print order list marks it "No
   TPN — ไม่ต้องพิมพ์" and leaves it out of Print ทั้งหมด. This changes the printed order. No calculation, figure on a printed TPN
   order, or `CONSTANTS_VERSION` moves; no `clasp` step. ⚠️ The ward should hear of the new tick before
   release, and pharmacy that a No TPN day prints at most a short sheet. Q20 answered by Pp: the lower of 80 and the day's

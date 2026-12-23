@@ -7,6 +7,59 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-20 (1) — Growth velocity needs time between its two measurements: weight 5 days, length and head 7; fast length is amber with "ลองวัดซ้ำ"
+
+`data.js` (`growthVelocity` point 4, `GROWTH_VEL_MIN_DAYS`), `fenton.jsx` (`GrowthVelocity`, length and HC), `compiled/fenton.js`, `app.jsx` and `compiled/app.js` (the below-birth-weight alert), both shells' `?v=` tokens, new `test/verify-velocity-span-1220.cjs`, two cases in `test/verify-weight-chip-and-bw-velocity.cjs`. Branch `fix/growth-velocity-span`. Goes live with a release; no backend change, no `CONSTANTS_VERSION` bump (nothing printed, saved or dosed reads it).
+
+- **Why.** Two measurements a day or two apart turned a day's noise into a velocity. Two order weights of 1,200 g two days apart read "0 g/kg/d" in critical red, and two lengths a day apart with a 0.5 cm measuring difference read 3.5 cm/wk in red. Fenton's review advises weight gain over at least 5 to 7 days and notes that a tape can differ from a length board by about 2 cm (Fenton TR, Merlino Barr S, Elmrayed S, Alshaikh B. Adv Nutr 2024;15:100220).
+- **Pp's calls, 2026-12-20.** Weight: at least 5 days between the two weights. Length and head circumference: at least 7 days. Length faster than 1.3 cm/wk: amber with "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ" instead of red. Her call named length only, so head circumference above 1.3 cm/wk stays red (fast head growth can be the first sign of post-haemorrhagic ventricular dilatation; Vera's finding).
+- **Weight.** `growthVelocity` still takes the last seven weighed rows since the regain of birth weight. When they span fewer than `GROWTH_VEL_MIN_DAYS` (5) it returns the new status `shortSpan`, with no figure and a reason ("ชั่งน้ำหนักห่างกันไม่ถึง 5 วัน ..."). `weightSeries` keeps one weight a day, so seven rows always span six days and daily weighing is graded as before. The Growth chart shows the reason; the Alerts page raises nothing for `shortSpan`.
+- **Length and head.** The slope still uses the last five points. When they span less than 7 days it starts at the newest point a week or more before the last one (a ward that measures daily keeps a figure); with none, the readout says "ต้องวัดห่างกันอย่างน้อย 7 วัน ถึงจะคำนวณได้". The day count now shows beside the target. Below 0.3 cm/wk, and a fall, stay red.
+- **Back below birth weight inside the five days (Pp, 2026-12-21: "เตือน").** Vera found that a weight falling back under birth weight soon after rising above it became `shortSpan` with no alert, where it used to read critical (BW 1000 g, DOL 9 1000, 10 1050, 12 950). `growthVelocity` now returns `belowBirthWeight` there: no g/kg/d figure, a critical alert "Weight back below birth weight" on the Alerts page, and "Weight below birth weight" in red on the Growth chart. A dip that stays above birth weight is still `shortSpan`. From Vera's second run, the alert has its own id, `growth-below-bw`, so an acknowledged "Growth velocity below target" on the same DOL cannot hide it.
+- **Which drop is the normal early loss (Pp, 2026-12-21: "ภายใน DOL 7").** Only a drop after a rise above birth weight by DOL 7 (`EARLY_RISE_MAX_DOL`), and only up to DOL 14, stays `physiologicalLoss`, whatever the span. A new agent's check before merge found that the rule before it (no low weight recorded, DOL 14 or earlier) silenced BW 1000 g, DOL 10 1050, DOL 12 950, which `main` read critical, and that an early bump above birth weight left a drop on DOL 12 "ok" in green (on `main` too). The five days now count from the day the weight last rose above birth weight, and the check runs before the seven-row window. Consequence: a rise by DOL 7 and a drop on DOL 8 to 14 raises no red alert, only the info line. A history whose first weight is already above birth weight now measures a fall from that weight, so the alert does not vanish on the fifth day.
+- **Open for Pp (Vera, second run).** A weight back to exactly birth weight inside the five days is `shortSpan` with no alert; over five days or more the same weight grades critical. Separately, an older gap: an infant that fell back under birth weight and is climbing again grades "ok" in green while still under birth weight past DOL 14 (`BACKLOG.md`).
+- **Kept as it is (Pp, 2026-12-21).** "เพิ่มเร็วกว่าปกติ ลองวัดซ้ำ" stays, though it shows at the Fenton 2025 median length gain of 23–31 wk (`BACKLOG.md` cm/wk item).
+- **Tests.** New `test/verify-velocity-span-1220.cjs`, 62 cases; against 06d0a5a most of them fail (header); the § 5 cases were checked against the commits before them (7 fail on f7ea7a5, 6 of the later ones on 6adbe1f). In `verify-weight-chip-and-bw-velocity.cjs` § 2 two controls that graded weights two days apart now use five days (DOL 8 → 13); what they check is unchanged.
+
+## Session 2026-12-19 — A No TPN order with only oral orders no longer prints; Pp's answers of 2026-12-19 in BACKLOG
+
+`data.js` (`orderPrints`), `calculator.jsx` (`noTpnSheet`, the short sheet's line), comments in `registry.jsx` and
+`tools/calc-compare.cjs`, rebuilt `compiled/` and both shells, `test/verify-no-tpn-1101.cjs` §8 and §10,
+`test/verify-print-all-1028.cjs` #9, `test/verify-calc-oracle.cjs`, `test/verify-sticker-figures-1030.cjs` (comment),
+`test/README.md`, the clinical-rules skill (`CR-U-NO-TPN`, six new `orderPrints` cases), `REFERENCE.md` § The printed
+order, `GLOSSARY.md` (Short sheet), `BACKLOG.md`. Branch `claude/no-tpn-print-two-cases`.
+
+- **Why.** Pp, 2026-11-14: "ถ้าไม่มี TPN ไม่ต้องมีอะไรพิมพ์ที่ห้อง TPN เลย oral EN ทำเองที่วอร์ด". Read literally that
+  dropped all three No TPN short sheets, including the one that tells pharmacy a same-day bag is cancelled (Vera,
+  2026-11-14), so BACKLOG held it as a question. Asked on 2026-12-19 which survive, Pp chose two: "TPN stopped
+  today" and "cancels a same-day bag".
+- **What changed.** `D.orderPrints` drops its oral-orders reason. A No TPN order prints its short sheet only on the
+  first No TPN day after a day with TPN, or as a revision that replaces a TPN order submitted the same day
+  (`calcInput.replacesTpn`). One whose only reason was its oral orders now gets Print's "No TPN — ไม่มีใบสั่ง TPN
+  ให้พิมพ์" and the ward Print order list's "No TPN — ไม่ต้องพิมพ์" tag, and Print ทั้งหมด leaves it out. The
+  Calculator's `noTpnSheet` reads the same two cases. The sheet's other line, "No TPN today", could print only on an
+  oral-only sheet, so it is gone: the box always says "TPN stopped today", and any oral orders still ride under
+  "8. Other" on it. `resubmitDue` reads `orderPrints`, so an oral-only No TPN order saved on an older calculation is
+  no longer tagged "ต้อง Submit ใหม่": it has nothing to print.
+- **Tests first.** The six skill cases and the changed harness lines failed on `main` (clinical-rules 2 failed,
+  no-tpn-1101 1, print-all 5) and pass with the change.
+- **Not changed.** No figure on any printed order moves, so `CONSTANTS_VERSION` stays and no saved order is held for
+  a re-save. The TPN order form, the TPN room's worksheet and stickers, and the backend are untouched.
+- **BACKLOG, Pp's answers of 2026-12-19.** Done: telling pharmacy and the ward about #201, and the older pharmacy
+  notices (the form of 2026-09-18, Soluvit and Peditrace × Factor, ZnSO₄ mL with the new bands); the ZnSO₄ label
+  (elemental Zn 1 mg/mL, as NeoFeed assumes); ward acceptance; a second clinician's check of #200; the real
+  restore rehearsal. The DPO question on 14 days of backups stays open until the DPO's answer is written in it
+  (Pp says it was asked and answered). Decided: which No TPN short sheets survive (above). Kept as is: a
+  readmission inside the 3 days. Every other open item stays open.
+- **Review.** Vera: NO BLOCK, with two notes. The orders an oral-only sheet carried are Step 6 medicines (vitamin
+  D, Ca, PO₄, iron, MTV), not oral EN, so the docs now name them and no longer give "oral EN is made on the
+  ward" as the reason; Pp confirmed on 2026-12-21 that those medicines are already ordered another way on a
+  No TPN day. And the DPO line was struck with no answer recorded, so it is open again. A
+  new agent's check found no error in the rule; it found `GLOSSARY.md`'s Short sheet still saying three cases
+  (fixed), no rendered test of orals after a No TPN day (print-all #9's ND now has a No TPN order the day
+  before), and dead code: `orderHasOralOrders` had no caller left and is removed, as is the calc-oracle short-sheet
+  check that could no longer run.
+
 ## Session 2026-12-18 (8) — a sign-in lasts 3 days on the device, one active device per account
 
 `gas-backend.gs` (`createSession`, `verifyToken`, `bumpDeviceEpoch`, the session record, logout), `app.jsx` (session storage, no idle logout, two notices), `compiled/app.js`, the auth harnesses. Branch `feat/login-3day-single-device`. Needs a backend `clasp deploy` as well as a release.

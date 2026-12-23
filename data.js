@@ -2392,9 +2392,9 @@ function hasDraftOnDate(entries, date) {
 // tick, or it is a SUBMITTED order saved before the tick existed that recorded
 // its TPN volume and has neither a bag nor lipid. A draft is not read that way
 // (its TPN may only not have been filled in yet), nor is a row whose calcInput
-// never recorded a TPN volume (missing data). Such an order is never printed
-// (Pp: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order"): the Calculator's Print and the
-// ward's Print ทั้งหมด both read this rule.
+// never recorded a TPN volume (missing data). Such an order prints no TPN
+// order (Pp: "ถ้า ไม่มี tpn เราก็จะไม่ปริ้นท order"), at most the short sheet of
+// orderPrints below, which the ward's Print ทั้งหมด reads.
 const NO_TPN_BAG_KEYS = ["totalTPN_mL", "dexPct", "aaPerKg", "lipidPerKg", "naCl", "naAcet", "glycophosP",
   "kCl", "k2hpo4", "mgPerKg", "caPerKg", "znPerKg"];
 function orderIsNoTpn(entry) {
@@ -2404,11 +2404,6 @@ function orderIsNoTpn(entry) {
   if (has("noTpn")) return ci.noTpn === true;
   if (isDraftEntry(entry) || !has("totalTPN_mL")) return false;
   return !NO_TPN_BAG_KEYS.some(k => Number(ci[k]) > 0);
-}
-// Oral orders (Step 6), which print under "8. Other" on the order's front sheet.
-const ORAL_ORDER_KEYS = ["suppVitD", "suppCa", "suppPO4", "suppFerdek"];
-function orderHasOralOrders(ci) {
-  return !!ci && typeof ci === "object" && (ORAL_ORDER_KEYS.some(k => Number(ci[k]) > 0) || ci.suppMTV === true || Number(ci.suppMTV) > 0);
 }
 // A saved order that had TPN: a bag or lipid, and not read as No TPN.
 function orderHadTpn(entry) {
@@ -2440,15 +2435,17 @@ function orderCancelsTpn(entry) {
   return orderIsNoTpn(entry) && entry.calcInput.replacesTpn === true;
 }
 // Whether a saved order prints (Pp, 2026-11-01). An order with TPN does. A No
-// TPN order prints a short sheet only for its oral orders ("Print orals only"),
-// on the first No TPN day after a day with TPN, to tell pharmacy the TPN has
-// stopped ("Yes, a 'TPN stopped' line"), or when it cancels a TPN order
-// submitted the same day (orderCancelsTpn); both say "TPN stopped today", the
-// rest "No TPN today". Otherwise it does not print at all.
+// TPN order prints a short sheet only when pharmacy must hear the TPN has
+// stopped: on the first No TPN day after a day with TPN ("Yes, a 'TPN stopped'
+// line"), or when it cancels a TPN order submitted the same day
+// (orderCancelsTpn). The sheet says "TPN stopped today", with any oral orders
+// (Step 6: vitamin D, Ca, PO4, iron, MTV) under "8. Other". Oral orders alone
+// print nothing (Pp, 2026-12-19; from 2026-11-01 they printed a "No TPN today"
+// sheet).
 // `previousEntry` is the order before it (previousFinalEntry).
 function orderPrints(entry, previousEntry) {
   if (!orderIsNoTpn(entry)) return true;
-  return orderHasOralOrders(entry.calcInput) || orderHadTpn(previousEntry) || orderCancelsTpn(entry);
+  return orderHadTpn(previousEntry) || orderCancelsTpn(entry);
 }
 // The last submitted order strictly before `targetDate`: the order a new one is
 // copied from and compared with. A draft is not yesterday's order. One rule for
@@ -2985,12 +2982,31 @@ function currentWeight(patient, entries, asOfDol) {
 //      weight rises ABOVE birth weight. It is still measured from the regain,
 //      so a week spent flat at birth weight still counts against it.
 //
+//   4. **At least five days between the two weights** (Pp, 2026-12-20). Two
+//      weights a day or two apart turned a day's fluid or stool into a figure:
+//      the same 1,200 g twice, two days apart, read "0 g/kg/d" in critical red.
+//      Fenton's review advises weight gain over at least 5 to 7 days (Fenton
+//      TR et al., Adv Nutr 2024;15:100220, citing ref 51). The slope runs over
+//      the last seven weighed rows since the regain, as before; when those
+//      span fewer than GROWTH_VEL_MIN_DAYS it is not graded ("shortSpan").
+//
+//   5. **Back below birth weight is alerted** (Pp, 2026-12-21: "เตือน"), when
+//      the weight rose above it fewer than GROWTH_VEL_MIN_DAYS ago: that slope
+//      is noise, but the drop is a fact, so words and no g/kg/d. A rise by DOL 7
+//      is not the regain (Pp, 2026-12-21: "ภายใน DOL 7"): a drop after it, up to
+//      REGAIN_EXPECTED_BY_DOL, is the normal loss of the first days (point 1).
+//      A rise 5 days ago or more is graded by the slope, as before.
+//
 // Returns { status, vel, days, from, to, reason } where status is one of
 //   "ok" | "low" | "critical"          — a real, gradeable velocity
-//   "physiologicalLoss"                — not yet above birth weight, DOL <= 14
+//   "physiologicalLoss"                — not yet above birth weight, DOL <= 14, or
+//                                        fell back after a rise by DOL 7 (point 5)
 //   "notRegained"                      — not yet above birth weight past DOL 14
 //   "beyondReference"                  — past PMA_REFERENCE_MAX weeks
 //   "insufficientData"                 — fewer than two usable weights
+//   "shortSpan"                        — usable weights span < GROWTH_VEL_MIN_DAYS
+//   "belowBirthWeight"                 — fell back under birth weight < 5 days
+//                                        after rising above it (alerted; point 5)
 // `reason` is ward-readable text for the non-gradeable cases. The two
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
@@ -2999,6 +3015,8 @@ const PMA_REFERENCE_MAX = 42;            // Fenton 2025 stops here (fenton.jsx G
 const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
+const GROWTH_VEL_MIN_DAYS = 5;           // days between the two weights (point 4)
+const EARLY_RISE_MAX_DOL = 7;            // a rise above birth weight this early is not the regain (point 5)
 function growthVelocity(patient, entries) {
   // Both stores (weightSeries): a ward that records weight only in the order
   // otherwise had no velocity at all, or one computed from two points weeks
@@ -3021,6 +3039,31 @@ function growthVelocity(patient, entries) {
   // Measure from the regain of birth weight, not from whatever row happens to
   // be seven back. Before regain there is nothing to grade.
   const bw = Number(patient?.bw) || 0;
+  // Point 5: a weight back BELOW birth weight after it had risen above it. Read
+  // before the regain and the seven-row window, because an early weight just
+  // above birth weight counts as the regain and the window then starts at the
+  // nadir, so a fall under birth weight yesterday read "ok" in green.
+  let fellFromFirst = false;
+  if (bw > 0 && latest.w < bw) {
+    let rise = wts.length - 1;
+    while (rise >= 0 && !(wts[rise].w > bw)) rise--;
+    while (rise > 0 && wts[rise - 1].w > bw) rise--;   // the first day of that spell above it
+    if (rise >= 0) {
+      const riseDol = wts[rise].dol;
+      if (riseDol <= EARLY_RISE_MAX_DOL && latest.dol <= REGAIN_EXPECTED_BY_DOL) {
+        return { status: "physiologicalLoss", vel: null, days: 0, to: latest, bw, atBirthWeight: false,
+          reason: `น้ำหนักต่ำกว่าน้ำหนักแรกเกิด (${bw} g) DOL ${latest.dol} ยังอยู่ในช่วงน้ำหนักลดตามสรีรวิทยา ยังไม่ประเมินอัตราการเจริญเติบโต` };
+      }
+      if (latest.dol - riseDol < GROWTH_VEL_MIN_DAYS) {
+        return { status: "belowBirthWeight", vel: null, days: latest.dol - riseDol, to: latest,
+          bw, atBirthWeight: false,
+          reason: `น้ำหนักกลับลงมาต่ำกว่าน้ำหนักแรกเกิด (${bw} g) หลังจากเคยขึ้นเกินแล้ว` };
+      }
+      // A history whose first weight is already above birth weight has no regain
+      // to find: measure the fall from that first weight, or it goes ungraded.
+      fellFromFirst = rise === 0;
+    }
+  }
   // Skip the loss window only when there is one to skip: either the series
   // dipped below birth weight, or its first point sits exactly AT birth weight
   // (the birth point itself, which is not a "regain"). A series that begins
@@ -3029,7 +3072,7 @@ function growthVelocity(patient, entries) {
   // and two such points now grade instead of returning insufficientData
   // (2026-09-24). A record that did lose and regain is unaffected.
   const hasLossWindow = wts.some(w => w.w < bw) || (wts[0]?.w ?? Infinity) <= bw;
-  const regainIdx = bw > 0
+  const regainIdx = bw > 0 && !fellFromFirst
     ? (hasLossWindow ? wts.findIndex(w => w.w >= bw && w.dol > (wts[0]?.dol ?? 1)) : 0)
     : 0;
   // Graded only once a weight on or after the regain is ABOVE birth weight
@@ -3057,6 +3100,13 @@ function growthVelocity(patient, entries) {
   const usable = wts.slice(Math.max(regainIdx, wts.length - 7));
   if (usable.length < 2) return { status: "insufficientData", vel: null, days: 0, to: latest };
   const from = usable[0], to = usable[usable.length - 1];
+  // Point 4. weightSeries keeps one weight a day, so seven rows always span
+  // six days: a window shorter than GROWTH_VEL_MIN_DAYS means fewer rows since
+  // the regain, and there is nothing further back to reach for.
+  if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
+    return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
+      reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
+  }
   const days = Math.max(1, to.dol - from.dol);
   const avgKg = (from.w + to.w) / 2 / 1000;
   if (!avgKg) return { status: "insufficientData", vel: null, days: 0, to: latest };
@@ -4252,6 +4302,7 @@ window.NEOFEED_DATA = {
   // reference at 42 weeks PMA. REGAIN_EXPECTED_BY_DOL (14) splits the
   // not-yet-above case into the expected window and a caution past it.
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
+  GROWTH_VEL_MIN_DAYS,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
   WARDS, WARD_BED_RUNS, wardByKey,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
@@ -4275,7 +4326,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHasOralOrders, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,

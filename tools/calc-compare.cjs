@@ -71,7 +71,7 @@ function makeCases(n, seed0) {
       oCa: pick([0, 0, between(10, 60, 5)]), oP: pick([0, 0, between(5, 30, 5)]),
       noTpn: rnd() > 0.82,
     };
-    // A day with no bag: the short sheet, or no sheet at all (D.orderPrints).
+    // A day with no bag. With no order before it, nothing prints (D.orderPrints).
     if (s.noTpn) for (const k of ['tpn', 'dex', 'aa', 'lip', 'naCl', 'naAc', 'glyNa', 'kCl', 'k2', 'mg', 'ca', 'zn']) s[k] = 0;
     cases.push(s);
   }

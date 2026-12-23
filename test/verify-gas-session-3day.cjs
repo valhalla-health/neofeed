@@ -308,7 +308,8 @@ reset([DOCTOR, NURSE]);
 console.log('\n── odd tokens and a service failure ──');
 reset([DOCTOR]);
 const real = login();
-const forged = real.split('.')[0].slice(0, -1) + '0.' + real.split('.')[1];
+// Always a different last digit: a fixed '0' was the real token one run in 16.
+const forged = real.split('.')[0].replace(/.$/, c => (c === '0' ? '1' : '0')) + '.' + real.split('.')[1];
 eq('9.1 a token with the right address hash but a wrong uuid is refused', check(forged).u, null);
 eq('9.2 a token that is not our shape is refused', check('not-a-token-at-all-xx').u, null);
 cacheStore.delete('sess_' + real);
