@@ -105,7 +105,7 @@ function fillBag() {
   setField('Current weight', 1600);
   ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'].forEach(l => setField(l, l === 'Target fluid' ? 150 : 0));
   setField('Volume(mL/day)', 160); setField('ปริมาตรคาสาย (dead space)', 30);
-  setField('Dextrose final', 10); setField('Amino acid', 2);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2);
   setField('20% NaCl', 2); setField('KCl', 2.5); setField('MgSO₄', 4.861);
 }
 // 26 × 8 at 1.6 kg is 130 mL/kg/d, within 20 of the plan of 150, so the No TPN save asks no reason (CR-NO-TPN-PLAN).
@@ -137,23 +137,23 @@ const tickNoTpn = () => {
   eq('a new order, not saved yet: no line', noteShown(), false);
   await settle(submitBtn());
   eq('…submitted in this visit, nothing changed since: no line', noteShown(), false);
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('…then changed without reopening: the line shows', noteShown(), true);
   for (const [label, published] of [['locked', '2026-11-16T03:00:00Z'], ['unlocked', '']]) {
     mount({ editEntry: row(bag, { published }), ...rec() });
     eq(`a ${label} submitted order, nothing changed: no line`, noteShown(), false);
-    setField('Amino acid', 2.1);
+    setField('10% Amino acid', 2.1);
     eq(`…changed: the line shows`, noteShown(), true);
-    setField('Amino acid', 2);
+    setField('10% Amino acid', 2);
     eq(`…changed back: the line goes`, noteShown(), false);
   }
   const tomorrow = rec();
   mount({ editEntry: row(bag, { ts: day(1), published: '' }), logDate: day(1), ...tomorrow });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq("tomorrow's order, changed: the line shows", noteShown(), true);
   for (const [label, delta] of [["yesterday's", -1], ['last week\'s', -7]]) {
     mount({ editEntry: row(bag, { ts: day(delta), published: '' }), logDate: day(delta), ...rec() });
-    setField('Amino acid', 2.1);
+    setField('10% Amino acid', 2.1);
     eq(`${label} order, changed: its bag is gone, so no line`, noteShown(), false);
   }
   // Submit stays open on these with nothing typed, and the save is a revision on today's numbers.
@@ -168,7 +168,7 @@ const tickNoTpn = () => {
   tickNoTpn();
   eq('ticking No TPN over a submitted order with a bag: the line shows', noteShown(), true);
   mount({ editEntry: row(draft), ...rec() });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('a draft, changed: the room has nothing yet, so no line', noteShown(), false);
   mount({ editEntry: row(noTpn, { published: '' }), ...rec() });
   feeds(); setField('Volume(mL/feed)', 25);
@@ -181,26 +181,26 @@ const tickNoTpn = () => {
   section('§2 it holds nothing back, and it does not print');
   const save = rec();
   mount({ editEntry: row(bag, { published: '' }), ...save });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('Submit stays open with the line showing', [noteShown(), submitBtn().disabled], [true, false]);
   asked = 0;
   await settle(submitBtn());
   eq('…and pressing it saves the revision', save.calls[0][0], 'update');
   eq('…asking the doctor nothing', asked, 0);
   mount({ editEntry: row(bag, { published: '' }), ...rec() });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   const form = __printFormTicked(container);
   eq('the printed sheet does not carry the line', !!form && form.textContent.includes(LINE), false);
 
   section('§3 the screens that send nothing to the room do not show it');
   mount({ editEntry: row(bag, { published: '' }), scratch: true, ...rec() });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('the quick calculator: no line', noteShown(), false);
   mount({ editEntry: row(bag, { published: '' }), ordersReadOnly: true, ...rec() });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('a read-only account: no line', noteShown(), false);
   mount({ editEntry: row(bag, { published: '' }), centerPoint: { save: async () => ({ sourceRecordId: 'c1', recordedAt: 'r1' }) }, ...rec() });
-  setField('Amino acid', 2.1);
+  setField('10% Amino acid', 2.1);
   eq('Center Point, its own flow: no line', noteShown(), false);
 
   act(() => { root.unmount(); });

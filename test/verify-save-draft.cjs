@@ -116,7 +116,7 @@ function mount(props) {
   ok('…with a toast naming the weight', toasts.some(t => /Current weight/.test(t.msg)), toasts);
 
   setField('Current weight', 1250);
-  setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('Amino acid', 3);
+  setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('10% Amino acid', 3);
   await clickAsync(draftBtn());
   const d = logged.at(-1);
   ok('the draft reaches onLog', !!d);

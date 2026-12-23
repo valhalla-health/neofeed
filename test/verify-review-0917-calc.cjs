@@ -208,7 +208,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     const log = logger();
     mount({ patient: pt('IV-1000', 1000), onLog: log.onLog });
     setField('Current weight', 1000); fillRequired(160);
-    setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
+    setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('10% Amino acid', 3.5); setField('20% lipid', 4.8);
     setField('KCl', 5.5); setField('10% Ca gluconate', 80); setField('Glycophos', 3);
     ok('lipid 4.8 raises "Lipid dose and rate above the limit" (dose and 0.2 g/kg/h over 24 h, one line since 2026-12-18)', critTitles().includes('Lipid dose and rate above the limit'), critTitles());
     ok('…showing the IV value against the limit', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d hard limit/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
@@ -232,7 +232,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
   await section('§3 UP-C4 · IV lipid 4.8 with feeds on top: the alert shows both figures', async () => {
     mount({ patient: pt('IV-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(160);
-    setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
+    setField('Volume(mL/day)', 110); setField('Dextrose final', 12.5); setField('10% Amino acid', 3.5); setField('20% lipid', 4.8);
     selectFeed('BM_20'); setField('Volume(mL/feed)', 10); setField('Frequency', 8);
     ok('still critical on the IV 4.8', /Lipid IV 4\.8 g\/kg\/d > 4 g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
     ok('…with the TPN + EN total alongside', /total incl\. EN \d+(\.\d)? g\/kg\/d/.test(alertText('Lipid dose and rate above the limit')), alertText('Lipid dose and rate above the limit'));
@@ -258,7 +258,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     mount({ patient: pt('NP-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
     selectFeed('BM_20'); setField('Volume(mL/feed)', 8); setField('Frequency', 8);
-    setField('Volume(mL/day)', 80); setField('Dextrose final', 12.5); setField('Amino acid', 3); setField('20% lipid', 2);
+    setField('Volume(mL/day)', 80); setField('Dextrose final', 12.5); setField('10% Amino acid', 3); setField('20% lipid', 2);
     eq('the NPC : Protein TOTAL tile is in range', tileStatus('NPC : Protein'), 'ok');
     // The amber NPE:AA lines (bag below 20, total below 24) went on 2026-12-18 (Pp); the red line below 12 stays.
     eq('the bag\'s NPE:AA of 18 raises no line, so an ordinary ramping order is not stopped',
@@ -268,20 +268,20 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     // "20 < 20". Until 2026-11-18 the order was D10, 19.97 with lipid at 9 kcal/g.
     mount({ patient: pt('NP-850', 900), onLog: logger().onLog });
     setField('Current weight', 850); fillRequired(150);
-    setField('Volume(mL/day)', 110); setField('Dextrose final', 9.6); setField('Amino acid', 3); setField('20% lipid', 2);
+    setField('Volume(mL/day)', 110); setField('Dextrose final', 9.6); setField('10% Amino acid', 3); setField('20% lipid', 2);
     eq('pure PN at 19.96: no NPE:AA line', alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), []);
     eq('…and the NPC : Protein tile is amber', tileStatus('NPC : Protein'), 'warn');
     // Since 2026-10-27 (TPN team) there is no high side: ESPGHAN's 30–40
     // kcal/g is a minimum. The stop is on the low side instead, below 12.
     mount({ patient: pt('NP-HI', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 150); setField('Dextrose final', 25); setField('Amino acid', 1); setField('20% lipid', 3);
+    setField('Volume(mL/day)', 150); setField('Dextrose final', 25); setField('10% Amino acid', 1); setField('20% lipid', 3);
     eq('NPE:AA far above 32 raises no NPE:AA line',
        alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), []);
     ok('…and no "> 32 hard limit" anywhere', !/> 32 hard limit/.test(alertRows().map(a => a.text).join(' ')));
     mount({ patient: pt('NP-LO', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('Amino acid', 3.5);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('10% Amino acid', 3.5);
     eq('NPE:AA below 12 (dextrose alone, AA 3.5) is critical',
        alertRows().filter(a => /^NPE:AA/.test(a.title)).map(a => a.level), ['crit']);
     ok('…and names the 12 floor', /kcal\/g AA < 12 \(TPN only\)/.test(alertText('NPE:AA critically low')), alertText('NPE:AA critically low'));
@@ -298,7 +298,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     mount({ patient: pt('PR-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1100); fillRequired(150);
     selectFeed('BM_HMF_24'); setField('Volume(mL/feed)', 8); setField('Frequency', 8);
-    setField('Volume(mL/day)', 90); setField('Dextrose final', 10); setField('Amino acid', 3.5); setField('20% lipid', 3);
+    setField('Volume(mL/day)', 90); setField('Dextrose final', 10); setField('10% Amino acid', 3.5); setField('20% lipid', 3);
     ok('protein 4.8 hard limit still on the TOTAL (unchanged, open question)', critTitles().includes('Protein critically out of range'), critTitles());
     f1('protein over 4.8 on PN + EN');
   });
@@ -392,7 +392,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     const ORDERS = {
       S5_elbw: ['c47f80ff4ba82099', { ...P, bw: 500, weights: [{ dol: 1, w: 500 }] }, () => {
         setField('Current weight', 500); fillRequired(150);
-        setField('Volume(mL/day)', 60); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('Amino acid', 3); setField('20% lipid', 2);
+        setField('Volume(mL/day)', 60); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('10% Amino acid', 3); setField('20% lipid', 2);
         setField('20% NaCl', 1); setField('Na Acetate', 1); setField('KCl', 1); setField('Glycophos', 1); }],
       // Recaptured 2026-10-27, every stock mL at one decimal (Pp). Exactly 3 of
       // its 105 figures moved: MgSO₄ 0.53 → 0.5 (front and back), heparin
@@ -413,11 +413,11 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
       // 0.41 → 0.4 front and back (was 9039368c94184bc9).
       mixed_pn_en: ['0e8c5097d3a34bbc', P, () => {
         setField('Current weight', 1100); fillRequired(150); selectFeed('BM_HMF_24'); setField('Volume(mL/feed)', 8); setField('Frequency', 8);
-        setField('Volume(mL/day)', 90); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('Amino acid', 3.5); setField('20% lipid', 3);
+        setField('Volume(mL/day)', 90); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('10% Amino acid', 3.5); setField('20% lipid', 3);
         setField('20% NaCl', 2); setField('KCl', 2); setField('10% Ca gluconate', 60); setField('Glycophos', 2); setField('MgSO₄', 3.64575); }],   // 0.3 mEq, typed in mg since 2026-10-28
       lipid48_k4: ['bef848b6f8019ea3', P, () => {
         setField('Current weight', 1000); fillRequired(160);
-        setField('Volume(mL/day)', 110); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 12.5); setField('Amino acid', 3.5); setField('20% lipid', 4.8);
+        setField('Volume(mL/day)', 110); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 12.5); setField('10% Amino acid', 3.5); setField('20% lipid', 4.8);
         setField('KCl', 4); setField('10% Ca gluconate', 80); setField('Glycophos', 3); }],
       // Recaptured 2026-09-18: with no TPN there is no bag, so Soluvit and
       // Peditrace are no longer printed as mL for it (review finding 4).
@@ -433,7 +433,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     };
     const PARITY = [['Current weight', 1234], ['Target fluid', 150], ['Other IV', 3], ['Drug volume', 2],
       ['Volume(mL/feed)', 7], ['Frequency', 8], ['Volume(mL/day)', 137], ['ปริมาตรคาสาย', 0], ['Dextrose final', 12.5],
-      ['Amino acid', 3.2], ['20% lipid', 2.6], ['Heparin', 0.5],
+      ['10% Amino acid', 3.2], ['20% lipid', 2.6], ['Heparin', 0.5],
       ['20% NaCl', 2.3], ['Na Acetate', 1.1], ['Glycophos', 0.7], ['KCl', 3.1], ['K₂HPO₄', 1.3],
       ['MgSO₄', 4.253375], ['10% Ca gluconate', 47],   // 0.35 mEq, typed in mg since 2026-10-28
       ['Iron', 2.5], ['ปริมาณ elem Ca', 60], ['ปริมาณ elem P', 35], ['Vitamin D', 450],
@@ -488,7 +488,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     eq('…and nothing is saved', log.calls, 0);
     ok('the over-full bag is a critical alert on screen (it needed volume > 0)', critTitles().includes('Bag cannot be made (ใส่ถุงไม่ได้)'), critTitles());
     ok('…and the bag make-up panel is shown', /WFI q\.s\./.test(container.textContent));
-    for (const l of ['Amino acid', 'Dextrose final', '20% NaCl', 'KCl', 'Glycophos', '10% Ca gluconate']) setField(l, 0);
+    for (const l of ['10% Amino acid', 'Dextrose final', '20% NaCl', 'KCl', 'Glycophos', '10% Ca gluconate']) setField(l, 0);
     ok('removing the ingredients lifts the zero-volume block', !container.querySelector('.zero-volume-bag'));
     ok('…and the order, now without TPN, waits for "No TPN" (CR-NO-TPN-TICK)', !!container.querySelector('.no-tpn-unticked') && saveBtn()?.disabled === true);
     tickNoTpn();
@@ -526,7 +526,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     eq('Drain content starts blank', inputFor('Drain content').value, '');
     ok('…both are listed as missing', /Urine output/.test(missingText()) && /Drain content/.test(missingText()), missingText());
     eq('Save is disabled', saveBtn()?.disabled, true);
-    ok('yesterday\'s plan is still the starting point (AA 3)', inputFor('Amino acid').value === '3', inputFor('Amino acid').value);
+    ok('yesterday\'s plan is still the starting point (AA 3)', inputFor('10% Amino acid').value === '3', inputFor('10% Amino acid').value);
     setField('Urine output', 70); setField('Drain content', 5);
     await save('x');
     eq('today\'s typed figures are what is saved', log.entry && [log.entry.ioOutput, log.entry.drainContent], [70, 5]);
@@ -563,7 +563,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     const log = logger();
     mount({ patient: P900, onLog: log.onLog });
     Object.entries({ 'Current weight': 850, 'Target fluid': 150, 'Other IV': 0, 'Drug volume': 0, 'Input': 130, 'Urine output': 60, 'Drain content': 0,
-      'Volume(mL/day)': 110, 'Dextrose final': 12.5, 'Amino acid': 3, '20% lipid': 3, '20% NaCl': 2, 'KCl': 1, '10% Ca gluconate': 60, 'Glycophos': 2 })
+      'Volume(mL/day)': 110, 'Dextrose final': 12.5, '10% Amino acid': 3, '20% lipid': 3, '20% NaCl': 2, 'KCl': 1, '10% Ca gluconate': 60, 'Glycophos': 2 })
       .forEach(([l, v]) => setField(l, v));
     await save('x');
     eq('a save records the resolved dosing weight (floored at BW 900)', log.entry && log.entry.calcInput.tpnWtG, 900);
@@ -679,7 +679,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
   await section('§12 UP-C12 · central osmolarity has no range and no limit; peripheral 0–900', async () => {
     mount({ patient: pt('OS-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 25); setField('Amino acid', 4.5);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 25); setField('10% Amino acid', 4.5);
     eq('central tile: no range', tileRange('Osmolarity'), undefined);
     eq('~1700 mOsm/L on a central line: ok, no alert', [tileStatus('Osmolarity'), alertRows().filter(a => /smolar/.test(a.title)).length], ['ok', 0]);
     click(buttonText(/^Peripheral$/));
@@ -708,7 +708,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
   await section('§14 SEC-F7 · the NeoFeed reason prompt keeps names and HNs out', async () => {
     mount({ patient: pt('F7-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 110); setField('Dextrose final', 10); setField('Amino acid', 3); setField('KCl', 6);
+    setField('Volume(mL/day)', 110); setField('Dextrose final', 10); setField('10% Amino acid', 3); setField('KCl', 6);
     let promptText = '';
     window.prompt = (t) => { promptText = t; return null; };
     await clickAsync(saveBtn());

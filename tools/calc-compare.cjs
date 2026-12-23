@@ -256,7 +256,7 @@ async function snapshot(o) {
       tick('MEN', s.men);
       click(need([...container.querySelectorAll('.step2-ctrl .seg button')].find(b => b.textContent === (s.route === 'central' ? 'Central' : 'Peripheral')), 'route button'));
       setField('Volume(mL/day)', s.tpn); setField('ปริมาตรคาสาย', s.dead);
-      setField('Dextrose final', s.dex); setField('Amino acid', s.aa); setField('20% lipid', s.lip);
+      setField('Dextrose final', s.dex); setField(inputFor('10% Amino acid') ? '10% Amino acid' : 'Amino acid', s.aa); setField('20% lipid', s.lip);
       click(need(button(`${s.lipH}h`), `${s.lipH}h`));
       setField('20% NaCl', s.naCl); setField('Na Acetate', s.naAc); setField('Glycophos', s.glyNa);
       setField('KCl', s.kCl); setField('K₂HPO₄', s.k2); setField('MgSO₄', s.mg * 12.1525);

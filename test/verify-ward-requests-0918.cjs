@@ -206,7 +206,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
   // Dead space 0: §1-§9's arithmetic is for a bag with no overfill. A new
   // order starts at 30 mL on the newborn wards since §10's change.
   setField('Volume(mL/day)', tpnMl); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10);
-  setField('Amino acid', 2); setField('20% lipid', 2);
+  setField('10% Amino acid', 2); setField('20% lipid', 2);
   setField('20% NaCl', 1); setField('Glycophos', 3); setField('KCl', 3); setField('MgSO₄', 7.2915);   // 0.6 mEq, typed in mg since 2026-10-28
 }
 
@@ -410,7 +410,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     mount({ patient: pt('AN-2000', 2000), onLog: log.onLog });
     screenshotOrder({ men: true });
     eq('no amino-acid product buttons', aaButtons().length, 0);
-    ok('field reads "Amino acid (Aminoven 10%)"', aaLabel().startsWith('Amino acid (Aminoven 10%)'), aaLabel());
+    ok('field reads "10% Amino acid", no trade name', aaLabel().startsWith('10% Amino acid') && !/aminoven/i.test(aaLabel()), aaLabel());
     ok('no amino-acid stock mL on screen (40 mL, on the print below)', !aaVolumeShown());
     await save();
     eq('calcInput.aaProduct = aminoven10', log.entry && log.entry.calcInput.aaProduct, 'aminoven10');
@@ -426,7 +426,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
         totalTPN_mL: 180, dexPct: 15, aaPerKg: 3, lipidPerKg: 2, naCl: 1, kCl: 1, enType: 'BM_20', enVol: 0, enFreq: 0 } };
     mount({ patient: pt('AL-2000', 2000), editEntry: legacy, onLog: logger().onLog });
     eq('fixture: the legacy order raises no critical alert', alertRows().filter(a => a.level === 'crit').map(a => a.title), []);
-    ok('a legacy row (no aaProduct) reopens as Aminoven, no stock mL on screen (60 mL, on the print below)', /Amino acid \(Aminoven 10%\)/.test(aaLabel()) && !aaVolumeShown(), aaLabel());
+    ok('a legacy row (no aaProduct) reopens as Aminoven, no stock mL on screen (60 mL, on the print below)', /^10% Amino acid/.test(aaLabel()) && !aaVolumeShown(), aaLabel());
     ok('…and, unstamped, waits for a save before it prints', !printForm());
     await save();
     ok('…saved again, it prints as 10% Aminoven infant / PED AMINE, 60 mL', /☑ 10% Aminoven infant \/ PED AMINE = 3 g\/kg\/d = 6 g in bag = 60 mL/.test(printText()), printText().match(/☑ [^=]+=[^=]+=[^=]+= [\d.]+ mL/));
@@ -439,7 +439,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     mount({ patient: pt('AP-2000', 2000), editEntry: aplas, onLog: logger().onLog,
       onUpdate: (id, lm, e) => { updated = e; return Promise.resolve({ ok: true, lastModified: 'lm-apl-2' }); } });
     eq('no product buttons on NICU', aaButtons().length, 0);
-    ok('the amino acid is Aminoven (60 mL, on the print below)', /Amino acid \(Aminoven 10%\)/.test(aaLabel()) && !aaVolumeShown(), aaLabel());
+    ok('the amino acid is Aminoven (60 mL, on the print below)', /^10% Amino acid/.test(aaLabel()) && !aaVolumeShown(), aaLabel());
     ok('…so the order reads as changed and does not print', !printForm());
     await save();
     eq('saving it records aminoven10', updated && updated.calcInput.aaProduct, 'aminoven10');
@@ -455,7 +455,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
         calcInput: { curWtG: 2000, totalTPN_mL: 180, dexPct: 10, aaPerKg: 2, lipidPerKg: 2, naCl: 1, glycophosP: 1.5, kCl: 3, mgPerKg: 0.6, enType: 'BM_20', enVol: 5, enFreq: 8, isMEN: true } };
       mount({ patient: pt('FW-2000', 2000, { currentBed: 'future ward' }), previousEntry: previous, onLog: log.onLog });
       screenshotOrder({ men: true });
-      eq('two product buttons: Aminoven 10% | Aminoplasmal 15%', aaButtons().map(b => b.textContent), ['Aminoven 10%', 'Aminoplasmal 15%']);
+      eq('two product buttons: 10% Amino acid | Aminoplasmal 15%', aaButtons().map(b => b.textContent), ['10% Amino acid', 'Aminoplasmal 15%']);
       ok('Aminoven is selected by default', aaButtons()[0].className.includes('on'));
       const compAminoven = componentsMl();
       click(aaButtons()[1]);
@@ -470,7 +470,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
       const t = printText();
       ok('print: "☑ 15% Aminoplasmal = 2 g/kg/d = 4 g in bag = 27 mL"', /☑ 15% Aminoplasmal = 2 g\/kg\/d = 4 g in bag = 27 mL/.test(t), t.match(/☑ [^=]+=[^=]+=[^=]+= [\d.]+ mL/));
       ok('…and the prescription line is not Aminoven', !/☑ 10% Aminoven/.test(t), t.match(/☑ [^=]+=/g));
-      ok('print lists the product change vs the previous order', /Amino acid product Aminoven 10%→Aminoplasmal 15%/.test(t), t.match(/เปลี่ยนแปลงจากคำสั่ง[^บ]*/));
+      ok('print lists the product change vs the previous order', /Amino acid product 10% Aminoven infant \/ PED AMINE→15% Aminoplasmal/.test(t), t.match(/เปลี่ยนแปลงจากคำสั่ง[^บ]*/));
 
       // Reopening the saved row restores the product and prints as saved.
       mount({ patient: pt('FW-2000', 2000, { currentBed: 'future ward' }), editEntry: { entryId: 'e-1', lastModified: 'lm-1', ts: '2026-09-18', dol: 1, weight: 2000,
@@ -486,7 +486,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
       // CP has no Intake / Output card: Step 1 is its whole required set.
       setField('Current weight', 2000);
       ['Target fluid', 'Other IV', 'Drug volume'].forEach(l => setField(l, l === 'Target fluid' ? 120 : 0));
-      setField('Volume(mL/day)', 180); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2);
+      setField('Volume(mL/day)', 180); setField('ปริมาตรคาสาย', 0); setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2);
       eq('CP entry: no product buttons even where the ward allows them', aaButtons().length, 0);
       ok('CP entry: no amino-acid stock mL on screen (its packet holds 40 mL, below)', !aaVolumeShown());
       await save();
@@ -505,7 +505,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     const deadVal = () => { const v = deadInput()?.value; return v === '' ? 0 : Number(v); };   // NumField shows 0 as an empty box
     const prepared = () => { const m = text(container).match(/Prepared \(เตรียมจริง\)\s*([\d.]+) mL\/day/); return m ? parseFloat(m[1]) : null; };
     const tpnOrder = () => { setField('Current weight', 2000); fillRequired(120);
-      setField('Volume(mL/day)', 120); setField('Dextrose final', 10); setField('Amino acid', 2); };
+      setField('Volume(mL/day)', 120); setField('Dextrose final', 10); setField('10% Amino acid', 2); };
 
     eq('D.NEWBORN_DEAD_VOL_ML = 30', D.NEWBORN_DEAD_VOL_ML, 30);
     const def = (p) => (typeof D.defaultDeadVolFor === 'function' ? D.defaultDeadVolFor(p) : undefined);
@@ -599,7 +599,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
       return row ? parseFloat(row.children[1]?.textContent) : null;
     };
     const tpn = (wtG, ml) => { setField('Current weight', wtG); fillRequired(120);
-      setField('Volume(mL/day)', ml); setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2); };
+      setField('Volume(mL/day)', ml); setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2); };
 
     const log = logger();
     mount({ patient: pt('VT-2000', 2000), onLog: log.onLog });
@@ -668,7 +668,7 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     const log = logger();
     mount({ patient: pt('RS-1500', 1500), onLog: log.onLog });
     setField('Current weight', 1500); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 12.5); setField('Amino acid', 2); setField('20% lipid', 2);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 12.5); setField('10% Amino acid', 2); setField('20% lipid', 2);
     await save();
     eq('a save stamps calcInput.constantsVersion', log.entry && log.entry.calcInput.constantsVersion, D.CONSTANTS_VERSION);
     ok('…and prints straight away', !!printForm());

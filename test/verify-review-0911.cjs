@@ -326,7 +326,7 @@ const patient = { sessionId: 'CR-900', name: 'CR', bw: 900, currentBed: 'NICU 2'
   setField('Current weight', 858);
   setField('Volume(mL/day)', 110);
   setField('Dextrose final', 10);
-  setField('Amino acid', 3);
+  setField('10% Amino acid', 3);
   setField('20% lipid', 3.5);
   setField('KCl', 6);     // above the 5.0 IV hard limit (3.5 until 2026-10-27)
   setField('10% Ca gluconate', 60);
@@ -356,14 +356,14 @@ const patient = { sessionId: 'CR-900', name: 'CR', bw: 900, currentBed: 'NICU 2'
     && /เขียนหรือติดสติกเกอร์/.test(printForm().textContent) && /HN · AN/.test(printForm().textContent));
 
   console.log('\n── F2 · unsaved edits can never reach the print form ──');
-  setField('Amino acid', 3.5);
+  setField('10% Amino acid', 3.5);
   ok('after an unsaved edit the print form is withheld', !printForm());
   const tBefore = toasts.length; printed = 0;
   act(() => { document.dispatchEvent(new window.CustomEvent('__neofeed_print')); });
   eq('Print order does not print', printed, 0);
   ok('…and asks for a save first', toasts.slice(tBefore).some(t => /ก่อนพิมพ์/.test(t.msg)), toasts.slice(tBefore));
   ok('the unsaved-changes indicator is shown', /มีการแก้ไขที่ยังไม่ได้บันทึก/.test(container.textContent));
-  setField('Amino acid', 3);
+  setField('10% Amino acid', 3);
   ok('typing the saved value back makes it printable again', !!printForm());
 
   console.log('\n── F2 · reopening a saved entry ──');
@@ -402,12 +402,12 @@ const patient = { sessionId: 'CR-900', name: 'CR', bw: 900, currentBed: 'NICU 2'
   const dp = { ...patient, sessionId: 'DR-1' };
   mount({ patient: dp, logDate: '2026-09-10', onLog() {} });
   eq('merely opening a form leaves no draft', localStorage.getItem('neofeed_draft_DR-1_2026-09-10'), null);
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   ok('typing autosaves a draft for this patient + date', !!localStorage.getItem('neofeed_draft_DR-1_2026-09-10'));
   mount({ patient: dp, logDate: '2026-09-10', onLog() {} });
   ok('reopening offers the draft back', /มีข้อมูลที่กรอกค้างไว้/.test(container.textContent));
   act(() => { [...container.querySelectorAll('button')].find(b => b.textContent === 'กู้คืน').dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
-  eq('restore puts the typed value back', inputFor('Amino acid').value, '2.5');
+  eq('restore puts the typed value back', inputFor('10% Amino acid').value, '2.5');
   mount({ patient: dp, logDate: '2026-09-11', onLog() {} });
   ok('a draft is never offered on a different date', !/มีข้อมูลที่กรอกค้างไว้/.test(container.textContent));
 

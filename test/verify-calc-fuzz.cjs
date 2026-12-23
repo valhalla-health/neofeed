@@ -209,7 +209,7 @@ for (let i = 0; i < COUNT; i++) {
   if (menBox.checked !== s.men) act(() => menBox.click());
   click([...container.querySelectorAll('.step2-ctrl .seg button')].find(b => b.textContent === (s.route === 'central' ? 'Central' : 'Peripheral')));
   setField('Volume(mL/day)', s.tpn); setField('ปริมาตรคาสาย', s.dead);
-  setField('Dextrose final', s.dex); setField('Amino acid', s.aa); setField('20% lipid', s.lip);
+  setField('Dextrose final', s.dex); setField('10% Amino acid', s.aa); setField('20% lipid', s.lip);
   click([...container.querySelectorAll('button')].find(b => b.textContent === `${s.lipH}h`));
   setField('20% NaCl', s.naCl); setField('Na Acetate', s.naAc); setField('Glycophos', s.glyNa);
   setField('KCl', s.kCl); setField('K₂HPO₄', s.k2); setField('MgSO₄', s.mg * 12.1525);   // typed in mg since 2026-10-28; s.mg stays mEq

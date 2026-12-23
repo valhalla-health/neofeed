@@ -559,6 +559,8 @@ asked why nothing had changed. So:
   - Cloudflare gives a preview two URLs, and they are not equally useful here. The **branch** URL
     (`<branch>-neofeed.valhalla-health.workers.dev`) is stable for the life of the branch, so it
     *can* be registered. The **commit** URL (`<hash>-neofeed…`) changes on every push and never can.
+  - **Pp is sent a screenshot, not a preview link** (Pp, 2026-12-23, after this error on her phone: "ให้นายดูเอง
+    แล้วทำเปนรูปมาให้เราดูเลย"). Take it on dev local (below) at phone size, with made-up infants.
   - So: **use a preview for layout, and register the branch URL only if you need to get past the
     login screen on it.** Remove it when the branch is merged — a production OAuth client should
     not accumulate dead origins.

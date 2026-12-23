@@ -265,7 +265,7 @@ function describeOrderValue(key, v) {
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (key === "enType2" && v == null) return "none";
   if (key === "enType" || key === "enType2") return (window.NEOFEED_DATA.EN_DB[v]?.label || v).split(" (")[0];
-  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.short || v;
+  if (key === "aaProduct") return window.NEOFEED_DATA.KCMH_STOCK[v]?.label || v;   // names the product: a change of stock
   // Stored in mEq, read in mg (Pp, 2026-10-28).
   if (key === "mgPerKg" && typeof v === "number") return window.NEOFEED_DATA.displayNum(v * window.NEOFEED_DATA.MG_MG_PER_MEQ, 2);
   // Glycophos typed by P has no end to its decimals (20 mg = 0.645161… mL/kg):
@@ -4210,7 +4210,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               <div className="s2-aa-row" style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr)", gap:8, alignItems:"center",
                 padding:"8px 10px", background:"var(--bg-2)", borderRadius:6 }}>
                 <div>
-                  <NumField label={`Amino acid (${S[aaStockKey].short})`} unit="g/kg/d" value={aaPerKg} onChange={setAaPerKg} step={0.1} />
+                  <NumField label={aaStockKey === "aminoven10" ? S.aminoven10.short : `Amino acid (${S[aaStockKey].short})`} unit="g/kg/d" value={aaPerKg} onChange={setAaPerKg} step={0.1} />
                   <PresetChips values={[1.5, 2, 2.5, 3, 3.5]} current={aaPerKg} onSelect={setAaPerKg} />
                   {/* Offered only where the ward allows more than one stock — on
                       no ward today (D.aaProductsFor; never on Center Point). */}

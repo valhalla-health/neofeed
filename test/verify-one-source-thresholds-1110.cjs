@@ -154,7 +154,7 @@ function order({ dex, aa }) {
   // A patient's order needs I/O before Submit; the quick calc has none.
   ['Input', 'Urine output', 'Drain content'].forEach(l => { if (fieldOf(l)) setField(l, 0); });
   setField('ปริมาตรคาสาย', 0);
-  setField('Dextrose final', dex); setField('Amino acid', aa);
+  setField('Dextrose final', dex); setField('10% Amino acid', aa);
   setField('Volume(mL/day)', 100);
 }
 // The P:E tile by its own label cell (.metric .lbl): the alert "Protein : Energy

@@ -110,7 +110,7 @@ async function mountAndSubmit() {
   setField('Current weight', 1000);
   ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'].forEach(l => setField(l, l === 'Target fluid' ? 120 : 0));
   setField('ปริมาตรคาสาย', 0);
-  setField('Dextrose final', 10); setField('Amino acid', 2); setField('Volume(mL/day)', 100);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('Volume(mL/day)', 100);
   await clickAsync(submitBtn());
   await settle();
   // The app's log holds the saved row, as handleLogToGAS puts it there with the real entryId.

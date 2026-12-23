@@ -100,7 +100,7 @@ function mount(lipid, { g = 1680, hours = 24, tpn = 200 } = {}) {
   click(buttonNamed('.step2-ctrl .seg button', 'Central'));
   setField('Current weight', g);
   setField('Target fluid', 150);
-  for (const [label, v] of Object.entries({ 'Volume(mL/day)': tpn, 'Dextrose final': 10, 'Amino acid': 3, '20% lipid': lipid })) setField(label, v);
+  for (const [label, v] of Object.entries({ 'Volume(mL/day)': tpn, 'Dextrose final': 10, '10% Amino acid': 3, '20% lipid': lipid })) setField(label, v);
   if (hours !== 24) setField('Infuse over', hours);
 }
 const box = () => container.querySelector('button.lipid-vol-round');

@@ -146,7 +146,7 @@ function order700(box, zn, k2 = 0.5) {
   click(routeBtn('Central'));
   setField('Current weight', 700); fillRequired(150);
   setField('Volume(mL/day)', 70); setField('ปริมาตรคาสาย (dead space)', 0);
-  setField('Dextrose final', 10); setField('Amino acid', 2.5);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2.5);
   setField('KCl', 1); setField('K₂HPO₄', k2); setField('MgSO₄', 4.861);   // 0.4 mEq, typed in mg since 2026-10-28
   setField('10% Ca gluconate', 40); setField('Glycophos', 1);
   setField('ZnSO₄', zn); setField('Heparin', 0.5);

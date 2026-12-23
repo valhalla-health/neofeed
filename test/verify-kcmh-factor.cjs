@@ -167,7 +167,7 @@ setField('Current weight(g)', IN.wtKg * 1000);
 setField('Volume(mL/day)', IN.delivered);
 setField('ปริมาตรคาสาย (dead space)(mL/day)', IN.dead);
 setField('Dextrose final(%)', IN.dexPct);
-setField('Amino acid (Aminoven 10%)(g/kg/d)', IN.aaPerKg);
+setField('10% Amino acid(g/kg/d)', IN.aaPerKg);
 setField('20% NaCl', IN.naCl);
 setField('Na Acetate', IN.naAcet);
 setField('Glycophos', IN.glyco * 2);          // UI takes mEq Na/kg = mL/kg x 2

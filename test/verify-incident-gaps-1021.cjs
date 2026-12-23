@@ -158,12 +158,12 @@ function bagOrder() {
   // MgSO₄ 3.646 mg/kg/d is the 0.3 mEq this typed before the box took mg
   // (2026-10-28); 0.3 itself now reads as a dose typed in mEq and asks for a
   // reason at Submit (CR-MG-MEQ-HABIT, 2026-10-29).
-  setField('Dextrose final', 10); setField('Amino acid', 3); setField('MgSO₄', 3.646);
+  setField('Dextrose final', 10); setField('10% Amino acid', 3); setField('MgSO₄', 3.646);
 }
 // Nothing in the bag and no volume: an NPO day.
 function npoOrder() {
   setField('Current weight', 1500); fillRequired(150);
-  setField('Volume(mL/day)', 0); setField('Dextrose final', 0); setField('Amino acid', 0); setField('MgSO₄', 0);
+  setField('Volume(mL/day)', 0); setField('Dextrose final', 0); setField('10% Amino acid', 0); setField('MgSO₄', 0);
 }
 // A saved row as the backend would hand it back the next day.
 const asSaved = (entry, extra) => ({ ...entry, entryId: 'e-1', lastModified: 'lm-1', ts: '2026-10-20', dol: 4, ...extra });
@@ -176,15 +176,15 @@ const asSaved = (entry, extra) => ({ ...entry, entryId: 'e-1', lastModified: 'lm
     if (routeBtn('Central')) click(routeBtn('Central'));
     bagOrder();
     ok('amino acid 3 and MgSO₄ 0.3: neither caution', !alertNamed(AA0) && !alertNamed(MG0), alertRows());
-    setField('Amino acid', 0);
+    setField('10% Amino acid', 0);
     // Red with a reason since 2026-12-18 (Pp: an amber line that asks nothing is removed or made red).
     eq('amino acid 0 with a 150 mL bag → "Amino acid not ordered", red', alertNamed(AA0)?.level, 'crit');
     // The MgSO₄ caution was removed on 2026-10-27: the TPN team answered that a
     // bag without Ca, P or Mg needs no warning (Pp: "เอาออก").
-    setField('Amino acid', 3); setField('MgSO₄', 0);
+    setField('10% Amino acid', 3); setField('MgSO₄', 0);
     eq('MgSO₄ 0 with a 150 mL bag → no caution (removed 2026-10-27)', alertNamed(MG0)?.level, undefined);
     ok('…and the amino acid caution has gone', !alertNamed(AA0), alertRows());
-    setField('Amino acid', 0);
+    setField('10% Amino acid', 0);
     ok('both at 0 → the amino acid caution only', !!alertNamed(AA0) && !alertNamed(MG0), alertRows());
     window.prompt = () => 'synthetic: amino acid held today';
     await clickAsync(submitBtn());

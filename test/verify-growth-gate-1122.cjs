@@ -408,7 +408,7 @@ runScenarios(__filename, 'GROWTH GATE ON THE TPN ORDER (2026-11-22)', {
     };
     await t.click([...doc.querySelectorAll('.step2-ctrl .seg button')].find(b => b.textContent.trim() === 'Central'));
     const fill = [['Current weight', 900], ['Target fluid', 150], ['Other IV', 0], ['Drug volume', 0], ['Input', 0],
-      ['Urine output', 0], ['Drain content', 0], ['Volume(mL/day)', 110], ['Dextrose final', 10], ['Amino acid', 3], ['20% lipid', 2]];
+      ['Urine output', 0], ['Drain content', 0], ['Volume(mL/day)', 110], ['Dextrose final', 10], ['10% Amino acid', 3], ['20% lipid', 2]];
     for (const [label, v] of fill) await t.typeInto(field(label), v);
     A.ok('(the line is on the new order too)', !!t.gateLine());
     await t.submit();

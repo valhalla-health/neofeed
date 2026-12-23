@@ -1082,8 +1082,9 @@ const KCMH_STOCK = {
   // Amino acid — `label` is what the pharmacy form prints, `short` what the
   // screen and the copied order say. Which one a patient may be ordered is
   // aaProductsFor() below, not this table.
+  // `short` names no brand for the 10 % stock (Pp, 2026-12-23); the form still does.
   // PED AMINE is 10 % too, so the same mL (Pp, 2026-10-28); the form names both.
-  aminoven10:  { label: "10% Aminoven infant / PED AMINE", short: "Aminoven 10%", gPerMl: 0.10 },
+  aminoven10:  { label: "10% Aminoven infant / PED AMINE", short: "10% Amino acid", gPerMl: 0.10 },
   // B. Braun Aminoplasmal 15%: 150 g amino acids/L (UK SmPC; Na 5.3 mmol/L,
   // theoretical osmolarity 1290 mOsm/L — neither modelled, as for Aminoven).
   // Its label contraindicates it in newborn infants, infants and toddlers
