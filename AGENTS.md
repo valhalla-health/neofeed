@@ -43,7 +43,9 @@ Read before you act:
   The rules are `openspec/config.yaml`; copy a change to it into both. A session without that folder (cloud, phone)
   asks Pp first. Neither host serves `openspec/` or `.agents/`.
 - **Clinical rules, GA/PMA, the printed order, PDPA**: the matching section of `REFERENCE.md`.
-- **What is live now, and rollback**: `STATUS.md`. **Open work**: `BACKLOG.md`.
+- **What is live now, and rollback**: `STATUS.md`. **Open work**: `BACKLOG.md`. Keep `STATUS.md` short: a PR
+  that records a release moves the entries that release made live to the top of `STATUS-HISTORY.md`,
+  unchanged. Open `STATUS-HISTORY.md` only to trace a past release; grep it, never read it whole.
 - **Product work stays out of this repo.** It is public. Product decisions and bets, ward requests, ward
   feedback (read it before any UI work) and the stakeholder map live in Pp's private notes,
   `~\OneDrive\Desktop\PraewPP\NeoFeed\Product\` (Pp, 2026-10-11). Never add product, meeting or
