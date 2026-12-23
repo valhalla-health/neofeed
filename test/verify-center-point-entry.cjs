@@ -225,7 +225,7 @@ function mount(props, { pressRoute = true } = {}) {
   setField('Drug volume', 0);
   setField('Volume(mL/day)', 100);
   setField('Dextrose final', 10);
-  setField('Amino acid', 3);   // with none, "Amino acid not ordered" is red since 2026-12-18
+  setField('10% Amino acid', 3);   // with none, "Amino acid not ordered" is red since 2026-12-18
   window.prompt = () => { throw new Error('no critical value — the prompt must not open'); };
   await click(saveButton());
   eq('an order with no critical value hands CP no override', saved[0] && saved[0].critOverride, null);
@@ -377,7 +377,7 @@ function mount(props, { pressRoute = true } = {}) {
   saved = [];
   mount({ centerPoint });
   setField('Current weight', 1200); setField('Target fluid', 150); setField('Other IV', 0); setField('Drug volume', 0);
-  setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('Amino acid', 3);
+  setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('10% Amino acid', 3);
   setField('Volume(mL/feed)', 8); setField('Frequency', 12);
   ok('12 feeds a day: "Feeds above 8 a day"', container.textContent.includes('Feeds above 8 a day'), container.textContent.slice(-300));
   eq('…บันทึก is disabled', saveButton()?.disabled, true);

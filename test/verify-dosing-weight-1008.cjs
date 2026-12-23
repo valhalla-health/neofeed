@@ -131,7 +131,7 @@ function order(curG, tpnG) {
   ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content']
     .forEach(l => setField(l, l === 'Target fluid' ? 120 : 0));
   setField('ปริมาตรคาสาย', 0);
-  setField('Dextrose final', 10); setField('Amino acid', 2);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2);
   if (tpnG != null) setField('TPN calc. weight', tpnG);
   setField('Volume(mL/day)', Math.round((tpnG || curG) / 10));
 }

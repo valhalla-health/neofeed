@@ -4210,7 +4210,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               <div className="s2-aa-row" style={{ display:"grid", gridTemplateColumns:"minmax(0, 1fr)", gap:8, alignItems:"center",
                 padding:"8px 10px", background:"var(--bg-2)", borderRadius:6 }}>
                 <div>
-                  <NumField label={`Amino acid (${S[aaStockKey].short})`} unit="g/kg/d" value={aaPerKg} onChange={setAaPerKg} step={0.1} />
+                  <NumField label={aaStockKey === "aminoven10" ? S.aminoven10.short : `Amino acid (${S[aaStockKey].short})`} unit="g/kg/d" value={aaPerKg} onChange={setAaPerKg} step={0.1} />
                   <PresetChips values={[1.5, 2, 2.5, 3, 3.5]} current={aaPerKg} onSelect={setAaPerKg} />
                   {/* Offered only where the ward allows more than one stock — on
                       no ward today (D.aaProductsFor; never on Center Point). */}

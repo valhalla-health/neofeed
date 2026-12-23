@@ -184,7 +184,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
 function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
   setField('Current weight', 2000); fillRequired(120);
   setField('Volume(mL/day)', tpnMl); setField('ปริมาตรคาสาย', dead);
-  setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2);
 }
 
 (async () => {
@@ -320,7 +320,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     mount({ patient: pt('OP-2000', 2000), onLog: log.onLog });
     baseOrder();
     // D12.5 + AA 3 g/kg in 180 mL: 625 + 333 = 958 mOsm/L. SMOF 3 keeps IV NPE:AA ≥ 20.
-    setField('Dextrose final', 12.5); setField('Amino acid', 3); setField('20% lipid', 3);
+    setField('Dextrose final', 12.5); setField('10% Amino acid', 3); setField('20% lipid', 3);
     click(button(/^Peripheral$/));
     eq('the only critical alert is osmolarity', alertRows().filter(a => a.level === 'crit').map(a => a.title), ['Osmolarity > peripheral limit']);
     const shown = await save('fixture — central line tomorrow');
@@ -455,7 +455,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     mount({ patient: { sessionId: null, name: null, initials: null, bw: 0, ga: 0, sex: '', currentBed: '', diagnosis: '', weights: [] }, scratch: true });
     setField('Current weight', 2000); setField('Target fluid', 120);
     setField('Volume(mL/day)', 180); setField('ปริมาตรคาสาย', 30);
-    setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2);
+    setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2);
     lipidHours(20);
     setField('20% NaCl', 2); setField('Glycophos', 2); setField('KCl', 2); setField('MgSO₄', 4.861);
     setField('10% Ca gluconate', 60); setField('ZnSO₄', 0.2);
@@ -582,7 +582,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     mount({ patient: pt('WT-1234', 1234), onLog: logger().onLog });
     setField('Current weight', 1234); fillRequired(120);
     setField('Volume(mL/day)', 150); setField('ปริมาตรคาสาย', 0);
-    setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2);
+    setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2);
     setField('ZnSO₄', 0.125);
     await save();
     const t = printText();

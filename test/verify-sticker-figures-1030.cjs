@@ -235,10 +235,10 @@ const tryFig = (o) => { try { return D.stickerFigures(o); } catch (e) { return '
     setField('Current weight', 1600);
     ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'].forEach(l => setField(l, l === 'Target fluid' ? 150 : 0));
     setField('Volume(mL/day)', 160); setField('ปริมาตรคาสาย (dead space)', 30);
-    setField('Dextrose final', 10); setField('Amino acid', 2);
+    setField('Dextrose final', 10); setField('10% Amino acid', 2);
     setField('20% NaCl', 2); setField('KCl', 2.5); setField('MgSO₄', 4.861);
   }
-  const BAG_FIELDS = ['Volume(mL/day)', 'Dextrose final', 'Amino acid', '20% NaCl', 'KCl', 'MgSO₄'];
+  const BAG_FIELDS = ['Volume(mL/day)', 'Dextrose final', '10% Amino acid', '20% NaCl', 'KCl', 'MgSO₄'];
   // The orders here are dated 2026-11-16, and the re-save notice shows only near the ward's today.
   D.todayLocal = () => '2026-11-16';
   // The "No TPN" tick (PR #206) clears the bag, and an order with no bag cannot be submitted until it is
@@ -343,13 +343,13 @@ const tryFig = (o) => { try { return D.stickerFigures(o); } catch (e) { return '
     if (!haveSaved()) return;
     const asString = rec();
     mount({ patient: PT1600, editEntry: reopen({ ts: '2026-11-15T17:00:00.000Z', published: '' }), ...asString });
-    setField('Amino acid', 2.1);
+    setField('10% Amino acid', 2.1);
     await settle(submitBtn());
     eq('an ISO string ts is dated as the sheet dates it',
       upd(asString) && upd(asString).printJson && upd(asString).printJson.orderDate, D.normalizeDateStr('2026-11-15T17:00:00.000Z'));
     const plain = rec();
     mount({ patient: PT1600, editEntry: reopen({ published: '' }), ...plain });
-    setField('Amino acid', 2.1);
+    setField('10% Amino acid', 2.1);
     await settle(submitBtn());
     eq('an edit of a 16 Nov order saves figures dated 16 Nov', upd(plain) && upd(plain).printJson && upd(plain).printJson.orderDate, '2026-11-16');
     SENT.edited = upd(plain);

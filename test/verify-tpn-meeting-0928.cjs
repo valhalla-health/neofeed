@@ -182,7 +182,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
 function baseOrder({ tf = 120 } = {}) {
   setField('Current weight', 2000); fillRequired(tf);
   setField('Volume(mL/day)', 180);
-  setField('Dextrose final', 10); setField('Amino acid', 2); setLipid(2);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2); setLipid(2);
 }
 
 (async () => {
@@ -248,7 +248,7 @@ function baseOrder({ tf = 120 } = {}) {
     // A bag that cannot hold its components: the red line stays in Step 2.
     mount({ patient: pt('WX-2000', 2000), onLog: logger().onLog });
     baseOrder();
-    setField('ปริมาตรคาสาย', 0); setField('Volume(mL/day)', 30); setField('Amino acid', 3);
+    setField('ปริมาตรคาสาย', 0); setField('Volume(mL/day)', 30); setField('10% Amino acid', 3);
     const box = [...container.querySelectorAll('div')].filter(d => /^Components/.test(text(d.firstElementChild)) && /Bag total/.test(text(d))).pop();
     ok('components over the bag: Step 2 still says it cannot be compounded', /cannot be compounded/.test(text(box)), text(box));
     ok('…without a WFI column', !/WFI/.test(text(box)), text(box));
@@ -505,7 +505,7 @@ function baseOrder({ tf = 120 } = {}) {
   await section('§11 a central line has no upper osmolarity limit', async () => {
     mount({ patient: pt('OC-1000', 1000), onLog: logger().onLog });
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 25); setField('Amino acid', 6);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 25); setField('10% Amino acid', 6);
     click(button(/^Central$/));
     const osm = Number((tileVal('Osmolarity') || '').replace(/[^\d.]/g, ''));
     ok('the bag is above the old 1800 mOsm/L warning', osm > 1800, osm);

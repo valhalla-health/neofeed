@@ -171,7 +171,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('NP-1000', 1000), onLog: logger().onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 150); setField('Dextrose final', 25); setField('Amino acid', 1); setField('20% lipid', 3);
+    setField('Volume(mL/day)', 150); setField('Dextrose final', 25); setField('10% Amino acid', 1); setField('20% lipid', 3);
     const tile = tileEl('NPC : Protein');
     ok('the tile reads "Range ≥ 24"', /Range\s*≥ 24/.test(text(tile)), text(tile));
     ok('…never "Infinity" or "24–32"', !/Infinity|24–32/.test(text(tile)), text(tile));
@@ -184,7 +184,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('NL-1000', 1000), onLog: box.onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('Amino acid', 3.5);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('10% Amino acid', 3.5);
     const a = alertNamed('NPE:AA critically low');
     eq('dextrose alone with AA 3.5 (IV NPE:AA ≈ 10): a red line', a && a.level, 'crit');
     ok('…that says no reason is needed', !!a && /ไม่ต้องใส่เหตุผล/.test(a.text), a && a.text);
@@ -235,18 +235,18 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('GR-1200', 1200), onLog: logger().onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1200); fillRequired(150);
-    setField('Volume(mL/day)', 173); setField('Dextrose final', 12); setField('Amino acid', 3); setField('20% lipid', 2);
+    setField('Volume(mL/day)', 173); setField('Dextrose final', 12); setField('10% Amino acid', 3); setField('20% lipid', 2);
     const g = alertNamed('GIR critically high');
     eq('GIR 12.01: critical', g && g.level, 'crit');
     ok('…and its text says 12.01, not 12', !!g && /12\.01 mg\/kg\/min/.test(g.text), g && g.text);
     mount({ patient: pt('OS-1000', 1000), onLog: logger().onLog });
     click(routeBtn('Peripheral'));
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 15); setField('Amino acid', 1.496);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 15); setField('10% Amino acid', 1.496);
     const o = alertNamed('Osmolarity > peripheral limit');
     eq('an estimate of 899.6 that prints 900: critical', o && o.level, 'crit');
     ok('…its text: 900, and under 900 for a peripheral line', !!o && /900 mOsm\/L — a peripheral line takes under 900 mOsm\/L/.test(o.text), o && o.text);
-    setField('Amino acid', 1.49);
+    setField('10% Amino acid', 1.49);
     eq('an estimate that prints 899: no osmolarity alert', alertNamed('Osmolarity > peripheral limit'), null);
   });
 
@@ -260,7 +260,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('GT-1200', 1200), onLog: box.onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1200); fillRequired(150);
-    setField('Volume(mL/day)', 173); setField('Dextrose final', 12); setField('Amino acid', 3); setField('20% lipid', 2);
+    setField('Volume(mL/day)', 173); setField('Dextrose final', 12); setField('10% Amino acid', 3); setField('20% lipid', 2);
     eq('GIR 12.01 is the order\'s only red line', alertRows().filter(a => a.level === 'crit').map(a => a.title), ['GIR critically high']);
     let asked = false;
     window.prompt = () => { asked = true; return 'GIR reason for the test'; };
@@ -278,7 +278,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('OT-1000', 1000), onLog: box.onLog });
     click(routeBtn('Peripheral'));
     setField('Current weight', 1000); fillRequired(150);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 15); setField('Amino acid', 1.496);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 15); setField('10% Amino acid', 1.496);
     ok('osmolarity 900 on a peripheral line is red', !!alertNamed('Osmolarity > peripheral limit'));
     window.prompt = () => 'osm reason for the test';
     await clickAsync(submitBtn());
@@ -295,7 +295,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('NR-1200', 1200), dol: 3, onLog: box.onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1200); fillRequired(100);
-    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 1);
+    setField('Volume(mL/day)', 100); setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 1);
     window.prompt = () => null;
     await clickAsync(submitBtn());
     eq('the order is logged with no reason asked', box.calls, 1);
@@ -312,7 +312,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     click(routeBtn('Central'));
     setField('Current weight', 7500); fillRequired(160);
     setField('Volume(mL/day)', 1240); setField('ปริมาตรคาสาย (dead space)', 30);
-    setField('Dextrose final', 10); setField('Amino acid', 2.5); setField('20% NaCl', 3); setField('KCl', 2);
+    setField('Dextrose final', 10); setField('10% Amino acid', 2.5); setField('20% NaCl', 3); setField('KCl', 2);
     setField('MgSO₄', 4.861);   // 0.4 mEq, typed in mg since 2026-10-28
     setField('10% Ca gluconate', 60); setField('Glycophos', 2);
     const a = alertNamed('Bag cannot be made (ใส่ถุงไม่ได้)');
@@ -343,7 +343,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     mount({ patient: pt('HP-1500', 1500), onLog: logger().onLog });
     click(routeBtn('Central'));
     setField('Current weight', 1500); fillRequired(150);
-    setField('Volume(mL/day)', 150); setField('Dextrose final', 10); setField('Amino acid', 3); setField('20% lipid', 1);
+    setField('Volume(mL/day)', 150); setField('Dextrose final', 10); setField('10% Amino acid', 3); setField('20% lipid', 1);
     setField('Heparin', 1);
     eq('1 U/mL: no caution', alertNamed('Heparin above the usual dose'), null);
     setField('Heparin', 10);
@@ -351,7 +351,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     eq('10 U/mL (tenfold): red', alertNamed('Heparin above the usual dose')?.level, 'crit');
     setField('Heparin', 1.5);
     eq('1.5 U/mL: red', alertNamed('Heparin above the usual dose')?.level, 'crit');
-    setField('Volume(mL/day)', 0); setField('Dextrose final', 0); setField('Amino acid', 0);
+    setField('Volume(mL/day)', 0); setField('Dextrose final', 0); setField('10% Amino acid', 0);
     eq('no bag: no heparin caution', alertNamed('Heparin above the usual dose'), null);
   });
 

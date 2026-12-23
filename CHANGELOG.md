@@ -7,6 +7,18 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (4) — The Calculator's amino-acid field reads "10% Amino acid", with no trade name
+
+`data.js` (`KCMH_STOCK.aminoven10.short`), `calculator.jsx` (Step 3 field label), rebuilt `compiled/` and both shells,
+the harnesses and rule cases that find the field by its label, `tools/calc-compare.cjs`. Branch `claude/vibrant-knuth-m2gd74`.
+
+- **Asked for by Pp, 2026-12-23**, with a phone screenshot of the field: "ใช้คำว่า 10% อะมิโนแอซิดเอาชื่อการค้าอะมิโนเว้นออก".
+- **Changed.** Step 3's field was "Amino acid (Aminoven 10%)" and is now "10% Amino acid"; the copied order text reads
+  "AA (10% Amino acid)". The stock is still 0.10 g/mL: no dose, mL or limit moves, `CONSTANTS_VERSION` stays.
+- **Not changed.** The printed order still reads "10% Aminoven infant / PED AMINE", and the TPN room's page and Center
+  Point's packet keep the product name: they tell pharmacy which bottle to use.
+- `tools/calc-compare.cjs` finds the field by either label, so a release can still be compared with the one before it.
+
 ## Session 2026-12-23 (3) — The deploy steps name the clasp login that can deploy
 
 `REFERENCE.md` (rollback, deploy steps 2 and 5), `.github/PULL_REQUEST_TEMPLATE/release.md`, `STATUS.md`, `BACKLOG.md`.
