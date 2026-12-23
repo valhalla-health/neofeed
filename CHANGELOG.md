@@ -18,6 +18,9 @@ the harnesses and rule cases that find the field by its label, `tools/calc-compa
 - **Not changed.** The printed order still reads "10% Aminoven infant / PED AMINE", and the TPN room's page and Center
   Point's packet keep the product name: they tell pharmacy which bottle to use. A change of amino-acid product in the
   changes list names both products by the form's own labels (Vera); no patient is offered a second one today.
+- **Pp is shown a screenshot, not a preview link** (`AGENTS.md`, `REFERENCE.md` § Frontend). She opened this PR's
+  Cloudflare preview and Google sign-in refused it (`origin_mismatch`). "ให้นายดูเอง แล้วทำเปนรูปมาให้เราดูเลย", then
+  "แก้ระบบในครั้งต่อไปด้วยว่าให้ทำแบบนี้ดีกว่า".
 - `tools/calc-compare.cjs` finds the field by either label, so a release can still be compared with the one before it.
 
 ## Session 2026-12-23 (3) — The deploy steps name the clasp login that can deploy

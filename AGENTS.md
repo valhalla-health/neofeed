@@ -54,6 +54,8 @@ Read before you act:
   all call. A new check goes in `tools/checks.json` with a dimension and `blocking: true`; a harness named
   `test/verify-*.cjs` is picked up by itself. Every dimension closes the gate (Pp, 2026-11-08), and moving
   one to `false` is her call (NF-32).
+- **Showing Pp a screen change** (Pp, 2026-12-23): look at it yourself on dev local at phone size and send her the
+  screenshot in the chat, made-up infants only. Never ask her to open a Cloudflare preview: Google sign-in refuses it.
 - **Running the harnesses**: `test/README.md`.
 - **Seeing the app run**: start `neofeed-dev-local` from `.claude/launch.json`, or `node tools/dev-local.mjs`.
   It runs the real `gas-backend.gs` on made-up infants and never reaches production. Sign in with an account
