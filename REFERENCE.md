@@ -263,7 +263,7 @@ one. A paediatric ward's row lands with its rule set (group 5), on Pp's word. Un
 to try the steps, on dev local or in a harness, and take it out again.
 
 1. **The row.** Add one line to `WARDS`, in the place the ward should be listed (table order is screen order;
-   ไม่มีเตียง, shown only when a record has no bed, always comes last):
+   ยังไม่ได้เลือกเตียง, shown only when a record has no bed, always comes last):
    ```js
    { key: "DEMO", label: "DEMO", sub: "DEMO 1–4", stickerLabel: "DEMO(ทดลอง)", beds: [{ prefix: "DEMO", count: 4 }], deadVolMl: 30 },
    ```
@@ -277,7 +277,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    - `beds` is a list of runs, each `{ prefix, count }` (`DEMO 1` … `DEMO 4`) or `{ prefix, rooms }`, beds per
      room (`{ prefix: "iso", rooms: [2, 2, 4] }` is `iso 1-1` … `iso 3-4`). A prefix is letters only and no other
      run's, in any case. Before a real ward: a bed already in the sheet that the new prefix matches (a free-text
-     `DEMO 9`) moves from ไม่มีเตียง to the new ward; the census's off-list count shows it.
+     `DEMO 9`) moves from ยังไม่ได้เลือกเตียง to the new ward; the census's off-list count shows it.
 2. **The copies.** `node tools/ward-table.cjs --write` rewrites the marked block in `gas-backend.gs` and
    `tpn-room-core.js`. Never edit either block by hand.
 3. **The build.** `node tools/build.mjs`: `data.js` and `tpn-room-core.js` sit under `?v=` tokens in both shells and
@@ -289,7 +289,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    - `node test/verify-ward-table.cjs`: NICU and SCN answer as before for every bed and spelling, and its own fixture
      ward (`FIX`, three beds) reaches every screen, the backend and the TPN room. A ward of yours is left out of its
      NICU/SCN sections, so this harness needs no edit for it.
-   - `node test/verify-newborn-unmoved-wards.cjs`: NICU's, SCN's and ไม่มีเตียง's screens read as on `main` before the
+   - `node test/verify-newborn-unmoved-wards.cjs`: NICU's, SCN's and ยังไม่ได้เลือกเตียง's screens read as on `main` before the
      table (`test/newborn-unmoved-wards.json`). With another ward in the table it cuts both readings to those three
      and leaves out the two sums over every ward (the unit's census total, the editor's usage table).
    - `node tools/run_checks.js --level ci --phase sources` before the PR, as always. Six older harnesses pin the
@@ -302,7 +302,7 @@ to try the steps, on dev local or in a harness, and take it out again.
    tile, its tab on "TPN ทั้งหอ", its beds in the picker and its button in the transfer dialog are there, and an
    order from one of its beds reaches `/tpn-room.html` under its own group with its sticker label.
 6. **Taking it out** is the same steps backwards: delete the row, `--write`, build, checks. A patient still in one of
-   its beds moves to ไม่มีเตียง, which only admins see, so move them first.
+   its beds moves to ยังไม่ได้เลือกเตียง, which only admins see, so move them first.
 
 ## Pre-PR review (Vera)
 
@@ -1263,7 +1263,7 @@ it and is dropped past it. Registration's look-alike question leaves a
 `possibleDuplicate` row with the ID it matched, whether or not the answer named
 that infant.
 
-**Access by ward (code since 2026-11-24, not live; `openspec/changes/paediatric-wards`, design D2):** a doctor or
+**Access by ward (code since 2026-11-24, live since backend `@80`; `openspec/changes/paediatric-wards`, design D2):** a doctor or
 nurse reads and changes only the infants of the wards their Staff row holds, and the server enforces it. Until then
 every signed-in role but pharmacy received every ward's infants on every sync. The wards are a `wards` column on
 `Staff`, read by header; an admin holds every ward by role and pharmacy none. An infant's ward is the ward of their
@@ -1285,7 +1285,7 @@ the account in the sessionId column, written `staff:<email>`).
 **Data minimization:** `handleLogout()` in `app.jsx` clears
 `neofeed_calc_*`/`neofeed_acked_*` localStorage keys on logout, since those
 hold per-patient clinical inputs (weight, fluids, labs) and NICU workstations
-are typically shared devices. The test area's store, `neofeed_test_ward_v1` (the
+are typically shared devices. The test area's store, `neofeed_test_ward_v1` (area closed 2026-12-23, `TEST_AREA_OPEN`: not read or written since; the
 names, orders, I/O and weights of patients registered with no bed, 2026-11-14), goes
 on a chosen or pharmacy logout too (there has been no idle logout since 2026-12-18). It names the account that wrote it, so a
 session that ends with no logout (expiry, a sign-in on another device) leaves it only until another

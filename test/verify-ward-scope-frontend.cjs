@@ -32,20 +32,20 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
   // Each tile's ward name: its first line.
   const tiles = () => [...probe().querySelectorAll('.ward-gate .ward-tile')].map(t => W.norm(t.firstElementChild));
   // The made-up ward holds infants with no bed, so their tile shows (it was ทดสอบระบบ until 2026-12-23).
-  const TEST = 'ไม่มีเตียง';
+  const TEST = 'ยังไม่ได้เลือกเตียง';
 
   // ── § 1 the ward page ──
   console.log('\n── § 1 the ward page ──');
   await render(h(G.WardGate, { patients: P, log: LOG, today, onPick: noop, onPrintList: noop }));
   const before = tiles();
-  T.eq('1.1 no list (a backend from before): every ward, then ไม่มีเตียง', before, ['NICU', 'SCN', TEST]);
+  T.eq('1.1 no list (a backend from before): every ward, then ยังไม่ได้เลือกเตียง', before, ['NICU', 'SCN', TEST]);
   await render(h(G.WardGate, { patients: P, log: LOG, today, onPick: noop, onPrintList: noop, wards: ['NICU', 'SCN'] }));
   T.eq('1.2 NICU and SCN: the same page as before', tiles(), before);
   T.ok('1.3 …and no "no ward" note', !probe().querySelector('.ward-none'));
   await render(h(G.WardGate, { patients: P, log: LOG, today, onPick: noop, onPrintList: noop, wards: ['SCN'] }));
-  T.eq('1.4 SCN only: the SCN tile, then ไม่มีเตียง', tiles(), ['SCN', TEST]);
+  T.eq('1.4 SCN only: the SCN tile, then ยังไม่ได้เลือกเตียง', tiles(), ['SCN', TEST]);
   await render(h(G.WardGate, { patients: P, log: LOG, today, onPick: noop, onPrintList: noop, wards: [] }));
-  T.eq('1.5 no ward: only ไม่มีเตียง', tiles(), [TEST]);
+  T.eq('1.5 no ward: only ยังไม่ได้เลือกเตียง', tiles(), [TEST]);
   const note = W.norm(probe().querySelector('.ward-none'));
   T.ok('1.6 …and the page says the account has no ward and an admin assigns one', !!note && /ยังไม่มีหอ/.test(note) && /admin/.test(note), note);
   await render(h(G.PatientRegistry, { patients: P, log: LOG, ward: null, wards: ['SCN'], role: 'doctor', onWardChange: noop, onSelect: noop,
@@ -61,7 +61,7 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
     T.eq(`1.8 ${role} holding ${wards.join('+') || 'none'}: those tiles, สก. ${wantSoon ? 'named' : 'absent'}`, [tiles(), soon()], [want, wantSoon]);
   }
   await render(h(G.WardTpnPage, { patients: [], log: {}, ward: null, onSelect: noop, wards: [] }));
-  T.ok('1.9 "TPN ทั้งหอ" with no ward held opens and says so', /บัญชีนี้ยังไม่มีหอ/.test(W.norm(probe().querySelector('.wtpn h1'))));
+  T.ok('1.9 "TPN ทั้งหอ" with no ward held opens and says so', /บัญชีนี้ยังไม่มีหอ/.test(W.norm(probe().querySelector('.wtpn-empty'))));
 
   // ── § 2 "TPN ทั้งหอ" ──
   console.log('\n── § 2 "TPN ทั้งหอ" ──');
@@ -69,7 +69,7 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
   await render(h(G.WardTpnPage, { patients: P, log: LOG, ward: 'NICU', onSelect: noop }));
   T.eq('2.1 no list: every ward\'s tab, as before', tabs(), ['NICU', 'SCN', TEST]);
   await render(h(G.WardTpnPage, { patients: P, log: LOG, ward: 'NICU', onSelect: noop, wards: ['SCN'] }));
-  T.eq('2.2 SCN only: SCN and ไม่มีเตียง', tabs(), ['SCN', TEST]);
+  T.eq('2.2 SCN only: SCN and ยังไม่ได้เลือกเตียง', tabs(), ['SCN', TEST]);
   T.ok('2.3 …opened from NICU, it opens on SCN', /TPN ทั้งหอ · SCN/.test(W.norm(probe().querySelector('.wtpn h1'))), W.norm(probe().querySelector('.wtpn h1')));
 
   // ── § 3 the Admin page's card ──

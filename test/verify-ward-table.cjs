@@ -288,9 +288,9 @@ const scenarios = {
     const v = await W.screenViews(m, { extraBeds: ['FIX 2'] });
     A.eq('5.14 the bed picker offers FIX 1–3, FIX 2 taken', v.picker.filter(([b]) => /^FIX/.test(b)).map(([b, , dis]) => [b, dis]),
       [['FIX 1', false], ['FIX 2', true], ['FIX 3', false]]);
-    const TILES = ['NICUNICU 1–12 · iso 1–3', 'SCNSCN 1–30', 'FIXFIX 1–3', 'ไม่มีเตียงเลือกเตียงให้ก่อนจึงจะสั่งได้'];
+    const TILES = ['NICUNICU 1–12 · iso 1–3', 'SCNSCN 1–30', 'FIXFIX 1–3', 'ยังไม่ได้เลือกเตียงเลือกเตียงก่อนถึงจะสั่งได้'];
     const gate = v.gate.filter(g => !EXTRA_LABELS.some(l => g.tile.startsWith(l)));
-    A.eq('5.15 the ward page: a FIX tile with Print order, after SCN, before ไม่มีเตียง',
+    A.eq('5.15 the ward page: a FIX tile with Print order, after SCN, before ยังไม่ได้เลือกเตียง',
       gate.map((g, i) => [TILES[i], g.tile.startsWith(TILES[i]), !!g.print]),
       TILES.map((t, i) => [t, true, i < 3]));
     A.eq('5.16 …counting its infant', (gate[2] || {}).tile, 'FIXFIX 1–31 active0 needs entry');
@@ -298,7 +298,7 @@ const scenarios = {
     A.ok('5.18 the transfer dialog jumps to FIX\'s next free bed', v.transfer['NICU 1'].includes('FIX · FIX 1'));
     A.ok('5.19 "TPN ทั้งหอ" has a FIX tab, and its page lists FIX 2',
       !!v.wardTpn.FIX && /^TPN ทั้งหอ · FIX/.test(v.wardTpn.FIX.page) && /FIX 2/.test(v.wardTpn.FIX.page) &&
-      v.wardTpn.FIX.tabs.filter(t => !EXTRA_LABELS.includes(t)).join('|') === 'NICU|SCN|FIX|ไม่มีเตียง');
+      v.wardTpn.FIX.tabs.filter(t => !EXTRA_LABELS.includes(t)).join('|') === 'NICU|SCN|FIX|ยังไม่ได้เลือกเตียง');
     const fixCensus = v.census.wards.find(w => w.ward === 'FIX');
     A.eq('5.20 a census card: FIX, 3 beds, 1 held, 1 infant', fixCensus && [fixCensus.label, fixCensus.capacity, fixCensus.occupied, fixCensus.active], ['FIX', 3, 1, 1]);
     A.eq('5.21 …and the unit counts 3 more beds', v.census.total.capacity, loadData(read('data.js')).BED_OPTIONS.length + 3);

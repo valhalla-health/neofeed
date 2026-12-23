@@ -309,7 +309,7 @@ const scnBtn = [...host.querySelectorAll('.seg button')].find(b => b.textContent
 if (scnBtn) act(() => { scnBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 ok('the ward switch: SCN lists its infant only', sids('.wtpn-table tbody tr').join() === 's01', sids('.wtpn-table tbody tr'));
 ok('…and names the ward', /TPN ทั้งหอ · SCN/.test(host.querySelector('h1')?.textContent || ''), host.querySelector('h1')?.textContent);
-ok('no ทดสอบระบบ or ไม่มีเตียง tab when every infant has a bed',
+ok('no ทดสอบระบบ or ยังไม่ได้เลือกเตียง tab when every infant has a bed',
   [...host.querySelectorAll('.seg button')].map(b => b.textContent).join() === 'NICU,SCN');
 act(() => { root.render(React.createElement(window.WardTpnPage, { patients: [], log: {}, ward: 'SCN', onSelect: () => {} })); });
 ok('an empty ward says so', /ยังไม่มีทารกที่ได้ TPN ใน SCN/.test(host.textContent), host.textContent.slice(0, 200));

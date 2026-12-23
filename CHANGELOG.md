@@ -16,15 +16,16 @@ PR #352. Frontend only for this part.
 - **Asked for by Pp, 2026-12-23:** close the ทดสอบระบบ group, split the first page into สก., NICU and SCN, and let each
   doctor see only the wards an admin allows.
 - **ทดสอบระบบ is closed** (it opened 2026-11-14), behind `TEST_AREA_OPEN = false`. No tile, no tab, no test patient is made
-  or read, and New session needs a bed ("ยังไม่ระบุเตียง" is gone from that form). A test patient already stored on a device
+  or read, and New session cannot register without a bed. A test patient already stored on a device
   is not shown and stays there until logout or another account signs in. To try the app on a made-up infant, use dev local.
-- **A record with no bed stays reachable.** When the sync holds one, a "ไม่มีเตียง" tile and tab show it, read-only until it
+- **A record with no bed, or a typed bed in no ward, stays reachable.** When the sync holds one, a "ยังไม่ได้เลือกเตียง" tile and tab show it, read-only until it
   has a bed, as before. The server sends such a record to admins only, so a doctor does not see the tile.
 - **สก. is a label, not a ward.** An admin sees a card "สก. ยังไม่เปิดใช้" that cannot be opened. `WARDS` has no such row: its
   beds, sticker label and dead space are not known and no rule set for older children exists, so nothing can be
   registered or ordered there, and no account can be given it yet.
-- **Wards by account** needed no new code: the server has sent only the wards an admin gave since 2026-11-24, and the page
-  draws those. With the test tile gone, an account holding SCN sees SCN and nothing else.
+- **Wards by account.** The server has sent only the wards an admin gave since backend `@80`, and the ward page draws those.
+  New session now offers only those wards' beds and starts on the first free one; it used to start every account on NICU,
+  which the server then refused for an SCN account. A transfer may still go to any ward.
 
 ## Session 2026-12-23 — A record of a rule set this release does not hold is refused and named, never read as newborn
 

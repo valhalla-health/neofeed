@@ -346,9 +346,9 @@ Object.assign(scenarios, {
     const gate = t.window.document.querySelector('.ward-gate');
     A.ok('8.1 no ทดสอบระบบ on the first page', !/ทดสอบระบบ/.test(t.text()));
     A.eq('8.2 สก. is named, not yet open, and is no button', [...gate.querySelectorAll('.ward-soon')].map(x => [x.textContent, !!x.querySelector('button')]), [['สก.ยังไม่เปิดใช้', false]]);
-    const cell = t.gateCell(/ไม่มีเตียง/);
+    const cell = t.gateCell(/ยังไม่ได้เลือกเตียง/);
     A.ok('8.3 the record with no bed keeps a tile, with no Print order', !!cell && !cell.querySelector('.ward-print'));
-    await t.pickWard('ไม่มีเตียง');
+    await t.pickWard('ยังไม่ได้เลือกเตียง');
     A.ok('8.4 it lists there', /บุญ มา/.test(t.text()));
     A.ok('8.5 a test patient left on this device is not read', !/ทด เก่า/.test(t.text()));
     A.eq('8.6 …nor rewritten', t.window.localStorage.getItem(STORE), raw);
@@ -365,7 +365,22 @@ Object.assign(scenarios, {
     await t.start(); for (let i = 0; i < 8; i++) await t.flush(20);
     const tiles = [...t.window.document.querySelectorAll('.ward-tile')].map(x => x.textContent.match(/^(NICU|SCN|.*)/)[1]);
     A.eq('8b.1 the wards only', tiles.map(x => x.slice(0, 3)), ['NIC', 'SCN']);
-    A.ok('8b.2 no สก., no ทดสอบระบบ, no ไม่มีเตียง', !/สก\.|ทดสอบระบบ|ไม่มีเตียง/.test(t.window.document.querySelector('.ward-gate').textContent));
+    A.ok('8b.2 no สก., no ทดสอบระบบ, no ยังไม่ได้เลือกเตียง', !/สก\.|ทดสอบระบบ|ยังไม่ได้เลือกเตียง/.test(t.window.document.querySelector('.ward-gate').textContent));
+    restore();
+  },
+
+  async 'closed-scn'(A) {
+    console.log('\n── § 8d an account holding SCN only registers on SCN ──');
+    const t = RB.boot({ patients: [RB.mkPatient({ sessionId: 'NF-000002', name: 'สม ใจ', currentBed: 'SCN 1' })] });
+    const restore = t.quiet();
+    t.server.hooks.getActivePatients = () => ({ reply: { ok: true, patients: t.server.patients, log: {}, nursing: {}, wards: ['SCN'] } });
+    await t.start(); for (let i = 0; i < 8; i++) await t.flush(20);
+    A.eq('8d.1 one tile, SCN', [...t.window.document.querySelectorAll('.ward-tile')].map(x => x.textContent.slice(0, 3)), ['SCN']);
+    await t.pickWard('SCN');
+    await t.click(t.btn(/New session/));
+    const bed = t.fieldInput('Bed', t.window.document.querySelector('.picker'));
+    A.eq('8d.2 it opens on the next free SCN bed', bed.value, 'SCN 2');
+    A.eq('8d.3 …and lists SCN beds only', [bed.options.length, [...bed.options].every(o => /^SCN /.test(o.value))], [30, true]);
     restore();
   },
 
