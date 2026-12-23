@@ -412,7 +412,7 @@ deployment's version.
   `main → release` merge rather than single files: `_headers`, both shells, `boot.js`, `compiled/` and
   `vendor/` only work as a set.
 - **Backend:** from this repo's root (its `.clasp.json`), as `peeraporn.po@chula.ac.th`,
-  `clasp update-deployment <ward deployment id> -V <previous version>` (`clasp list-deployments` shows
+  `clasp --user chula update-deployment <ward deployment id> -V <previous version>` (`clasp list-deployments` shows
   the version live now: `AKfycbz8…` at `@64` on 2026-10-28). It is a live redeploy, so it still waits
   for Pp's go-ahead. Rows the newer version wrote stay in the Sheet, since every deployment of one Apps
   Script project shares its Sheet, Script Properties and cache: the older version must read them.
@@ -624,8 +624,11 @@ The current procedure:
    `harnesses` check is green, with `git status` clean. The old hand-copied mirror,
    `~/nicu-tools/neofeed` (`รหัส.js`), was retired after `@70`: never push from it again. `clasp push`
    replaces the project's whole file set, so a push from the stale mirror rolls the backend back.
-2. `clasp push`, then `clasp update-deployment -V <n> <deploymentId>` against the
-   **existing** deployment so `NEOFEED_GAS_URL` is unchanged. A plain `clasp deploy`
+2. `clasp push`, then `clasp --user chula update-deployment -V <n> <deploymentId>` against the
+   **existing** deployment so `NEOFEED_GAS_URL` is unchanged. On Pp's PC clasp keeps two logins, and a plain
+   `clasp` uses the default one, a Gmail account: it can push and create versions, but `update-deployment` answers
+   "Only users in the same domain as the script owner may deploy this script." (2026-12-23). Check with
+   `clasp --user chula show-authorized-user`: it must name `peeraporn.po@chula.ac.th`. A plain `clasp deploy`
    creates a new, unused deployment instead.
 3. **Deploy via `clasp`, never the editor's blue Deploy button.** The manifest sets
    `"executeAs": "USER_DEPLOYING"`, so the live web app runs as whoever *cut the
@@ -637,7 +640,7 @@ The current procedure:
    new version; `curl` the served HTML on **both** frontend hosts to confirm the `?v=`
    cache-bust shipped.
 5. **Name the source commit in the version.** `clasp create-version "Backend @<n>: … (main <sha>, PR #<n>)"`,
-   and the same text as the deployment description (`clasp update-deployment -V <n> -d "<same text>" <deploymentId>`). The repo is the only copy, so the commit is
+   and the same text as the deployment description (`clasp --user chula update-deployment -V <n> -d "<same text>" <deploymentId>`). The repo is the only copy, so the commit is
    the record; there is no mirror to commit any more.
 6. **Update `STATUS.md` as part of the deploy.** This is part of the definition of done, not
    a follow-up task — but not a docs-only PR either: put the verification in a comment on the

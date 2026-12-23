@@ -32,6 +32,12 @@ clinical judgement. Everything else is engineering sequencing.
 
 ## 🔥 Now — this cycle
 
+- [ ] 🔐 **ops · Add the daily `purgeSessionRecords` trigger** (left open by #346, 2026-12-19; no record that it was
+      added). Apps Script editor, signed in as `peeraporn.po@chula.ac.th`: Triggers ▸ Add trigger, function
+      `purgeSessionRecords`, Time-driven, Day timer, **3am to 4am**, failure notifications immediately. Not the 2am to 3am
+      of `CHANGELOG.md` 2026-12-18 (8): `backupSheetNightly` runs in that hour and held the script lock 25 s, and this
+      function gives up after 10 s. Until it exists, expired sign-in records stay in Script Properties; the server already
+      refuses a sign-in past 3 days, so no one stays signed in because of it.
 - [ ] 🔐 **ops/PDPA · Sheet backup: what it leaves open** (2026-11-15, `CHANGELOG.md` (5)). Switched on
       2026-11-18: the four editor steps in `REFERENCE.md` § Sheet backup and restore drill ran on Pp's word, and
       `sheetBackupStatus` reads `ok true` (`STATUS.md`; `CHANGELOG.md` 2026-11-18 (7)). Open:
