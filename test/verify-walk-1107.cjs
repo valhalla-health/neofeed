@@ -130,7 +130,7 @@ function fillBag() {
   setField('Current weight', 1600);
   ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'].forEach(l => setField(l, l === 'Target fluid' ? 150 : 0));
   setField('Volume(mL/day)', 160); setField('ปริมาตรคาสาย (dead space)', 30);
-  setField('Dextrose final', 10); setField('Amino acid', 2); setField('20% lipid', 2);
+  setField('Dextrose final', 10); setField('10% Amino acid', 2); setField('20% lipid', 2);
   setField('20% NaCl', 2); setField('KCl', 2.5); setField('MgSO₄', 4.861);
 }
 const row = (e, over) => ({ ...e, entryId: 'e1', lastModified: 'lm1', ts: TODAY, revisionNumber: 1, published: '', ...over });
@@ -180,7 +180,7 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
   eq('…and every TPN figure as the doctor saved it', ['gir', 'pro', 'kcal', 'na', 'k'].map(k => s.calls[0]?.[3][k]), ['gir', 'pro', 'kcal', 'na', 'k'].map(k => bag[k]));
 
   s = rec(); mount({ ...NURSE, editEntry: row(bag), ...s });
-  setField('Input', 120); setField('Amino acid', 2.5);
+  setField('Input', 120); setField('10% Amino acid', 2.5);
   eq('a nurse changing a TPN dose sees the refusal line', nurseNote().includes(NURSE_TEXT), true);
   await settle(submitBtn());
   eq('…and Submit saves nothing', s.calls.length, 0);
@@ -219,7 +219,7 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
   // Pp, 2026-11-07 ("ได้แค่ I/O เหมือนกัน"): on a doctor's draft a nurse's Save draft is I/O only too.
   const docDraft = row({ ...bag, status: 'draft' }, { status: 'draft', lastModifiedBy: 'doc@kcmh.test', submittedBy: 'doc@kcmh.test' });
   s = rec(); mount({ ...NURSE, editEntry: docDraft, ...s });
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   await settle(draftBtn());
   eq('a doctor\'s draft: a nurse\'s Save draft that changes a dose saves nothing', [s.calls.length, toasts.includes(NURSE_TEXT)], [0, true]);
   s = rec(); mount({ ...NURSE, editEntry: docDraft, ...s });
@@ -227,15 +227,15 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
   await settle(draftBtn());
   eq('…one that changes only I/O saves, as a draft', [s.calls.length, s.calls[0]?.[3].status, s.calls[0]?.[3].ioInput], [1, 'draft', 110]);
   toasts.length = 0;
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   await settle(draftBtn());
   eq('…and after it, in the same visit, a dose change is still refused (Vera\'s third review)', [s.calls.length, toasts.includes(NURSE_TEXT)], [1, true]);
   s = rec(); mount({ ...NURSE, editEntry: { ...docDraft, lastModifiedBy: 'nurse@kcmh.test', calcInput: { ...docDraft.calcInput, orderBy: 'doc@kcmh.test' } }, ...s });
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   await settle(draftBtn());
   eq('…a draft a nurse last saved but a doctor ordered (orderBy) stays the doctor\'s', s.calls.length, 0);
   s = rec(); mount({ ...NURSE, editEntry: { ...docDraft, lastModifiedBy: 'nurse@kcmh.test', submittedBy: 'nurse@kcmh.test' }, ...s });
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   await settle(draftBtn());
   eq('…her own draft she may change freely', [s.calls.length, s.calls[0]?.[3].status], [1, 'draft']);
 
@@ -259,7 +259,7 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
   await settle(submitBtn());
   eq('a nurse\'s I/O save sends whose order it stays, for the ward\'s copy', [s.calls[0]?.[3].calcInput.orderBy, s.calls[0]?.[3].calcInput.orderRev], ['doc@kcmh.test', 1]);
   s = rec(); mount({ ...DOCTOR, editEntry: ioRev, ...s });
-  setField('Amino acid', 2.5);
+  setField('10% Amino acid', 2.5);
   await settle(submitBtn());
   eq('a doctor\'s change after it counts the order\'s revisions (2), not the rows (4)', s.calls[0]?.[3].calcInput.orderRev, 2);
   // Pp, 2026-11-15: "ถ้าแค่เกี่ยวกับ I/O ไม่เกี่ยวกับถุง TPN ไม่ต้องปรับเป็น revision ใหม่".

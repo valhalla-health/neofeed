@@ -154,7 +154,7 @@ const openAll = () => click(btnExact('Open all'));
     // dependents below still work on a 130 mL bag.
     ['ปริมาตรคาสาย', [50, 100, 30]],
     ['Dextrose final', [5, 7.5, 10, 12.5, 15]],
-    ['Amino acid', [1.5, 2, 2.5, 3, 3.5]],
+    ['10% Amino acid', [1.5, 2, 2.5, 3, 3.5]],
     ['20% lipid', [0.5, 1, 2, 3, 4]],
     ['20% NaCl', [1, 2, 3, 4]],
     ['Na Acetate', [1, 2, 3, 4]],
@@ -275,13 +275,13 @@ const openAll = () => click(btnExact('Open all'));
   ok('Volume 100 → Rate 4.2 (the pump at 0.1 mL/hr, 2026-11-06)', inputFor('Rate').value === '4.2', inputFor('Rate').value);
   typeChars('Dextrose final', '12.5');
   ok('typed 12.5 stays 12.5', inputFor('Dextrose final').value === '12.5');
-  typeChars('Amino acid', '0.05');
-  ok('typed 0.05 keeps its leading zero', inputFor('Amino acid').value === '0.05');
-  typeChars('Amino acid', '-3');
-  ok('a minus sign is refused', inputFor('Amino acid').value === '3');
-  typeChars('Amino acid', '3..5');
-  ok('a second decimal point is dropped', inputFor('Amino acid').value === '3.5');
-  typeChars('Amino acid', '3');
+  typeChars('10% Amino acid', '0.05');
+  ok('typed 0.05 keeps its leading zero', inputFor('10% Amino acid').value === '0.05');
+  typeChars('10% Amino acid', '-3');
+  ok('a minus sign is refused', inputFor('10% Amino acid').value === '3');
+  typeChars('10% Amino acid', '3..5');
+  ok('a second decimal point is dropped', inputFor('10% Amino acid').value === '3.5');
+  typeChars('10% Amino acid', '3');
 
   // ── 7 · TPN calc. weight override and "ใช้ค่าอัตโนมัติ" ─────────
   setField('Current weight', 900);   // below BW 1000 → auto 1000
@@ -307,7 +307,7 @@ const openAll = () => click(btnExact('Open all'));
   ok('a patient\'s order has no Copy button', !copyBtn(), copyBtn()?.textContent);
   ok('Save disabled while Step 1 / I/O are blank', btnExact('Submit').disabled === true);
   for (const [l, v] of [['Current weight', 1200], ['Target fluid', 150], ['Other IV', 0], ['Drug volume', 0], ['Urine output', 60], ['Drain content', 0]]) setField(l, v);
-  setField('Volume(mL/day)', 150); setField('Dextrose final', 10); setField('Amino acid', 3);
+  setField('Volume(mL/day)', 150); setField('Dextrose final', 10); setField('10% Amino acid', 3);
   // An infant's first order has no route until one is pressed (Pp, 2026-10-21).
   ok('Save disabled while the first order has no route', btnExact('Submit').disabled === true);
   click([...container.querySelectorAll('.step2-ctrl .seg button')].find(b => b.textContent === 'Central'));

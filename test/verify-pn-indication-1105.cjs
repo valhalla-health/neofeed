@@ -157,7 +157,7 @@ const scenarios = {
       setField('Current weight', 1600);
       ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'].forEach(l => setField(l, l === 'Target fluid' ? 150 : 0));
       setField('Volume(mL/day)', 160); setField('ปริมาตรคาสาย (dead space)', 30);
-      setField('Dextrose final', 10); setField('Amino acid', 2);
+      setField('Dextrose final', 10); setField('10% Amino acid', 2);
       setField('20% NaCl', 2); setField('KCl', 2.5); setField('MgSO₄', 4.861);
       await settle(submitBtn());
     }

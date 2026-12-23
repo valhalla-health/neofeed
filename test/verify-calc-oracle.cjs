@@ -654,7 +654,7 @@ function fillForm(sc, e, scratch) {
   if (sc.useRate) setField('Rate', sc.useRate); else setField('Volume(mL/day)', sc.tpn);
   setField('ปริมาตรคาสาย', sc.dead);
   setField('Dextrose final', sc.dex);
-  setField('Amino acid', sc.aa);
+  setField('10% Amino acid', sc.aa);
   setField('20% lipid', sc.lip);
   click([...container.querySelectorAll('button')].find(b => b.textContent === `${sc.lipH}h`));
   // Step 4

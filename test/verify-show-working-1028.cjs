@@ -209,20 +209,20 @@ const badNumbers = (s) => [...(s.match(TRAILING_ZERO) || []), ...(s.match(FLOAT_
 // C: full feeds of a formula, no bag. D: BM ticked MEN. E: FBM ↔ Infatrini.
 // F: TPN only, no feed.
 const A = { name: 'A', g: 1000, route: 'Central', feed: 'BM_20',
-  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, 'Amino acid': 3, '20% lipid': 2, '20% NaCl': 3, 'KCl': 2,
+  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3, '20% lipid': 2, '20% NaCl': 3, 'KCl': 2,
     '10% Ca gluconate': 40, 'MgSO₄': 4.861, 'Volume(mL/feed)': 2, 'Frequency': 8 } };
 // MgSO₄ 4.861 mg/kg/d is the 0.4 mEq this fixture was written with: the box takes mg since
 // 2026-10-28 (the nutrition meeting PR), and 0.4 would now read as a dose typed in mEq.
 const B = { name: 'B', g: 1500, route: 'Peripheral', feed: 'BM_HMF_24',
-  order: { 'Volume(mL/day)': 120, 'Dextrose final': 10, 'Amino acid': 2, 'Volume(mL/feed)': 5, 'Frequency': 8 } };
+  order: { 'Volume(mL/day)': 120, 'Dextrose final': 10, '10% Amino acid': 2, 'Volume(mL/feed)': 5, 'Frequency': 8 } };
 const C = { name: 'C', g: 1000, fluid: 160, feed: 'FBM_PF_24', order: { 'Volume(mL/feed)': 19, 'Frequency': 8 } };
 const Dm = { name: 'D', g: 1000, route: 'Central', feed: 'BM_20',
-  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, 'Amino acid': 3, 'Volume(mL/feed)': 3, 'Frequency': 8 }, tick: { 'MEN (trophic)': true } };
+  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3, 'Volume(mL/feed)': 3, 'Frequency': 8 }, tick: { 'MEN (trophic)': true } };
 // E is reopened from a saved order: FBM ↔ Infatrini left Step 2 on 2026-11-06 (Pp:
 // feed 1 + feed 2 give it), and a row saved on it still computes and shows.
 const E = { name: 'E', g: 2000, fluid: 160, saved: { enType: 'FBM_INF_MIX', enVol: 40, enFreq: 8 } };
 const F = { name: 'F', g: 1000, route: 'Central',
-  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, 'Amino acid': 3 } };
+  order: { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3 } };
 
 const fmt = (v, d) => D.displayNum(v, d);
 const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
@@ -481,13 +481,13 @@ const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
   await section('§8 Vera on this PR: a value past its limit, a rounded factor, a MEN feed', async () => {
     // GIR 12.007 grades critical; read at the tile's one decimal it is "12" beside
     // "above 12". The panel reads it the way the alert does (vsLimit).
-    mount({ name: 'V1', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 133, 'Dextrose final': 13, 'Amino acid': 3 } });
+    mount({ name: 'V1', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 133, 'Dextrose final': 13, '10% Amino acid': 3 } });
     click(toggle('gir'));
     const alert = [...container.querySelectorAll('.calc-bottom .alert-row')].find(a => a.querySelector('.title')?.textContent === 'GIR critically high');
     ok('GIR 12.007: the alert reads 12.01 mg/kg/min', !!alert && text(alert).includes('12.01 mg/kg/min'), text(alert));
     ok('GIR 12.007: the panel reads 12.01, not the limit itself', panel('gir')?.querySelector('[data-v="result"]')?.textContent === '12.01',
       panel('gir')?.querySelector('[data-v="result"]')?.textContent);
-    mount({ name: 'V2', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 100, 'Dextrose final': 12, 'Amino acid': 4.51, '20% lipid': 3 } });
+    mount({ name: 'V2', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 100, 'Dextrose final': 12, '10% Amino acid': 4.51, '20% lipid': 3 } });
     click(toggle('protein'));
     ok('protein 4.51 (critical above 4.5): the panel reads 4.51', panel('protein')?.querySelector('[data-v="result"]')?.textContent === '4.51',
       panel('protein')?.querySelector('[data-v="result"]')?.textContent);
@@ -510,7 +510,7 @@ const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
   // 100 mL, with no label and no source, and feed 1 can be left at 0 mL beside
   // feed 2. What the screen says the infant is fed must follow the feeds given.
   await section('§9 two feeds: each feed its own line, and the milk line follows the feeds given', async () => {
-    const tpn = { 'Volume(mL/day)': 100, 'Dextrose final': 10, 'Amino acid': 3 };
+    const tpn = { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3 };
     const PF = D.EN_DB.FBM_PF_24;
     // G: Hi-Q LBW 24 as feed 1, breast milk as feed 2, 2 mL × 4 each (q3h together).
     const G = { name: 'G', g: 1000, route: 'Central', feed: 'FBM_PF_24', order: { ...tpn, 'Volume(mL/feed)': 2, 'Frequency': 4 },

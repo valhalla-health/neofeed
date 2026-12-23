@@ -127,7 +127,7 @@ const WORDS = ['Low', 'High', 'Caution', 'Critical low', 'Critical high', 'Criti
     ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content']
       .forEach(l => set(l, l === 'Target fluid' ? 120 : 0));
     set('Current weight', 2000); set('Volume(mL/day)', 180);
-    set('Dextrose final', 10); set('Amino acid', 2);
+    set('Dextrose final', 10); set('10% Amino acid', 2);
     const tiles = [...container.querySelectorAll('.metric')];
     ok('there are severity tiles to look at', tiles.length > 3, tiles.length);
     ok('no tile has the side stripe any more', tiles.every(t => !t.querySelector('.stripe')), tiles.length);
@@ -155,7 +155,7 @@ const WORDS = ['Low', 'High', 'Caution', 'Critical low', 'Critical high', 'Criti
 
     // Push a nutrient past its limit so a warn or crit tile is on screen, and
     // check the chip follows the colour and reads the direction.
-    set('Amino acid', 7);
+    set('10% Amino acid', 7);
     const hot = [...container.querySelectorAll('.metric')].filter(t => /\bs-(warn|crit)\b/.test(t.className));
     ok('a high amino-acid dose puts a warn or crit tile on screen', hot.length > 0, hot.length);
     // The direction is read off the number and the range the tile itself shows.

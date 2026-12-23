@@ -121,7 +121,7 @@ const TITLE = 'Bag cannot be made (ใส่ถุงไม่ได้)';
 const OLD_TITLE = 'Bag cannot be compounded';
 
 // verify-calc-sum.cjs S8: 2,000 g, 130.45 mL with no dead space, components 130.5 = prepared 130.5.
-const S8 = { 'Volume(mL/day)': 130.45, 'ปริมาตรคาสาย (dead space)': 0, 'Dextrose final': 20, 'Amino acid': 3.5,
+const S8 = { 'Volume(mL/day)': 130.45, 'ปริมาตรคาสาย (dead space)': 0, 'Dextrose final': 20, '10% Amino acid': 3.5,
   '20% NaCl': 2, 'KCl': 1, 'Glycophos': 1.3, 'Heparin': 0.6 };
 const OVER = { ...S8, 'KCl': 1.1 };
 const patient = { sessionId: 'WF-2000', name: 'WF', bw: 2000, currentBed: 'NICU 5', diagnosis: '-',
@@ -189,7 +189,7 @@ function fill(order, { io = true } = {}) {
     for (const l of ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content'])
       setField(l, l === 'Target fluid' ? 150 : 0);
     setField('Volume(mL/day)', 20); setField('ปริมาตรคาสาย (dead space)', 30);
-    setField('Dextrose final', 12.5); setField('Amino acid', 1.5); setField('Heparin', 0.5);
+    setField('Dextrose final', 12.5); setField('10% Amino acid', 1.5); setField('Heparin', 0.5);
     for (const name of ['Soluvit N', 'Peditrace']) {
       const lab = [...container.querySelectorAll('label.chk-label')].find(l => l.textContent.trim().startsWith(name));
       const tick = lab && lab.querySelector('input[type=checkbox]');

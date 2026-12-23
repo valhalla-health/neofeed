@@ -115,7 +115,7 @@ function fillBag() {
   if (central) click(central);
   setField('Volume(mL/day)', 100);
   setField('Dextrose final', 10);
-  setField('Amino acid', 3);
+  setField('10% Amino acid', 3);
   setField('20% lipid', 2);
   setField('KCl', 2);
   setField('ZnSO₄', 0.5);
@@ -157,8 +157,8 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
   ok('the toast names what it put back', toast === 'คืนค่า TPN volume, Dextrose, Amino acid, 20% lipid, KCl, ZnSO₄', toast);
   ok('unticked; the pumps are back', noTpnBox().checked === false && text(container).includes('TPN Aqueous Pump'));
   ok('Volume 100, Dextrose 10, Amino acid 3, 20% lipid 2',
-    ['Volume(mL/day)', 'Dextrose final', 'Amino acid', '20% lipid'].map(l => inputOf(l)?.value).join() === '100,10,3,2',
-    ['Volume(mL/day)', 'Dextrose final', 'Amino acid', '20% lipid'].map(l => inputOf(l)?.value));
+    ['Volume(mL/day)', 'Dextrose final', '10% Amino acid', '20% lipid'].map(l => inputOf(l)?.value).join() === '100,10,3,2',
+    ['Volume(mL/day)', 'Dextrose final', '10% Amino acid', '20% lipid'].map(l => inputOf(l)?.value));
   ok('KCl 2 and ZnSO₄ 0.5', inputOf('KCl')?.value === '2' && inputOf('ZnSO₄')?.value === '0.5', [inputOf('KCl')?.value, inputOf('ZnSO₄')?.value]);
   ok('Prescribed counts the bag again', !text(container).includes('Prescribed 96 mL/d'));
   setNoTpn(true); setNoTpn(false); setNoTpn(true);
@@ -176,7 +176,7 @@ const savedRow = (calcInput) => ({ entryId: 'e-old', lastModified: 'lm-old', ts:
 
   section('3 · an order with no TPN needs the tick (CR-NO-TPN-TICK)');
   setNoTpn(false);
-  for (const l of ['Volume(mL/day)', 'Dextrose final', 'Amino acid', '20% lipid', 'KCl', 'ZnSO₄']) setField(l, 0);
+  for (const l of ['Volume(mL/day)', 'Dextrose final', '10% Amino acid', '20% lipid', 'KCl', 'ZnSO₄']) setField(l, 0);
   let submit = button('Submit');
   ok('feeds only, the tick off: Submit is disabled', !!submit && submit.disabled);
   ok('…and the save panel says why', text(container.querySelector('.no-tpn-unticked')) === 'คำสั่งนี้ไม่มี TPN — ติ๊ก "No TPN" ที่ Step 3 ก่อน Submit',

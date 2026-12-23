@@ -255,7 +255,7 @@ section('§4 the real calculator: the form reads the served release when it open
     act(() => { container.querySelectorAll('.card-h.clickable').forEach((h) => click(h)); });
     { const r = [...container.querySelectorAll('.step2-ctrl .seg button')];
       if (r.length && !r.some((b) => b.classList.contains('on'))) act(() => click(r.find((b) => b.textContent.trim() === 'Central'))); }
-    for (const [l, v] of [['Current weight', 1250], ['Volume(mL/day)', 100], ['Dextrose final', 10], ['Amino acid', 3],
+    for (const [l, v] of [['Current weight', 1250], ['Volume(mL/day)', 100], ['Dextrose final', 10], ['10% Amino acid', 3],
       ['Target fluid', 150], ['Other IV', 0], ['Drug volume', 2], ['Input', 180], ['Urine output', 90], ['Drain content', 0]]) setField(l, v);
   }
 

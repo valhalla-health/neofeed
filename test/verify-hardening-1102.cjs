@@ -604,7 +604,7 @@ async function realCalculator() {
 
   mount();
   required(150);
-  set('Volume(mL/day)', 100); set('Dextrose final', 10); set('Amino acid', 3); set('20% lipid', 2); set('KCl', 2);
+  set('Volume(mL/day)', 100); set('Dextrose final', 10); set('10% Amino acid', 3); set('20% lipid', 2); set('KCl', 2);
   await press(submit());
   cases.push(['an ordinary submitted bag', saved[0], 'submitted']);
 
@@ -625,7 +625,7 @@ async function realCalculator() {
   // The most words a save can carry: a critical override, the 300-character reason, every alert named.
   mount();
   required(250);
-  set('Volume(mL/day)', 240); set('Dextrose final', 17); set('Amino acid', 5.5); set('20% lipid', 4.8); set('KCl', 6); set('ZnSO₄', 5);
+  set('Volume(mL/day)', 240); set('Dextrose final', 17); set('10% Amino acid', 5.5); set('20% lipid', 4.8); set('KCl', 6); set('ZnSO₄', 5);
   await press(submit());
   cases.push(['a critical override with its 300-character reason', saved[0], 'submitted']);
   act(() => { root.unmount(); });

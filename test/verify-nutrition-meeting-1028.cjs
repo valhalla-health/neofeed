@@ -130,7 +130,7 @@ function typeOrder(extra = {}) {
   if (central && !central.classList.contains('on')) click(central);
   setField('Current weight', 1000);
   for (const l of ['Target fluid', 'Other IV', 'Drug volume', 'Input', 'Urine output', 'Drain content']) setField(l, l === 'Target fluid' ? 150 : 0);
-  const order = { 'Volume(mL/day)': 100, 'Dextrose final': 10, 'Amino acid': 3, '20% lipid': 2, ...extra };
+  const order = { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3, '20% lipid': 2, ...extra };
   for (const [label, v] of Object.entries(order)) setField(label, v);
 }
 
@@ -163,7 +163,7 @@ function typeOrder(extra = {}) {
   await section('§3 an edit of a locked order is a new revision, and it is locked too', async () => {
     const r = recorder({ update: { ok: true, revised: true, entryId: 'e2', lastModified: 'lm2', revisionNumber: 2 } });
     mount({ ...r, editEntry: reopened() });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(submitBtn());
     eq('the edit goes to the server, then the new revision is locked',
       shape(r.calls), [['update', 'e1', 'lm1'], ['publish', 'e2', 'lm2']]);
@@ -177,7 +177,7 @@ function typeOrder(extra = {}) {
   await section('§4 an order submitted before the lock is revised when it is edited', async () => {
     const r = recorder({ update: { ok: true, revised: true, entryId: 'e2', lastModified: 'lm2', revisionNumber: 2 } });
     mount({ ...r, editEntry: reopened({ published: '', publishedBy: '' }) });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(submitBtn());
     eq('save the edit as a revision, then lock the revision',
       shape(r.calls), [['update', 'e1', 'lm1'], ['publish', 'e2', 'lm2']]);
@@ -185,20 +185,20 @@ function typeOrder(extra = {}) {
     const s = recorder({ publish: (id) => id === 'e1' ? STALE_LIST : null,
       update: { ok: true, revised: true, entryId: 'e2', lastModified: 'lm2', revisionNumber: 2 } });
     mount({ ...s, editEntry: reopened({ published: '', publishedBy: '', calcInput: { ...saved.calcInput, stops: undefined } }) });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(submitBtn());
     eq('an order saved with no stop list still reaches the server as a revision',
       shape(s.calls), [['update', 'e1', 'lm1'], ['publish', 'e2', 'lm2']]);
 
     const c = recorder({ update: { conflict: true, current: { lastModified: 'lm9', lastModifiedBy: 'other@kcmh.test' } } });
     mount({ ...c, editEntry: reopened({ published: '', publishedBy: '' }) });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(submitBtn());
     eq('someone saved it meanwhile: nothing is locked', shape(c.calls), [['update', 'e1', 'lm1']]);
 
     const d = recorder();
     mount({ ...d, editEntry: reopened({ published: '', publishedBy: '', status: 'draft' }) });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(submitBtn());
     eq('a draft is not locked first: it is saved in place, then locked',
       shape(d.calls), [['update', 'e1', 'lm1'], ['publish', 'e1', 'lm-u']]);

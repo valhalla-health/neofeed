@@ -116,18 +116,18 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
     window.localStorage.clear();
     const P = pt('DR-1'), key = 'neofeed_draft_DR-1_2026-09-15';
     mount({ patient: P });
-    setField('Amino acid', 2.5);
+    setField('10% Amino acid', 2.5);
     eq('the draft records its author (email from userLabel)', readJSON(key)?.by, 'a.doctor@kcmh.test');
     mount({ patient: P });
     ok('the same user is offered it', draftBanner());
     ok('…and the banner names the author', /โดย a\.doctor@kcmh\.test/.test(container.textContent));
     click(buttonText('กู้คืน'));
-    eq('restoring puts the typed value back', inputFor('Amino acid').value, '2.5');
+    eq('restoring puts the typed value back', inputFor('10% Amino acid').value, '2.5');
 
     mount({ patient: P, userLabel: B });
     ok('another user on the same PC is NOT offered it', !draftBanner());
     eq('…and the other user\'s draft is deleted unread', window.localStorage.getItem(key), null);
-    ok('…nor does the form show its values', inputFor('Amino acid').value !== '2.5', inputFor('Amino acid').value);
+    ok('…nor does the form show its values', inputFor('10% Amino acid').value !== '2.5', inputFor('10% Amino acid').value);
 
     window.localStorage.setItem(key, JSON.stringify({ aaPerKg: 3.9, savedAt: ago(HOUR) }));
     mount({ patient: P });
@@ -135,7 +135,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
     eq('…and is deleted', window.localStorage.getItem(key), null);
 
     mount({ patient: P, userEmail: 'c.pharm@kcmh.test' });
-    setField('Amino acid', 2.7);
+    setField('10% Amino acid', 2.7);
     eq('an explicit userEmail prop wins over userLabel', readJSON(key)?.by, 'c.pharm@kcmh.test');
   });
 
@@ -163,10 +163,10 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
     put('neofeed_calc_OLD-1', { curWtG: 1000, aaPerKg: 3.3, savedAt: ago(8 * 24 * HOUR) });
     act(() => { root.unmount(); }); root = ReactDOM.createRoot(container);
     render({ patient: pt('OLD-1'), logDate: null });
-    ok('an expired previous submission is not used to prefill', inputFor('Amino acid').value !== '3.3', inputFor('Amino acid').value);
+    ok('an expired previous submission is not used to prefill', inputFor('10% Amino acid').value !== '3.3', inputFor('10% Amino acid').value);
     window.localStorage.setItem('neofeed_calc_OLD-1', JSON.stringify({ curWtG: 1000, aaPerKg: 3.3, savedAt: ago(HOUR) }));
     mount({ patient: pt('OLD-1'), logDate: null });
-    eq('…while a recent one still is', inputFor('Amino acid').value, '3.3');
+    eq('…while a recent one still is', inputFor('10% Amino acid').value, '3.3');
   });
 
   await section('§3 UP-C10 · after a save conflict the typed order survives the reload', async () => {
@@ -189,7 +189,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
     };
     window.prompt = () => 'synthetic reason';
     mount({ patient: P, editEntry: row(L1), logDate: null, onUpdate });
-    setField('Amino acid', 3.5);
+    setField('10% Amino acid', 3.5);
     await clickAsync(saveBtn());
     ok('the save conflicts', /ถูกแก้ไขจาก other@kcmh\.test/.test(container.textContent));
     eq('the typed order is on disk, based on the stamp that conflicted', [readJSON(key)?.aaPerKg, readJSON(key)?.baseLastModified], [3.5, L1]);
@@ -201,9 +201,9 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
     mount({ patient: P, editEntry: row(L2), logDate: null, onUpdate });
     ok('after the reload the draft is offered', draftBanner());
     ok('…labelled as older than the latest save', /ร่างนี้เก่ากว่าฉบับที่บันทึกล่าสุด/.test(container.textContent));
-    eq('…while the form shows the newer row', inputFor('Amino acid').value, '3');
+    eq('…while the form shows the newer row', inputFor('10% Amino acid').value, '3');
     click(buttonText('กู้คืน'));
-    eq('restoring brings back the typed 3.5', inputFor('Amino acid').value, '3.5');
+    eq('restoring brings back the typed 3.5', inputFor('10% Amino acid').value, '3.5');
     eq('…and rebases the draft onto the newer row', readJSON(key)?.baseLastModified, L2);
     conflictNext = false;
     await clickAsync(saveBtn());
@@ -212,7 +212,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
     // Same user, same version (e.g. the tab was closed before saving): not "older".
     mount({ patient: P, editEntry: row(L2), logDate: null, onUpdate });
-    setField('Amino acid', 3.4);
+    setField('10% Amino acid', 3.4);
     mount({ patient: P, editEntry: row(L2), logDate: null, onUpdate });
     ok('a draft typed on the version still open is offered', draftBanner());
     ok('…without the "older" label', !/ร่างนี้เก่ากว่าฉบับที่บันทึกล่าสุด/.test(container.textContent));
@@ -231,7 +231,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
       mount({ patient: P, dol: 11, logDate: null, onLog });
       pressCentral();
       setField('Current weight', 1000); fillRequired();
-      setField('Volume(mL/day)', 110); setField('Dextrose final', 10); setField('Amino acid', 3); setField('20% lipid', 3);
+      setField('Volume(mL/day)', 110); setField('Dextrose final', 10); setField('10% Amino acid', 3); setField('20% lipid', 3);
       eq('23:59 — Save is enabled', saveBtn()?.disabled, false);
 
       today = '2026-09-18';                       // useTodayLocal ticks; App re-renders with DOL 12
@@ -239,7 +239,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
       eq('00:00 — the typed 0 in Other IV is still there', inputFor('Other IV')?.value, '0');
       eq('…Save is still enabled', saveBtn()?.disabled, false);
       ok('…and the form says whose day this order is', /คำสั่งนี้เป็นของวันที่[\s\S]*DOL 11/.test(container.textContent));
-      setField('Amino acid', 3.2);
+      setField('10% Amino acid', 3.2);
       eq('the draft stays under the order\'s own date', keys('neofeed_draft_MN-1'), ['neofeed_draft_MN-1_2026-09-17']);
       window.prompt = () => 'synthetic reason';
       await clickAsync(saveBtn());

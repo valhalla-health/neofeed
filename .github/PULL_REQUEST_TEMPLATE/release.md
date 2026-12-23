@@ -42,7 +42,7 @@ PRs merged into `main` since the last release, and what each changes on the ward
 The release live before this one, and the backend version it runs:
 
 - **Frontend:** `release-YYYY-MM-DD-prNN` (`<sha>`): `npx wrangler rollback`, or the Worker's Deployments tab
-- **Backend:** ward deployment `AKfycbz8…` at `@<n>`: `clasp update-deployment <id> -V <n>`
+- **Backend:** ward deployment `AKfycbz8…` at `@<n>`: `clasp --user chula update-deployment <id> -V <n>`
 
 ## Before the merge
 
