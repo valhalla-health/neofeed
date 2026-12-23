@@ -7,6 +7,46 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (6) — Corrections to (5), from the review of its branch
+
+Documents only: `STATUS.md`, `STATUS-HISTORY.md`, `AGENTS.md`. A reader who had not seen the work checked (5)
+against the files and found four things wrong in its wording. The move itself stands.
+
+- (5) calls the 📝 entries "not recorded as live". Twelve of them say they are live (for example "live via
+  release #324"). The note at the top of `STATUS.md` now says the 📝 entries keep the mark they were written
+  with and that nobody has sorted them. Sorting them is a separate piece of work.
+- (5) says 98 dated entries moved. 95 are dated; three are undated paragraphs that follow a moved entry
+  and moved with it. It says 31 📝 entries stay; with this branch's own entry there are 32.
+- (5) says no line was added but the two headers. This branch's own `STATUS.md` entry is added too, and the
+  1,782 lines leave out blank lines and bare `>` lines: 91 bare `>` separators were dropped.
+- (5) calls the six kept sections "not a dated record". The release-gate section's facts table still names
+  backend `@56` and `31a4226` as live, from September 2026. The note now says the first entry wins, and
+  where the frontend's rollback is found.
+
+The rule in `AGENTS.md` and in the note now says who moves what: after a release, the next PR on the repo,
+beside its own work, writes the new ✅ entry and moves the ✅ entry before it and the entries that release made
+live. No PR exists only to record a release (`REFERENCE.md` § Deploying, and rolling back).
+
+## Session 2026-12-23 (5) — `STATUS.md` keeps what is live and what waits; the rest moves to `STATUS-HISTORY.md`
+
+Documents only: `STATUS.md`, new `STATUS-HISTORY.md`, `AGENTS.md`, `HANDOFF.md`. No code, no test, no served file
+(`.assetsignore` excludes `*.md`).
+
+`STATUS.md` had reached 201 KB, about 55,000 tokens for a session that reads it to learn what is live. It now
+holds a five-line note on how to read it, the newest ✅ entry (backend `@83`, release #353, rollback), the
+31 📝 entries not recorded as live, and the six sections that are not a dated record (the release gate, the
+repository's security settings, what Cloudflare does not serve, the response headers, what a human has
+exercised, the GitHub Pages retirement): 40 KB. `STATUS-HISTORY.md` holds the other 98 dated entries, the state
+block of 2026-11-01 and the twelve "How … was verified" sections, 162 KB, in their old order.
+
+The move was made by a script that compares every non-blank line before and after: 1,782 lines before, 1,782
+after, none lost, none changed, none added except the two files' headers. Whether each 📝 entry is live was
+not judged: the marks are as they were.
+
+`AGENTS.md` now says a PR that records a release moves the entries that release made live to the top of
+`STATUS-HISTORY.md`, unchanged, and that the history file is grepped, never read whole. `HANDOFF.md` lists the
+new file.
+
 ## Session 2026-12-23 (4) — The Calculator's amino-acid field reads "10% Amino acid", with no trade name
 
 `data.js` (`KCMH_STOCK.aminoven10.short`), `calculator.jsx` (Step 3 field label), rebuilt `compiled/` and both shells,
