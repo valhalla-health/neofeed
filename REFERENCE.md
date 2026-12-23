@@ -706,6 +706,8 @@ second set is released, no record has one and nothing below is used.
 
 - **The switch.** Script Property `PAED_ENABLED`, exactly `true` to open every set but newborn. Leave it unset. A rollback
   of the code does not roll the property back: check it by hand.
+- **For the release that adds the set:** a record with a blank column V takes no order of the new set until it is saved
+  once with the switch open, which writes its set. While the switch is closed, a bed move or a discharge keeps V as it is.
 - **Rolling back below this release** while any record is on a set other than newborn is not safe on its own: an older
   version reads that child as a newborn. First, from the Apps Script editor:
   1. `parkOlderChildRows` (dry run: `toPark` is the count), then `applyParkOlderChildRows`. `parked` must equal it and

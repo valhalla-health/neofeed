@@ -170,14 +170,14 @@ const isParenteralEntry = (e) => {
 function previousLogEntry(entries, targetDate) {
   return D_A.previousFinalEntry(entries, targetDate);
 }
-const RULE_SET_UNKNOWN_TEXT = "รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin ข้อมูลที่บันทึกไว้ยังอยู่ครบ";
+const RULE_SET_UNKNOWN_TEXT = "ข้อมูลที่บันทึกไว้ยังอยู่ครบ รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin";
 function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
   if (!D_A.ruleSetKnown(patient)) {
     return [{
       id: "rule-set-unknown",
       level: "crit",
-      title: "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้",
+      title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้",
       body: RULE_SET_UNKNOWN_TEXT,
       dol: D_A.liveDol(patient),
       ref: "NeoFeed"
@@ -515,7 +515,7 @@ function NoPatientCard({ onPick }) {
   return /* @__PURE__ */ React.createElement("div", { className: "card", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "ยังไม่ได้เลือกผู้ป่วย"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", marginBottom: 16, lineHeight: 1.5 } }, "หน้านี้แสดงข้อมูลของผู้ป่วยทีละราย — เลือกผู้ป่วยก่อน"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: onPick, style: { justifyContent: "center", minWidth: 160 } }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 14, color: "#fff" }), " เลือกผู้ป่วย"));
 }
 function RuleSetUnknownCard() {
-  return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown", role: "alert", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, RULE_SET_UNKNOWN_TEXT));
+  return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown", role: "alert", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, RULE_SET_UNKNOWN_TEXT));
 }
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const [user, setUser] = React.useState(() => {

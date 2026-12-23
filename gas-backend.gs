@@ -1223,13 +1223,14 @@ var RULE_SET_EDIT_MSG = "บันทึกไม่ได้ — การแ�
 // A stored set this version has no tables for (a record a later release wrote, met after a rollback, or a
 // cell typed by hand). It is refused for every role and never read as newborn; an admin's edit keeps it
 // (registerPatient), so a bed move or a discharge cannot turn an older child into a newborn record.
-var RULE_SET_UNKNOWN_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่รองรับชุดเกณฑ์ของผู้ป่วยรายนี้ รีเฟรชหน้าก่อน ถ้ายังไม่ได้ ให้สั่งบนกระดาษแล้วแจ้ง admin";
+var RULE_SET_UNKNOWN_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ รีเฟรชหน้าแล้วบันทึกใหม่ ถ้ายังไม่ได้ ให้สั่งบนกระดาษแล้วแจ้ง admin";
+var RULE_SET_UNKNOWN_EDIT_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ ถ้าจะย้ายเตียงหรือแก้ข้อมูล ให้ admin เป็นผู้แก้";
 function _ruleSetIsKnown(set) { return RULE_SETS_GS.indexOf(set) >= 0; }
 // The switch on every set but newborn: the Script Property PAED_ENABLED, open only when it is exactly
 // "true". Absent, any other value, or unreadable is closed. Closed refuses a new registration on the set,
 // an edit that moves a record onto it, and a save or a Submit under it; what is stored stays readable.
 // Newborn never asks. A rollback of the code does not roll this property back.
-var RULE_SET_CLOSED_MSG = "ยังไม่ได้บันทึก ตอนนี้ยังไม่เปิดใช้เกณฑ์เด็กโต ให้สั่งบนกระดาษไปก่อน";
+var RULE_SET_CLOSED_MSG = "ยังไม่ได้บันทึก ตอนนี้ยังไม่เปิดใช้ชุดเกณฑ์เด็กโต ให้สั่งบนกระดาษไปก่อน";
 function _paedEnabled() {
   try {
     return PropertiesService.getScriptProperties().getProperty("PAED_ENABLED") === "true";
@@ -1246,7 +1247,9 @@ function _ruleSetRefusal(row, entry, checksEntry) {
   var derived = _ruleSetOfRow(row);
   var stored = _storedRuleSet(row);
   if (stored && !_ruleSetIsKnown(stored)) return { error: RULE_SET_UNKNOWN_MSG, code: "RuleSet" };
-  if (stored && stored !== derived) return { error: RULE_SET_STORED_MSG, code: "RuleSet" };
+  // A blank V reads as newborn and as nothing else: an order of another set needs that set in V first, or
+  // the parking script and an older release would take the record for a newborn (Vera, 2026-12-23).
+  if (stored !== derived && (stored || derived !== "newborn")) return { error: RULE_SET_STORED_MSG, code: "RuleSet" };
   if (checksEntry) {
     var sentRaw = entry && typeof entry === "object" ? entry.ruleSet : undefined;
     var sent = sentRaw == null || String(sentRaw).trim() === "" ? "newborn" : String(sentRaw).trim().toLowerCase();
@@ -5403,9 +5406,17 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // record's orders are then re-saved under the new set (design D3).
     var ruleSet = _ruleSetOf(m.dob, m.admissionDate);
     var storedSet = stored ? _storedRuleSet(stored) : "";
-    if (storedSet && storedSet !== ruleSet && scope !== null) throw _codedError(RULE_SET_EDIT_MSG, "RuleSet", false);
     // A stored set this version does not hold stays as it is, whoever edits.
-    if (storedSet && !_ruleSetIsKnown(storedSet)) ruleSet = storedSet;
+    if (storedSet && !_ruleSetIsKnown(storedSet)) {
+      if (scope !== null) throw _codedError(RULE_SET_UNKNOWN_EDIT_MSG, "RuleSet", false);
+      ruleSet = storedSet;
+    }
+    // While the switch is closed, an edit that leaves both dates as stored leaves the set as stored too: a
+    // bed move or a discharge must not be refused because the dates now derive a closed set (Vera, 2026-12-23).
+    var sameDates = !!stored && _patientFieldNorm("dob", m.dob) === _patientFieldNorm("dob", stored[6])
+      && _patientFieldNorm("admissionDate", m.admissionDate) === _patientFieldNorm("admissionDate", stored[7]);
+    if (sameDates && !_ruleSetOpen(ruleSet)) ruleSet = storedSet;
+    if (storedSet && storedSet !== ruleSet && scope !== null) throw _codedError(RULE_SET_EDIT_MSG, "RuleSet", false);
     if (ruleSet !== storedSet && !_ruleSetOpen(ruleSet)) throw _codedError(RULE_SET_CLOSED_MSG, "RuleSetClosed", false);
     _checkPatientText(m, stored);
     // Two letters of each name part, as the client stores it (_shortPatientName),

@@ -232,7 +232,7 @@ function previousLogEntry(entries, targetDate) {
 // its own hand-rolled copy of this logic and they drifted (e.g. the badge
 // never counted the electrolyte-audit reminder that the page always shows),
 // so the badge silently under-counted what the Alerts page displayed.
-const RULE_SET_UNKNOWN_TEXT = "รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin ข้อมูลที่บันทึกไว้ยังอยู่ครบ";
+const RULE_SET_UNKNOWN_TEXT = "ข้อมูลที่บันทึกไว้ยังอยู่ครบ รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin";
 function computeAlerts(patient, allEntries) {
   // Nobody can act on an alert about an infant who has left the unit: the last
   // order is no longer running, and "weight >7 days overdue" only ever grows
@@ -243,7 +243,7 @@ function computeAlerts(patient, allEntries) {
   // Every band below is a newborn one. A record of a rule set this release does not hold
   // is not graded on them; it says so, in red, so its tile never reads as clear.
   if (!D_A.ruleSetKnown(patient)) {
-    return [{ id: "rule-set-unknown", level: "crit", title: "แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้",
+    return [{ id: "rule-set-unknown", level: "crit", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้",
       body: RULE_SET_UNKNOWN_TEXT, dol: D_A.liveDol(patient), ref: "NeoFeed" }];
   }
   const alerts = [];
@@ -817,7 +817,7 @@ function NoPatientCard({ onPick }) {
 function RuleSetUnknownCard() {
   return (
     <div className="card rule-set-unknown" role="alert" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
-      <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>แอปรุ่นนี้ยังไม่มีเกณฑ์ของผู้ป่วยรายนี้</div>
+      <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้</div>
       <div style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 }}>{RULE_SET_UNKNOWN_TEXT}</div>
     </div>
   );

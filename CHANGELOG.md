@@ -25,7 +25,9 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
   not hold, Dashboard, Calculator, Growth chart and Alerts show one notice instead of the page, the alert list and TPN
   ทั้งหอ show one red line instead of newborn grading, and Print ทั้งหมด skips the order by name.
 - **The switch.** Script Property `PAED_ENABLED`: only exactly `true` opens a set other than newborn. Closed, or unreadable,
-  refuses a new registration on it, an edit onto it, a save and a Submit (code `RuleSetClosed`). Nothing reaches it yet.
+  refuses a new registration on it, a date change onto it, a save and a Submit (code `RuleSetClosed`). An edit that leaves
+  both dates alone goes through and keeps the stored set. An order of a set other than newborn needs that set in column V:
+  a blank cell reads as newborn only. Nothing reaches the switch yet.
 - **Parking rows.** `parkOlderChildRows` / `applyParkOlderChildRows` and `unpark…` move every row of a non-newborn set to
   `Patient_Registry_Parked` and back, for a rollback to a version older than this one. The nightly backup copies the tab.
 - **Not built.** No second set, table, ward, form or clinical number.

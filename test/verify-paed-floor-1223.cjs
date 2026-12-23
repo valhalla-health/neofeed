@@ -85,7 +85,7 @@ T.section('§ 3 an order on an unknown stored set', () => {
   const rs = [['doc', 'newborn'], ['doc', 'paediatric'], ['admin', undefined]]
     .map(([who, s]) => g.as(who, { action: 'logDailyNutrition', sessionId: 'NF-C1', entry: ORDER({ ruleSet: s }) }));
   T.eq('3.1 refused whatever set the tab sends, admin too', rs.map(r => r.code), ['RuleSet', 'RuleSet', 'RuleSet']);
-  T.ok('3.2 the message says this version does not hold the set', rs.every(r => /ยังไม่รองรับชุดเกณฑ์/.test(r.error || '')), rs);
+  T.ok('3.2 the message says this version does not hold the set', rs.every(r => /ยังไม่มีชุดเกณฑ์/.test(r.error || '')), rs);
   T.ok('3.3 nothing written', sheetsNow(g) === before);
 });
 
@@ -95,7 +95,7 @@ T.section('§ 4 an admin edit keeps an unknown stored set', () => {
   g.set('NF-D1', 'paediatric');
   const p = g.sync('admin').find(x => x.sessionId === 'NF-D1');
   const doc = g.as('doc', { action: 'updatePatient', patient: Object.assign({}, p, { diagnosis: 'x' }) });
-  T.ok('4.1 a doctor is refused, as before', !doc.ok && doc.code === 'RuleSet', doc);
+  T.ok('4.1 a doctor is refused, and told why', !doc.ok && doc.code === 'RuleSet' && /ยังไม่มีชุดเกณฑ์/.test(doc.error || ''), doc);
   const adm = g.as('admin', { action: 'updatePatient', patient: Object.assign({}, p, { currentBed: 'NICU 9' }) });
   T.ok('4.2 an admin can still move the bed', adm.ok === true && g.row('NF-D1')[10] === 'NICU 9', adm);
   T.eq('4.3 …and V is unchanged', g.row('NF-D1')[V], 'paediatric');
@@ -147,6 +147,19 @@ T.section('§ 5 the switch PAED_ENABLED', () => {
   const q = g.sync('doc').find(x => x.sessionId === 'NF-500003');
   const bed = g.as('doc', { action: 'updatePatient', base: q, patient: Object.assign({}, q, { currentBed: 'SCN 9' }) });
   T.ok('5.9 closed: a child already on the set can still change bed', bed.ok === true, bed);
+  // Vera, 2026-12-23: an infant registered before the second set existed, whose dates now derive it.
+  for (const v of ['newborn', '']) for (const who of ['doc', 'admin']) {
+    const h = withSecondSet(backend());
+    seed(h, 'NF-E1', OLD); h.set('NF-E1', v);
+    const e = h.sync(who).find(x => x.sessionId === 'NF-E1');
+    const m = h.as(who, { action: 'updatePatient', base: e, patient: Object.assign({}, e, { currentBed: 'NICU 9' }) });
+    T.ok(`5.9b closed: V "${v}", ${who} moves the bed, V stays`, m.ok === true && h.row('NF-E1')[10] === 'NICU 9' && (h.row('NF-E1')[V] || '') === v, m);
+  }
+  const b = withSecondSet(backend());
+  b.prop('PAED_ENABLED', 'true');
+  seed(b, 'NF-E2', OLD);
+  const blank = b.as('doc', { action: 'logDailyNutrition', sessionId: 'NF-E2', entry: ORDER({ ruleSet: 'paediatric' }) });
+  T.ok('5.9c open: a blank V takes no order of the second set, so parking can never miss one', !blank.ok && blank.code === 'RuleSet', blank);
   T.ok('5.10 a switch that cannot be read is closed', typeof g.sb._paedEnabled === 'function'
     && (() => { g.prop('PAED_ENABLED', 'true'); g.env.propsThrow = true; try { return g.sb._paedEnabled() === false; } finally { g.env.propsThrow = false; } })());
 });
