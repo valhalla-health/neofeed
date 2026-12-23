@@ -1,14 +1,18 @@
 # NeoFeed — Status
 
-> **How to read this file.** The first entry is what the ward runs now, with its rollback. The 📝 entries
-> after it have not been recorded here as live. Older entries, the state block of 2026-11-01 and every
-> "How … was verified" section are in `STATUS-HISTORY.md`, moved there word for word on 2026-12-23. A PR that
-> records a release writes its ✅ entry at the top here and moves the entries that release made live to the top
-> of `STATUS-HISTORY.md`, unchanged.
+> **How to read this file.** The first entry is what the ward runs now, with the backend's rollback; the
+> frontend rolls back to what the release PR it names says (`REFERENCE.md` § Before and after, and rolling back).
+> The 📝 entries after it keep the mark they were written with: some already say they are live, and nobody has
+> sorted them since. The sections under the entries still carry versions from September 2026 (`@56`,
+> `31a4226`); where one disagrees with the first entry, the first entry wins. Older entries, the state block of
+> 2026-11-01 and every "How … was verified" section are in `STATUS-HISTORY.md`, moved there word for word on
+> 2026-12-23. After a release, the next PR on this repo, beside its own work, writes the new ✅ entry at the top
+> and moves the ✅ entry before it, and the entries that release made live, to the top of `STATUS-HISTORY.md`,
+> unchanged.
 
 > ✅ **2026-12-23 (3) — Backend `@83` is the ward deployment (from `main` at `cadeca7`, PR #352), and release #353 is live on both hosts (`release-2026-12-23-pr353`, `1d7c1a2`).** Checked after the switch: `tools/check-deployments.mjs` reads production at `@83`, `verify-release.mjs` had 0 failures. `PAED_ENABLED` is unset, so every infant stays on the newborn set. Not tried: a signed-in order on `@83`. Rollback: `@82`. Deploy with `clasp --user chula` (`REFERENCE.md`). Open: the `purgeSessionRecords` trigger (`BACKLOG.md`). `CHANGELOG.md` 2026-12-23 (3).
 
-> 📝 **2026-12-23 (5) — This file keeps the newest live entry, the entries not recorded as live and the sections that are not a dated record; 98 older entries, the state block of 2026-11-01 and twelve "How … was verified" sections are in `STATUS-HISTORY.md`, word for word (1,782 lines before and after); branch `claude/status-history`.** Documents only, nothing served changes, no `clasp` step. `CHANGELOG.md` 2026-12-23 (5).
+> 📝 **2026-12-23 (5) — This file keeps the newest ✅ entry, every 📝 entry with its mark untouched and six standing sections; 95 older dated entries, the state block of 2026-11-01 and twelve "How … was verified" sections are in `STATUS-HISTORY.md`, word for word (1,782 lines before and after, not counting blank lines and bare `>` lines); branch `claude/status-history`.** Documents only, nothing served changes, no `clasp` step. `CHANGELOG.md` 2026-12-23 (5).
 
 > 📝 **2026-12-23 (4) — Step 3's amino-acid field and the copied order text read "10% Amino acid" instead of the trade name Aminoven; the printed order, the TPN room's page and Center Point keep the product name; branch `claude/vibrant-knuth-m2gd74`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-23 (4).
 

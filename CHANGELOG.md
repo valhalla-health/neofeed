@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-23 (6) — Corrections to (5), from the review of its branch
+
+Documents only: `STATUS.md`, `STATUS-HISTORY.md`, `AGENTS.md`. A reader who had not seen the work checked (5)
+against the files and found four things wrong in its wording. The move itself stands.
+
+- (5) calls the 📝 entries "not recorded as live". Twelve of them say they are live (for example "live via
+  release #324"). The note at the top of `STATUS.md` now says the 📝 entries keep the mark they were written
+  with and that nobody has sorted them. Sorting them is a separate piece of work.
+- (5) says 98 dated entries moved. 95 are dated; three are undated paragraphs that follow a moved entry
+  and moved with it. It says 31 📝 entries stay; with this branch's own entry there are 32.
+- (5) says no line was added but the two headers. This branch's own `STATUS.md` entry is added too, and the
+  1,782 lines leave out blank lines and bare `>` lines: 91 bare `>` separators were dropped.
+- (5) calls the six kept sections "not a dated record". The release-gate section's facts table still names
+  backend `@56` and `31a4226` as live, from September 2026. The note now says the first entry wins, and
+  where the frontend's rollback is found.
+
+The rule in `AGENTS.md` and in the note now says who moves what: after a release, the next PR on the repo,
+beside its own work, writes the new ✅ entry and moves the ✅ entry before it and the entries that release made
+live. No PR exists only to record a release (`REFERENCE.md` § Deploying, and rolling back).
+
 ## Session 2026-12-23 (5) — `STATUS.md` keeps what is live and what waits; the rest moves to `STATUS-HISTORY.md`
 
 Documents only: `STATUS.md`, new `STATUS-HISTORY.md`, `AGENTS.md`, `HANDOFF.md`. No code, no test, no served file

@@ -1,7 +1,8 @@
 # NeoFeed — Status history
 
 Entries and sections moved out of `STATUS.md`, word for word, newest first. Nothing here says what is live
-now: read `STATUS.md` for that. First moved on 2026-12-23, when `STATUS.md` had reached 201 KB.
+now: read `STATUS.md` for that. First moved on 2026-12-23, when `STATUS.md` had reached 201 KB. Where a line
+here says "the facts table below" or names "Release-branch deploy gate", that section stayed in `STATUS.md`.
 
 > ✅ **2026-11-24 — Ward-scoped access (paediatric-wards group 2): a doctor or nurse reads and changes only the infants of the wards their Staff row holds, enforced in `gas-backend.gs`; an admin sets each account's wards on the Admin page: PR #310, merged into `main` on Praew's instruction; live.** Backend `@80` after the migration in REFERENCE.md § Backend; frontend released in PR #311 (`release` `cbc8339`, `verify-release` 0 failures on both hosts). Pp signed in on `@80` at 08:05 ICT 2026-11-25 and saw every infant ("เห็นครบ"). No figure moved; `CONSTANTS_VERSION` stayed. `CHANGELOG.md` 2026-11-24 (4) and (5).
 
