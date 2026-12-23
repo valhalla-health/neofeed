@@ -12,7 +12,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 `REFERENCE.md` (rollback, deploy steps 2 and 5), `.github/PULL_REQUEST_TEMPLATE/release.md`, `STATUS.md`, `BACKLOG.md`.
 Branch `fix/clasp-chula-login`. Docs only.
 
-- **What happened.** `clasp push` and `create-version` for `@83` worked, then `update-deployment` was refused three times
+- **What happened.** `clasp push` and `create-version` for `@83` worked, then `update-deployment` was refused twice
   with "Only users in the same domain as the script owner may deploy this script." Plain `clasp` was using its default login,
   a Gmail account. The Chula login was stored beside it under the name `chula`, and `clasp --user chula update-deployment`
   moved the ward deployment from `@82` to `@83` at the first try.
