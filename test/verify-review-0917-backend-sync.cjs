@@ -109,7 +109,7 @@ function __refGetActivePatients(opts) {
       multiplesCount: Number(p[17] || 0),
       pnIndication:  String(p[18] || ""),
       liverDysfunction: p[19] === true,
-      renalDysfunction: p[20] === true,
+      renalDysfunction: p[20] === true, ruleSet: String(p[21] || '').trim().toLowerCase(),
     });
   }
   return { patients: patients, log: logMap, ts: new Date().toISOString() };

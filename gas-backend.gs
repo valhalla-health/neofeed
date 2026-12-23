@@ -1211,7 +1211,7 @@ function _ruleSetOfRow(row) {
   return _ruleSetOf(row ? row[6] : "", row ? row[7] : "");
 }
 // The set a row carries in V, lower case; "" for a row no save has written since V
-// was added, which reads as its derived set.
+// was added, which reads as newborn (_ruleSetRefusal).
 function _storedRuleSet(row) {
   var v = row ? row[RULE_SET_COL] : "";
   return String(v == null ? "" : v).trim().toLowerCase();
@@ -1247,6 +1247,7 @@ function _ruleSetRefusal(row, entry, checksEntry) {
   var derived = _ruleSetOfRow(row);
   var stored = _storedRuleSet(row);
   if (stored && !_ruleSetIsKnown(stored)) return { error: RULE_SET_UNKNOWN_MSG, code: "RuleSet" };
+  if (!_ruleSetOpen(derived)) return { error: RULE_SET_CLOSED_MSG, code: "RuleSetClosed" };
   // A blank V reads as newborn and as nothing else: an order of another set needs that set in V first, or
   // the parking script and an older release would take the record for a newborn (Vera, 2026-12-23).
   if (stored !== derived && (stored || derived !== "newborn")) return { error: RULE_SET_STORED_MSG, code: "RuleSet" };
@@ -1255,7 +1256,6 @@ function _ruleSetRefusal(row, entry, checksEntry) {
     var sent = sentRaw == null || String(sentRaw).trim() === "" ? "newborn" : String(sentRaw).trim().toLowerCase();
     if (sent !== derived) return { error: RULE_SET_SENT_MSG, code: "RuleSet" };
   }
-  if (!_ruleSetOpen(derived)) return { error: RULE_SET_CLOSED_MSG, code: "RuleSetClosed" };
   return null;
 }
 
@@ -5413,7 +5413,10 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     }
     // While the switch is closed, an edit that leaves both dates as stored leaves the set as stored too: a
     // bed move or a discharge must not be refused because the dates now derive a closed set (Vera, 2026-12-23).
-    var sameDates = !!stored && _patientFieldNorm("dob", m.dob) === _patientFieldNorm("dob", stored[6])
+    // A date of birth filled into a blank cell counts as unchanged: the app derives one for a legacy record
+    // and sends it with the first edit.
+    var storedDob = stored ? _patientFieldNorm("dob", stored[6]) : "";
+    var sameDates = !!stored && (!storedDob || _patientFieldNorm("dob", m.dob) === storedDob)
       && _patientFieldNorm("admissionDate", m.admissionDate) === _patientFieldNorm("admissionDate", stored[7]);
     if (sameDates && !_ruleSetOpen(ruleSet)) ruleSet = storedSet;
     if (storedSet && storedSet !== ruleSet && scope !== null) throw _codedError(RULE_SET_EDIT_MSG, "RuleSet", false);

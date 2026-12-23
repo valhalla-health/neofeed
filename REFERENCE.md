@@ -693,7 +693,7 @@ The sync cache key carries the ward set (`sync4_` since 2026-12-23), so no ward'
 
 **The rule set (2026-11-25, `paediatric-wards` group 3) needs no migration.** `registerPatient` writes the record's
 rule set into Patient_Registry V (`ruleSet`) on its next save, and an order is checked against the set the backend
-derives (`_ruleSetOf`), with a blank V read as that set. Either half can go first: an older frontend sends no set,
+derives (`_ruleSetOf`), with a blank V read as newborn (since 2026-12-23). Either half can go first: an older frontend sends no set,
 which is read as newborn, and an older backend ignores the one this frontend sends. To label column V, run
 `ensurePatHeaderColumns()` (dry run), then `ensurePatHeaderColumns(true)`; a blank header passes the schema guard,
 so this is cosmetic. From this backend on, a new registration needs a date of birth no later than the admission

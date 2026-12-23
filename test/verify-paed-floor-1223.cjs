@@ -155,6 +155,14 @@ T.section('§ 5 the switch PAED_ENABLED', () => {
     const m = h.as(who, { action: 'updatePatient', base: e, patient: Object.assign({}, e, { currentBed: 'NICU 9' }) });
     T.ok(`5.9b closed: V "${v}", ${who} moves the bed, V stays`, m.ok === true && h.row('NF-E1')[10] === 'NICU 9' && (h.row('NF-E1')[V] || '') === v, m);
   }
+  const c = withSecondSet(backend());
+  seed(c, 'NF-E3', Object.assign({}, OLD, { dob: '' }));
+  const e3 = c.sync('doc').find(x => x.sessionId === 'NF-E3');
+  // The app fills a missing date of birth in and sends it with the first edit.
+  const fill = c.as('doc', { action: 'updatePatient', base: e3, patient: Object.assign({}, e3, { dob: OLD.dob, currentBed: 'NICU 9' }) });
+  T.ok('5.9d closed: a blank date of birth filled in does not hold up a bed move', fill.ok === true && c.row('NF-E3')[10] === 'NICU 9' && !c.row('NF-E3')[V], fill);
+  const shutBlank = c.as('doc', { action: 'logDailyNutrition', sessionId: 'NF-E3', entry: ORDER() });
+  T.ok('5.9e closed: its order says the set is not open yet, on paper', shutBlank.code === 'RuleSetClosed', shutBlank);
   const b = withSecondSet(backend());
   b.prop('PAED_ENABLED', 'true');
   seed(b, 'NF-E2', OLD);
