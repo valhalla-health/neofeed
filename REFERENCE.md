@@ -1039,6 +1039,57 @@ day it has an order (no bed or a free-text bed, kept outside `ALL`). A day with 
 Another cut-off for one look: Run a one-line function `function qi13() { qiSubmitTimesRefresh("13:00"); }`. The
 next night's run writes 14:00 again; change `QI_SUBMIT_CUTOFF` by PR to change it for good.
 
+### QI: weekly totals, `QI_WeeklyTotals` (2026-12-24, not set up)
+
+The unit's TPN orders per finished week, and its energy and protein per four weeks, as totals for QI (Pp,
+2026-12-24: hidden when they come from fewer than 5 infants, with no ward split). One tab, for NICU and SCN
+together (`gas-backend.gs` § QI: the unit's TPN orders per finished week; `test/verify-qi-weekly-totals-1224.cjs`).
+An order is counted as `QI_SubmitTimes` counts it for its `ALL` row, so a week's `orders` is that tab's
+`tpn_orders` added up, `revised` its `revised`, and `late` its `after_cutoff` less `admit_day_after_cutoff`.
+
+| Column | What it holds |
+|---|---|
+| `kind`, `from`, `to`, `group` | `week` (Monday to Sunday, group `ALL`), or `block` (28 days from `QI_WEEKLY_FROM`, 2026-11-02; one row per band of day of life: `DOL 1-3`, `DOL 4-7`, `DOL 8-14`, `DOL 15+`) |
+| `hidden` | `yes` when the row comes from fewer than `min_infants` infants: every figure on it is blank |
+| `infants` | week rows: infants with a counted order in the week. Blank on block rows: with it, a week's count less the shown bands' could bound a hidden band's count, and at 4 gave it |
+| `orders` | week rows: submitted TPN orders dated in the week |
+| `late`, `late_of`, `late_pct` | week rows: orders whose final version came after the cut-off, among the `late_of` timed orders not dated the infant's admission day; the percentage of the two |
+| `revised` | week rows: orders the TPN room got a later version of |
+| `kcal_mean`, `protein_mean` | block rows: the mean of `Daily_Log`'s `kcal` and `pro` columns over the band's orders, one decimal: kcal/kg/day and g/kg/day as ordered, TPN and enteral together, not TPN alone; an order with either blank, `kcal` 0 or below, a negative `pro` or a day of life below 1 is left out |
+| `min_infants`, `cutoff`, `frozen_at` | the threshold and the cut-off the row was built with, and when it was written |
+
+- **Small counts are blank.** A row from fewer than 5 infants is hidden, and so is a period with no order.
+  **What is kept back is a hidden row's figures, not how many infants it has:** `hidden` itself says fewer than 5,
+  and the shown week rows of the same 28 days can narrow that (16 infants in a week over four hidden bands is 4 in
+  each, when every infant has an order with energy and protein). No energy or protein figure of those infants follows from it.
+  On a shown row, a count from 1 to 4 infants is blank, and so is a count that leaves 1 to 4 infants behind it (`late_of` less `late` is the orders on time, `orders` less `late` is those
+  and the admission-day and untimed ones, `orders` less `late_of` is the admission-day and untimed ones alone). 0
+  is shown. `late` and `revised` overlap, so `late` less `revised` in general counts no set of orders and is not
+  tested: it gives a lower bound (at least that many late orders had one version). Where it is a count (`revised`
+  0, or `late` equal to `orders`) it equals one already tested. **The rule hides counts from 1 to 4 infants; it does
+  not cover a shown row whose infants are all alike:** 5 infants, 5 orders and 5 late says each had one late order. `QI_WEEKLY_MIN_INFANTS` is 5 by Pp's word for this tab; the
+  analysis rule for tables made from `QI_Export` is stricter (cells of 7 or fewer, § QI export).
+- **A finished period is written once.** The run adds the periods the tab does not hold and never clears,
+  rewrites or deletes a row. Totals built twice can differ by one infant (an erasure, a late revision), and the
+  two subtracted would show that infant. So a written row does not follow `Daily_Log`: a version sent after the
+  row was written is not in it, and **a PDPA erasure does not lower a written row**. What an erasure should do to
+  written totals, and to a copy outside the Sheet, is open with Pp and the DPO (`BACKLOG.md`).
+- **Release this tab's numbers or `QI_SubmitTimes`', not both for the same weeks.** That tab is rebuilt in full
+  every night and drops an erased infant, so after an erasure a week's written `orders` less that tab's sum is the
+  erased infant's order count. Inside the Sheet this adds nothing, since `Daily_Log` is there.
+- **A period is written two whole days after it ends** (`QI_WEEKLY_SETTLE_DAYS`): a week that ends on Sunday is
+  written by a run on Wednesday or later, so a version sent after midnight on Sunday is in.
+- **No patient field, and nothing reachable from the web app.** `qiWeeklyTotalsRefresh()` runs from the editor;
+  `doPost` answers "Unknown action". There is no route, key or trigger for a pull from outside: `PRD.md` keeps a
+  QI export out until its lawful basis is settled, and the same holds before these numbers leave the Sheet.
+- **A tab of this name with another header stops the run** before anything is written. It takes no lock: run it
+  from one editor window at a time. After a restore from a backup, the tab comes back as the backup held it and
+  the next run adds what is missing; rows written since the backup are rebuilt from `Daily_Log` as it is then.
+
+**Setting it up** (on Pp's go-ahead, after the DPO's answer): `clasp push` from `main`, then Run ▸
+`qiWeeklyTotalsRefresh`. The log reads `QI_WeeklyTotals: N rows added, M kept. Left out: …`. Check one shown
+week against `QI_SubmitTimes`' `ALL` rows for the same seven days.
+
 ### MyBreastmilk push, `mybmPushRun` (2026-11-27, off)
 
 `mybmPushRun` sends MyBreastmilk (MyBM), the pumping app for the mothers of NICU and SCN infants, each linked
