@@ -126,6 +126,8 @@
     "TPN_WT_RANGE_G.0": { "unit": "g", "sign": "positive" },
     "TPN_WT_RANGE_G.1": { "unit": "g", "sign": "positive" },
     "TPN_WT_MANUAL_MAX_DIFF": { "unit": "fraction of the automatic weight", "sign": "positive" },
+    "TPN_WT_HOLD_DIFF": { "unit": "fraction of the last order's dosing weight", "sign": "positive" },
+    "TPN_WT_ASK_DIFF": { "unit": "fraction of the last order's dosing weight", "sign": "positive" },
     "K_BAG_MEQ_PER_L.peripheral.warn": { "unit": "mEq K/L of the prepared bag", "sign": "positive" },
     "K_BAG_MEQ_PER_L.peripheral.red": { "unit": "mEq K/L of the prepared bag", "sign": "positive" },
     "K_BAG_MEQ_PER_L.peripheral.hardMax": { "unit": "mEq K/L of the prepared bag", "sign": "positive" },

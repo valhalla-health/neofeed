@@ -400,6 +400,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
     {
       patient,
       dol,
+      entries,
       onClose: () => setShowDateModal(false),
       onConfirm: (dateStr) => {
         setShowDateModal(false);
@@ -433,10 +434,11 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
     // of stacked three high on a phone — .tbl-entries is nowrap and the
     // box above scrolls; each unit once, under its column name, not
     // after every number (the Trend's METRICS units, so the two agree);
-    // and no Day admit column. The Trend still plots by admission day.
-    /* @__PURE__ */ React.createElement("div", { className: "tbl-scroll" }, /* @__PURE__ */ React.createElement("table", { className: "tbl tbl-entries" }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "DOL"), /* @__PURE__ */ React.createElement("th", null, "Date"), /* @__PURE__ */ React.createElement(EntryTh, { label: "Weight", metric: "weight" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Fluid", metric: "fluid" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "GIR", metric: "gir" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Protein", metric: "pro" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Energy", metric: "kcal" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Na / K", metric: "na" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Ca / P", metric: "ca" }), /* @__PURE__ */ React.createElement("th", null, "Route"), /* @__PURE__ */ React.createElement("th", null, "สถานะ"), onDeleteEntry && /* @__PURE__ */ React.createElement("th", null))), /* @__PURE__ */ React.createElement("tbody", null, (() => {
+    // and no Day admit column. Energy before Fluid and Protein before GIR
+    // since 2026-12-24 (Pp). The Trend still plots by admission day.
+    /* @__PURE__ */ React.createElement("div", { className: "tbl-scroll" }, /* @__PURE__ */ React.createElement("table", { className: "tbl tbl-entries" }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("th", null, "DOL"), /* @__PURE__ */ React.createElement("th", null, "Date"), /* @__PURE__ */ React.createElement(EntryTh, { label: "Weight", metric: "weight" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Energy", metric: "kcal" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Fluid", metric: "fluid" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Protein", metric: "pro" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "GIR", metric: "gir" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Na / K", metric: "na" }), /* @__PURE__ */ React.createElement(EntryTh, { label: "Ca / P", metric: "ca" }), /* @__PURE__ */ React.createElement("th", null, "Route"), /* @__PURE__ */ React.createElement("th", null, "สถานะ"), onDeleteEntry && /* @__PURE__ */ React.createElement("th", null))), /* @__PURE__ */ React.createElement("tbody", null, (() => {
       const admitDol = D_L.admissionDol(patient);
-      return entries.slice().sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || ""))).map((e, i) => {
+      return entries.concat(D_L.carriedMilkRows(patient, entries)).sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || ""))).map((e, i) => {
         const pending = /^(local_)?tmp_/.test(String(e.entryId || ""));
         const editable = !!(onEditEntry && e.entryId) && !pending;
         const eDol = D_L.entryDol(patient, e);
@@ -445,21 +447,22 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
           {
             key: e.entryId || i,
             "data-admit-day": eDol - admitDol,
+            "data-carried": e.carried ? "" : void 0,
             onClick: editable ? () => onEditEntry(e) : void 0,
-            title: pending ? "กำลังบันทึก…" : editable ? e.lastModifiedBy ? `แก้ไขล่าสุดโดย ${e.lastModifiedBy} — กดเพื่อแก้ไข` : "กดเพื่อแก้ไข" : "บันทึกเก่า — แก้ไขไม่ได้",
+            title: e.carried ? "แถวนี้ไม่ใช่ใบสั่ง แค่คำนวณให้ดู ใช้ปริมาณนมจากใบสั่ง DOL " + e.from + " กับน้ำหนักที่ชั่งวันนั้น" : pending ? "กำลังบันทึก…" : editable ? e.lastModifiedBy ? `แก้ไขล่าสุดโดย ${e.lastModifiedBy} — กดเพื่อแก้ไข` : "กดเพื่อแก้ไข" : "บันทึกเก่า — แก้ไขไม่ได้",
             style: { cursor: editable ? "pointer" : "default" }
           },
           /* @__PURE__ */ React.createElement("td", { className: "num", style: { fontWeight: 600 } }, eDol),
           /* @__PURE__ */ React.createElement("td", { style: { color: "var(--ink-3)", fontSize: 11.5 } }, window.NEOFEED_FMT_DATE?.(e.ts) || e.ts),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, e.weight || "—"),
-          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.fluid, 0)),
-          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.gir, 1)),
-          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.pro, 1)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.kcal, 0)),
+          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.fluid, 0)),
+          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.pro, 1)),
+          /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.gir, 1)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.na, 1), " / ", n(e.k, 1)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.ca, 0), " / ", n(e.p, 0)),
           /* @__PURE__ */ React.createElement("td", { style: { color: "var(--ink-2)" } }, e.route),
-          /* @__PURE__ */ React.createElement("td", null, pending ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "กำลังบันทึก…") : /* @__PURE__ */ React.createElement("span", { className: `chip${D_L.isDraftEntry(e) ? " warn" : " ok"}` }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_L.isDraftEntry(e) ? "Draft · ยังไม่ submit" : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted")),
+          /* @__PURE__ */ React.createElement("td", null, e.carried ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "ไม่มีใบสั่ง · คิดจากนม DOL ", e.from) : pending ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "กำลังบันทึก…") : /* @__PURE__ */ React.createElement("span", { className: `chip${D_L.isDraftEntry(e) ? " warn" : " ok"}` }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_L.isDraftEntry(e) ? Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก" : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted")),
           onDeleteEntry && /* @__PURE__ */ React.createElement("td", { onClick: (e2) => e2.stopPropagation() }, e.entryId && !pending && /* @__PURE__ */ React.createElement("button", { className: "icon-btn", title: "ลบบันทึกนี้", onClick: (ev) => handleDelete(ev, e) }, /* @__PURE__ */ React.createElement(Icon, { name: "trash", size: 14, color: "var(--crit)" })))
         );
       });
@@ -470,11 +473,14 @@ function EntryTh({ label, metric }) {
   const unit = METRICS.find((m) => m.key === metric).unit;
   return /* @__PURE__ */ React.createElement("th", null, label, /* @__PURE__ */ React.createElement("span", { className: "th-unit" }, unit));
 }
-function LogDateModal({ patient, dol, onClose, onConfirm }) {
+function LogDateModal({ patient, dol, entries, onClose, onConfirm }) {
   const today = D_L.todayLocal();
   const [mode, setMode] = React.useState("today");
   const [date, setDate] = React.useState(today);
   const pickedDol = D_L.dolAtDate(patient, date);
+  const target = mode === "pick" ? date : today;
+  const existing = (entries || []).some((e) => D_L.normalizeDateStr(e.ts) === target && e.entryId && !String(e.entryId).startsWith("tmp_"));
+  const checkMilk = !existing && D_L.latestOrderIsNoTpn(entries);
   return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 380 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "บันทึกข้อมูลโภชนาการ"), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 10 } }, [
     { key: "today", label: `วันนี้ · DOL ${dol}` },
     { key: "pick", label: "เลือกวันที่ย้อนหลัง" }
@@ -510,7 +516,7 @@ function LogDateModal({ patient, dol, onClose, onConfirm }) {
       onChange: (e) => setDate(e.target.value),
       style: { flex: "1 1 160px", minHeight: 44 }
     }
-  ), /* @__PURE__ */ React.createElement("span", { className: "chip brand", style: { fontSize: 12 } }, "DOL ", pickedDol)), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "ยกเลิก"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: () => onConfirm(mode === "pick" ? date : today) }, /* @__PURE__ */ React.createElement(Icon, { name: "plus", size: 14, color: "#fff" }), " ดำเนินการต่อ")))));
+  ), /* @__PURE__ */ React.createElement("span", { className: "chip brand", style: { fontSize: 12 } }, "DOL ", pickedDol)), checkMilk && /* @__PURE__ */ React.createElement("div", { className: "logdate-milk", style: { fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.5 } }, "ใบสั่งล่าสุดไม่มี TPN หน้าถัดไปใส่นมเดิมไว้ให้แล้ว เช็กก่อน Submit ว่ายังกินเท่าเดิมไหม"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose }, "ยกเลิก"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: () => onConfirm(mode === "pick" ? date : today) }, /* @__PURE__ */ React.createElement(Icon, { name: "plus", size: 14, color: "#fff" }), " ดำเนินการต่อ")))));
 }
 const NURSING_FEED_OPTIONS = [...Object.entries(D_L.EN_DB).map(([k, v]) => [k, v.label]), ["MIXED", "หลายชนิด"]];
 const nursingFeedLabel = (k) => k === "MIXED" ? "หลายชนิด" : D_L.EN_DB[k]?.label || k || "";

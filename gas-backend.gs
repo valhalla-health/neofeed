@@ -2872,7 +2872,10 @@ function _validateLogEntry(entry) {
   // These are plausibility bounds, not clinical targets: the calculator's own
   // alerts are what tell a doctor a figure is high. Their job here is only to
   // stop a typo or a direct POST from writing nonsense into the sheet.
-  _checkRange(entry.weight,       200, 8000, "Weight (g)");
+  // A draft may come before the infant is weighed, stored as 0 (Pp, 2026-12-24).
+  // A submitted order never: Submit, here and in publishDailyLog, needs one.
+  if (!(entry.status === "draft" && Number(entry.weight) === 0))
+    _checkRange(entry.weight,     200, 8000, "Weight (g)");
   _checkRange(entry.fluid,        0,   300,  "Fluid (mL/kg/d)");
   _checkRange(entry.gir,          0,   30,   "GIR (mg/kg/min)");
   _checkRange(entry.pro,          0,   8,    "Protein (g/kg/d)");
@@ -3784,6 +3787,7 @@ function publishDailyLog(sessionId, entryId, publishedBy, expectedLastModified, 
     // saved again first.
     var refusal = _stopRefusal(_parseJson(cur[24], null), "บันทึกนี้มาจากแอปรุ่นเก่า เปิดรายการแล้วบันทึกใหม่ก่อนส่ง");
     if (refusal) return { error: refusal };
+    if (cur[3] !== "" && !(Number(cur[3]) > 0)) return { error: "ยังไม่ได้ใส่น้ำหนัก เปิดรายการ ใส่ Current weight แล้วค่อย Submit" };
     var publishedAt = new Date().toISOString();
     // Publish writes AH:AI only (columns 34–35), so a 38-column tab (A–AL) is
     // wide enough. It does not need AM (printJson), which a save widens for.

@@ -134,6 +134,7 @@ function mount(props, { pressRoute = true } = {}) {
   mount({ centerPoint });
   setField('Volume(mL/day)', 100);
   setField('Dextrose final', 10);
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   eq('after edits, localStorage is empty', window.localStorage.length, 0);
@@ -167,6 +168,7 @@ function mount(props, { pressRoute = true } = {}) {
   mount({ centerPoint });
   setField('Volume(mL/day)', 100);
   setField('Dextrose final', 10);
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   await click(saveButton());
@@ -189,6 +191,7 @@ function mount(props, { pressRoute = true } = {}) {
   ok('…naming the Step 1 fields', /Other IV/.test(missingText()) && /Drug volume/.test(missingText()), missingText());
   ok('…and not the Intake / Output ones', !/Urine output|Drain content|\bInput\b/.test(missingText()), missingText());
   ok('…nor telling the user to fill a card that is not there', !/Intake \/ Output/.test(missingText()), missingText());
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   eq('Step 1 filled → nothing missing', missingText(), '');
@@ -197,6 +200,7 @@ function mount(props, { pressRoute = true } = {}) {
   // The legacy screen is unchanged: the card and its three fields still gate.
   mount({ onLog() { return Promise.resolve({ ok: true, entryId: 'e-2', lastModified: 'lm-2' }); }, onUpdate() {}, onSaved() {} });
   ok('the legacy screen still has the Intake / Output card', cardTitles().some(t => /Intake \/ Output/.test(t)), cardTitles());
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   ok('…and still requires Urine output', /Urine output/.test(missingText()), missingText());
@@ -205,6 +209,7 @@ function mount(props, { pressRoute = true } = {}) {
   console.log('\n── §4 the critical-value reason reaches Center Point ──');
   saved = [];
   mount({ centerPoint });
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   setField('Volume(mL/day)', 300);
@@ -221,6 +226,7 @@ function mount(props, { pressRoute = true } = {}) {
 
   saved = [];
   mount({ centerPoint });
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   setField('Volume(mL/day)', 100);
@@ -236,6 +242,7 @@ function mount(props, { pressRoute = true } = {}) {
   const from = '2026-09-15T01:00:00.000Z', to = '2026-09-16T01:00:00.000Z';
   saved = [];
   mount({ centerPoint });
+  setField('Current weight', 1200);
   setField('Other IV', 0);
   setField('Drug volume', 0);
   setField('Volume(mL/day)', 300);
@@ -295,6 +302,7 @@ function mount(props, { pressRoute = true } = {}) {
   ]) {
     saved = [];
     mount({ centerPoint });
+    setField('Current weight', 1200);
     setField('Other IV', 0);
     setField('Drug volume', 0);
     setField('Volume(mL/day)', 300);

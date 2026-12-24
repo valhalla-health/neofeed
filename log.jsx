@@ -536,7 +536,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
       </div>
 
       {showDateModal && (
-        <LogDateModal patient={patient} dol={dol}
+        <LogDateModal patient={patient} dol={dol} entries={entries}
           onClose={() => setShowDateModal(false)}
           onConfirm={(dateStr) => { setShowDateModal(false); onAddToday(dateStr); }} />
       )}
@@ -580,7 +580,8 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
           // of stacked three high on a phone — .tbl-entries is nowrap and the
           // box above scrolls; each unit once, under its column name, not
           // after every number (the Trend's METRICS units, so the two agree);
-          // and no Day admit column. The Trend still plots by admission day.
+          // and no Day admit column. Energy before Fluid and Protein before GIR
+          // since 2026-12-24 (Pp). The Trend still plots by admission day.
           <div className="tbl-scroll">
           <table className="tbl tbl-entries">
             <thead>
@@ -588,10 +589,10 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                 <th>DOL</th>
                 <th>Date</th>
                 <EntryTh label="Weight" metric="weight" />
-                <EntryTh label="Fluid" metric="fluid" />
-                <EntryTh label="GIR" metric="gir" />
-                <EntryTh label="Protein" metric="pro" />
                 <EntryTh label="Energy" metric="kcal" />
+                <EntryTh label="Fluid" metric="fluid" />
+                <EntryTh label="Protein" metric="pro" />
+                <EntryTh label="GIR" metric="gir" />
                 <EntryTh label="Na / K" metric="na" />
                 <EntryTh label="Ca / P" metric="ca" />
                 <th>Route</th>
@@ -609,7 +610,9 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                 // put rows out of order whenever that column was stale (the
                 // same reason the DOL cell below is re-derived); `ts` is the
                 // fact the row is actually filed under.
-                return entries.slice()
+                // A day weighed on unchanged milk with no order gets a row of
+                // its own, worked from the last order (D_L.carriedMilkRows).
+                return entries.concat(D_L.carriedMilkRows(patient, entries))
                   .sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")))
                   .map((e, i) => {
                   // A row still under app.jsx's optimistic "tmp_" id (or
@@ -622,25 +625,25 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                   const editable = !!(onEditEntry && e.entryId) && !pending;
                   const eDol = D_L.entryDol(patient, e);
                   return (
-                    <tr key={e.entryId || i} data-admit-day={eDol - admitDol}
+                    <tr key={e.entryId || i} data-admit-day={eDol - admitDol} data-carried={e.carried ? "" : undefined}
                       onClick={editable ? () => onEditEntry(e) : undefined}
-                      title={pending ? "กำลังบันทึก…" : editable ? (e.lastModifiedBy ? `แก้ไขล่าสุดโดย ${e.lastModifiedBy} — กดเพื่อแก้ไข` : "กดเพื่อแก้ไข") : "บันทึกเก่า — แก้ไขไม่ได้"}
+                      title={e.carried ? "แถวนี้ไม่ใช่ใบสั่ง แค่คำนวณให้ดู ใช้ปริมาณนมจากใบสั่ง DOL " + e.from + " กับน้ำหนักที่ชั่งวันนั้น" : pending ? "กำลังบันทึก…" : editable ? (e.lastModifiedBy ? `แก้ไขล่าสุดโดย ${e.lastModifiedBy} — กดเพื่อแก้ไข` : "กดเพื่อแก้ไข") : "บันทึกเก่า — แก้ไขไม่ได้"}
                       style={{ cursor: editable ? "pointer" : "default" }}>
                       <td className="num" style={{ fontWeight: 600 }}>{eDol}</td>
                       <td style={{ color: "var(--ink-3)", fontSize: 11.5 }}>{window.NEOFEED_FMT_DATE?.(e.ts) || e.ts}</td>
                       <td className="num">{e.weight || "—"}</td>
-                      <td className="num">{n(e.fluid, 0)}</td>
-                      <td className="num">{n(e.gir, 1)}</td>
-                      <td className="num">{n(e.pro, 1)}</td>
                       <td className="num">{n(e.kcal, 0)}</td>
+                      <td className="num">{n(e.fluid, 0)}</td>
+                      <td className="num">{n(e.pro, 1)}</td>
+                      <td className="num">{n(e.gir, 1)}</td>
                       <td className="num">{n(e.na, 1)} / {n(e.k, 1)}</td>
                       <td className="num">{n(e.ca, 0)} / {n(e.p, 0)}</td>
                       <td style={{ color: "var(--ink-2)" }}>{e.route}</td>
                       <td>
-                        {pending
+                        {e.carried ? <span className="chip"><span className="d" />ไม่มีใบสั่ง · คิดจากนม DOL {e.from}</span> : pending
                           ? <span className="chip"><span className="d" />กำลังบันทึก…</span>
                           : <span className={`chip${D_L.isDraftEntry(e) ? " warn" : " ok"}`}>
-                              <span className="d" />{D_L.isDraftEntry(e) ? "Draft · ยังไม่ submit"
+                              <span className="d" />{D_L.isDraftEntry(e) ? (Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก")
                                 : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted"}
                             </span>}
                       </td>
@@ -676,11 +679,16 @@ function EntryTh({ label, metric }) {
 
 // Choice shown when starting a new log entry — today, or back-dated to a
 // past calendar date (so a missed day can still be logged).
-function LogDateModal({ patient, dol, onClose, onConfirm }) {
+function LogDateModal({ patient, dol, entries, onClose, onConfirm }) {
   const today = D_L.todayLocal();   // local date, not UTC — before 07:00 ICT the UTC date is yesterday
   const [mode, setMode] = React.useState("today"); // "today" | "pick"
   const [date, setDate] = React.useState(today);
   const pickedDol = D_L.dolAtDate(patient, date);
+  // No TPN: ask whether the milk is still the same (Pp, 2026-12-24), unless the
+  // day already has an order, which opens instead of a new one.
+  const target = mode === "pick" ? date : today;
+  const existing = (entries || []).some(e => D_L.normalizeDateStr(e.ts) === target && e.entryId && !String(e.entryId).startsWith("tmp_"));
+  const checkMilk = !existing && D_L.latestOrderIsNoTpn(entries);
 
   return (
     <div className="picker-backdrop" onClick={onClose}>
@@ -711,6 +719,11 @@ function LogDateModal({ patient, dol, onClose, onConfirm }) {
               <input type="date" className="inp" min={patient?.admissionDate || undefined} max={today} value={date}
                 onChange={e => setDate(e.target.value)} style={{ flex: "1 1 160px", minHeight: 44 }} />
               <span className="chip brand" style={{ fontSize: 12 }}>DOL {pickedDol}</span>
+            </div>
+          )}
+          {checkMilk && (
+            <div className="logdate-milk" style={{ fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.5 }}>
+              ใบสั่งล่าสุดไม่มี TPN หน้าถัดไปใส่นมเดิมไว้ให้แล้ว เช็กก่อน Submit ว่ายังกินเท่าเดิมไหม
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>

@@ -7,6 +7,88 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-24 (3) — The day's weight is typed every day
+
+Same branch and PR as (2). `calculator.jsx`, `log.jsx`, `registry.jsx`, `app.jsx`, `fenton.jsx`, `data.js` and
+**`gas-backend.gs`: the backend is deployed before the frontend**, or saving a draft with no weight is refused.
+What changes is the weight a new order starts from. No limit or dose formula moves, a saved order prints as it did, and
+`CONSTANTS_VERSION` stays.
+
+- **Current weight starts empty on a new order** (Pp, 2026-12-24: "ให้ตรง current weight ยังไม่ pre-fill เพื่อให้แพทย์ใส่
+  current weight ทุกวัน"; from the ward: the order is typed after rounds, before the infant is weighed, and nobody
+  goes back to change it). Until now it took the last weight on record. Only a weight measured on the order's own day
+  fills it (the growth chart, the nurses' morning weight). The last weight and its DOL stand under the box.
+- **Save draft works without it; Submit and print do not** (Pp: "save draft ได้ แต่พอ submit ต้องใส่ current wt ถึงจะกด
+  submit and print ได้"). A yellow line says today's weight is not in, and the ward list and the log say
+  "DRAFT · ยังไม่ใส่น้ำหนัก". The draft is stored with weight 0; the
+  backend takes that for a draft only, and `publishDailyLog` refuses a row whose weight is 0. A draft reopened after the
+  infant was weighed that day takes that weight.
+- **The figures show before it is typed** (Pp: "ถ้ายังไม่ใส่เคอร์เรนต์เวทพวกการคำนวณอื่นๆก็ยังขึ้นโชว์การคำนวณได้"). TPN calc.
+  weight starts from the weight the last order was dosed on (with no earlier order, the last weight on record or the birth
+  weight); the box and the yellow line name it.
+- **Then today's weight fills TPN calc. weight, unless it is more than 10 % from the one used yesterday** (Pp: "ถ้าน้ำหนัก
+  ต่างจากที่ใช้เมื่อวาน มากกว่า 10% ให้ดึง น้ำหนักเมื่อวานมาใช้ก่อน", for infants with oedema, hydrops for one). Then yesterday's is
+  kept, Step 1 names both weights, and one press takes today's. Birth weight still holds while the infant is below it.
+  A weight typed by hand used to come over every day until someone cleared it; now it goes once today's is within 10 %.
+  Limit: an infant not weighed for a week can grow more than 10 %, and stays on the old weight until someone presses.
+  Past 20 % the order also needs a reason, as before (`CR-WT-MANUAL`). New rule `CR-WT-HOLD`.
+  A new-agent check found cases where the kept weight was lost or renamed: a browser draft restored onto a saved row, a
+  reopened draft, a corrected Current weight, and "ใช้ค่าอัตโนมัติ" with the box empty. Each is fixed with a case. A typed 0
+  no longer opens Submit, and this browser's last save, which may be a draft, is not taken for yesterday's order.
+  Not changed: a kept weight prints as "กำหนดเอง", as a typed one does.
+- **More than 15 % apart, a dialog asks which weight to dose on** (Pp: "ถ้าน้ำหนักต่างเกิน 15% ค่อยให้ pop up"). It opens
+  when the cursor leaves Current weight, never while typing, and the weight pressed fills TPN calc. weight. "แก้ Current
+  weight" goes back to the box. Closed without an answer, yesterday's weight stands and Submit opens it again; Save draft
+  works. A corrected weight, or a draft reopened on yesterday's weight, asks again. From 10 to 15 % only the line and its button show.
+  A second new-agent check found the weight going wrong on five paths, each fixed with a case: a browser draft typed
+  before weighing and restored twice; Calculator pressed in the menu from another day's order, which started today's on
+  the weight before that day (older than this branch); an old answer reused after a change of mind; a TPN calc. weight
+  typed before weighing and dropped; a half-typed figure left in a browser draft. A nurse account is not asked.
+- **Three screen fixes** (Pp, 2026-12-24): "Dismiss" ran out of its button on a phone; the line under TPN calc. weight
+  that names the last order's weight stays on one line; "attending discretion" is gone from under Target fluid.
+- **"พิมพ์จากมือถือ" sits behind Print order** on the Calculator (Pp: "จะได้ไม่รกหน้าจอ"). On a touch screen Print order opens
+  two buttons, the print sheet and the steps to the ward printer; with a mouse it prints at once. The ward's Print order
+  list and Print ทั้งหมด keep the steps on the page.
+- **New log** still asks only which day. A window asking for the weight first was built and taken out the same day:
+  the empty box and the locked Submit already ask (ward, 2026-12-24).
+- **Growth velocity with weights that are not daily.** An order that repeats the weight before it was read as a
+  weighing with no gain, so an infant weighed weekly looked slower than it was. Such rows are left out, and the slope
+  starts at the newest weight at least 6 days before the last. The same weight for more than 7 days is no gain, in red.
+- **20 g/day passes beside 15 g/kg/d, from 2,000 g** (Pp: "ถ้ามากกว่า 20-30g/day ก็ให้เทียบเท่ากับ มากกว่า 15g/kg/day").
+  Under 2,000 g only g/kg/d grades. The readout and the alert show both figures.
+- **A weight saved on the growth page moves the day's Fluid and the other per-kg figures** when milk is unchanged and
+  nobody submits: All entries shows a row "ไม่มีใบสั่ง · คิดจากนม DOL n", the last No TPN order's amounts over the new weight
+  (birth weight while below it). Shown only: nothing is saved, and it stops when the milk is due its check, after D+3.
+  An order with TPN or IV fluid, one Submitted with feeds below the minimum, and a day that already has an order or a
+  draft get no such row. The Trend graph and Alerts do not read it.
+- **No TPN infants, every 3 days:** the ward list asks for a new weight and a check of the milk, and New log for the milk.
+- **Second clinician.** None: the 10 %, 15 % and 20 g/day limits are Pp's decisions alone (change protocol step 3).
+- Tests: `verify-weight-rules-1224.cjs`, new; `verify-save-draft.cjs` has the draft with no weight and the
+  10 % rule; `verify-ward-print-1012.cjs` has the touch-screen Print order; `verify-clinical-rules.cjs` takes a `prior` weight. The harnesses that opened a new order on yesterday's weight now type one.
+
+## Session 2026-12-24 (2) — The growth chart can be read on a phone
+
+Frontend only: `fenton.jsx`, the chart's drawing, and the column order of one table in `log.jsx`. No reference table, percentile rule, dose figure or
+printed order moves and `CONSTANTS_VERSION` stays. Pp, 2026-12-24: the daily weights hid each other, and the
+centile curves of weight, length and HC were too close together to compare.
+
+- **The infant's line.** Each dot had a white ring that covered the dot before it, over a line under 1 px wide on
+  a phone. The line is now 2 px in the same red and runs through every measurement. A small dot is drawn where it
+  stands clear of the last one; the newest and the tapped point are large.
+- **Zoom.** Dots, lines and the label keep their size on screen, so zooming in separates the days.
+- **The label** is no longer cut off or drawn over the centile names. A tap on another day opens that day with its
+  own percentile, read by the same function as "Current trajectory" (`percentileOf`).
+- **The curves.** Length and HC start at the 5 cm line under the lowest curve or measurement, not at 0 cm. Under
+  520 px the chart is taller than wide. Grid lines are every 2 weeks, and every 500 g on a phone. The 3rd, 10th,
+  90th and 97th are darker.
+- The printed growth sheet (พิมพ์กราฟ) keeps its shape and gets the same axes and colours, with a dot for every
+  measurement.
+- A length or HC cell that is not a number is left off the drawing instead of breaking the line after it.
+- **All entries (Dashboard).** Energy now comes before Fluid, and Protein before GIR (Pp, same day): Weight, Energy,
+  Fluid, Protein, GIR, Na / K, Ca / P. The figures are the same; two harnesses follow the new order.
+- `test/verify-fenton-readable-1224.cjs`, new, 39 checks; it fails on the parent commit. Three older harnesses
+  read the y scale from its first label instead of assuming 0, and two of them the new colours.
+
 ## Session 2026-12-24 (1) — A weight between two centile curves is read on the z scale
 
 Frontend only: `fenton.jsx`, one function (`centileAmong`). No table, dose figure or printed order moves

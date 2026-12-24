@@ -152,7 +152,7 @@ const readoutHint = () => {
 };
 
 // The chart's own scales, recovered from what it drew: the x tick labels
-// (22 … 42) and the first two horizontal grid lines (0 and one y step). The
+// (22 … 42) and the first two horizontal grid lines (one y step apart). The
 // chart is the <svg> holding the 50th-centile path; the card header's icon is
 // an <svg> too.
 const GRID = 'oklch(94% 0.008 198)';
@@ -165,8 +165,11 @@ const scales = (yStep) => {
   const rows = [...svg.querySelectorAll('line')]
     .filter(l => l.getAttribute('stroke') === GRID && l.getAttribute('y1') === l.getAttribute('y2'))
     .map(l => Number(l.getAttribute('y1')));
+  // The first grid line is the lowest y label: 0 g, or the 5 cm line under the
+  // length and head curves (2026-12-24).
+  const base = Number([...svg.querySelectorAll('text[text-anchor="end"]')][0].textContent.replace(/,/g, ''));
   const y0 = rows[0], y1 = rows[1];
-  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => y0 + v * (y1 - y0) / yStep };
+  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => y0 + (v - base) * (y1 - y0) / yStep };
 };
 // The on-curve points of the 50th-centile path: the M point and each C's end.
 const p50Anchors = () => {
@@ -261,7 +264,7 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
 
     await tab('Length');
     eq('the Length tab carries no not-verified note', noteText(), null);
-    const ls = scales(10), lp = p50Anchors();
+    const ls = scales(5), lp = p50Anchors();
     ok('the length 50th starts at 24.0 wk, its first row', near(lp[0][0], ls.x(24)), { x: lp[0][0], want: ls.x(24) });
     ok(`the 30-week length median (${lM(30)} cm) is drawn at 30.0 wk, not 30.5`, hasAnchor(lp, ls.x(30), ls.y(lM(30))) && !hasAnchor(lp, ls.x(30.5), ls.y(lM(30))), lp.map(p => p.map(v => +v.toFixed(1))));
     ok('the length 50th ends at the 42-week edge, on the 42-week median', near(lp[lp.length - 1][0], ls.x(42)) && near(lp[lp.length - 1][1], ls.y(lM(42))), lp[lp.length - 1]);

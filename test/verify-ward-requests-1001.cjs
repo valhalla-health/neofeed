@@ -125,15 +125,15 @@ console.log('\n── #3 All entries: no Day admit column, units in the header, 
   const name = (th) => [...th.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
   const unit = (th) => th.querySelector('.th-unit')?.textContent ?? null;
   eq('the columns', ths.map(name),
-    ['DOL', 'Date', 'Weight', 'Fluid', 'GIR', 'Protein', 'Energy', 'Na / K', 'Ca / P', 'Route', 'สถานะ', '']);
+    ['DOL', 'Date', 'Weight', 'Energy', 'Fluid', 'Protein', 'GIR', 'Na / K', 'Ca / P', 'Route', 'สถานะ', '']);
   ok('no Day admit column', !ths.some(th => /day\s*admit/i.test(th.textContent)));
   eq('each unit, under its name', ths.map(unit),
-    [null, null, 'g', 'mL/kg/d', 'mg/kg/min', 'g/kg/d', 'kcal/kg/d', 'mEq/kg/d', 'mg/kg/d', null, null, null]);
+    [null, null, 'g', 'kcal/kg/d', 'mL/kg/d', 'g/kg/d', 'mg/kg/min', 'mEq/kg/d', 'mg/kg/d', null, null, null]);
 
   const trs = [...table.querySelectorAll('tbody tr')];
   const cells = (tr) => [...tr.cells].slice(0, 9).map(td => td.textContent.trim());
-  eq('newest row: DOL · Date · Weight · Fluid · GIR · Protein · Energy · Na / K · Ca / P',
-    cells(trs[0]).filter((_, i) => i !== 1), ['15', '1200', '112', '5.6', '3', '66', '6 / 2', '100 / 62']);
+  eq('newest row: DOL · Date · Weight · Energy · Fluid · Protein · GIR · Na / K · Ca / P',
+    cells(trs[0]).filter((_, i) => i !== 1), ['15', '1200', '66', '112', '3', '5.6', '6 / 2', '100 / 62']);
   eq('older row, its stale stored dol re-derived from the date', cells(trs[1])[0], '13');
   ok('no unit is repeated in any cell',
     trs.every(tr => [...tr.cells].every(td => !/(mL|g|kcal|mEq|mg)\/kg|\d\s*g$/.test(td.textContent.trim()))),

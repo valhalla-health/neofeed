@@ -273,7 +273,7 @@ eq('Current weight is untouched by the override', fieldValue('Current weight'), 
 // mL/kg/d × 1.450 kg = 145 mL/d, where the automatic 1.500 kg would give 150.
 setField('Target fluid', 100);
 const planText = [...container.querySelectorAll('.field-hint')]
-  .map(d => d.textContent).find(t => /mL\/d · attending discretion/.test(t)) || '';
+  .map(d => d.textContent).find(t => /^= [\d,.]+ mL\/d$/.test(t)) || '';
 ok_('doses are computed from the overridden weight (145 mL/d)', /=\s*145\s*mL\/d/.test(planText), planText);
 
 // ── #7: typing the automatic figure back in clears the override ───────────
