@@ -7,6 +7,24 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-24 (4) — QI: `QI_WeeklyTotals`, the unit's weekly totals, written once per finished week
+
+Branch `claude/qi-weekly-totals`. `gas-backend.gs` (`qiWeeklyTotals`, `qiWeeklyTotalsRefresh`),
+`test/verify-qi-weekly-totals-1224.cjs`, `REFERENCE.md` (§ QI: weekly totals). Backend only, editor-run, not set
+up. No figure that is saved, printed or dosed moves, and `CONSTANTS_VERSION` stays.
+
+- **What it adds** (Pp, 2026-12-24: the totals as a draft, hidden below 5 infants, no ward split). One tab for
+  NICU and SCN together: per week, infants, TPN orders, orders after the 14:00 cut-off and revised orders; per 28
+  days and band of day of life, infants and the mean of the `kcal` and `pro` columns. The counts are
+  `QI_SubmitTimes`' `ALL` rows added up, and the harness checks that on the same rows.
+- **Three rules against a single infant showing.** A row from fewer than 5 infants is hidden. On a shown row a
+  count from 1 to 4 infants, or one that leaves 1 to 4 behind it, is blank. And a finished period is written once:
+  the run only adds periods, because totals built twice can differ by one infant and the difference is that infant.
+- **Admission-day orders are outside `late`**, as Pp decided for `QI_SubmitTimes` on 2026-12-12.
+- **No route out.** Nothing is reachable from `doPost`, and no key or trigger is added: `PRD.md` keeps a QI
+  export out until its lawful basis is settled. What a PDPA erasure does to a written row is open (`BACKLOG.md`).
+- **Checked:** the harness is red against `main`'s backend, and 20 planted rule changes each turn it red.
+
 ## Session 2026-12-24 (3) — The day's weight is typed every day
 
 Same branch and PR as (2). `calculator.jsx`, `log.jsx`, `registry.jsx`, `app.jsx`, `fenton.jsx`, `data.js` and
