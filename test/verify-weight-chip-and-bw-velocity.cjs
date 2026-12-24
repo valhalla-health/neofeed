@@ -170,7 +170,9 @@ const velocityText = () => {
 
     const above = infant(1150, 13, []);
     // Five days flat, not two: two days apart is now "shortSpan" (2026-12-20).
-    const ga = D.growthVelocity(above, [order(above, 8, 1200), order(above, 13, 1200)]);
+    // Measured: an order that repeats the last weight is not a weighing since
+    // 2026-12-24 (verify-weight-rules-1224.cjs).
+    const ga = D.growthVelocity(infant(1150, 13, [{ dol: 8, w: 1200 }, { dol: 13, w: 1200 }]));
     eq('above birth weight and flat for five days is still graded', ga.status, 'critical');
     eq('…at 0 g/kg/d', ga.vel, 0);
 

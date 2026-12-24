@@ -299,8 +299,10 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
 function NoTpnTag({ p, entries }) {
   if (!isActivePatient(p) || !D_R.latestOrderIsNoTpn(entries)) return null;
   const due = D_R.noTpnEntryDueOn(entries);
-  const dueText = due ? ` · ลงนมใหม่ ${due.slice(8, 10)}/${due.slice(5, 7)}` : "";
-  return <span className="log-badge is-no-tpn" title={`ใบสั่งล่าสุดไม่มี TPN${dueText}`}>No TPN</span>;
+  const dueText = due ? ` · ครบกำหนดชั่งน้ำหนักและเช็กนม ${due.slice(8, 10)}/${due.slice(5, 7)}` : "";
+  // The day it is due, the row says what to do (Pp, 2026-12-24).
+  const dueNow = !!due && D_R.todayLocal() >= due && D_R.needsEntryOn(entries);
+  return <span className="log-badge is-no-tpn" title={`ใบสั่งล่าสุดไม่มี TPN${dueText}`}>No TPN{dueNow ? " · ชั่งน้ำหนัก + เช็กนม" : ""}</span>;
 }
 
 // ── "TPN ทั้งหอ": one ward's infants on TPN on one page (Pp, 2026-11-14) ──
@@ -745,7 +747,10 @@ function PrinterHelp({ onPrint = null }) {
   const close = () => { setOpen(false); setN(0); };
   if (!open) {
     return (
-      <div className="printer-help" style={{ margin: "0 0 12px", maxWidth: 760 }}>
+      <div className="printer-help" style={{ margin: "0 0 12px", maxWidth: 760, display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {onPrint && <button type="button" className="btn primary" style={{ minHeight: 44 }} onClick={onPrint}>
+          <Icon name="pdf" size={14} color="#fff" /> เปิดหน้าพิมพ์
+        </button>}
         <button type="button" className="btn" style={{ minHeight: 44 }} onClick={() => setOpen(true)}>
           <Icon name="pdf" size={14} /> พิมพ์จากมือถือ สแกน QR ต่อเครื่องพิมพ์ ward
         </button>
@@ -1301,7 +1306,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                       title={hasToday ? "บันทึกวันนี้แล้ว"
                         : draftToday ? "บันทึกร่างไว้ — กรอกให้ครบแล้ว Submit"
                         : lastEntry ? `บันทึกล่าสุด DOL ${D_R.entryDol(p, lastEntry)}` : "ยังไม่มีบันทึก"}>
-                  {hasToday ? "✓ LOGGED" : draftToday ? "DRAFT" : "NEEDS ENTRY"}
+                  {hasToday ? "✓ LOGGED" : draftToday ? (D_R.draftNeedsWeight(p, log[p.sessionId], today) ? "DRAFT · ยังไม่ใส่น้ำหนัก" : "DRAFT") : "NEEDS ENTRY"}
                 </span>
                 )}
                 <NoTpnTag p={p} entries={log[p.sessionId]} />
@@ -1487,7 +1492,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                             title={hasToday ? "บันทึกวันนี้แล้ว"
                               : draftToday ? "บันทึกร่างไว้ — กรอกให้ครบแล้ว Submit"
                               : lastEntry ? `บันทึกล่าสุด DOL ${D_R.entryDol(p, lastEntry)}` : "ยังไม่มีบันทึก"}>
-                        {hasToday ? "✓ LOGGED" : draftToday ? "DRAFT" : "NEEDS ENTRY"}
+                        {hasToday ? "✓ LOGGED" : draftToday ? (D_R.draftNeedsWeight(p, log[p.sessionId], today) ? "DRAFT · ยังไม่ใส่น้ำหนัก" : "DRAFT") : "NEEDS ENTRY"}
                       </span>
                       )}
                       <NoTpnTag p={p} entries={log[p.sessionId]} />

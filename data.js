@@ -1173,6 +1173,14 @@ const MAX_ZN_MG_DAY = 5;
 // Alert thresholds: they move no dose, so CONSTANTS_VERSION stays.
 const TPN_WT_RANGE_G = [200, 8000];
 const TPN_WT_MANUAL_MAX_DIFF = 0.2;
+// A new order's TPN calc. weight is the automatic one, unless that is more than
+// this fraction away from the weight the last order was dosed on: then the last
+// order's is kept until someone chooses (Pp, 2026-12-24: an oedematous infant,
+// hydrops for one, weighs more than the weight to dose on).
+const TPN_WT_HOLD_DIFF = 0.1;
+// More than this fraction away, a dialog asks which of the two weights to dose
+// on, and Submit waits for the answer (Pp, 2026-12-24: "ต่างเกิน 15%").
+const TPN_WT_ASK_DIFF = 0.15;
 // Elemental Mg, MW 24.305 g/mol ÷ valence 2 = mg per mEq. Since 2026-10-28 the
 // Mg box takes mg/kg/d and divides by this to store mEq (calcInput.mgPerKg);
 // KCMH_STOCK.mgso4_10's mEq/mL stays the mL authority.
@@ -2380,6 +2388,15 @@ function hasDraftOnDate(entries, date) {
   return (entries || []).some(e => isDraftEntry(e) && normalizeDateStr(e.ts) === target);
 }
 
+// Today's draft still waits for the infant's weight: none on the draft, none
+// measured that day (Pp, 2026-12-24). The ward list says so on its DRAFT badge.
+function draftNeedsWeight(patient, entries, date) {
+  const target = normalizeDateStr(date || todayLocal());
+  const dol = dolAtDate(patient, target);
+  return (entries || []).some(e => isDraftEntry(e) && normalizeDateStr(e.ts) === target && !(Number(e.weight) > 0))
+    && !(hasDolAnchor(patient) && (patient?.weights || []).some(m => Number(m?.w) > 0 && Number(m.dol) === dol));
+}
+
 // ── Draft orders (Praew, 2026-09-23) ──────────────────────────
 // "Save draft" keeps an order whose required boxes are not all filled yet
 // (Daily_Log column O, status "draft"). A draft is not a record of what the
@@ -2873,6 +2890,44 @@ function weightSeries(patient, entries) {
   return [...byDol.values()].sort((a, b) => a.dol - b.dol);
 }
 
+// A day weighed with no order, on milk alone (Pp, 2026-12-24: "บางทีไม่ได้ Submit
+// ในหน้า Fluid รวมเพราะกินนมเท่าเดิม"): the last order's own volumes over the new
+// weight. Shown beside the orders and never saved, printed or counted as one.
+//   - only after an order the ward list asks for again in 3 days
+//     (noTpnEntryDueOn: No TPN, no IV fluid, feeds not under the bar), and only
+//     up to that day, when the milk itself has to be checked again;
+//   - every per-kg figure of such an order is a fixed daily amount over the
+//     dosing weight, so all of them scale by old kg over new kg;
+//   - the new divisor is the weight, never under birth weight, as for an order.
+// Returns rows { carried: true, ts, dol, weight, from (the order's DOL), … }.
+const CARRIED_PER_KG = ["fluid", "gir", "pro", "kcal", "na", "k", "ca", "p", "enVolPerKg"];
+function carriedMilkRows(patient, entries) {
+  if (!hasDolAnchor(patient)) return [];
+  const birth = dolAtDate(patient, todayLocal());
+  const rows = [];
+  for (const m of (patient?.weights || [])) {
+    const w = Number(m?.w), dol = Number(m?.dol);
+    if (!(w > 0) || !(dol >= 1) || dol > birth) continue;
+    const ts = addDaysToDateStr(todayLocal(), dol - birth);
+    if ((entries || []).some(e => normalizeDateStr(e?.ts) === ts)) continue;
+    const last = previousFinalEntry(entries, ts);
+    const due = last ? noTpnEntryDueOn([last]) : null;
+    if (!due || ts > due) continue;
+    const ci = last.calcInput || {};
+    const ml = (Number(ci.enVol) || 0) * (Number(ci.enFreq) || 0) + (Number(ci.enVol2) || 0) * (Number(ci.enFreq2) || 0);
+    const oldG = Number(ci.tpnWtG) > 0 ? Number(ci.tpnWtG) : ml / Number(last.enVolPerKg) * 1000;
+    if (!(ml > 0) || !(oldG > 0) || !isFinite(oldG)) continue;
+    const newG = Math.max(w, Number(patient?.bw) || 0);
+    const row = { carried: true, ts, dol, weight: w, from: entryDol(patient, last), route: last.route };
+    for (const k of CARRIED_PER_KG) {
+      const v = last[k];
+      row[k] = v == null || v === "" || !isFinite(Number(v)) ? v : Number(v) * oldG / newG;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
 // A weight recorded for one DOL, merged into weights[] exactly the way the
 // growth chart's MeasurementLogger merges it: an entry already on that DOL
 // keeps its length/HC and takes the new weight; otherwise a new entry is added
@@ -3000,6 +3055,20 @@ function currentWeight(patient, entries, asOfDol) {
 //      REGAIN_EXPECTED_BY_DOL, is the normal loss of the first days (point 1).
 //      A rise 5 days ago or more is graded by the slope, as before.
 //
+//   6. **Only days the infant was weighed** (Pp, 2026-12-24). A daily order that
+//      repeats the last weight is not a weighing: until that day the box came
+//      filled with it. Counted as one, it filled the seven rows of an infant weighed weekly: 0 g/kg/d in
+//      critical red the day before each weigh, too high the day after. The slope
+//      now runs from the newest weighing six days back or more (for daily
+//      weights the same seven rows as before), else the first since the regain.
+//      The same weight for over a week does count, as no gain: that infant is
+//      either not growing or not weighed, and the page must not go quiet.
+//
+//   7. **From 2 kg, 20 g/day passes as well** (Pp, 2026-12-24: "ถ้ามากกว่า
+//      20-30g/day ก็ให้เทียบเท่ากับ มากกว่า 15g/kg/day"; asked, she took 20 g/day
+//      from 2 kg). At 2 kg, 15 g/kg/d is already 30 g/day. `gPerDay` is returned
+//      with `vel`; under 20 g/day the g/kg/d lines grade as before.
+//
 // Returns { status, vel, days, from, to, reason } where status is one of
 //   "ok" | "low" | "critical"          — a real, gradeable velocity
 //   "physiologicalLoss"                — not yet above birth weight, DOL <= 14, or
@@ -3019,6 +3088,10 @@ const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
 const GROWTH_VEL_MIN_DAYS = 5;           // days between the two weights (point 4)
+const GROWTH_VEL_WINDOW_DAYS = 6;        // days back the slope starts, at least (point 6)
+const GROWTH_REPEAT_MAX_DAYS = 7;        // a repeated weight older than this counts as no gain (point 6)
+const GROWTH_GAIN_OK_G_DAY = 20;         // g/day that passes too (point 7) …
+const GROWTH_GAIN_OK_FROM_G = 2000;      // … from this weight, g
 const EARLY_RISE_MAX_DOL = 7;            // a rise above birth weight this early is not the regain (point 5)
 function growthVelocity(patient, entries) {
   // Both stores (weightSeries): a ward that records weight only in the order
@@ -3099,13 +3172,14 @@ function growthVelocity(patient, entries) {
     };
   }
 
-  // Up to the last seven weighed rows, but never reaching back before regain.
-  const usable = wts.slice(Math.max(regainIdx, wts.length - 7));
+  // The weighings since the regain (point 6). The regain itself always counts.
+  const usable = wts.filter((r, i) => i >= regainIdx && (i === regainIdx || !(r.src === "order" && r.w === wts[i - 1].w)));
+  if (latest.dol - usable[usable.length - 1].dol > GROWTH_REPEAT_MAX_DAYS) usable.push(latest);
   if (usable.length < 2) return { status: "insufficientData", vel: null, days: 0, to: latest };
-  const from = usable[0], to = usable[usable.length - 1];
-  // Point 4. weightSeries keeps one weight a day, so seven rows always span
-  // six days: a window shorter than GROWTH_VEL_MIN_DAYS means fewer rows since
-  // the regain, and there is nothing further back to reach for.
+  const to = usable[usable.length - 1];
+  const from = usable.filter(r => to.dol - r.dol >= GROWTH_VEL_WINDOW_DAYS).pop() || usable[0];
+  // Point 4: with nothing six days back, the slope starts at the first weighing
+  // since the regain, and there is nothing further back to reach for.
   if (to.dol - from.dol < GROWTH_VEL_MIN_DAYS) {
     return { status: "shortSpan", vel: null, days: to.dol - from.dol, to: latest,
       reason: `ชั่งน้ำหนักห่างกันไม่ถึง ${GROWTH_VEL_MIN_DAYS} วัน ยังไม่คำนวณอัตราการเจริญเติบโต` };
@@ -3114,8 +3188,12 @@ function growthVelocity(patient, entries) {
   const avgKg = (from.w + to.w) / 2 / 1000;
   if (!avgKg) return { status: "insufficientData", vel: null, days: 0, to: latest };
   const vel = (to.w - from.w) / days / avgKg;
-  const status = vel < GROWTH_VEL_CRITICAL ? "critical" : vel < GROWTH_VEL_TARGET ? "low" : "ok";
-  return { status, vel, days, from, to };
+  const gPerDay = (to.w - from.w) / days;
+  const byGain = to.w >= GROWTH_GAIN_OK_FROM_G;
+  const status = vel >= GROWTH_VEL_TARGET || (byGain && gPerDay >= GROWTH_GAIN_OK_G_DAY) ? "ok"
+    : vel < GROWTH_VEL_CRITICAL ? "critical" : "low";
+  const target = `≥ ${GROWTH_VEL_TARGET} g/kg/d${byGain ? ` หรือ ≥ ${GROWTH_GAIN_OK_G_DAY} g/day` : ""}`;
+  return { status, vel, gPerDay, target, days, from, to };
 }
 
 // Divisor (grams) for intake/output mL/kg/day math: the previous day's
@@ -4288,7 +4366,7 @@ window.NEOFEED_DATA = {
   // The printed order at up to 115 %, shrunk a step at a time to one A4 page
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
-  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
+  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
@@ -4317,7 +4395,7 @@ window.NEOFEED_DATA = {
   // reference at 42 weeks PMA. REGAIN_EXPECTED_BY_DOL (14) splits the
   // not-yet-above case into the expected window and a caution past it.
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
-  GROWTH_VEL_MIN_DAYS,
+  GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
   WARDS, WARD_BED_RUNS, wardByKey,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
@@ -4341,7 +4419,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,
@@ -4349,7 +4427,7 @@ window.NEOFEED_DATA = {
   savedCalcVersionOf, orderHeldForResubmit, resubmitDue,
   // THE current weight — every screen calls it with the patient's Daily_Log
   // (see currentWeight) — and the joined series it reads.
-  currentWeight, weightSeries,
+  currentWeight, weightSeries, carriedMilkRows,
   // A weight merged into weights[] the growth chart's way (the nursing form
   // records its weight through it), and the nursing I/O helpers
   upsertWeight, nursingIntakeMl, nursingRecordOn, normalizeNursingMap,

@@ -316,7 +316,7 @@ function computeAlerts(patient, allEntries) {
       id: "growth-velocity",
       level: gv.status === "critical" ? "crit" : "warn",
       title: gv.status === "critical" ? "Growth velocity critically low" : "Growth velocity below target",
-      body: `${D_A.displayNum(gv.vel, 1)} g/kg/d over ${gv.days} d (DOL ${gv.from.dol}→${gv.to.dol}, measured from the regain of birth weight) — target ≥${D_A.GROWTH_VEL_TARGET} g/kg/d (ESPGHAN 2022 ≥17–20 for catch-up).`,
+      body: `${D_A.displayNum(gv.vel, 1)} g/kg/d (${D_A.displayNum(gv.gPerDay, 0)} g/day) over ${gv.days} d (DOL ${gv.from.dol}→${gv.to.dol}, measured from the regain of birth weight) — target ${gv.target} (ESPGHAN 2022 ≥17–20 for catch-up).`,
       dol: gv.to.dol, ref: "ESPGHAN 2022"
     });
   } else if (gv.status === "belowBirthWeight") {
@@ -2873,7 +2873,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             <NoPatientCard onPick={() => setPickerOpen(true)} />}
           {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard />}
           {view === "calculator" && shown && (
-            <CalculatorView active={active} dol={dol} editEntry={editEntry} logDate={logDate}
+            // One form per order: from a saved or back-filled order to a new one, the
+            // form is built again, or the new one keeps the other's weight and
+            // starts from the order before that day (2026-12-24).
+            <CalculatorView key={`${activeId}·${editEntry?.entryId || "new"}·${logDate || ""}`} active={active} dol={dol} editEntry={editEntry} logDate={logDate}
               log={log} activeId={activeId} token={user?.token} role={role}
               nursing={nursingLive ? (nursing[activeId] || []) : null} ordersReadOnly={ordersReadOnly}
               userLabel={user?.name ? `${user.name}${user.email ? ` (${user.email})` : ""}` : (user?.email || "")}
@@ -3137,6 +3140,14 @@ function CalculatorView({ active, dol, editEntry, logDate, log, activeId, token,
     document.querySelector('.work-inner')?.setAttribute('data-date', new Date().toLocaleDateString('th-TH'));
     document.dispatchEvent(new CustomEvent('__neofeed_print'));
   };
+  // On a phone or tablet Print order opens the two ways to print, the steps to
+  // the ward printer among them (Pp, 2026-12-24: "พิมพ์จากมือถือให้ไปซ่อนอยู่ใน Print
+  // Order"). With a mouse it prints at once, as before.
+  const [printOpen, setPrintOpen] = React.useState(false);
+  const pressPrint = () => {
+    if (window.matchMedia?.("(pointer: coarse)")?.matches) setPrintOpen(v => !v);
+    else requestPrint();
+  };
   // The print list's automatic print waits for the edit lock's first answer,
   // and never goes while a colleague has this order open: the banner below
   // is how the user learns someone may be amending it, and a preview opened
@@ -3215,7 +3226,7 @@ function CalculatorView({ active, dol, editEntry, logDate, log, activeId, token,
               puts its sheet in the one job, and a tap here printed it at once
               as well, so pharmacy got it twice (Pp's review of #224). */}
           {!printAll && (
-            <button className="btn" onClick={requestPrint}>
+            <button className="btn" onClick={pressPrint} aria-expanded={printOpen || undefined}>
               <Icon name="pdf" size={14} /> Print order
             </button>
           )}
@@ -3223,7 +3234,7 @@ function CalculatorView({ active, dol, editEntry, logDate, log, activeId, token,
         </div>
       </div>
 
-      {!printAll && <PrinterHelp onPrint={requestPrint} />}
+      {!printAll && printOpen && <PrinterHelp onPrint={() => { setPrintOpen(false); requestPrint(); }} />}
 
       {/* Print ทั้งหมด from the ward's list (app.jsx printQueue): which order
           of the run is being collected. Nothing to tap: the run goes on by
@@ -4784,7 +4795,7 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
                   <td className="num" style={{ padding: "8px 12px" }}>{e.showDol}</td>
                   {/* At most 2 decimals, no trailing zero; the Sheet keeps the
                       full figure (Praew, 2026-09-22 — it printed 60.80000000000001). */}
-                  <td className="num" style={{ padding: "8px 12px" }}>{D_A.displayNum(e.weight, 2)}</td>
+                  <td className="num" style={{ padding: "8px 12px" }}>{Number(e.weight) > 0 ? D_A.displayNum(e.weight, 2) : "—"}</td>
                   <td className="num" style={{ padding: "8px 12px" }}>{D_A.displayNum(e.kcal, 2)}</td>
                   <td className="num" style={{ padding: "8px 12px" }}>{D_A.displayNum(e.pro, 2)}</td>
                   <td style={{ padding: "8px 12px", color: "var(--ink-2)" }}>{e.route}</td>

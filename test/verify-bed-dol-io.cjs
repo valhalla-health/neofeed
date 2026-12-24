@@ -354,6 +354,7 @@ function setField(labelText, value) {
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
 }
+setField('Current weight', 1500);   // the box starts empty since 2026-12-24
 setField('Other IV', 60);
 eq('new entry: Input tracks prescribed fluid', ioFields().input, '60');
 setField('Drug volume', 9);

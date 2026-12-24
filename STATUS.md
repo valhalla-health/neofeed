@@ -1,7 +1,7 @@
 # NeoFeed — Status
 
 > **How to read this file.** The first entry is what the ward runs now, with the backend's rollback. The frontend
-> rolls back to the target its release PR names: for #353 that is `release-2026-12-23-pr351` (`6489235`), by
+> rolls back to the target its release PR names: for #360 that is release #356 (`174e8b8`, no tag), by
 > `npx wrangler rollback` or the Worker's Deployments tab (`REFERENCE.md` § Before and after, and rolling back).
 > The 📝 entries after it keep the mark they were written with: some already say they are live, and nobody has
 > sorted them since. The sections under the entries still carry versions from September 2026 (`@56`,
@@ -11,15 +11,9 @@
 > and moves the ✅ entry before it, and the entries that release made live, to the top of `STATUS-HISTORY.md`,
 > unchanged.
 
-> ✅ **2026-12-23 (3) — Backend `@83` is the ward deployment (from `main` at `cadeca7`, PR #352), and release #353 is live on both hosts (`release-2026-12-23-pr353`, `1d7c1a2`).** Checked after the switch: `tools/check-deployments.mjs` reads production at `@83`, `verify-release.mjs` had 0 failures. `PAED_ENABLED` is unset, so every infant stays on the newborn set. Not tried: a signed-in order on `@83`. Rollback: `@82`. Deploy with `clasp --user chula` (`REFERENCE.md`). Open: the `purgeSessionRecords` trigger (`BACKLOG.md`). `CHANGELOG.md` 2026-12-23 (3).
+> ✅ **2026-12-24 — Release #360 is live on both hosts (`release-2026-12-24-pr360`, `2033918`), with #357, #358 and #359; the backend stays at `@83`.** `verify-release.mjs` had 0 failures. The ward sees two changes: a weight between two centile curves is read on the z scale, and the Peditrace cap reads "max 15 mL/day". Release #356 (`174e8b8`, 2026-12-23) went out before it with #355's "10% Amino acid" label. Backend rollback: `@82`. Still open: the `purgeSessionRecords` trigger (`BACKLOG.md`).
 
-> 📝 **2026-12-24 (1) — On `main` after this PR, not released: a weight between two centile curves is read on the z scale.** `fenton.jsx` only. Under 36.5 weeks the percentile of a weight was up to 5 points off Fenton's calculator near the 25th and the 75th; it is now within 2, on screen and on the printed growth sheet, and a DOL-1 weight is read the same way (`CHANGELOG.md` 2026-12-24 (1); `test/verify-fenton-weight-centile-z-1224.cjs`). No dose figure or printed order moves.
-
-> 📝 **2026-12-23 (7) — The printed order's Normal Requirement cell and Step 5's hint read `Peditrace 1 mL/kg/day (max 15 mL/day)`, where both read `(max 15 mL)`; branch `claude/peditrace-per-day`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-23 (7).
-
-> 📝 **2026-12-23 (5) — This file keeps the newest ✅ entry, every 📝 entry with its mark untouched and six standing sections; 95 older dated entries, the state block of 2026-11-01 and twelve "How … was verified" sections are in `STATUS-HISTORY.md`, word for word (1,782 lines before and after, not counting blank lines and bare `>` lines); branch `claude/status-history`.** Documents only, nothing served changes, no `clasp` step. `CHANGELOG.md` 2026-12-23 (5) and (6).
-
-> 📝 **2026-12-23 (4) — Step 3's amino-acid field and the copied order text read "10% Amino acid" instead of the trade name Aminoven; the printed order, the TPN room's page and Center Point keep the product name; branch `claude/vibrant-knuth-m2gd74`, live with the release after it.** Frontend only; no figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-23 (4).
+> 📝 **2026-12-24 (2) and (3) — A new order starts with Current weight empty (figures show from yesterday's weight, which stays when today's is more than 10 % away; a draft saves without it, Submit and print wait for it), growth velocity leaves out repeated weights and passes 20 g/day from 2,000 g, a weight saved on the growth page moves the day's per-kg milk figures, and the growth chart is readable on a phone; branch `claude/fenton-readable-line`, live with the release after it. The backend goes first (`clasp deploy`): the ward's backend refuses a draft with no weight.** The weight a new order starts from changes; no limit or dose formula moves and a saved order prints as it did, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-24 (2) and (3).
 
 > 📝 **2026-12-23 (2) — The ward page shows only the wards an admin gave the account; ทดสอบระบบ is closed (`TEST_AREA_OPEN`), so New session needs a bed; a "ยังไม่ได้เลือกเตียง" tile appears only when a record has no bed or a bed in no ward; New session offers only the held wards' beds; admins see "สก. ยังไม่เปิดใช้", a label with no ward behind it; branch `claude/paed-floor-2a`, PR #352, live in release #353.** Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-23 (2).
 

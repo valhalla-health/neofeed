@@ -161,8 +161,9 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
 function NoTpnTag({ p, entries }) {
   if (!isActivePatient(p) || !D_R.latestOrderIsNoTpn(entries)) return null;
   const due = D_R.noTpnEntryDueOn(entries);
-  const dueText = due ? ` · ลงนมใหม่ ${due.slice(8, 10)}/${due.slice(5, 7)}` : "";
-  return /* @__PURE__ */ React.createElement("span", { className: "log-badge is-no-tpn", title: `ใบสั่งล่าสุดไม่มี TPN${dueText}` }, "No TPN");
+  const dueText = due ? ` · ครบกำหนดชั่งน้ำหนักและเช็กนม ${due.slice(8, 10)}/${due.slice(5, 7)}` : "";
+  const dueNow = !!due && D_R.todayLocal() >= due && D_R.needsEntryOn(entries);
+  return /* @__PURE__ */ React.createElement("span", { className: "log-badge is-no-tpn", title: `ใบสั่งล่าสุดไม่มี TPN${dueText}` }, "No TPN", dueNow ? " · ชั่งน้ำหนัก + เช็กนม" : "");
 }
 const wardTpnWards = () => [...D_R.WARDS.map((w) => [w.key, w.label]), ["other", otherWardName()]];
 const WARD_TPN_RANK = { crit: 0, warn: 1 };
@@ -419,7 +420,7 @@ function PrinterHelp({ onPrint = null }) {
     setN(0);
   };
   if (!open) {
-    return /* @__PURE__ */ React.createElement("div", { className: "printer-help", style: { margin: "0 0 12px", maxWidth: 760 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => setOpen(true) }, /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14 }), " พิมพ์จากมือถือ สแกน QR ต่อเครื่องพิมพ์ ward"));
+    return /* @__PURE__ */ React.createElement("div", { className: "printer-help", style: { margin: "0 0 12px", maxWidth: 760, display: "flex", gap: 8, flexWrap: "wrap" } }, onPrint && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn primary", style: { minHeight: 44 }, onClick: onPrint }, /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14, color: "#fff" }), " เปิดหน้าพิมพ์"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => setOpen(true) }, /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14 }), " พิมพ์จากมือถือ สแกน QR ต่อเครื่องพิมพ์ ward"));
   }
   return /* @__PURE__ */ React.createElement(
     "div",
@@ -747,7 +748,7 @@ function PatientRegistry({
           className: "log-badge" + (hasToday ? " is-logged" : draftToday ? " is-draft" : ""),
           title: hasToday ? "บันทึกวันนี้แล้ว" : draftToday ? "บันทึกร่างไว้ — กรอกให้ครบแล้ว Submit" : lastEntry ? `บันทึกล่าสุด DOL ${D_R.entryDol(p, lastEntry)}` : "ยังไม่มีบันทึก"
         },
-        hasToday ? "✓ LOGGED" : draftToday ? "DRAFT" : "NEEDS ENTRY"
+        hasToday ? "✓ LOGGED" : draftToday ? D_R.draftNeedsWeight(p, log[p.sessionId], today) ? "DRAFT · ยังไม่ใส่น้ำหนัก" : "DRAFT" : "NEEDS ENTRY"
       ), /* @__PURE__ */ React.createElement(NoTpnTag, { p, entries: log[p.sessionId] }), /* @__PURE__ */ React.createElement(ResubmitTag, { p, entries: log[p.sessionId], today })),
       /* @__PURE__ */ React.createElement("div", { className: "pmc-actions" }, /* @__PURE__ */ React.createElement(
         "button",
@@ -844,7 +845,7 @@ function PatientRegistry({
           className: "log-badge" + (hasToday ? " is-logged" : draftToday ? " is-draft" : ""),
           title: hasToday ? "บันทึกวันนี้แล้ว" : draftToday ? "บันทึกร่างไว้ — กรอกให้ครบแล้ว Submit" : lastEntry ? `บันทึกล่าสุด DOL ${D_R.entryDol(p, lastEntry)}` : "ยังไม่มีบันทึก"
         },
-        hasToday ? "✓ LOGGED" : draftToday ? "DRAFT" : "NEEDS ENTRY"
+        hasToday ? "✓ LOGGED" : draftToday ? D_R.draftNeedsWeight(p, log[p.sessionId], today) ? "DRAFT · ยังไม่ใส่น้ำหนัก" : "DRAFT" : "NEEDS ENTRY"
       ), /* @__PURE__ */ React.createElement(NoTpnTag, { p, entries: log[p.sessionId] }), /* @__PURE__ */ React.createElement(ResubmitTag, { p, entries: log[p.sessionId], today }))),
       /* @__PURE__ */ React.createElement("td", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 4, justifyContent: "flex-end", flexWrap: "nowrap" } }, /* @__PURE__ */ React.createElement(
         "button",

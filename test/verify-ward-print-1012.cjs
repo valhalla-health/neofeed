@@ -191,6 +191,18 @@ const scenarios = {
     await t.click(printRow('AA'));
     await settle(t);
     A.eq('4.7 the same order picked again prints again', t.printed, 2);
+
+    // Pp, 2026-12-24: "พิมพ์จากมือถือให้ไปซ่อนอยู่ใน Print Order".
+    A.ok('4.8 the phone printing steps are not on the page', !document.querySelector('.printer-help'));
+    await t.click(t.btn(/^\s*Print order/));
+    A.ok('4.9 with a mouse Print order prints at once', t.printed === 3 && !document.querySelector('.printer-help'));
+    const mm = t.window.matchMedia;
+    t.window.matchMedia = (q) => ({ matches: /coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+    await t.click(t.btn(/^\s*Print order/));
+    A.ok('4.10 on a touch screen it opens the choices, printing nothing yet', t.printed === 3 && !!t.btn(/พิมพ์จากมือถือ/));
+    await t.click(t.btn(/^\s*เปิดหน้าพิมพ์/));
+    A.ok('4.11 …one tap prints and closes them', t.printed === 4 && !document.querySelector('.printer-help'));
+    t.window.matchMedia = mm;
   },
 
   async 'blocked'(A) {

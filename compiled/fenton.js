@@ -12,6 +12,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const metric = printMetric || metricState;
   const [view, setView] = React.useState(null);
   const dragRef = React.useRef(null);
+  const [picked, setPicked] = React.useState(null);
   const svgWrapRef = React.useRef(null);
   const [renderedWidth, setRenderedWidth] = React.useState(760);
   React.useEffect(() => {
@@ -24,6 +25,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     ro.observe(el);
     return () => ro.disconnect();
   }, [sexValid]);
+  const tall = !printMetric && renderedWidth < 520;
+  React.useEffect(() => {
+    setView(null);
+  }, [tall]);
   if (!sexValid) {
     return /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h fenton-card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "chart", size: 14, color: "var(--brand)" }), "Fenton 2025 growth chart"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { role: "alert", className: "fenton-sex-invalid", style: {
       padding: "12px 14px",
@@ -107,21 +112,23 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const birthOnly = points.length > 0 && points[points.length - 1].dol === 1;
   const dataset = birthOnly ? birthDataset : monitorDataset;
   const yLabel = metric === "weight" ? "Weight (g)" : metric === "length" ? "Length (cm)" : "Head Circumference (cm)";
-  const yVals = dataset.flatMap((r) => r.slice(1));
-  const yMin = 0;
-  const yMax = Math.max(...yVals) * 1.05;
-  const W = 760, H = 460;
+  const drawn = points.filter((p) => String(p.value).trim() !== "" && Number.isFinite(Number(p.value)));
+  const yVals = [...dataset.flatMap((r) => r.slice(1)), ...drawn.map((p) => Number(p.value))];
+  const yStep = metric !== "weight" ? 5 : tall ? 500 : 1e3;
+  const yMin = metric === "weight" ? 0 : Math.max(0, Math.floor((Math.min(...yVals) - 0.5) / yStep) * yStep);
+  const yMax = yMin + (Math.max(...yVals) - yMin) * 1.05;
+  const W = 760, H = tall ? 840 : 460;
   const chartScale = printMetric ? 1 : Math.min(1, Math.max(renderedWidth / W, 0.35));
   const px = (v) => v / chartScale;
   const pad = { l: px(64), r: px(42), t: px(24), b: px(44) };
   const xScale = (x) => pad.l + (x - xMin) / (xMax - xMin) * (W - pad.l - pad.r);
   const yScale = (y) => H - pad.b - (y - yMin) / (yMax - yMin) * (H - pad.t - pad.b);
   const PERCENTILES = [
-    { idx: 1, label: "3rd", color: "oklch(82.4% 0.039 139)", w: 1.2, dash: "4 3" },
-    { idx: 2, label: "10th", color: "oklch(64% 0.043 150)", w: 1.4, dash: "" },
+    { idx: 1, label: "3rd", color: "oklch(62% 0.06 145)", w: 1.2, dash: "4 3" },
+    { idx: 2, label: "10th", color: "oklch(52% 0.055 155)", w: 1.4, dash: "" },
     { idx: 3, label: "50th", color: "oklch(38.5% 0.047 170)", w: 2, dash: "" },
-    { idx: 4, label: "90th", color: "oklch(64% 0.043 150)", w: 1.4, dash: "" },
-    { idx: 5, label: "97th", color: "oklch(82.4% 0.039 139)", w: 1.2, dash: "4 3" }
+    { idx: 4, label: "90th", color: "oklch(52% 0.055 155)", w: 1.4, dash: "" },
+    { idx: 5, label: "97th", color: "oklch(62% 0.06 145)", w: 1.2, dash: "4 3" }
   ];
   const curvePath = (idx) => {
     const pts = dataset.map((r) => [xScale(r[0]), yScale(r[idx])]);
@@ -161,8 +168,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   };
   const xTicks = [22, 26, 30, 34, 38, 42].filter((t) => t <= GA_MAX);
   const yTicks = [];
-  const niceStep = metric === "weight" ? 1e3 : metric === "length" ? 10 : 5;
-  for (let v = 0; v <= yMax; v += niceStep) yTicks.push(v);
+  for (let v = yMin; v <= yMax; v += yStep) yTicks.push(v);
   const ordinal = (n) => {
     const ones = n % 10, tens = n % 100;
     const suffix = tens >= 11 && tens <= 13 ? "th" : ones === 1 ? "st" : ones === 2 ? "nd" : ones === 3 ? "rd" : "th";
@@ -198,15 +204,15 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     if (p >= 97) return ">97th";
     return `~${ordinal(Math.round(p))}`;
   };
-  const currentPercentile = (() => {
-    if (points.length === 0) return null;
-    const last = points[points.length - 1];
+  const percentileOf = (last) => {
+    if (!last) return null;
     const lms = last.dol !== 1 ? lmsAt(last.pma) : metric === "weight" ? null : birthLmsAt(last.pma) || lmsAt(last.pma);
     if (lms) return centileOfZ(lmsZ(lms, last.value));
     if (metric !== "weight") return null;
-    const vals = rowAt(dataset, last.pma);
+    const vals = rowAt(last.dol === 1 ? birthDataset : monitorDataset, last.pma);
     return vals ? centileAmong(vals, last.value) : null;
-  })();
+  };
+  const currentPercentile = percentileOf(points[points.length - 1]);
   const referenceStart = dataset.length ? D_F.fmtGA(D_F.daysToGA(Math.ceil(dataset[0][0] * 7))) : null;
   const beforeReference = points.length > 0 && dataset.length > 0 && points[points.length - 1].pma < dataset[0][0];
   const percentileLabelYs = (() => {
@@ -223,6 +229,54 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     }
     return ys;
   })();
+  const vb = view || { x: 0, y: 0, w: W, h: H };
+  const markPx = (v) => px(v) * (vb.w / W);
+  const marks = drawn.map((p) => ({ ...p, x: xScale(p.pma), y: yScale(p.value) }));
+  const dotMarks = (() => {
+    if (printMetric) return marks;
+    const shown = [];
+    marks.forEach((m) => {
+      const prev = shown[shown.length - 1];
+      if (!prev || Math.hypot(m.x - prev.x, m.y - prev.y) >= markPx(7)) shown.push(m);
+    });
+    return shown;
+  })();
+  const pickKey = `${patient.sessionId}|${metric}`;
+  const newestMark = marks[marks.length - 1] || null;
+  const activeMark = picked && picked.key === pickKey && marks.find((m) => m.dol === picked.dol) || newestMark;
+  const markLabel = (() => {
+    const m = activeMark;
+    if (!m || m.x < vb.x || m.x > vb.x + vb.w || m.y < vb.y || m.y > vb.y + vb.h) return null;
+    const centile = percentileOf(m);
+    const text = `DOL ${m.dol} · ${m.value} ${metric === "weight" ? "g" : "cm"}${centile ? ` · ${centile}` : ""}`;
+    const w = markPx(text.length * 6.1 + 12), h = markPx(20), gap = markPx(9), edge = markPx(3);
+    const left = Math.max(pad.l, vb.x) + edge, right = Math.min(W - pad.r, vb.x + vb.w) - edge - w;
+    const top = Math.max(pad.t, vb.y) + edge, bottom = Math.min(H - pad.b, vb.y + vb.h) - edge - h;
+    const near = markPx(3);
+    const covered = (b) => marks.filter((q) => q.x > b.x - near && q.x < b.x + w + near && q.y > b.y - near && q.y < b.y + h + near).length;
+    const best = [
+      // Under the infant's line first: that side is usually clear of the curves.
+      ...[1, 3, 5, 7, 9, 11, 13].map((k) => [m.x + gap, m.y + gap * k]),
+      [m.x - gap - w, m.y - gap - h],
+      [m.x + gap, m.y - gap - h],
+      [m.x - gap - w, m.y + gap]
+    ].map(([x, y]) => ({
+      // Panned until the plot is narrower than the label, the view's edge wins.
+      x: Math.min(vb.x + vb.w - edge - w, Math.max(left, Math.min(right, x))),
+      y: Math.min(vb.y + vb.h - edge - h, Math.max(top, Math.min(bottom, y)))
+    })).reduce((a, b) => covered(b) < covered(a) ? b : a);
+    return { ...best, w, h, text };
+  })();
+  const pickAt = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dist = (m) => Math.hypot(
+      (m.x - vb.x) / vb.w * rect.width - (e.clientX - rect.left),
+      (m.y - vb.y) / vb.h * rect.height - (e.clientY - rect.top)
+    );
+    const hit = marks.reduce((a, m) => !a || dist(m) < dist(a) ? m : a, null);
+    setPicked(hit && dist(hit) <= 24 ? { key: pickKey, dol: hit.dol } : null);
+  };
   return /* @__PURE__ */ React.createElement("div", { className: printMetric ? "growth-print-chart" : "card", "data-metric": metric }, /* @__PURE__ */ React.createElement("div", { className: "card-h fenton-card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "chart", size: 14, color: "var(--brand)" }), "Fenton 2025 growth chart · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, sex === "boys" ? "Male" : "Female"), printMetric && /* @__PURE__ */ React.createElement("span", null, " · ", yLabel), /* @__PURE__ */ React.createElement("span", { className: "h-meta fenton-ctrl", style: { display: "flex", gap: 8, alignItems: "center" } }, /* @__PURE__ */ React.createElement(Segmented, { value: metric, onChange: setMetric, options: [
     { value: "weight", label: "Weight" },
     { value: "length", label: "Length" },
@@ -276,20 +330,27 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
       onPointerMove: (e) => {
         if (!dragRef.current) return;
         const d = dragRef.current;
+        if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+        d.moved = true;
         const dx = (e.clientX - d.sx) * d.scaleX;
         const dy = (e.clientY - d.sy) * d.scaleY;
         setView({ x: d.v.x - dx, y: d.v.y - dy, w: d.v.w, h: d.v.h });
       },
       onPointerUp: (e) => {
+        const tapped = dragRef.current && !dragRef.current.moved;
         dragRef.current = null;
         e.currentTarget.releasePointerCapture(e.pointerId);
+        if (tapped) pickAt(e);
+      },
+      onPointerCancel: () => {
+        dragRef.current = null;
       }
     },
     /* @__PURE__ */ React.createElement("rect", { x: pad.l, y: pad.t, width: W - pad.l - pad.r, height: H - pad.t - pad.b, fill: "var(--surface)" }),
     yTicks.map((t) => /* @__PURE__ */ React.createElement("line", { key: `y${t}`, x1: pad.l, x2: W - pad.r, y1: yScale(t), y2: yScale(t), stroke: "oklch(94% 0.008 198)" })),
-    xTicks.map((t) => /* @__PURE__ */ React.createElement("line", { key: `x${t}`, y1: pad.t, y2: H - pad.b, x1: xScale(t), x2: xScale(t), stroke: "oklch(94% 0.008 198)" })),
+    xTicks.flatMap((t) => t + 2 < GA_MAX ? [t, t + 2] : [t]).map((t) => /* @__PURE__ */ React.createElement("line", { key: `x${t}`, y1: pad.t, y2: H - pad.b, x1: xScale(t), x2: xScale(t), stroke: "oklch(94% 0.008 198)" })),
     /* @__PURE__ */ React.createElement("path", { d: bandPath(), fill: "oklch(55.7% 0.047 170 / .08)" }),
-    PERCENTILES.map((p) => /* @__PURE__ */ React.createElement("path", { key: p.label, d: curvePath(p.idx), stroke: p.color, strokeWidth: p.w, fill: "none", strokeDasharray: p.dash })),
+    PERCENTILES.map((p) => /* @__PURE__ */ React.createElement("path", { key: p.label, d: curvePath(p.idx), stroke: p.color, strokeWidth: markPx(p.w), fill: "none", strokeDasharray: p.dash && `${markPx(4)} ${markPx(3)}` })),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, stroke: "var(--ink-3)" }),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b, stroke: "var(--ink-3)" }),
     xTicks.map((t) => /* @__PURE__ */ React.createElement("text", { key: `xl${t}`, x: xScale(t), y: H - pad.b + px(16), fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, t)),
@@ -297,17 +358,32 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     yTicks.map((t) => /* @__PURE__ */ React.createElement("text", { key: `yl${t}`, x: pad.l - px(8), y: yScale(t) + px(3), fontSize: px(11), textAnchor: "end", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, metric === "weight" ? t.toLocaleString() : t)),
     /* @__PURE__ */ React.createElement("text", { x: px(14), y: (H - pad.b + pad.t) / 2, fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)", transform: `rotate(-90 ${px(14)} ${(H - pad.b + pad.t) / 2})` }, yLabel),
     PERCENTILES.map((p, i) => /* @__PURE__ */ React.createElement("text", { key: `pl${p.label}`, x: W - pad.r + px(6), y: percentileLabelYs[i], fontSize: px(9.5), fill: p.color, fontFamily: "IBM Plex Mono, monospace" }, p.label)),
-    points.length > 1 && /* @__PURE__ */ React.createElement(
+    marks.length > 1 && /* @__PURE__ */ React.createElement(
       "path",
       {
-        d: points.map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.pma)} ${yScale(p.value)}`).join(" "),
-        stroke: "oklch(35% 0.10 25)",
-        strokeWidth: "2",
+        className: "fenton-infant-line",
+        d: marks.map((m, i) => `${i === 0 ? "M" : "L"} ${m.x} ${m.y}`).join(" "),
+        stroke: "oklch(50% 0.18 25)",
+        strokeWidth: markPx(2),
+        strokeLinejoin: "round",
+        strokeLinecap: "round",
         fill: "none"
       }
     ),
-    points.map((p, i) => /* @__PURE__ */ React.createElement("g", { key: i }, /* @__PURE__ */ React.createElement("circle", { cx: xScale(p.pma), cy: yScale(p.value), r: px(4), fill: "oklch(50% 0.18 25)", stroke: "#fff", strokeWidth: px(1.5) }), i === points.length - 1 && /* @__PURE__ */ React.createElement("g", null, /* @__PURE__ */ React.createElement("rect", { x: xScale(p.pma) + px(8), y: yScale(p.value) - px(22), width: px(78), height: px(20), fill: "oklch(24% 0.022 205 / .93)", rx: px(4) }), /* @__PURE__ */ React.createElement("text", { x: xScale(p.pma) + px(14), y: yScale(p.value) - px(9), fontSize: px(10), fill: "#fff", fontFamily: "IBM Plex Mono, monospace" }, "DOL ", p.dol, " · ", metric === "weight" ? p.value : p.value, metric === "weight" ? "g" : "cm"))))
-  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "fenton-trajectory", style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Current trajectory"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 28, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, letterSpacing: "-0.02em" } }, currentPercentile || "—"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : "percentile band")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Latest measurement"), latestPoint ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13 } }, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 18, fontWeight: 500 } }, metric === "weight" ? latestPoint.value.toLocaleString() : latestPoint.value, /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)", fontSize: 11, marginLeft: 4 } }, metric === "weight" ? "g" : "cm")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, D_F.fmtGA(D_F.daysToGA(Math.round(latestPoint.pma * 7)))), " wk · DOL ", latestPoint.dol, latestPoint.src === "order" ? " · จากใบสั่ง" : "")) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "No measurements yet")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Growth velocity"), /* @__PURE__ */ React.createElement(GrowthVelocity, { points: allPoints, metric, patient, entries })), onUpdate && /* @__PURE__ */ React.createElement(MeasurementLogger, { key: patient.sessionId, patient, currentDol, onUpdate }), /* @__PURE__ */ React.createElement("div", { className: "legend", style: { flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(38.5% 0.047 170)" } }), "50th percentile"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(64% 0.043 150)" } }), "10th & 90th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(82.4% 0.039 139)", borderTop: "2px dashed oklch(82.4% 0.039 139)" } }), "3rd & 97th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(50% 0.18 25)" } }), "Patient"))))));
+    dotMarks.map((m, i) => /* @__PURE__ */ React.createElement("circle", { key: i, className: "fenton-dot", cx: m.x, cy: m.y, r: markPx(printMetric ? 2 : 2.4), fill: "oklch(50% 0.18 25)" })),
+    [newestMark, activeMark !== newestMark && activeMark].filter(Boolean).map((m) => /* @__PURE__ */ React.createElement("circle", { key: `big${m.dol}`, className: "fenton-dot-big", cx: m.x, cy: m.y, r: markPx(4.5), fill: "oklch(50% 0.18 25)", stroke: "#fff", strokeWidth: markPx(1.5) })),
+    markLabel && /* @__PURE__ */ React.createElement("g", { className: "fenton-mark-label" }, markLabel.y > activeMark.y + markPx(10) && /* @__PURE__ */ React.createElement(
+      "line",
+      {
+        x1: activeMark.x,
+        x2: Math.max(markLabel.x + markPx(6), Math.min(markLabel.x + markLabel.w - markPx(6), activeMark.x)),
+        y1: activeMark.y + markPx(5.5),
+        y2: markLabel.y,
+        stroke: "oklch(24% 0.022 205)",
+        strokeWidth: markPx(1)
+      }
+    ), /* @__PURE__ */ React.createElement("rect", { x: markLabel.x, y: markLabel.y, width: markLabel.w, height: markLabel.h, fill: "oklch(24% 0.022 205 / .93)", rx: markPx(4) }), /* @__PURE__ */ React.createElement("text", { x: markLabel.x + markPx(6), y: markLabel.y + markPx(13.5), fontSize: markPx(10), fill: "#fff", fontFamily: "IBM Plex Mono, monospace" }, markLabel.text))
+  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "fenton-trajectory", style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Current trajectory"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 28, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, letterSpacing: "-0.02em" } }, currentPercentile || "—"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : "percentile band")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Latest measurement"), latestPoint ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13 } }, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 18, fontWeight: 500 } }, metric === "weight" ? latestPoint.value.toLocaleString() : latestPoint.value, /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)", fontSize: 11, marginLeft: 4 } }, metric === "weight" ? "g" : "cm")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, D_F.fmtGA(D_F.daysToGA(Math.round(latestPoint.pma * 7)))), " wk · DOL ", latestPoint.dol, latestPoint.src === "order" ? " · จากใบสั่ง" : "")) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "No measurements yet")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Growth velocity"), /* @__PURE__ */ React.createElement(GrowthVelocity, { points: allPoints, metric, patient, entries })), onUpdate && /* @__PURE__ */ React.createElement(MeasurementLogger, { key: patient.sessionId, patient, currentDol, onUpdate }), /* @__PURE__ */ React.createElement("div", { className: "legend", style: { flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(38.5% 0.047 170)" } }), "50th percentile"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(52% 0.055 155)" } }), "10th & 90th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(62% 0.06 145)", borderTop: "2px dashed oklch(62% 0.06 145)" } }), "3rd & 97th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(50% 0.18 25)" } }), "Patient"))))));
 }
 function GrowthVelocity({ points, metric = "weight", patient, entries }) {
   if (metric === "weight") {
@@ -323,7 +399,7 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
     if (gv.vel == null)
       return /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.45, maxWidth: 230 } }, gv.reason || "ยังประเมินอัตราการเจริญเติบโตไม่ได้");
     const color = gv.status === "ok" ? "var(--ok)" : gv.status === "low" ? "var(--warn-ink)" : "var(--crit)";
-    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 22, fontWeight: 500, color } }, D_F.displayNum(gv.vel, 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4 } }, "g/kg/d")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "Target ≥ 15 g/kg/d · ", gv.days, " วัน"));
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 22, fontWeight: 500, color } }, D_F.displayNum(gv.vel, 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4 } }, "g/kg/d")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2, lineHeight: 1.45 } }, /* @__PURE__ */ React.createElement("span", { className: "num" }, D_F.displayNum(gv.gPerDay, 0)), " g/day · ", gv.days, " วัน (DOL ", gv.from.dol, "→", gv.to.dol, ")", /* @__PURE__ */ React.createElement("br", null), "Target ", gv.target));
   }
   if (points.length < 2) {
     return /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "Need ≥ 2 measurements");

@@ -353,6 +353,32 @@ function savedFiguresVOf(entry) {
   const v = Number(entry?.calcInput?.printJsonV);
   return v > 0 ? v : null;
 }
+function WeightChoice({ today, last, diff, note, onToday, onLast, onEdit, onClose }) {
+  const boxRef = React.useRef(null);
+  React.useEffect(() => {
+    boxRef.current?.focus();
+  }, []);
+  const pick = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, width: "100%", minHeight: 52, fontSize: 14.5, whiteSpace: "normal", textAlign: "left" };
+  const g = { fontWeight: 700, fontSize: 17, whiteSpace: "nowrap" };
+  return /* @__PURE__ */ React.createElement("div", { className: "modal-backdrop wt-choice", onClick: onClose, onKeyDown: (e) => {
+    if (e.key === "Escape") onClose();
+  } }, /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "modal-box",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "wt-choice-title",
+      tabIndex: -1,
+      ref: boxRef,
+      style: { outline: "none" },
+      onClick: (e) => e.stopPropagation()
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "modal-head" }, /* @__PURE__ */ React.createElement("h2", { id: "wt-choice-title" }, "ใช้น้ำหนักไหนคิดใบสั่งนี้")),
+    /* @__PURE__ */ React.createElement("div", { className: "modal-body", style: { display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", null, note && /* @__PURE__ */ React.createElement("div", null, note), today.name, " ", diff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", /* @__PURE__ */ React.createElement("b", { className: "num" }, fmt(Math.abs(diff) * 100, 0), "%")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn wt-today", style: pick, onClick: onToday }, /* @__PURE__ */ React.createElement("span", null, today.name), /* @__PURE__ */ React.createElement("span", { className: "num", style: g }, fmt(today.g, 0), " g")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn wt-last", style: pick, onClick: onLast }, /* @__PURE__ */ React.createElement("span", null, "น้ำหนักที่ใช้คิดครั้งก่อน", last.dol ? ` (DOL ${last.dol})` : ""), /* @__PURE__ */ React.createElement("span", { className: "num", style: g }, fmt(last.g, 0), " g")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-2)" } }, diff > 0 ? note ? "" : "ถ้าเด็กบวม ให้เลือกน้ำหนักที่ใช้คิดครั้งก่อน" : "ถ้าไม่แน่ใจว่าชั่งถูก ให้ชั่งใหม่ก่อน")),
+    /* @__PURE__ */ React.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn wt-edit", onClick: onEdit }, "แก้ Current weight"))
+  ));
+}
 function NumField({
   label,
   unit,
@@ -591,13 +617,52 @@ function Calculator({
   const [curWtG, setCurWtG] = useState(0);
   const bwG = patient?.bw || 0;
   const [tpnWtOverrideG, setTpnWtOverrideG] = useState(0);
-  const autoWtG = bwG > 0 && curWtG > 0 && curWtG < bwG ? bwG : curWtG;
-  const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : autoWtG;
-  const tpnWtManual = tpnWtOverrideG > 0 && tpnWtOverrideG !== autoWtG;
-  const usingBirthWeight = !tpnWtManual && autoWtG === bwG && curWtG > 0 && curWtG < bwG;
   const recordedWeight = D.currentWeight(patient, entries, weightAsOfDol);
+  const standInWtG = scratch || curWtG > 0 ? 0 : Number(recordedWeight?.w) || bwG;
+  const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
+  const autoWtG = bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG ? bwG : calcFromWtG;
+  const [priorWt, setPriorWt] = useState(null);
+  const priorWtG = scratch ? 0 : priorWt?.g || 0;
+  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
+  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
+  const priorIsFar = farFromPrior(holdDiff);
+  const [todayTaken, setTodayTaken] = useState(false);
+  const [wtKeptFor, setWtKeptFor] = useState(0);
+  const [wtBoxOn, setWtBoxOn] = useState(false);
+  const [wtAskClosed, setWtAskClosed] = useState(false);
+  const takeToday = () => {
+    setTpnWtOverrideG(autoWtG);
+    setTodayTaken(true);
+    setWtKeptFor(0);
+  };
+  const typeCurWt = (v) => {
+    if (todayTaken) {
+      setTpnWtOverrideG(0);
+      setTodayTaken(false);
+    }
+    setWtKeptFor(0);
+    setCurWtG(v);
+  };
+  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
+  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
+  const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
+  const wtBoxFocus = {
+    onFocus: () => {
+      setWtBoxOn(true);
+      setWtAskClosed(false);
+    },
+    onBlur: () => setWtBoxOn(false)
+  };
+  const automaticWtG = curWtG > 0 ? autoWtG : prefillWtG;
+  const tpnWtManual = wtG !== automaticWtG;
+  const tpnWtToSave = curWtG > 0 ? tpnWtManual ? wtG : 0 : tpnWtOverrideG;
+  const usingBirthWeight = !tpnWtManual && wtG === bwG && calcFromWtG > 0 && calcFromWtG < bwG;
   const weightIsRecorded = !!recordedWeight && curWtG > 0 && Math.round(curWtG) === Math.round(recordedWeight.w);
-  const weightSourceHint = !weightIsRecorded ? "= น้ำหนักที่กรอกในใบสั่งนี้" : recordedWeight.src === "measured" ? `= น้ำหนักที่ชั่ง (DOL ${recordedWeight.dol})` : `= น้ำหนักในคำสั่ง DOL ${recordedWeight.dol}`;
+  const weightSourceHint = standInWtG > 0 ? priorWtG > 0 && wtG === priorWtG ? `= น้ำหนักที่ใช้คิดครั้งก่อน${priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}` : recordedWeight ? `= น้ำหนักล่าสุด (DOL ${recordedWeight.dol})` : "= birth weight" : !weightIsRecorded ? "= น้ำหนักที่กรอกในใบสั่งนี้" : recordedWeight.src === "measured" ? `= น้ำหนักที่ชั่ง (DOL ${recordedWeight.dol})` : `= น้ำหนักในคำสั่ง DOL ${recordedWeight.dol}`;
+  const lastWeightHint = editEntry || scratch || !recordedWeight ? void 0 : `ล่าสุด ${fmt(recordedWeight.w, 0)} g (DOL ${recordedWeight.dol})`;
+  const heldName = autoWtG !== curWtG ? "birth weight" : orderDateKey === D.todayLocal() ? "น้ำหนักวันนี้" : `น้ำหนัก DOL ${dol}`;
   const wtKg = wtG / 1e3;
   const IO_FIELD_KEYS = /* @__PURE__ */ new Set(["ioInput", "ioOutput", "drainContent"]);
   const REQUIRED_FIELDS = [
@@ -627,7 +692,7 @@ function Calculator({
     [entries, editEntry, baselineEntry, previousEntry, orderDateKey]
   );
   const drainRequired = drainHistory && !noDrain;
-  const missingFields = REQUIRED_FIELDS.filter((f) => blankFields.has(f.key) && !(f.key === "drainContent" && !drainRequired));
+  const missingFields = REQUIRED_FIELDS.filter((f) => (blankFields.has(f.key) || f.key === "curWtG" && !(curWtG > 0)) && !(f.key === "drainContent" && !drainRequired));
   const seededZeros = React.useMemo(() => {
     const keys = /* @__PURE__ */ new Set();
     if (!editEntry) return keys;
@@ -843,8 +908,24 @@ function Calculator({
     const r = RT.TARGETS.fluid(dol, weightG || patient?.bw || 1e3, patient?.bw);
     return r[0];
   };
+  const dosedOn = (e) => {
+    const ci = e?.calcInput || {};
+    const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
+    return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
+  };
+  const draftWeights = (src, prior) => {
+    const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
+    const auto = bwG > 0 && cur < bwG ? bwG : cur;
+    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
+    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
+    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+  };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
+    setTodayTaken(src.todayTaken === true);
+    setWtKeptFor(0);
+    setWtAskClosed(false);
+    setWtBoxOn(false);
     setCurWtG(n.curWtG);
     setTpnWtOverrideG(n.tpnWtOverrideG);
     setFluidTargetPerKg(n.fluidTargetPerKg);
@@ -1004,7 +1085,14 @@ function Calculator({
     }
     if (editEntry) {
       const saved = withEntryIO(editEntry);
-      const src = { ...saved, route: bagRouteFrom(saved) };
+      let src = { ...saved, route: bagRouteFrom(saved) };
+      const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
+      setPriorWt(prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
+        const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
+        src.curWtG = w ? Number(w.w) : 0;
+      }
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n));
       setSavedOrderKey(orderKeyWithoutIo(n));
@@ -1014,6 +1102,9 @@ function Calculator({
     setSavedKey(null);
     setSavedOrderKey(null);
     const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
+    const orderDol = D.dolAtDate(patient, dateKey);
+    const todays = D.hasDolAnchor(patient) && (patient.weights || []).find((w) => Number(w?.w) > 0 && Number(w.dol) === orderDol);
+    const boxWeight = todays ? Number(todays.w) : 0;
     if (baselineEntry) {
       const base = { ...withEntryIO(baselineEntry), ...NEW_DAY_IO };
       const src = {
@@ -1024,11 +1115,12 @@ function Calculator({
       const baselineWeight = src.curWtG ?? src.wtG ?? baselineEntry.weight;
       const recorded2 = D.currentWeight(patient, entries, weightAsOfDol);
       const startWeight = recorded2 ? recorded2.w : baselineWeight;
-      applyCalcInput({ ...src, curWtG: startWeight }, startWeight, false, fluidMidpoint(startWeight));
+      setPriorWt(dosedOn(baselineEntry));
+      applyCalcInput({ ...src, curWtG: boxWeight, tpnWtOverrideG: 0 }, 0, false, fluidMidpoint(startWeight));
       setPrefilledFrom({
         dol: D.entryDol(patient, baselineEntry),
         baseline: true,
-        ...recorded2 && Math.round(recorded2.w) !== Math.round(baselineWeight) ? { weightFrom: { dol: recorded2.dol, w: recorded2.w, src: recorded2.src }, weightWas: baselineWeight } : {}
+        ...todays && Math.round(boxWeight) !== Math.round(baselineWeight) ? { weightFrom: { dol: orderDol, w: boxWeight }, weightWas: baselineWeight } : {}
       });
       return;
     }
@@ -1048,7 +1140,8 @@ function Calculator({
     const recorded = D.currentWeight(patient, entries, weightAsOfDol);
     const wtDefault = recorded?.w ?? restored?.curWtG ?? restored?.wtG ?? patient.bw ?? 0;
     const fresh = restored ? { ...restored, ...NEW_DAY_IO } : {};
-    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: wtDefault, deadVol_mL: newOrderDeadVol(fresh, patient) }, wtDefault, false, fluidMidpoint(wtDefault));
+    setPriorWt(null);
+    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient) }, 0, false, fluidMidpoint(wtDefault));
     if (restored?.savedAt) {
       setPrefilledFrom({ savedAt: restored.savedAt });
     } else {
@@ -1106,7 +1199,8 @@ function Calculator({
     suppFerdek,
     suppFeType
   });
-  const captureState = () => ({ ...currentInputs(), dol, savedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  const inputsToKeep = () => ({ ...currentInputs(), tpnWtOverrideG: tpnWtToSave });
+  const captureState = () => ({ ...inputsToKeep(), dol, savedAt: (/* @__PURE__ */ new Date()).toISOString() });
   const liveInputs = currentInputs();
   const formKey = calcInputKey(liveInputs);
   const dirty = savedKey === null || formKey !== savedKey;
@@ -1129,9 +1223,19 @@ function Calculator({
     } catch {
     }
   };
+  const draftWritten = React.useRef(null);
   React.useEffect(() => {
-    if (!userEdited) return;
-    writeDraft(liveInputs);
+    const key = draftStorageKey(patient?.sessionId, orderDateKey);
+    if (!userEdited) {
+      if (draftWritten.current === key && userKey === prefillKey) {
+        if (formKey === savedKey) clearDraft();
+        else writeDraft(inputsToKeep());
+      }
+      draftWritten.current = null;
+      return;
+    }
+    draftWritten.current = key;
+    writeDraft(inputsToKeep());
   }, [userKey, userEdited]);
   const clearDraft = () => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
@@ -1144,14 +1248,17 @@ function Calculator({
   const restoreDraft = () => {
     if (!draftOffer) return;
     setNursingApplied(null);
-    const n = applyCalcInput(draftOffer, curWtG, true, fluidTargetPerKg);
-    writeDraft(n);
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
+    const nAutoG = Math.max(n.curWtG, bwG);
+    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
     setDraftOffer(null);
   };
   const orderChanges = useMemo(() => {
     if (!previousEntry?.calcInput) return null;
-    return diffOrderInputs(normalizeCalcInput(withLegacyNoTpn(previousEntry, previousEntry.calcInput), previousEntry.weight, 0), liveInputs);
-  }, [previousEntry, formKey]);
+    return diffOrderInputs(normalizeCalcInput(withLegacyNoTpn(previousEntry, previousEntry.calcInput), previousEntry.weight, 0), { ...liveInputs, tpnWtOverrideG: tpnWtToSave });
+  }, [previousEntry, formKey, tpnWtToSave]);
   const toggleStep = (n) => setOpenSteps((prev) => {
     const next = new Set(prev);
     next.has(n) ? next.delete(n) : next.add(n);
@@ -1674,7 +1781,7 @@ function Calculator({
   const [tpnWtLo, tpnWtHi] = D.TPN_WT_RANGE_G;
   const tpnWtOutOfRange = wtG > 0 && (wtG < tpnWtLo || wtG > tpnWtHi);
   const tpnWtOutOfRangeText = `TPN calc. weight ${fmt(wtG, 0)} g อยู่นอกช่วง ${tpnWtLo}–${tpnWtHi} g — ตรวจว่าพิมพ์ถูกหลัก`;
-  const tpnWtDiff = tpnWtManual && autoWtG > 0 ? Math.abs(wtG - autoWtG) / autoWtG : 0;
+  const tpnWtDiff = tpnWtManual && automaticWtG > 0 ? Math.abs(wtG - automaticWtG) / automaticWtG : 0;
   const tpnWtFar = !tpnWtOutOfRange && Number(tpnWtDiff.toPrecision(12)) > D.TPN_WT_MANUAL_MAX_DIFF;
   const growthGateOn = !centerPoint && !scratch;
   const growthNeed = growthGateOn && orderDateKey === D.todayLocal() ? D.weeklyGrowthMissing(patient) : null;
@@ -1698,7 +1805,7 @@ function Calculator({
   ].filter(([holds]) => holds).map(([, id]) => id);
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g typed, automatic ${fmt(autoWtG, 0)} g (${wtG > autoWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;
   if (calc.totalTPN_mL > 0 && (sGir === "crit" || dexOverMax)) alerts.push({
     level: "crit",
@@ -2021,7 +2128,7 @@ function Calculator({
     });
   };
   const refuseBehindRelease = () => {
-    if (dirty) writeDraft(currentInputs());
+    if (dirty) writeDraft(inputsToKeep());
     setReleaseBehind({ on: "submit", draft: !!dirty });
     showToast(RELEASE_BEHIND_TEXT, "error");
   };
@@ -2098,11 +2205,6 @@ function Calculator({
       onSaved && onSaved();
       return;
     }
-    if (asDraft && (blankFields.has("curWtG") || !(curWtG > 0))) {
-      setOpenSteps((prev) => new Set(prev).add(1));
-      showToast("บันทึกร่างต้องมีน้ำหนักปัจจุบัน (Current weight) อย่างน้อย", "error");
-      return;
-    }
     if (tpnWtOutOfRange) {
       setOpenSteps((prev) => new Set(prev).add(1));
       showToast(tpnWtOutOfRangeText, "error");
@@ -2111,6 +2213,11 @@ function Calculator({
     if (!asDraft && missingFields.length > 0) {
       setOpenSteps((prev) => new Set(prev).add(1));
       showToast(`ยังกรอกไม่ครบ — ต้องกรอก: ${missingFields.map((f) => f.label).join(", ")}`, "error");
+      return;
+    }
+    if (!asDraft && wtChoiceDue) {
+      setWtBoxOn(false);
+      setWtAskClosed(false);
       return;
     }
     if (!asDraft && routeMissing) {
@@ -2304,7 +2411,8 @@ function Calculator({
       // a fully-weaned-to-EN day (totalTPN_mL === 0) must not be logged as "TPN ...".
       // A draft whose route is not chosen yet logs plain "TPN" (still parenteral
       // to isParenteralEntry); a submitted bag always has a route (routeMissing).
-      route: calc.totalTPN_mL > 0 ? route === "central" ? "TPN central" : route === "peripheral" ? "TPN peripheral" : "TPN" : calc.enVolPerKg > 0 ? "Enteral only" : "NPO",
+      // With no weight anywhere there is no calc, so its feeds are read as typed.
+      route: calc.totalTPN_mL > 0 ? route === "central" ? "TPN central" : route === "peripheral" ? "TPN peripheral" : "TPN" : calc.enVolPerKg > 0 || !(wtKg > 0) && enVol * enFreq + enVol2 * enFreq2 > 0 ? "Enteral only" : "NPO",
       status: asDraft ? "draft" : "submitted",
       ..._suppPayload,
       // tpnWtG: the resolved dosing weight these numbers were computed with,
@@ -2321,7 +2429,7 @@ function Calculator({
       // Daily_Log AM). Absent for an order with no bag. Not an input either.
       calcInput: {
         ...captureState(),
-        tpnWtG: dosingWtAtSave,
+        tpnWtG: dosingWtAtSave > 0 ? dosingWtAtSave : "",
         constantsVersion: D.CONSTANTS_VERSION,
         stops: growthSkipNew ? submitStops.filter((id) => id !== "CR-GROWTH-WEEKLY") : submitStops,
         // printedFigures: every figure the front sheet prints, as printed, so a
@@ -2373,7 +2481,7 @@ function Calculator({
     const res = savedEntryId ? await onUpdate(savedEntryId, savedLastModified, sent) : await onLog(sent);
     setSaving(false);
     if (res.conflict) {
-      if (dirty) writeDraft(currentInputs());
+      if (dirty) writeDraft(inputsToKeep());
       setConflict(res.current);
       return;
     }
@@ -2451,7 +2559,23 @@ function Calculator({
     const ask = submitted ? `ลบคำสั่ง ${label} ใช่หรือไม่? คำสั่งนี้ Submit แล้ว จะลบทุกฉบับของคำสั่งนี้ รวมฉบับแก้ไขก่อนหน้า ถ้าเภสัชได้ใบสั่งไปแล้ว ต้องแจ้งเภสัชเอง การลบนี้ไม่สามารถย้อนกลับได้` : `ลบบันทึก ${label} ใช่หรือไม่? การลบนี้ไม่สามารถย้อนกลับได้`;
     window.NEOFEED_ASK.askThen(ask, () => onDelete({ entryId: savedEntryId, dol, ts }));
   };
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, releaseBehind && /* @__PURE__ */ React.createElement("div", { role: "alert", className: "release-behind", style: {
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, wtAskOpen && /* @__PURE__ */ React.createElement(
+    WeightChoice,
+    {
+      today: { name: heldName, g: autoWtG },
+      last: priorWt,
+      diff: holdDiff,
+      note: autoWtG === curWtG ? "" : `น้ำหนัก DOL ${dol} (${fmt(curWtG, 0)} g) ยังไม่ถึง birth weight เลยเทียบจาก birth weight`,
+      onToday: takeToday,
+      onLast: () => setWtKeptFor(autoWtG),
+      onClose: () => setWtAskClosed(true),
+      onEdit: () => {
+        setWtAskClosed(true);
+        setOpenSteps((prev) => new Set(prev).add(1));
+        setTimeout(() => document.querySelector(".s1-curwt input")?.focus(), 0);
+      }
+    }
+  ), releaseBehind && /* @__PURE__ */ React.createElement("div", { role: "alert", className: "release-behind", style: {
     padding: "10px 12px",
     background: "var(--crit-bg)",
     border: "1px solid var(--crit-line)",
@@ -2524,7 +2648,19 @@ function Calculator({
     display: "flex",
     alignItems: "center",
     gap: 8
-  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, "กำลังบันทึกย้อนหลังสำหรับวันที่ ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(logDate) || logDate), " (DOL ", /* @__PURE__ */ React.createElement("strong", null, dol), ")")), !editEntry && prefilledFrom && /* @__PURE__ */ React.createElement("div", { style: {
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, "กำลังบันทึกย้อนหลังสำหรับวันที่ ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(logDate) || logDate), " (DOL ", /* @__PURE__ */ React.createElement("strong", null, dol), ")")), !scratch && !(curWtG > 0) && !conflict && /* @__PURE__ */ React.createElement("div", { role: "status", className: "calc-no-weight", style: {
+    padding: "8px 12px",
+    background: "var(--warn-bg)",
+    border: "1px solid var(--warn-line)",
+    borderRadius: 8,
+    marginBottom: 10,
+    fontSize: 12.5,
+    color: "var(--warn)",
+    lineHeight: 1.5,
+    display: "flex",
+    alignItems: "center",
+    gap: 8
+  } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "none", display: "inline-flex" } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--warn)" })), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, "ยังไม่ได้ใส่น้ำหนัก DOL ", dol), " ", centerPoint ? "ใส่ Current weight ใน Step 1 ก่อนบันทึก" : /* @__PURE__ */ React.createElement(React.Fragment, null, wtG > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, "ตอนนี้คิดจาก TPN calc. weight ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g ไปก่อน "), "เก็บเป็น draft ได้ แต่ก่อน Submit หรือพิมพ์ ต้องชั่งแล้วใส่ Current weight และเช็กตัวเลขอีกรอบ"))), !editEntry && prefilledFrom && /* @__PURE__ */ React.createElement("div", { style: {
     padding: "8px 12px",
     background: "var(--brand-bg)",
     border: "1px solid var(--brand-line)",
@@ -2535,15 +2671,15 @@ function Calculator({
     display: "flex",
     alignItems: "center",
     gap: 8
-  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, prefilledFrom.baseline ? /* @__PURE__ */ React.createElement(React.Fragment, null, "ดึงข้อมูลจากบันทึกล่าสุด (DOL ", /* @__PURE__ */ React.createElement("strong", null, prefilledFrom.dol), ") มาเป็นค่าตั้งต้น — ตรวจสอบและปรับก่อนบันทึก", prefilledFrom.weightFrom && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ", "น้ำหนักใช้ค่า", prefilledFrom.weightFrom.src === "order" ? "ในคำสั่ง" : "ที่ชั่ง", "ล่าสุด ", /* @__PURE__ */ React.createElement("strong", null, prefilledFrom.weightFrom.w, " g"), " (DOL ", prefilledFrom.weightFrom.dol, ")", " แทนน้ำหนักในบันทึกเดิม ", prefilledFrom.weightWas, " g")) : /* @__PURE__ */ React.createElement(React.Fragment, null, "Prefilled from previous submission (saved ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(D.normalizeDateStr(new Date(prefilledFrom.savedAt))) || D.normalizeDateStr(new Date(prefilledFrom.savedAt))), ") — review and adjust before submitting today.")), /* @__PURE__ */ React.createElement(
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, prefilledFrom.baseline ? /* @__PURE__ */ React.createElement(React.Fragment, null, "ดึงข้อมูลจากบันทึกล่าสุด (DOL ", /* @__PURE__ */ React.createElement("strong", null, prefilledFrom.dol), ") มาเป็นค่าตั้งต้น — ตรวจสอบและปรับก่อนบันทึก", prefilledFrom.weightFrom && /* @__PURE__ */ React.createElement(React.Fragment, null, " ", "ส่วน Current weight ใช้ค่าที่ชั่งไว้ตอน DOL ", prefilledFrom.weightFrom.dol, " คือ ", /* @__PURE__ */ React.createElement("strong", null, prefilledFrom.weightFrom.w, " g"), !tpnWtHeld && /* @__PURE__ */ React.createElement(React.Fragment, null, " แทนน้ำหนักในบันทึกเดิม ", prefilledFrom.weightWas, " g"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, "Prefilled from previous submission (saved ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(D.normalizeDateStr(new Date(prefilledFrom.savedAt))) || D.normalizeDateStr(new Date(prefilledFrom.savedAt))), ") — review and adjust before submitting today.")), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn sm",
-      style: { marginLeft: "auto", padding: "3px 10px" },
+      style: { marginLeft: "auto", padding: "3px 10px", flex: "none", whiteSpace: "nowrap" },
       onClick: () => setPrefilledFrom(null)
     },
     "Dismiss"
-  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginBottom: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set([1, 2, 3, 4, 5, 6])) }, "Open all"), /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set()) }, "Close all")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(1) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 1 · Fluid plan", !openSteps.has(1) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fluidTargetPerKg, " mL/kg/d"), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(fluidTargetPerKg * wtKg, 0), " mL/day"), Math.abs(calc.remaining) > 5 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--warn)" } }, fmt(Math.abs(calc.remaining), 0), " mL ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[1]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(1) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(1) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "s1-grid", style: { display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginBottom: 8 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set([1, 2, 3, 4, 5, 6])) }, "Open all"), /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => setOpenSteps(/* @__PURE__ */ new Set()) }, "Close all")), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(1) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 1 · Fluid plan", !openSteps.has(1) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fluidTargetPerKg, " mL/kg/d"), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(fluidTargetPerKg * wtKg, 0), " mL/day"), Math.abs(calc.remaining) > 5 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--warn)" } }, fmt(Math.abs(calc.remaining), 0), " mL ", calc.remaining < 0 ? "over" : "left")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[1]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(1) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(1) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "s1-grid", style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr)) minmax(min-content, 1fr)", gap: 12, alignItems: "stretch" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Target fluid",
@@ -2556,7 +2692,7 @@ function Calculator({
       required: true,
       seedZero: seedsZero("fluidTargetPerKg"),
       onBlankChange: reportBlank,
-      hint: `= ${fmt(fluidTargetPerKg * wtKg, 0)} mL/d · attending discretion`
+      hint: `= ${fmt(fluidTargetPerKg * wtKg, 0)} mL/d`
     }
   ), /* @__PURE__ */ React.createElement(PresetChips, { values: [60, 80, 100, 120, 150], current: fluidTargetPerKg, onSelect: setFluidTargetPerKg })), /* @__PURE__ */ React.createElement(
     NumField,
@@ -2588,21 +2724,22 @@ function Calculator({
       onBlankChange: reportBlank,
       hint: `= ${fmt(drug_mL / wtKg, 1)} mL/kg/d`
     }
-  ), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement("div", { className: "s1-curwt", ...wtBoxFocus }, /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Current weight",
       unit: "g",
       value: curWtG,
-      onChange: setCurWtG,
+      onChange: typeCurWt,
       step: 5,
       key: `${formIdentity}·curWtG`,
       name: "curWtG",
       required: true,
       seedZero: seedsZero("curWtG"),
-      onBlankChange: reportBlank
+      onBlankChange: reportBlank,
+      hint: lastWeightHint
     }
-  ), /* @__PURE__ */ React.createElement(
+  )), /* @__PURE__ */ React.createElement("div", { className: "s1-tpnwt", ...wtBoxFocus }, /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "TPN calc. weight",
@@ -2614,15 +2751,33 @@ function Calculator({
       required: true,
       seedZero: seedsZero("tpnWtG"),
       onBlankChange: reportBlank,
-      onChange: (v) => setTpnWtOverrideG(v === autoWtG ? 0 : v),
-      hint: tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(autoWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : curWtG > 0 ? weightSourceHint : "—"
+      onChange: (v) => {
+        setTpnWtOverrideG(v === prefillWtG ? 0 : v);
+        setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG);
+      },
+      hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
     }
-  )), tpnWtManual && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(autoWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
+  ))), tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-held", role: "status", style: { marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 } }, /* @__PURE__ */ React.createElement("span", null, autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`, " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(autoWtG, 0)), " g ", holdDiff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", fmt(Math.abs(holdDiff) * 100, 0), "% ตอนนี้ยังคิดจาก ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g ", holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้", heldName), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      className: "btn",
+      style: { fontSize: 12, padding: "3px 10px" },
+      onClick: takeToday
+    },
+    "ใช้",
+    heldName,
+    " ",
+    fmt(autoWtG, 0),
+    " g"
+  )), tpnWtManual && !tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(automaticWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
       style: { fontSize: 11.5, padding: "3px 10px" },
-      onClick: () => setTpnWtOverrideG(0)
+      onClick: () => {
+        if (prefillWtG === automaticWtG) setTpnWtOverrideG(0);
+        else takeToday();
+      }
     },
     "ใช้ค่าอัตโนมัติ"
   ))))), !centerPoint && !scratch && /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Intake / Output"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "s1-grid", style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, alignItems: "stretch" } }, /* @__PURE__ */ React.createElement(
@@ -3315,7 +3470,7 @@ function Calculator({
     background: "var(--bg-2)",
     color: "var(--ink-2)",
     border: "1px solid var(--line)"
-  } }, /* @__PURE__ */ React.createElement("strong", { style: { fontWeight: 700 } }, "พยาบาล: ใช้ Calculator คำนวณได้ — บันทึกและ Submit ใบสั่งทำโดยแพทย์"), /* @__PURE__ */ React.createElement("div", null, "บันทึก I/O ประจำวันที่ Dashboard › I/O ประจำวัน · พิมพ์ได้เฉพาะคำสั่งที่แพทย์บันทึกแล้ว")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, /* @__PURE__ */ React.createElement("span", { className: "num" }, scratch ? "ไม่ผูกกับผู้ป่วย" : D.patientName(patient) || "—"), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dol), " · ", curWtG, "g", usingBirthWeight && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. at birth weight ", wtG, "g)"), tpnWtManual && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. weight set manually to ", wtG, "g)"), " · ", route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"), !centerPoint && !scratch && savedEntryId && savedMeta?.by && /* @__PURE__ */ React.createElement("div", { className: "saved-by", style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, "บันทึกโดย ", /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-2)", fontWeight: 600 } }, savedMeta.by), " · ", savedAtLabelOf(savedMeta.at)), testOrder && !centerPoint && !scratch && /* @__PURE__ */ React.createElement("div", { className: "test-no-print", style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● ", TEST_NO_PRINT_TEXT), savedEntryId && dirty && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● มีการแก้ไขที่ยังไม่ได้บันทึก — พิมพ์ได้หลังบันทึก"), !centerPoint && (!noTpnOn || noTpnSheet) && savedEntryId && !dirty && !printable && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "print-blocked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", printBlockMessage("ก่อนพิมพ์"), !pendingSave && dosingWeightChanged && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, "บันทึกไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(savedDosingWt.g, 0)), " g · ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g"), !pendingSave && !dosingWeightChanged && uncoveredCritical.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, uncoveredCritical.join(" · ")), heldChanges && /* @__PURE__ */ React.createElement("div", { className: "held-changes", style: { fontWeight: 400, color: "var(--ink)", marginTop: 4 } }, heldChanges.changes.length > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "ตัวเลขที่เปลี่ยน (เดิม → ใหม่) ตรวจก่อนบันทึกใหม่"), /* @__PURE__ */ React.createElement("ul", { style: { margin: "2px 0 0", paddingLeft: 18 } }, heldChanges.changes.map((c) => /* @__PURE__ */ React.createElement("li", { key: c.label + c.unit }, c.label, " ", /* @__PURE__ */ React.createElement("span", { className: "num" }, c.from), " → ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 700 } }, c.to), c.unit ? ` ${c.unit}` : "")))) : /* @__PURE__ */ React.createElement("div", null, heldChanges.basis === "printed" ? "ตัวเลข TPN บนใบสั่งนี้ไม่เปลี่ยน" : "ตัวเลขที่เทียบได้ไม่เปลี่ยน"))), printable && (releaseHoldsPrint || openOrderGone) && /* @__PURE__ */ React.createElement("div", { className: "print-blocked print-held-elsewhere", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", openOrderGone ? OPEN_ORDER_GONE_TEXT : RELEASE_PRINT_TEXT), previousEntry && /* @__PURE__ */ React.createElement("div", { className: "order-changes", style: { fontSize: 11.5, marginBottom: 10, padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 } }, "เปลี่ยนแปลงจากคำสั่งก่อนหน้า (DOL ", D.entryDol(patient, previousEntry), ")"), !orderChanges ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "คำสั่งก่อนหน้าไม่มีข้อมูลละเอียดให้เปรียบเทียบ") : orderChanges.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "ไม่มีการเปลี่ยนแปลง") : /* @__PURE__ */ React.createElement("table", { className: "order-changes-table", style: { borderCollapse: "collapse", maxWidth: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 10px 4px 0" } }, "รายการ"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "right", fontWeight: 600, padding: "2px 4px 4px" } }, "เดิม"), /* @__PURE__ */ React.createElement("th", { "aria-hidden": "true", style: { padding: 0 } }), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 4px 4px" } }, "ใหม่"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 0 4px 6px" } }, "หน่วย"))), /* @__PURE__ */ React.createElement("tbody", null, orderChanges.map((c) => /* @__PURE__ */ React.createElement("tr", { key: c.label, style: { borderTop: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 10px 4px 0", color: "var(--ink)" } }, c.label), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "right", color: "var(--ink-2)" } }, c.from), /* @__PURE__ */ React.createElement("td", { "aria-hidden": "true", style: { padding: "4px 10px", color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "left", color: "var(--ink)", fontWeight: 700 } }, c.to), /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 0 4px 6px", color: "var(--ink-3)", whiteSpace: "nowrap" } }, c.unit)))))), /* @__PURE__ */ React.createElement("div", { className: "calc-save-bar" }, scratch && /* @__PURE__ */ React.createElement("button", { className: "btn", style: { width: "100%", marginBottom: 8 }, onClick: () => {
+  } }, /* @__PURE__ */ React.createElement("strong", { style: { fontWeight: 700 } }, "พยาบาล: ใช้ Calculator คำนวณได้ — บันทึกและ Submit ใบสั่งทำโดยแพทย์"), /* @__PURE__ */ React.createElement("div", null, "บันทึก I/O ประจำวันที่ Dashboard › I/O ประจำวัน · พิมพ์ได้เฉพาะคำสั่งที่แพทย์บันทึกแล้ว")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, /* @__PURE__ */ React.createElement("span", { className: "num" }, scratch ? "ไม่ผูกกับผู้ป่วย" : D.patientName(patient) || "—"), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dol), " · ", curWtG > 0 ? `${curWtG}g` : `ยังไม่ได้ใส่น้ำหนัก${standInWtG > 0 ? ` (คิดจาก ${wtG}g)` : ""}`, curWtG > 0 && usingBirthWeight && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. at birth weight ", wtG, "g)"), curWtG > 0 && tpnWtManual && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. weight ", tpnWtHeld ? "kept from the last order" : "set manually", ": ", wtG, "g)"), " · ", route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"), !centerPoint && !scratch && savedEntryId && savedMeta?.by && /* @__PURE__ */ React.createElement("div", { className: "saved-by", style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, "บันทึกโดย ", /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-2)", fontWeight: 600 } }, savedMeta.by), " · ", savedAtLabelOf(savedMeta.at)), testOrder && !centerPoint && !scratch && /* @__PURE__ */ React.createElement("div", { className: "test-no-print", style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● ", TEST_NO_PRINT_TEXT), savedEntryId && dirty && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● มีการแก้ไขที่ยังไม่ได้บันทึก — พิมพ์ได้หลังบันทึก"), !centerPoint && (!noTpnOn || noTpnSheet) && savedEntryId && !dirty && !printable && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "print-blocked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", printBlockMessage("ก่อนพิมพ์"), !pendingSave && dosingWeightChanged && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, "บันทึกไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(savedDosingWt.g, 0)), " g · ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g"), !pendingSave && !dosingWeightChanged && uncoveredCritical.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, uncoveredCritical.join(" · ")), heldChanges && /* @__PURE__ */ React.createElement("div", { className: "held-changes", style: { fontWeight: 400, color: "var(--ink)", marginTop: 4 } }, heldChanges.changes.length > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "ตัวเลขที่เปลี่ยน (เดิม → ใหม่) ตรวจก่อนบันทึกใหม่"), /* @__PURE__ */ React.createElement("ul", { style: { margin: "2px 0 0", paddingLeft: 18 } }, heldChanges.changes.map((c) => /* @__PURE__ */ React.createElement("li", { key: c.label + c.unit }, c.label, " ", /* @__PURE__ */ React.createElement("span", { className: "num" }, c.from), " → ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 700 } }, c.to), c.unit ? ` ${c.unit}` : "")))) : /* @__PURE__ */ React.createElement("div", null, heldChanges.basis === "printed" ? "ตัวเลข TPN บนใบสั่งนี้ไม่เปลี่ยน" : "ตัวเลขที่เทียบได้ไม่เปลี่ยน"))), printable && (releaseHoldsPrint || openOrderGone) && /* @__PURE__ */ React.createElement("div", { className: "print-blocked print-held-elsewhere", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", openOrderGone ? OPEN_ORDER_GONE_TEXT : RELEASE_PRINT_TEXT), previousEntry && /* @__PURE__ */ React.createElement("div", { className: "order-changes", style: { fontSize: 11.5, marginBottom: 10, padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 } }, "เปลี่ยนแปลงจากคำสั่งก่อนหน้า (DOL ", D.entryDol(patient, previousEntry), ")"), !orderChanges ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "คำสั่งก่อนหน้าไม่มีข้อมูลละเอียดให้เปรียบเทียบ") : orderChanges.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "ไม่มีการเปลี่ยนแปลง") : /* @__PURE__ */ React.createElement("table", { className: "order-changes-table", style: { borderCollapse: "collapse", maxWidth: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 10px 4px 0" } }, "รายการ"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "right", fontWeight: 600, padding: "2px 4px 4px" } }, "เดิม"), /* @__PURE__ */ React.createElement("th", { "aria-hidden": "true", style: { padding: 0 } }), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 4px 4px" } }, "ใหม่"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 0 4px 6px" } }, "หน่วย"))), /* @__PURE__ */ React.createElement("tbody", null, orderChanges.map((c) => /* @__PURE__ */ React.createElement("tr", { key: c.label, style: { borderTop: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 10px 4px 0", color: "var(--ink)" } }, c.label), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "right", color: "var(--ink-2)" } }, c.from), /* @__PURE__ */ React.createElement("td", { "aria-hidden": "true", style: { padding: "4px 10px", color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "left", color: "var(--ink)", fontWeight: 700 } }, c.to), /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 0 4px 6px", color: "var(--ink-3)", whiteSpace: "nowrap" } }, c.unit)))))), /* @__PURE__ */ React.createElement("div", { className: "calc-save-bar" }, scratch && /* @__PURE__ */ React.createElement("button", { className: "btn", style: { width: "100%", marginBottom: 8 }, onClick: () => {
     if (!(wtKg > 0)) {
       showToast("ใส่น้ำหนักก่อน จึงจะคัดลอกผลคำนวณได้", "error");
       return;
