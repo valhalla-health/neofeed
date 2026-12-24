@@ -6977,8 +6977,9 @@ function qiSubmitTimesNightly() {
 // forces an order after the cut-off that is not a process failure, so `late`
 // counts only timed orders not dated the infant's admission day (Patient_Registry
 // H), and `late_of` is how many of those there were. `late_of` is blank when
-// the orders outside it (admission-day ones and ones with no Submit stamp) come
-// from 1 to 4 infants, since `orders` minus `late_of` is their count.
+// it comes from 1 to 4 infants, or when the orders outside it (admission-day
+// ones and ones with no Submit stamp) do, since `orders` minus `late_of` is
+// their count. `late` is blank too when `orders` minus `late` comes from 1 to 4.
 //
 // A period is written once it has been over for QI_WEEKLY_SETTLE_DAYS whole
 // days, so a version sent after midnight on its last day is in.
@@ -7096,6 +7097,7 @@ function qiWeeklyTotals(logRows, patRows, opts) {
 
   var count = function (set) { return Object.keys(set).length; };
   var small = function (set) { var n = count(set); return n > 0 && n < k; };
+  var union = function (a, b) { var u = {}, key; for (key in a) u[key] = 1; for (key in b) u[key] = 1; return u; };
   var frozenAt = now.toISOString();
   for (var wi = 0; wi < weeks.length; wi++) {
     var wk = weeks[wi], wFrom = _addDaysKey_(from, 7 * wi);
@@ -7104,8 +7106,12 @@ function qiWeeklyTotals(logRows, patRows, opts) {
       out.rows.push(head.concat(["yes", "", "", "", "", "", "", "", "", k, cutoff, frozenAt]));
       continue;
     }
-    var lateN = small(wk.lateIds) || small(wk.lateNot) ? "" : wk.late;
-    var lateOf = small(wk.outIds) ? "" : wk.lateOf;
+    // Vera, 2026-12-24. `late` leaves two counts behind it: late_of minus late
+    // (the orders on time) and orders minus late (those and the ones outside
+    // late_of). `late_of` is a count of its own infants and leaves orders minus
+    // late_of behind it.
+    var lateN = small(wk.lateIds) || small(wk.lateNot) || small(union(wk.lateNot, wk.outIds)) ? "" : wk.late;
+    var lateOf = small(wk.outIds) || small(union(wk.lateIds, wk.lateNot)) ? "" : wk.lateOf;
     var latePct = lateN === "" || lateOf === "" || wk.lateOf === 0 ? "" : Math.round(100 * wk.late / wk.lateOf);
     var revised = small(wk.revIds) || small(wk.revNot) ? "" : wk.revised;
     out.rows.push(head.concat(["no", count(wk.ids), wk.orders, lateN, lateOf, latePct, revised, "", "", k, cutoff, frozenAt]));

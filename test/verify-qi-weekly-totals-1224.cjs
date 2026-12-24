@@ -8,8 +8,8 @@
 //   §2  fewer than 5 infants: the row is hidden and carries no number
 //   §3  a count from 1 to 4 infants, or leaving 1 to 4 infants behind it, is
 //       blank; 0 is shown
-//   §4  admission-day orders are not in `late`; `late_of` is blank when the
-//       orders outside it come from 1 to 4 infants
+//   §4  admission-day orders are not in `late`; `late_of` is blank when it, or
+//       the orders outside it, come from 1 to 4 infants (Vera, 2026-12-24)
 //   §5  left out: an erased infant, a draft, an EN order, a superseded row,
 //       "other", no registry row; a week not yet settled has no row
 //   §6  four weeks of energy and protein by day of life
@@ -126,6 +126,18 @@ T.section('§4 admission-day orders are kept apart from late', () => {
   ids(5).forEach(s => { gn.pat(s); gn.order(s, W1, '10:00'); });
   gn.log(logRow(gn, 'NF-1', addDays(W1, 1), {}));
   T.eq('one order with no Submit time: counted in orders, late_of blank', view(week(gn.totals()), ['orders', 'late', 'late_of', 'late_pct']), [6, 0, '', '']);
+  // Vera, 2026-12-24: orders minus late is the orders on time AND the ones outside late_of.
+  const v1 = sandbox();
+  ids(5).forEach(s => { v1.pat(s); v1.order(s, W1, '16:00'); });
+  v1.pat('NF-6', { 7: bkkMidnight(W1) }); v1.order('NF-6', W1, '16:00');
+  T.eq('five always late and a sixth with only an admission-day order: late is blank, or orders minus late would be that one order',
+    view(week(v1.totals()), ['orders', 'late', 'late_of', 'late_pct']), [6, '', '', '']);
+  // …and late_of is itself a count: blank when it comes from 1 to 4 infants.
+  const v2 = sandbox();
+  ids(5).forEach(s => { v2.pat(s, { 7: bkkMidnight(W1) }); v2.order(s, W1, '16:00'); });
+  v2.pat('NF-6'); v2.order('NF-6', W1, '10:00');
+  T.eq('five with only an admission-day order and one ordinary order: late and late_of are blank',
+    view(week(v2.totals()), ['orders', 'late', 'late_of', 'late_pct']), [6, '', '', '']);
 });
 
 T.section('§5 what is left out, and a week not yet settled', () => {

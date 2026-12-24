@@ -23,7 +23,12 @@ up. No figure that is saved, printed or dosed moves, and `CONSTANTS_VERSION` sta
 - **Admission-day orders are outside `late`**, as Pp decided for `QI_SubmitTimes` on 2026-12-12.
 - **No route out.** Nothing is reachable from `doPost`, and no key or trigger is added: `PRD.md` keeps a QI
   export out until its lawful basis is settled. What a PDPA erasure does to a written row is open (`BACKLOG.md`).
-- **Checked:** the harness is red against `main`'s backend, and 20 planted rule changes each turn it red.
+- **Vera, before the PR (NO BLOCK, two 🟠 fixed).** `late` was shown when `orders` less `late` came from 1 to 4
+  infants with only admission-day or untimed orders, and `late_of` was shown when it came itself from 1 to 4
+  infants. Both are blank now, each with her case in the harness, red before the fix. Her two 🟡 are in
+  `REFERENCE.md`: the means are per kg per day with TPN and enteral together, and this tab and `QI_SubmitTimes`
+  are not both released for the same weeks.
+- **Checked:** the harness is red against `main`'s backend, and 22 planted rule changes each turn it red.
 
 ## Session 2026-12-24 (3) — The day's weight is typed every day
 

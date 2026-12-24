@@ -486,6 +486,8 @@ clinical judgement. Everything else is engineering sequencing.
          infant was in.
       3. **The threshold.** 5 infants here by Pp's word; tables made from `QI_Export` use cells of 7 or fewer.
       A pull from outside the Sheet (a route, a key, a schedule) is not built and waits on the first answer.
+      Whatever leaves the Sheet, it is this tab's weeks or `QI_SubmitTimes`' days, not both for the same weeks: the
+      two subtracted show an erased infant's orders (`REFERENCE.md`).
 - [ ] 🧹 **chore · praewpp-workspace: the local checker reads the one `QI_Export` CSV.** A `--check-only` mode
       for `neofeed_pseudonymize.py` (PR praewxtvl/praewpp-workspace#80): the identifier scan and the k-report on
       the downloaded CSV, a small-cell rule (≤ 7 suppressed or rounded to 5) for any table made from it, and the

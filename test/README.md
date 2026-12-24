@@ -2529,8 +2529,9 @@ node test/verify-weight-rules-1224.cjs
 `verify-qi-weekly-totals-1224.cjs`: the `QI_WeeklyTotals` tab. One week for the whole unit, equal to
 `QI_SubmitTimes`' `ALL` rows added up; a row from fewer than 5 infants hidden with no number, an empty week too; a
 count from 1 to 4 infants, or leaving 1 to 4 behind it, blank and 0 shown; admission-day orders outside `late`, and
-`late_of` blank when the orders outside it come from 1 to 4 infants; an erased infant, a draft, an EN order, a
+`late_of` blank when it or the orders outside it come from 1 to 4 infants, and `late` blank when `orders` less
+`late` does (Vera's two cases); an erased infant, a draft, an EN order, a
 superseded row, "other" and an unknown infant left out; a week not yet settled has no row; four weeks of energy and
 protein by day of life; the tab written once per finished period and unchanged after an erasure and a late order;
 no patient field; out of `doPost`'s reach, and a schema fault or a foreign header throws before anything is written.
-No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 20 planted rule changes each turn it red.
+No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 planted rule changes each turn it red.
