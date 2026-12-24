@@ -2492,3 +2492,18 @@ expect the red line and give a reason:
 `verify-ward-requests-0918`. Where a No TPN order's feeds were more than 20 mL/kg/d under the plan, the harness moved
 the feeds or the plan rather than give a reason, so its own subject stays what it tests. `verify-clinical-rules`
 runs the new cases from the skill.
+
+## A weight between two curves, read on z, 2026-12-24 — one harness added, one changed
+
+**`verify-fenton-weight-centile-z-1224.cjs`** (169 checks; jsdom, the same dev-only dependencies as the other
+Fenton harnesses) mounts the real `FentonChart`. §1 takes the app's own `FENTON_WEIGHT` rows at three ages a
+sex and on DOL 1, puts a weight 0, ¼, ½ and ¾ of the way between each pair of curves, and expects
+100·Φ(z) for a straight line in z. §2 reads the 40 weight points of `fenton-official-1017.json` that take
+this path and holds each within ±2 points of fentongrowth.ca (`verify-fenton-official-1017.cjs` keeps ±5).
+
+```
+node test/verify-fenton-weight-centile-z-1224.cjs
+```
+
+**`verify-fenton-half-week-1017.cjs`** §5 expects "~14th" for 740 g at 26+0, and §6 places each ordinal
+weight at the z of its centile, since that is how the app now reads between curves.

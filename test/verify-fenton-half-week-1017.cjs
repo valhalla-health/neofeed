@@ -303,8 +303,10 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
 
     // Vera's case: below row 26's p10 (767 g), above the exact-age p10 at
     // 26+0 (716 g, rows 25 and 26 at 25.5 and 26.5).
-    eq('born 26+0 at 740 g reads ~16th (the exact-age p10 at 26+0 is 716 g)',
-       await same('boy born 26+0, 740 g', 'boys', 26, 0, { w: 740 }), '~16th');
+    // ~16th until 2026-12-24, when the reading between two curves moved to the
+    // z scale (test/verify-fenton-weight-centile-z-1224.cjs).
+    eq('born 26+0 at 740 g reads ~14th (the exact-age p10 at 26+0 is 716 g)',
+       await same('boy born 26+0, 740 g', 'boys', 26, 0, { w: 740 }), '~14th');
     await same('boy born 26+6, 790 g', 'boys', 26, 6, { w: 790 });
     await same('boy born 30+0, length 40.2 cm', 'boys', 30, 0, { w: 1300, l: 40.2 }, 'Length');
     await same('boy born 28+3, length 37.3 cm', 'boys', 28, 3, { w: 1100, l: 37.3 }, 'Length');
@@ -325,13 +327,28 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
     // weight here is a boy at exact PMA 26+0 on DOL 15, so the reading is
     // halfway between rows 25 (drawn at 25.5) and 26 (at 26.5), away from
     // DOL 1. The weight sits on the centile named, rounded to the gram,
-    // which moves it 0.13 points at most.
+    // which moves it 0.2 points at most. Since 2026-12-24 the app reads
+    // between two curves on the z scale, so the weight is placed the same way:
+    // at the z of the centile named, a straight line in z between the curves
+    // (test/verify-fenton-weight-centile-z-1224.cjs).
     const B = D.FENTON_WEIGHT.boys, r25 = B.find(r => r[0] === 25), r26 = B.find(r => r[0] === 26);
     const at26 = [1, 2, 3, 4, 5].map(i => (r25[i] + r26[i]) / 2);   // p3 p10 p50 p90 p97 at 26.0
     const refs = [3, 10, 50, 90, 97];
+    const refZ = [-1.88079, -1.28155, 0, 1.28155, 1.88079];
+    // Φ (Abramowitz & Stegun 7.1.26), and its inverse by bisection.
+    const phi = (z) => {
+      const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+      const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+      return z >= 0 ? (1 + e) / 2 : (1 - e) / 2;
+    };
+    const zOf = (c) => {
+      let lo = -3, hi = 3;
+      for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (100 * phi(mid) < c) lo = mid; else hi = mid; }
+      return (lo + hi) / 2;
+    };
     const gramsAt = (c) => {
       const i = refs.findIndex((r, k) => c >= r && c < refs[k + 1]);
-      return Math.round(at26[i] + (c - refs[i]) / (refs[i + 1] - refs[i]) * (at26[i + 1] - at26[i]));
+      return Math.round(at26[i] + (zOf(c) - refZ[i]) / (refZ[i + 1] - refZ[i]) * (at26[i + 1] - at26[i]));
     };
     const CASES = [
       [3, '~3rd'], [11, '~11th'], [12, '~12th'], [13, '~13th'],
