@@ -89,7 +89,7 @@ T.section('§2 fewer than 5 infants: hidden, no number', () => {
   ids(4).forEach(s => { g.pat(s); g.order(s, W1, '15:00'); g.order(s, addDays(W1, 1), '10:00'); });
   const r = week(g.totals());
   T.eq('4 infants: hidden', view(r, ['hidden'].concat(NUMS)), ['yes', '', '', '', '', '', '', '', '']);
-  T.eq('a week with no order is hidden too, so "hidden" never means "1 to 4"', view(week(sandbox().totals()), ['hidden', 'orders']), ['yes', '']);
+  T.eq('a week with no order is hidden too', view(week(sandbox().totals()), ['hidden', 'orders']), ['yes', '']);
   T.eq('with the threshold at 4 the same week is shown', view(week(g.totals({ minInfants: 4 })), ['hidden', 'infants', 'orders', 'min_infants']), ['no', 4, 8, 4]);
 });
 

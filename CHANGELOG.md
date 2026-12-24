@@ -31,7 +31,9 @@ up. No figure that is saved, printed or dosed moves, and `CONSTANTS_VERSION` sta
 - **A second reader, on the hiding rule alone.** Block rows no longer carry `infants`: a week's `infants` less the
   shown bands' bounded a hidden band's (19 in the week, three bands of 5 shown, so the hidden one held 4). A day of
   life that is not a whole number now falls in a band. Not changed: `late` less `revised`, which counts no set of
-  orders (`REFERENCE.md`).
+  orders (`REFERENCE.md`). A third reader: when all four bands are hidden, a shown week's `infants` still narrows
+  how many each holds. The docs now say what is kept back, a hidden row's figures, and no longer say its infant
+  count cannot be narrowed.
 - **Checked:** the harness is red against `main`'s backend, and 22 planted rule changes each turn it red.
 
 ## Session 2026-12-24 (3) — The day's weight is typed every day

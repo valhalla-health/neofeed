@@ -6958,15 +6958,22 @@ function qiSubmitTimesNightly() {
 // starts "TPN", not a draft, of an infant with a registry row that is not
 // erased, in a ward of the ward table at the moment of Submit.
 //
-// Three rules keep a single infant out of the tab.
+// Three rules keep counts that come from 1 to 4 infants out of the tab. They
+// do not cover a shown row whose infants are all alike: 5 infants, 5 orders
+// and 5 late says each of the five had one order and it was late.
 //  1. A row from fewer than QI_WEEKLY_MIN_INFANTS infants is hidden: "yes" in
-//     `hidden` and every figure blank. A period with no order is hidden too, so
-//     "hidden" never tells 0 from 1 to 4.
+//     `hidden` and every figure blank. A period with no order is hidden too.
+//     What is kept back is the row's figures. That it has fewer than 5 infants
+//     is what "hidden" says, and the shown week rows of the same 28 days can
+//     narrow that (16 infants in a week over four hidden bands is 4 in each,
+//     when every infant has an order with energy and protein).
 //  2. Inside a shown row, a count that comes from 1 to 4 infants is blank, and
 //     so is a count that leaves 1 to 4 infants behind it (orders minus late is
 //     the orders on time). 0 is shown. This covers each count and the
-//     differences that are themselves a count of orders; `late` and `revised`
-//     overlap, so their difference counts no set of orders and is not tested.
+//     differences that are themselves a count of orders. `late` and `revised`
+//     overlap, so their difference in general counts no set of orders and is
+//     not tested; where it does (revised 0, or late equal to orders) it equals
+//     a count that is.
 //  3. A finished period is written once and never again. The run only adds
 //     the periods the tab does not hold yet; it never clears or rewrites a row.
 //     Totals rebuilt after an erasure, a late revision or a discharge would
@@ -7016,8 +7023,8 @@ function _qiWeeklyMean(list) {
 // (a Monday, default QI_WEEKLY_FROM), through ("YYYY-MM-DD", ward time; default
 // QI_WEEKLY_SETTLE_DAYS + 1 days before `now`), minInfants, cutoff ("HH:MM"),
 // now (a Date). `leftOut` counts, by reason, the TPN orders in those weeks that
-// this build leaves out of every row, and in noNutrition the ones it counts in
-// their week but leaves out of the means. It is for the run's log and is never
+// this build leaves out of every row, and in noNutrition the ones of a finished
+// 28-day block that it counts in their week but leaves out of the means. It is for the run's log and is never
 // written to the tab.
 function qiWeeklyTotals(logRows, patRows, opts) {
   opts = opts || {};
@@ -7128,7 +7135,7 @@ function qiWeeklyTotals(logRows, patRows, opts) {
     for (var g = 0; g < QI_WEEKLY_BANDS.length; g++) {
       var cell = blocks[bi][g], shown = count(cell.ids) >= k;
       // No infant count on a block row (cold check, 2026-12-24): a week's
-      // `infants` less the shown bands' would bound a hidden band's.
+      // `infants` less the shown bands' could bound a hidden band's count, and at 4 gave it.
       out.rows.push(["block", bFrom, bTo, QI_WEEKLY_BANDS[g][0], shown ? "no" : "yes", "", "", "", "", "", "",
         shown ? _qiWeeklyMean(cell.kcal) : "", shown ? _qiWeeklyMean(cell.pro) : "", k, cutoff, frozenAt]);
     }

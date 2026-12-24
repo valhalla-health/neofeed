@@ -1051,19 +1051,23 @@ An order is counted as `QI_SubmitTimes` counts it for its `ALL` row, so a week's
 |---|---|
 | `kind`, `from`, `to`, `group` | `week` (Monday to Sunday, group `ALL`), or `block` (28 days from `QI_WEEKLY_FROM`, 2026-11-02; one row per band of day of life: `DOL 1-3`, `DOL 4-7`, `DOL 8-14`, `DOL 15+`) |
 | `hidden` | `yes` when the row comes from fewer than `min_infants` infants: every figure on it is blank |
-| `infants` | week rows: infants with a counted order in the week. Blank on block rows, so a week's count less the shown bands' cannot bound a hidden band's |
+| `infants` | week rows: infants with a counted order in the week. Blank on block rows: with it, a week's count less the shown bands' could bound a hidden band's count, and at 4 gave it |
 | `orders` | week rows: submitted TPN orders dated in the week |
 | `late`, `late_of`, `late_pct` | week rows: orders whose final version came after the cut-off, among the `late_of` timed orders not dated the infant's admission day; the percentage of the two |
 | `revised` | week rows: orders the TPN room got a later version of |
 | `kcal_mean`, `protein_mean` | block rows: the mean of `Daily_Log`'s `kcal` and `pro` columns over the band's orders, one decimal: kcal/kg/day and g/kg/day as ordered, TPN and enteral together, not TPN alone; an order with either blank, `kcal` 0 or below, a negative `pro` or a day of life below 1 is left out |
 | `min_infants`, `cutoff`, `frozen_at` | the threshold and the cut-off the row was built with, and when it was written |
 
-- **Small counts are blank.** A row from fewer than 5 infants is hidden, and so is a period with no order, so
-  `hidden` never tells 0 from 1 to 4. On a shown row, a count from 1 to 4 infants is blank, and so is a count
-  that leaves 1 to 4 infants behind it (`late_of` less `late` is the orders on time, `orders` less `late` is those
+- **Small counts are blank.** A row from fewer than 5 infants is hidden, and so is a period with no order.
+  **What is kept back is a hidden row's figures, not how many infants it has:** `hidden` itself says fewer than 5,
+  and the shown week rows of the same 28 days can narrow that (16 infants in a week over four hidden bands is 4 in
+  each, when every infant has an order with energy and protein). No energy or protein figure of those infants follows from it.
+  On a shown row, a count from 1 to 4 infants is blank, and so is a count that leaves 1 to 4 infants behind it (`late_of` less `late` is the orders on time, `orders` less `late` is those
   and the admission-day and untimed ones, `orders` less `late_of` is the admission-day and untimed ones alone). 0
-  is shown. `late` and `revised` overlap, so `late` less `revised` counts no set of orders and is not tested: it
-  gives a reader a lower bound (at least that many late orders had one version), never a count of an infant's orders. `QI_WEEKLY_MIN_INFANTS` is 5 by Pp's word for this tab; the
+  is shown. `late` and `revised` overlap, so `late` less `revised` in general counts no set of orders and is not
+  tested: it gives a lower bound (at least that many late orders had one version). Where it is a count (`revised`
+  0, or `late` equal to `orders`) it equals one already tested. **The rule hides counts from 1 to 4 infants; it does
+  not cover a shown row whose infants are all alike:** 5 infants, 5 orders and 5 late says each had one late order. `QI_WEEKLY_MIN_INFANTS` is 5 by Pp's word for this tab; the
   analysis rule for tables made from `QI_Export` is stricter (cells of 7 or fewer, § QI export).
 - **A finished period is written once.** The run adds the periods the tab does not hold and never clears,
   rewrites or deletes a row. Totals built twice can differ by one infant (an erasure, a late revision), and the
