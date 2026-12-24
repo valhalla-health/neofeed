@@ -7,6 +7,38 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-24 (1) — A weight between two centile curves is read on the z scale
+
+Frontend only: `fenton.jsx`, one function (`centileAmong`). No table, dose figure or printed order moves
+and `CONSTANTS_VERSION` stays. What changes is the "Current trajectory" percentile of a weight under 36.5
+weeks, and of a weight on DOL 1 at any GA, on screen and on the printed growth sheet (พิมพ์กราฟ), which
+shows the same panel.
+
+For those weights the app has no L, M, S. It holds the five centile rows of `FENTON_WEIGHT` (3rd, 10th,
+50th, 90th, 97th) and reads a weight between two of them. It did that in a straight line on the centile, so
+a weight halfway from the 10th to the 50th read "~30th". Weight at one age is close to normal, so halfway
+is z = −0.64, the 26th. The reading was right at the five curves and up to 5 points off Fenton's own
+calculator near the 25th and the 75th: a girl at 23+0 weighing 563 g read "~70th" where Fenton says the 75th.
+
+`centileAmong` now goes in a straight line on z between the two curves and shows 100·Φ(z). The curves, the
+"<3rd" and ">97th" wording and everything from 36.5 weeks, length and head circumference are untouched.
+
+- **Measured on this PC** against the chart authors' R calculator for the Fenton 2025 chart (not in this
+  repo: its licence does not allow passing it on). It returns the same z as fentongrowth.ca's Growth
+  Monitoring on the 291 whole-day points of this repo's fixtures. On 392 made-up weights under 36.5 weeks
+  (both sexes, 23+0 to 36+3, seven centiles) the app's worst gap went from 5.0 centile points to 1.9, the
+  mean from 1.16 to 0.24, the points more than 2 off from 112 to none, and those more than 1 off from 113 to 32, all
+  near the 25th and the 75th. A DOL-1 weight was not in that set: it rests on the 10 fixture points of §2 below.
+  Weight from 36.5 weeks (154 points, worst 0.2), length (518, worst 0.6) and
+  head (546, worst 0.8) did not move.
+- `test/verify-fenton-weight-centile-z-1224.cjs`, new, 169 checks. §1 is the rule from the app's own rows.
+  §2 holds the 40 fentongrowth.ca weight points that take this path within ±2 points. On the parent commit
+  85 of the 169 fail.
+- `test/verify-fenton-half-week-1017.cjs`: §5's 740 g at 26+0 now reads "~14th" (was "~16th"), and §6
+  places its ordinal weights by z, as the app now reads them. 65 pass.
+- Not done: the reading is still a line between five curves. Closing the last 1.9 points needs Fenton's
+  L, M, S under 36.5 weeks, solved from fentongrowth.ca as the later ages were.
+
 ## Session 2026-12-23 (7) — The Peditrace cap reads "max 15 mL/day" on the order and in Step 5
 
 Frontend only: `calculator.jsx`, two strings. No figure moves and `CONSTANTS_VERSION` stays.
