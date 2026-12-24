@@ -6952,8 +6952,8 @@ function qiSubmitTimesNightly() {
 // (the wards of QI_SUBMIT_WARDS together, as QI_SubmitTimes' "ALL" row):
 //   kind "week"   one row per week, Monday to Sunday: infants, orders, late
 //                 (after the cut-off) and revised
-//   kind "block"  four rows per 28 days, one per band of day of life: infants
-//                 and the mean of Daily_Log's kcal (H) and pro (G) columns
+//   kind "block"  four rows per 28 days, one per band of day of life: the
+//                 mean of Daily_Log's kcal (H) and pro (G) columns
 // An order is counted as qiSubmitDays counts it: the current row whose route
 // starts "TPN", not a draft, of an infant with a registry row that is not
 // erased, in a ward of the ward table at the moment of Submit.
@@ -6964,7 +6964,9 @@ function qiSubmitTimesNightly() {
 //     "hidden" never tells 0 from 1 to 4.
 //  2. Inside a shown row, a count that comes from 1 to 4 infants is blank, and
 //     so is a count that leaves 1 to 4 infants behind it (orders minus late is
-//     the orders on time). 0 is shown.
+//     the orders on time). 0 is shown. This covers each count and the
+//     differences that are themselves a count of orders; `late` and `revised`
+//     overlap, so their difference counts no set of orders and is not tested.
 //  3. A finished period is written once and never again. The run only adds
 //     the periods the tab does not hold yet; it never clears or rewrites a row.
 //     Totals rebuilt after an erasure, a late revision or a discharge would
@@ -7013,8 +7015,10 @@ function _qiWeeklyMean(list) {
 // on or before `opts.through`, then every 28-day block that does. `opts`: from
 // (a Monday, default QI_WEEKLY_FROM), through ("YYYY-MM-DD", ward time; default
 // QI_WEEKLY_SETTLE_DAYS + 1 days before `now`), minInfants, cutoff ("HH:MM"),
-// now (a Date). `leftOut` counts the TPN orders in those weeks that no row
-// holds, by reason; it is for the run's log and is never written to the tab.
+// now (a Date). `leftOut` counts, by reason, the TPN orders in those weeks that
+// this build leaves out of every row, and in noNutrition the ones it counts in
+// their week but leaves out of the means. It is for the run's log and is never
+// written to the tab.
 function qiWeeklyTotals(logRows, patRows, opts) {
   opts = opts || {};
   var now = opts.now instanceof Date ? opts.now : new Date();
@@ -7089,9 +7093,12 @@ function qiWeeklyTotals(logRows, patRows, opts) {
       out.leftOut.noNutrition++;
       continue;
     }
+    // The first band whose last day is not before `dol`, so a day of life
+    // that is not a whole number still falls in one band.
     for (var q = 0; q < QI_WEEKLY_BANDS.length; q++) {
-      if (dol < QI_WEEKLY_BANDS[q][1] || dol > QI_WEEKLY_BANDS[q][2]) continue;
+      if (dol > QI_WEEKLY_BANDS[q][2]) continue;
       bands[q].ids[sid] = 1; bands[q].kcal.push(kcal); bands[q].pro.push(pro);
+      break;
     }
   }
 
@@ -7120,7 +7127,9 @@ function qiWeeklyTotals(logRows, patRows, opts) {
     var bFrom = _addDaysKey_(from, QI_WEEKLY_BLOCK_DAYS * bi), bTo = _addDaysKey_(bFrom, QI_WEEKLY_BLOCK_DAYS - 1);
     for (var g = 0; g < QI_WEEKLY_BANDS.length; g++) {
       var cell = blocks[bi][g], shown = count(cell.ids) >= k;
-      out.rows.push(["block", bFrom, bTo, QI_WEEKLY_BANDS[g][0], shown ? "no" : "yes", shown ? count(cell.ids) : "", "", "", "", "", "",
+      // No infant count on a block row (cold check, 2026-12-24): a week's
+      // `infants` less the shown bands' would bound a hidden band's.
+      out.rows.push(["block", bFrom, bTo, QI_WEEKLY_BANDS[g][0], shown ? "no" : "yes", "", "", "", "", "", "",
         shown ? _qiWeeklyMean(cell.kcal) : "", shown ? _qiWeeklyMean(cell.pro) : "", k, cutoff, frozenAt]);
     }
   }

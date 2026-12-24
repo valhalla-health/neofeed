@@ -170,13 +170,23 @@ T.section('§6 four weeks of energy and protein by day of life', () => {
   const blocks = out.rows.filter(r => r[H.kind] === 'block');
   T.eq('four rows for the four weeks, one per band of day of life', blocks.map(r => [r[H.from], r[H.to], r[H.group]]),
     [[W1, '2026-11-29', 'DOL 1-3'], [W1, '2026-11-29', 'DOL 4-7'], [W1, '2026-11-29', 'DOL 8-14'], [W1, '2026-11-29', 'DOL 15+']]);
-  T.eq('DOL 1-3: 5 infants, mean energy 62 and protein 2 (the orders with no energy and with 0 left out)', view(blocks[0], ['hidden', 'infants', 'kcal_mean', 'protein_mean', 'orders', 'late']), ['no', 5, 62, 2, '', '']);
+  T.eq('DOL 1-3: 5 infants, mean energy 62 and protein 2 (the orders with no energy and with 0 left out); no infant count on a block row', view(blocks[0], ['hidden', 'infants', 'kcal_mean', 'protein_mean', 'orders', 'late']), ['no', '', 62, 2, '', '']);
   T.eq('DOL 4-7: 4 infants, hidden', view(blocks[1], ['hidden', 'infants', 'kcal_mean', 'protein_mean']), ['yes', '', '', '']);
   T.eq('DOL 8-14: nobody, hidden', view(blocks[2], ['hidden', 'infants']), ['yes', '']);
-  T.eq('DOL 15+: 5 infants, 110 and 3.5', view(blocks[3], ['hidden', 'infants', 'kcal_mean', 'protein_mean']), ['no', 5, 110, 3.5]);
+  T.eq('DOL 15+: 5 infants, 110 and 3.5', view(blocks[3], ['hidden', 'infants', 'kcal_mean', 'protein_mean']), ['no', '', 110, 3.5]);
   T.eq('both are counted as left out of the means', out.leftOut.noNutrition, 2);
   T.eq('week rows come first, then the block', out.rows.map(r => r[H.kind]), ['week', 'week', 'week', 'week', 'block', 'block', 'block', 'block']);
   T.eq('three weeks in: no block row yet', g.totals({ through: addDays(W1, 26) }).rows.filter(r => r[H.kind] === 'block').length, 0);
+  // Cold check, 2026-12-24: 19 infants in the week, three bands of 5 and one of 4.
+  const b19 = sandbox();
+  ids(19).forEach((s, i) => { b19.pat(s); b19.order(s, W1, '10:00', { dol: i < 5 ? 2 : i < 10 ? 5 : i < 15 ? 10 : 20 }); });
+  const o19 = b19.totals({ through: addDays(W1, 27) });
+  T.eq('the week shows 19 infants; no band says how many it holds, so 19 less the shown bands is not on the tab',
+    [week(o19)[H.infants], o19.rows.filter(r => r[H.kind] === 'block').map(r => [r[H.hidden], r[H.infants]])],
+    [19, [['no', ''], ['no', ''], ['no', ''], ['yes', '']]]);
+  const half = sandbox();
+  ids(5).forEach(s => { half.pat(s); half.order(s, W1, '10:00', { dol: 3.5, kcal: 70, pro: 2 }); });
+  T.eq('a day of life of 3.5 falls in DOL 4-7, not in no band', half.totals({ through: addDays(W1, 27) }).rows.filter(r => r[H.kind] === 'block').map(r => r[H.kcal_mean]), ['', 70, '', '']);
   const dec = sandbox();
   ids(5).forEach((s, i) => { dec.pat(s); dec.order(s, W1, '10:00', { dol: 1, kcal: i < 2 ? 61 : 60, pro: i < 1 ? 2.5 : 2 }); });
   T.eq('means keep one decimal', view(dec.totals({ through: addDays(W1, 27) }).rows.find(r => r[H.kind] === 'block'), ['kcal_mean', 'protein_mean']), [60.4, 2.1]);

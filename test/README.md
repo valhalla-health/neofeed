@@ -2532,6 +2532,6 @@ count from 1 to 4 infants, or leaving 1 to 4 behind it, blank and 0 shown; admis
 `late_of` blank when it or the orders outside it come from 1 to 4 infants, and `late` blank when `orders` less
 `late` does (Vera's two cases); an erased infant, a draft, an EN order, a
 superseded row, "other" and an unknown infant left out; a week not yet settled has no row; four weeks of energy and
-protein by day of life; the tab written once per finished period and unchanged after an erasure and a late order;
+protein by day of life, with no infant count on a block row; the tab written once per finished period and unchanged after an erasure and a late order;
 no patient field; out of `doPost`'s reach, and a schema fault or a foreign header throws before anything is written.
 No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 planted rule changes each turn it red.

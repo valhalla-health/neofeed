@@ -28,6 +28,10 @@ up. No figure that is saved, printed or dosed moves, and `CONSTANTS_VERSION` sta
   infants. Both are blank now, each with her case in the harness, red before the fix. Her two 🟡 are in
   `REFERENCE.md`: the means are per kg per day with TPN and enteral together, and this tab and `QI_SubmitTimes`
   are not both released for the same weeks.
+- **A second reader, on the hiding rule alone.** Block rows no longer carry `infants`: a week's `infants` less the
+  shown bands' bounded a hidden band's (19 in the week, three bands of 5 shown, so the hidden one held 4). A day of
+  life that is not a whole number now falls in a band. Not changed: `late` less `revised`, which counts no set of
+  orders (`REFERENCE.md`).
 - **Checked:** the harness is red against `main`'s backend, and 22 planted rule changes each turn it red.
 
 ## Session 2026-12-24 (3) — The day's weight is typed every day
