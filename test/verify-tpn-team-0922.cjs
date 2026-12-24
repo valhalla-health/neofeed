@@ -475,7 +475,7 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     const tr = container.querySelector('table.tbl tbody tr');
     ok('fixture: the daily log rendered the row', !!tr);
     eq('daily log row', badNumbersIn(tr), []);
-    // DOL · Date · Weight · Fluid · GIR · Protein · Energy · Na / K · Ca / P
+    // DOL · Date · Weight · Energy · Fluid · Protein · GIR · Na / K · Ca / P
     // (no Day admit column, and the units sit in the header — Pp, 2026-10-01)
     const cell = (i) => text(tr?.querySelectorAll('td')[i]);
     eq('…protein 2.9999999999999996 reads 3', cell(5), '3');

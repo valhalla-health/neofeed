@@ -461,10 +461,9 @@ const scenarios = {
     await reset();
     await calc({ nursing: [rec] });
     A.eq('4.1 THE DECISION (D4 "หมอพิมพ์เอง"): with a record for the date, Intake/Output fills nothing by itself', io(), blankIO);
-    // …but the WEIGHT is prefilled for an order opened on a patient (Pp:
-    // "ถ้าเข้าผ่าน ward หรือชื่อคนไข้ ให้ prefill น้ำหนัก"): the latest measured
-    // weight — the store the nurses' form writes to.
-    A.eq('4.1b the weight IS prefilled: the latest measured weight (1050 g, DOL 10)', val('Current weight'), '1050');
+    // The weight too is typed each day (Pp, 2026-12-24); only a weigh of the
+    // order's own day fills it, and this one is from DOL 10.
+    A.eq('4.1b an earlier day\'s weight (1050 g, DOL 10) does not fill the box', val('Current weight'), '');
     A.ok('4.2 …the gate still asks for Input and Urine; Drain only after a drain was entered (none for this patient)', ['Input', 'Urine output'].every(l => missingText().includes(l)) && !missingText().includes('Drain content'), missingText());
     A.ok('4.3 …the record is offered, with the morning it closed',
       !!offer() && /ใช้ยอด I\/O จากบันทึกพยาบาล/.test(offer().textContent) && offer().textContent.includes(today), offer() && offer().textContent);
@@ -587,7 +586,9 @@ const scenarios = {
   // ═══════════════════════════════════════════════════════════════════════
   async 'calc-weight'(A) {
     console.log('\n── §4w The weight IS prefilled: the latest measured on or before the order\'s day ──');
-    // Pp, 2026-09-24: "ถ้าเข้าผ่าน ward หรือชื่อคนไข้ ให้ prefill น้ำหนัก".
+    // Pp, 2026-12-24: "ให้ตรง current weight ยังไม่ pre-fill เพื่อให้แพทย์ใส่
+    // current weight ทุกวัน" (it was prefilled from 2026-09-24). Only a weight
+    // measured on the order's own day fills the box; the hint names the last one.
     const t = boot({ session: null });
     t.quiet();
     global.showToast = () => {};
@@ -611,19 +612,19 @@ const scenarios = {
         userLabel: 'Dr', userEmail: 'dr@test.th', onLog() {}, onUpdate() {}, onSaved() {}, onWeightChange: (w) => toStrip.push(w) }));
       return (calcField(t, 'Current weight') || {}).value;
     };
-    A.eq('W.1 a new order today, no previous order: the latest measured weight', await open({ dol: 21 }), '1300');
-    A.eq('W.2 …with a previous order (DOL 19, 1250 g): a weight measured since wins (2026-09-23)',
-      await open({ dol: 21, baseline: order(19, 1250) }), '1300');
-    A.eq('W.3 THE DEFECT: a BACK-FILLED DOL 8 order does not take the DOL 20 weight — it takes DOL 7\'s',
-      await open({ dol: 8, logDate: day(-13), baseline: order(5, 1010) }), '1050');
-    A.ok('W.4 …and says it is a measured weight, from DOL 7', /= น้ำหนักที่ชั่ง \(DOL 7\)/.test($('#probe').textContent));
-    A.eq('W.5 a back-filled DOL 6 order, previous order DOL 5: nothing measured since, so the order\'s own 1010 g',
-      await open({ dol: 6, logDate: day(-15), baseline: order(5, 1010) }), '1010');
-    A.eq('W.6 a back-filled first order (no previous order): the latest weight on or before its day',
-      await open({ dol: 6, logDate: day(-15) }), '1010');
+    A.eq('W.1 a new order today, no previous order: empty', await open({ dol: 21 }), '');
+    A.eq('W.2 …with a previous order (DOL 19, 1250 g): empty', await open({ dol: 21, baseline: order(19, 1250) }), '');
+    A.eq('W.2b weighed today: the box holds today\'s weight', await open({ dol: 21, baseline: order(19, 1250),
+      weights: [...patient.weights, { dol: 21, w: 1320, l: null, hc: null }] }), '1320');
+    A.eq('W.3 a BACK-FILLED DOL 8 order is empty too', await open({ dol: 8, logDate: day(-13), baseline: order(5, 1010) }), '');
+    A.ok('W.4 …and names the DOL 7 weight, never the DOL 20 one', /ล่าสุด 1,?050 g \(DOL 7\)/.test($('#probe').textContent));
+    A.eq('W.5 a back-filled DOL 7 order takes the weight measured on DOL 7',
+      await open({ dol: 7, logDate: day(-14), baseline: order(5, 1010) }), '1050');
+    A.eq('W.6 a back-filled first order (no previous order): empty',
+      await open({ dol: 6, logDate: day(-15) }), '');
     A.eq('W.6b …and that historical weight is not pushed to the patient strip as the current one', toStrip, []);
-    A.eq('W.7 nothing weighed on or before the order\'s day: the birth weight — never a later weight',
-      await open({ dol: 8, logDate: day(-13), weights: [{ dol: 12, w: 1100, l: null, hc: null }] }), '1000');
+    A.eq('W.7 nothing weighed on or before the order\'s day: empty, not the birth weight or a later one',
+      await open({ dol: 8, logDate: day(-13), weights: [{ dol: 12, w: 1100, l: null, hc: null }] }), '');
   },
 
   // ═══════════════════════════════════════════════════════════════════════

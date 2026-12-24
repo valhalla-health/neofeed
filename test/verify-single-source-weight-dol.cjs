@@ -162,14 +162,14 @@ runScenarios(__filename, 'SINGLE SOURCE — WEIGHT AND DOL', {
     restore();
   },
 
-  // ══ §3 the Calculator starts from the recorded weight of the order's day ══
+  // ══ §3 the weight box is empty and names the last weight for the order's day ══
   async newOrder(A) {
     const t = boot({ patients: [P], log: LOG });
     const restore = t.quiet();
     await openInfant(t);
     await newLog(t);
-    A.eq('3.1 a new order starts from the strip\'s weight', digits(fieldValue(t, 'Current weight')), WEIGHT_NOW);
-    A.ok('3.2 …and says it was measured on DOL 20', /น้ำหนักที่ชั่ง \(DOL 20\)/.test(fieldText('TPN calc. weight')));
+    A.eq('3.1 a new order starts with no weight (Pp, 2026-12-24)', fieldValue(t, 'Current weight'), '');
+    A.eq('3.2 …and names the strip\'s weight, from DOL 20', (fieldText('Current weight').match(/ล่าสุด ([\d,]+) g \(DOL 20\)/) || []).slice(1).map(digits), [WEIGHT_NOW]);
     A.eq('3.3 the chip is today\'s DOL', chipText(), `DOL ${DOL_NOW}`);
     restore();
   },
@@ -178,8 +178,8 @@ runScenarios(__filename, 'SINGLE SOURCE — WEIGHT AND DOL', {
     const restore = t.quiet();
     await openInfant(t);
     await newLog(t, addDays(TODAY, -4));
-    A.eq('3.4 a back-fill for DOL 17 starts from the DOL-16 weight, not a later one',
-      digits(fieldValue(t, 'Current weight')), 1520);
+    A.eq('3.4 a back-fill for DOL 17 names the DOL-16 weight, not a later one',
+      (fieldText('Current weight').match(/ล่าสุด ([\d,]+) g \(DOL 16\)/) || []).slice(1).map(digits), [1520]);
     A.ok('3.5 the chip names the order\'s own DOL and date', /^DOL 17 · /.test(chipText()));
     restore();
   },

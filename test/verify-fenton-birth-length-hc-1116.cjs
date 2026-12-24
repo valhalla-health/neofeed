@@ -143,7 +143,10 @@ const scales = (yStep) => {
   const rows = [...svg.querySelectorAll('line')]
     .filter(l => l.getAttribute('stroke') === GRID && l.getAttribute('y1') === l.getAttribute('y2'))
     .map(l => Number(l.getAttribute('y1')));
-  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => rows[0] + v * (rows[1] - rows[0]) / yStep };
+  // The first grid line is the lowest y label: 0 g, or the 5 cm line under the
+  // length and head curves (2026-12-24).
+  const base = Number([...svg.querySelectorAll('text[text-anchor="end"]')][0].textContent.replace(/,/g, ''));
+  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => rows[0] + (v - base) * (rows[1] - rows[0]) / yStep };
 };
 const p50Anchors = () => {
   const d = probe().querySelector(`path[stroke="${P50}"]`).getAttribute('d');
@@ -260,7 +263,7 @@ const p50Anchors = () => {
   });
 
   await section('§5 The drawn 50th is the birth-size curve while the only point is DOL 1', async () => {
-    for (const [measure, step] of [['length', 10], ['head', 5]]) for (const sex of ['boys', 'girls']) {
+    for (const [measure, step] of [['length', 5], ['head', 5]]) for (const sex of ['boys', 'girls']) {
       const rows = BIRTH[measure][sex];
       await chart(infant(sex, 40, 0, measure, rows[5][2], 1), measure);
       let s = scales(step), a = p50Anchors();

@@ -167,7 +167,7 @@ for (const [layout, sel] of [['phone', '.patient-mc'], ['desktop', 'tbody tr']])
 }
 const due = D.addDaysToDateStr(ago(1), 3);
 const bTag = byName('.patient-mc').B.querySelector('.log-badge.is-no-tpn');
-ok('B\'s No TPN tag names the day its feeds are due', bTag.title.includes(`ลงนมใหม่ ${due.slice(8, 10)}/${due.slice(5, 7)}`), bTag.title);
+ok('B\'s No TPN tag names the day its feeds are due', bTag.title.includes(`ครบกำหนดชั่งน้ำหนักและเช็กนม ${due.slice(8, 10)}/${due.slice(5, 7)}`), bTag.title);
 
 console.log('\n── each tile narrows the list ──');
 click(tile('Needs entry'));
@@ -191,7 +191,7 @@ console.log('\n── L, feeds below the bar, on the ward list ──');
 render({ patients: [patients[0], pt('L', 'NICU 12', 'Active')], log: { A: log.A, L: [lowFeeds(ago(1), [D.NO_TPN_FEEDS_LOW_TITLE])] } });
 const rowL = byName('.patient-mc').L;
 ok('L: NEEDS ENTRY beside No TPN, the day after its order', todayBadge(rowL) === 'NEEDS ENTRY' && !!rowL.querySelector('.log-badge.is-no-tpn'), todayBadge(rowL));
-ok('…its No TPN tag names no due day', !/ลงนมใหม่/.test(rowL.querySelector('.log-badge.is-no-tpn').title), rowL.querySelector('.log-badge.is-no-tpn').title);
+ok('…its No TPN tag names no due day', !/เช็กนมใหม่/.test(rowL.querySelector('.log-badge.is-no-tpn').title), rowL.querySelector('.log-badge.is-no-tpn').title);
 ok('…and it is counted in Needs entry', val('Needs entry') === '1', val('Needs entry'));
 
 console.log('\n── the ward gate and the Print order list ──');

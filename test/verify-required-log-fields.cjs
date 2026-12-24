@@ -127,7 +127,7 @@ ok_('…naming the Intake/Output fields too', /Urine output/.test(missingText())
 // fresh 0 renders as an empty box — which is why exactly those are what the
 // gate lists above.
 ok_('a prefilled fluid plan counts as entered', !/Target fluid/.test(missingText()), missingText());
-ok_('a prefilled weight counts as entered',     !/Current weight/.test(missingText()), missingText());
+ok_('the weight is not prefilled, so it is asked for (2026-12-24)', /Current weight/.test(missingText()), missingText());
 
 // Clearing a prefilled field puts it back in the list — prefill is a value,
 // not a permanent exemption.

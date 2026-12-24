@@ -145,7 +145,10 @@ const scales = (yStep) => {
   const rows = [...svg.querySelectorAll('line')]
     .filter(l => l.getAttribute('stroke') === GRID && l.getAttribute('y1') === l.getAttribute('y2'))
     .map(l => Number(l.getAttribute('y1')));
-  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => rows[0] + v * (rows[1] - rows[0]) / yStep };
+  // The first grid line is the lowest y label: 0 g, or the 5 cm line under the
+  // length and head curves (2026-12-24).
+  const base = Number([...svg.querySelectorAll('text[text-anchor="end"]')][0].textContent.replace(/,/g, ''));
+  return { x: (wk) => x22 + (wk - 22) * (x42 - x22) / 20, y: (v) => rows[0] + (v - base) * (rows[1] - rows[0]) / yStep };
 };
 const p50Anchors = () => {
   const d = probe().querySelector(`path[stroke="${P50}"]`).getAttribute('d');
@@ -275,13 +278,13 @@ const p50Anchors = () => {
     // The five lines and their colours (fenton.jsx PERCENTILES). The 3rd and
     // 97th share a colour, and so do the 10th and 90th: the lower line is the
     // one whose first point sits lower on the chart (a larger y).
-    const LINES = [['3rd', -1.88079, 'oklch(82.4% 0.039 139)', 'low'], ['10th', -1.28155, 'oklch(64% 0.043 150)', 'low'],
-      ['50th', 0, P50, 'only'], ['90th', 1.28155, 'oklch(64% 0.043 150)', 'high'], ['97th', 1.88079, 'oklch(82.4% 0.039 139)', 'high']];
+    const LINES = [['3rd', -1.88079, 'oklch(62% 0.06 145)', 'low'], ['10th', -1.28155, 'oklch(52% 0.055 155)', 'low'],
+      ['50th', 0, P50, 'only'], ['90th', 1.28155, 'oklch(52% 0.055 155)', 'high'], ['97th', 1.88079, 'oklch(62% 0.06 145)', 'high']];
     const anchorsOf = (path) => [...path.getAttribute('d').matchAll(/([MC])([^MC]*)/g)].map(([, cmd, rest]) => {
       const v = rest.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g).map(Number);
       return cmd === 'M' ? [v[0], v[1]] : [v[4], v[5]];
     });
-    for (const [measure, step] of [['length', 10], ['head', 5]]) for (const sex of ['boys', 'girls']) {
+    for (const [measure, step] of [['length', 5], ['head', 5]]) for (const sex of ['boys', 'girls']) {
       await chart(infant(sex, 30, measure, measure === 'length' ? 39 : 27, 15), measure);
       const s = scales(step), rows = TABLE[measure][sex];
       const bad = [];

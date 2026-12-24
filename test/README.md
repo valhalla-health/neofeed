@@ -2507,3 +2507,19 @@ node test/verify-fenton-weight-centile-z-1224.cjs
 
 **`verify-fenton-half-week-1017.cjs`** §5 expects "~14th" for 740 g at 26+0, and §6 places each ordinal
 weight at the z of its centile, since that is how the app now reads between curves.
+
+## The growth chart and the day's weight, 2026-12-24 — two harnesses added
+
+Both use jsdom and the same dev-only dependencies as the other screen harnesses, on made-up infants.
+
+**`verify-fenton-readable-1224.cjs`** — the chart's line, dots, label, axes and centile curves, on screen and on the
+printed growth sheet.
+
+**`verify-weight-rules-1224.cjs`** — growth velocity with weekly weights, a flat week and 20 g/day from 2,000 g; the
+rows carried on unchanged milk and where they stop; the draft waiting for its weight; and `_validateLogEntry` in
+`gas-backend.gs`, which takes weight 0 for a draft only.
+
+```
+node test/verify-fenton-readable-1224.cjs
+node test/verify-weight-rules-1224.cjs
+```

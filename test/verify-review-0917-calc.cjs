@@ -479,6 +479,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     const log = logger();
     mount({ patient: pt('ZV-1200', 1200), dol: 17, baselineEntry: yesterday, previousEntry: yesterday, onLog: log.onLog });
     fillRequired(150);
+    setField('Current weight', 1200);   // never carried over since 2026-12-24
     setField('Volume(mL/day)', 0); setField('20% lipid', 0);          // TPN stopped, ingredients left in
     const msg = container.querySelector('.zero-volume-bag')?.textContent || '';
     ok('the form says volume 0 with ingredients, and names them',
@@ -528,6 +529,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     eq('Save is disabled', saveBtn()?.disabled, true);
     ok('yesterday\'s plan is still the starting point (AA 3)', inputFor('10% Amino acid').value === '3', inputFor('10% Amino acid').value);
     setField('Urine output', 70); setField('Drain content', 5);
+    setField('Current weight', 1180);   // never carried over since 2026-12-24
     await save('x');
     eq('today\'s typed figures are what is saved', log.entry && [log.entry.ioOutput, log.entry.drainContent], [70, 5]);
 

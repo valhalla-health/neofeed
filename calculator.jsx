@@ -520,6 +520,41 @@ function savedFiguresVOf(entry) {
 // already saved, a stored 0 IS an entered value, so it renders as "0" rather
 // than as an empty box the user would have to re-type to save a correction to
 // some other field.
+// Which of two weights more than D.TPN_WT_ASK_DIFF apart to dose on (Pp,
+// 2026-12-24). Neither is offered as the default. Back, Escape and a tap outside
+// answer nothing: the last order's weight stands and Submit asks again.
+function WeightChoice({ today, last, diff, note, onToday, onLast, onEdit, onClose }) {
+  const boxRef = React.useRef(null);
+  React.useEffect(() => { boxRef.current?.focus(); }, []);
+  const pick = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, width: "100%", minHeight: 52, fontSize: 14.5, whiteSpace: "normal", textAlign: "left" };
+  const g = { fontWeight: 700, fontSize: 17, whiteSpace: "nowrap" };
+  return (
+    <div className="modal-backdrop wt-choice" onClick={onClose} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+      <div className="modal-box" role="dialog" aria-modal="true" aria-labelledby="wt-choice-title" tabIndex={-1} ref={boxRef}
+        style={{ outline: "none" }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head"><h2 id="wt-choice-title">ใช้น้ำหนักไหนคิดใบสั่งนี้</h2></div>
+        <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, lineHeight: 1.55 }}>
+          <div>
+            {note && <div>{note}</div>}
+            {today.name} {diff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน <b className="num">{fmt(Math.abs(diff) * 100, 0)}%</b>
+          </div>
+          <button type="button" className="btn wt-today" style={pick} onClick={onToday}>
+            <span>{today.name}</span><span className="num" style={g}>{fmt(today.g, 0)} g</span>
+          </button>
+          <button type="button" className="btn wt-last" style={pick} onClick={onLast}>
+            <span>น้ำหนักที่ใช้คิดครั้งก่อน{last.dol ? ` (DOL ${last.dol})` : ""}</span><span className="num" style={g}>{fmt(last.g, 0)} g</span>
+          </button>
+          <div style={{ fontSize: 12.5, color: "var(--ink-2)" }}>
+            {diff > 0 ? (note ? "" : "ถ้าเด็กบวม ให้เลือกน้ำหนักที่ใช้คิดครั้งก่อน") : "ถ้าไม่แน่ใจว่าชั่งถูก ให้ชั่งใหม่ก่อน"}
+          </div>
+        </div>
+        <div className="modal-foot">
+          <button type="button" className="btn wt-edit" onClick={onEdit}>แก้ Current weight</button>
+        </div>
+      </div>
+    </div>);
+}
+
 function NumField({ label, unit, value, onChange, step = 1, min = 0, hint,
   name, required = false, seedZero = false, onBlankChange }) {
   // Set once the user types anything into this box, cleared when they empty
@@ -910,13 +945,61 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // following the weight.
   const bwG = patient?.bw || 0;
   const [tpnWtOverrideG, setTpnWtOverrideG] = useState(0);
-  const autoWtG = (bwG > 0 && curWtG > 0 && curWtG < bwG) ? bwG : curWtG;
-  const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : autoWtG;
-  const tpnWtManual = tpnWtOverrideG > 0 && tpnWtOverrideG !== autoWtG;
+  // Current weight still empty on a patient's order: the per-kg figures show
+  // from the last weight on record (the birth weight when there is none), until
+  // today's is typed (Pp, 2026-12-24). It stands in for the TPN calc. weight
+  // only. The Current weight box stays empty, a draft keeps weight 0, and
+  // Submit and print wait for it. The quick calc has no infant to read.
+  const recordedWeight = D.currentWeight(patient, entries, weightAsOfDol);
+  const standInWtG = scratch || curWtG > 0 ? 0 : Number(recordedWeight?.w) || bwG;
+  const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
+  const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;
+  // The weight the last order was dosed on (Pp, 2026-12-24), set when a new
+  // order opens; null on a saved order, which keeps its own. It is used while
+  // Current weight is empty, and kept when today's automatic weight is more than
+  // D.TPN_WT_HOLD_DIFF away from it, until someone presses for today's. Inside
+  // that, today's is used, so a weight typed once no longer stays for good.
+  const [priorWt, setPriorWt] = useState(null);
+  const priorWtG = scratch ? 0 : priorWt?.g || 0;
+  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
+  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
+  const priorIsFar = farFromPrior(holdDiff);
+  // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
+  // weight only: a corrected Current weight is read by the rule again.
+  const [todayTaken, setTodayTaken] = useState(false);
+  // The dialog for a weight more than D.TPN_WT_ASK_DIFF away (Pp, 2026-12-24).
+  // `wtKeptFor` is the automatic weight the last order's was chosen over, so a
+  // corrected Current weight asks again. `wtBoxOn`: never while a weight is typed.
+  const [wtKeptFor, setWtKeptFor] = useState(0);
+  const [wtBoxOn, setWtBoxOn] = useState(false);
+  const [wtAskClosed, setWtAskClosed] = useState(false);
+  const takeToday = () => { setTpnWtOverrideG(autoWtG); setTodayTaken(true); setWtKeptFor(0); };
+  const typeCurWt = (v) => {
+    if (todayTaken) { setTpnWtOverrideG(0); setTodayTaken(false); }
+    setWtKeptFor(0);
+    setCurWtG(v);
+  };
+  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
+  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
+  const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
+  const wtBoxFocus = {
+    onFocus: () => { setWtBoxOn(true); setWtAskClosed(false); },
+    onBlur: () => setWtBoxOn(false),
+  };
+  // The figure a typed weight is compared with. With no Current weight yet it is
+  // the one the form stands on, never the last scale reading that was held off.
+  const automaticWtG = curWtG > 0 ? autoWtG : prefillWtG;
+  const tpnWtManual = wtG !== automaticWtG;
+  // What an order is saved with: a kept weight is stored as the one typed in the
+  // box, so the row reopens and reprints on it. With no Current weight yet, the
+  // draft stores only what was typed, and is worked out again when it opens.
+  const tpnWtToSave = curWtG > 0 ? (tpnWtManual ? wtG : 0) : tpnWtOverrideG;
   // Only says "= birth weight" when the automatic rule is what put it there.
   // An override that happens to equal the birth weight is still an override,
   // and the order form must not claim the floor rule produced it.
-  const usingBirthWeight = !tpnWtManual && autoWtG === bwG && curWtG > 0 && curWtG < bwG;
+  const usingBirthWeight = !tpnWtManual && wtG === bwG && calcFromWtG > 0 && calcFromWtG < bwG;
 
   // Where the number in "Current weight" actually came from. The hint under
   // the TPN calc weight used to read "= current weight" whenever the
@@ -928,15 +1011,23 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // growth-chart measurement (the nurses' morning weight included — it lands
   // in weights[]), or an earlier order's weight (since 2026-09-24; it used to
   // see the growth chart only). Anything else is a figure typed into this
-  // order and not (yet) a recorded weight. It is the weight a new order starts
-  // from (Pp, 2026-09-24: "ถ้าเข้าผ่าน ward หรือชื่อคนไข้ ให้ prefill น้ำหนัก"),
+  // order and not (yet) a recorded weight. It was the weight a new order started
+  // from (Pp, 2026-09-24) until she had the box left empty (2026-12-24). Read
   // as of this order's own DOL when it is not today's — a back-filled DOL 8
   // order used to start at the DOL 20 weight.
-  const recordedWeight = D.currentWeight(patient, entries, weightAsOfDol);
   const weightIsRecorded = !!recordedWeight && curWtG > 0 && Math.round(curWtG) === Math.round(recordedWeight.w);
-  const weightSourceHint = !weightIsRecorded ? "= น้ำหนักที่กรอกในใบสั่งนี้"
+  const weightSourceHint = standInWtG > 0
+    ? (priorWtG > 0 && wtG === priorWtG ? `= น้ำหนักที่ใช้คิดครั้งก่อน${priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}`
+      : recordedWeight ? `= น้ำหนักล่าสุด (DOL ${recordedWeight.dol})` : "= birth weight")
+    : !weightIsRecorded ? "= น้ำหนักที่กรอกในใบสั่งนี้"
     : recordedWeight.src === "measured" ? `= น้ำหนักที่ชั่ง (DOL ${recordedWeight.dol})`
     : `= น้ำหนักในคำสั่ง DOL ${recordedWeight.dol}`;
+  // Under an empty or typed box: the last weight on record, to compare with
+  // (Pp, 2026-12-24: the box itself no longer starts from it).
+  const lastWeightHint = editEntry || scratch || !recordedWeight ? undefined
+    : `ล่าสุด ${fmt(recordedWeight.w, 0)} g (DOL ${recordedWeight.dol})`;
+  // What the hold calls today's figure; a back-filled order is not "today".
+  const heldName = autoWtG !== curWtG ? "birth weight" : orderDateKey === D.todayLocal() ? "น้ำหนักวันนี้" : `น้ำหนัก DOL ${dol}`;
   const wtKg = wtG / 1000;
 
   // ── Required-field gate (2026-09-15) ──────────────────────────────
@@ -991,7 +1082,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     () => D.drainEverEntered([...(Array.isArray(entries) ? entries : []), editEntry, baselineEntry, previousEntry].filter(Boolean), orderDateKey),
     [entries, editEntry, baselineEntry, previousEntry, orderDateKey]);
   const drainRequired = drainHistory && !noDrain;
-  const missingFields = REQUIRED_FIELDS.filter(f => blankFields.has(f.key) && !(f.key === "drainContent" && !drainRequired));
+  const missingFields = REQUIRED_FIELDS.filter(f => (blankFields.has(f.key) || (f.key === "curWtG" && !(curWtG > 0)))   // a typed 0 is no weight
+    && !(f.key === "drainContent" && !drainRequired));
   // Which required fields the entry being edited actually RECORDED. A stored
   // 0 is a typed 0 — it renders as "0" (NumField `seedZero`) so fixing a typo
   // elsewhere doesn't mean re-entering every zero the row already holds. A
@@ -1377,8 +1469,26 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const r = RT.TARGETS.fluid(dol, weightG || patient?.bw || 1000, patient?.bw);
     return r[0];
   };
+  // The weight an earlier order was dosed on, and its DOL.
+  const dosedOn = (e) => {
+    const ci = e?.calcInput || {};
+    const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
+    return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
+  };
+  // A kept draft put back on the form, told how its weight stood: the last
+  // order's weight held (stored as if typed), or today's taken over the hold
+  // (stored as 0). Both would otherwise reopen as something else.
+  const draftWeights = (src, prior) => {
+    const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
+    const auto = bwG > 0 && cur < bwG ? bwG : cur;
+    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
+    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
+    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+  };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
+    setTodayTaken(src.todayTaken === true);
+    setWtKeptFor(0); setWtAskClosed(false); setWtBoxOn(false);
     setCurWtG(n.curWtG);
     setTpnWtOverrideG(n.tpnWtOverrideG);
     setFluidTargetPerKg(n.fluidTargetPerKg);
@@ -1602,7 +1712,16 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // every such row saved the old default, "central". Reprinted, it ticks
       // neither box, which is what a day without a bag has.
       const saved = withEntryIO(editEntry);
-      const src = { ...saved, route: bagRouteFrom(saved) };
+      let src = { ...saved, route: bagRouteFrom(saved) };
+      // A draft kept before the infant was weighed takes the weight measured
+      // since, on its own day; with none its box is still empty.
+      const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
+      setPriorWt(prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
+        const w = D.hasDolAnchor(patient) && (patient.weights || []).find(m => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
+        src.curWtG = w ? Number(w.w) : 0;
+      }
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n));
       setPrefilledFrom(null);
@@ -1617,8 +1736,18 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // tracks today's prescribed total until typed (ioTouched false).
     const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
 
-    // A new order starts from the weight on record for its own day
-    // (D.currentWeight — recordedWeight, above).
+    // Current weight is typed for each new order (Pp, 2026-12-24: "ให้ตรง
+    // current weight ยังไม่ pre-fill เพื่อให้แพทย์ใส่ current weight ทุกวัน").
+    // It started from the last weight on record, so an infant weighed weekly
+    // was ordered for on an old weight nobody had looked at. Only a weight
+    // MEASURED on the order's own day fills it: the growth chart or the nurses'
+    // morning weight, already typed once today. The target's
+    // default still reads the last weight; it is a starting plan, not a dose.
+    const orderDol = D.dolAtDate(patient, dateKey);
+    // With no DOB and no admission date the DOL falls back to the last weight's,
+    // so an old weight would pass for today's.
+    const todays = D.hasDolAnchor(patient) && (patient.weights || []).find(w => Number(w?.w) > 0 && Number(w.dol) === orderDol);
+    const boxWeight = todays ? Number(todays.w) : 0;
 
     if (baselineEntry) {
       const base = { ...withEntryIO(baselineEntry), ...NEW_DAY_IO };
@@ -1628,21 +1757,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // feeds alone, or coming back to TPN, would start a bag on Central unasked.
       const src = { ...base, deadVol_mL: newOrderDeadVol(base, patient),
         route: bagRouteFrom(base) };
-      // The plan carries over from the previous order; the WEIGHT is the one on
-      // record for this order's day — D.currentWeight, the same answer the
-      // patient strip gives (as of this order's DOL for a back-fill, so an
-      // earlier day is never handed a later weight). Until 2026-09-23 the whole
-      // row came over, weight included, under a strip showing the morning's
-      // weigh; until 2026-09-24 the fix read the growth chart alone and let
-      // the order win a same-day tie, so the box could still start 10 g away
-      // from the strip, and a back-fill took a weight from after its own day.
+      // The plan carries over from the previous order; the WEIGHT never does
+      // (boxWeight, above). Until 2026-09-23 the whole row came over, weight
+      // included, under a strip showing the morning's weigh.
       const baselineWeight = src.curWtG ?? src.wtG ?? baselineEntry.weight;
       const recorded = D.currentWeight(patient, entries, weightAsOfDol);
       const startWeight = recorded ? recorded.w : baselineWeight;
-      applyCalcInput({ ...src, curWtG: startWeight }, startWeight, false, fluidMidpoint(startWeight));
+      setPriorWt(dosedOn(baselineEntry));
+      applyCalcInput({ ...src, curWtG: boxWeight, tpnWtOverrideG: 0 }, 0, false, fluidMidpoint(startWeight));
       setPrefilledFrom({ dol: D.entryDol(patient, baselineEntry), baseline: true,
-        ...(recorded && Math.round(recorded.w) !== Math.round(baselineWeight)
-          ? { weightFrom: { dol: recorded.dol, w: recorded.w, src: recorded.src }, weightWas: baselineWeight } : {}) });
+        ...(todays && Math.round(boxWeight) !== Math.round(baselineWeight)
+          ? { weightFrom: { dol: orderDol, w: boxWeight }, weightWas: baselineWeight } : {}) });
       return;
     }
 
@@ -1664,10 +1789,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       } catch {}
     }
 
-    // No earlier order to copy: the weight on record (D.currentWeight, as the
-    // strip shows it), then this browser's last submission, then the birth
-    // weight. The record comes first — a weight typed on this device days ago
-    // is not the infant's weight if the ward has weighed it since.
+    // No earlier order to copy. The weight box follows boxWeight, above; the
+    // last weight on record, then this browser's last submission, then the birth
+    // weight, only choose the target fluid the plan starts from.
     const recorded = D.currentWeight(patient, entries, weightAsOfDol);
     const wtDefault = recorded?.w ?? restored?.curWtG ?? restored?.wtG ?? patient.bw ?? 0;
     // Fresh entry — ioInput tracks the computed total until edited (ioTouched false).
@@ -1677,7 +1801,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // unpressed printed as Central with no peripheral limit checked. This
     // browser's last submission for the infant keeps its route when it had a
     // bag, as the baseline above does.
-    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: wtDefault, deadVol_mL: newOrderDeadVol(fresh, patient) }, wtDefault, false, fluidMidpoint(wtDefault));
+    // It may have been a draft nobody submitted, so its weight stands in for nothing.
+    setPriorWt(null);
+    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient) }, 0, false, fluidMidpoint(wtDefault));
 
     if (restored?.savedAt) {
       setPrefilledFrom({ savedAt: restored.savedAt });
@@ -1709,7 +1835,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     suppVitD, suppCa, suppCaType, suppPO4, suppPO4Type, suppMTV, suppFerdek, suppFeType,
   });
   // Helper to bundle current input state for persistence
-  const captureState = () => ({ ...currentInputs(), dol, savedAt: new Date().toISOString() });
+  const inputsToKeep = () => ({ ...currentInputs(), tpnWtOverrideG: tpnWtToSave });
+  const captureState = () => ({ ...inputsToKeep(), dol, savedAt: new Date().toISOString() });
 
   const liveInputs = currentInputs();
   const formKey = calcInputKey(liveInputs);
@@ -1738,9 +1865,20 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           by: draftOwner, baseLastModified: savedLastModified || null }));
     } catch {}
   };
+  // A change typed and then undone: the draft written on the way there would
+  // bring back a half-typed figure, so it follows the form back.
+  const draftWritten = React.useRef(null);
   React.useEffect(() => {
-    if (!userEdited) return;
-    writeDraft(liveInputs);
+    const key = draftStorageKey(patient?.sessionId, orderDateKey);
+    if (!userEdited) {
+      if (draftWritten.current === key && userKey === prefillKey) {
+        if (formKey === savedKey) clearDraft(); else writeDraft(inputsToKeep());
+      }
+      draftWritten.current = null;
+      return;
+    }
+    draftWritten.current = key;
+    writeDraft(inputsToKeep());
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey, userEdited]);
   const clearDraft = () => {
@@ -1755,21 +1893,28 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // The draft's Intake/Output is what was typed, not the nurses' record: the
     // "filled from" note goes, and the record is offered again (D4).
     setNursingApplied(null);
-    const n = applyCalcInput(draftOffer, curWtG, true, fluidTargetPerKg);
+    // Typed before the infant was weighed: keep the weight now in the box.
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
+      : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
     // it — the user saw the conflict, reloaded and chose to carry on — rather
     // than another conflict against the stamp the draft was first typed on.
-    writeDraft(n);
+    // The last order's weight, when it is the one held, is stored as typed: a 0
+    // beside a weight that far off reads back as "today's was taken" (draftWeights).
+    const nAutoG = Math.max(n.curWtG, bwG);
+    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
     setDraftOffer(null);
   };
 
   // Changes vs the previous day's order (for the prescriber and pharmacy).
   const orderChanges = useMemo(() => {
     if (!previousEntry?.calcInput) return null;
-    return diffOrderInputs(normalizeCalcInput(withLegacyNoTpn(previousEntry, previousEntry.calcInput), previousEntry.weight, 0), liveInputs);
+    return diffOrderInputs(normalizeCalcInput(withLegacyNoTpn(previousEntry, previousEntry.calcInput), previousEntry.weight, 0), { ...liveInputs, tpnWtOverrideG: tpnWtToSave });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previousEntry, formKey]);
+  }, [previousEntry, formKey, tpnWtToSave]);
   const toggleStep = (n) => setOpenSteps(prev => {
     const next = new Set(prev);
     next.has(n) ? next.delete(n) : next.add(n);
@@ -2509,7 +2654,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [tpnWtLo, tpnWtHi] = D.TPN_WT_RANGE_G;
   const tpnWtOutOfRange = wtG > 0 && (wtG < tpnWtLo || wtG > tpnWtHi);
   const tpnWtOutOfRangeText = `TPN calc. weight ${fmt(wtG, 0)} g อยู่นอกช่วง ${tpnWtLo}–${tpnWtHi} g — ตรวจว่าพิมพ์ถูกหลัก`;
-  const tpnWtDiff = tpnWtManual && autoWtG > 0 ? Math.abs(wtG - autoWtG) / autoWtG : 0;
+  const tpnWtDiff = tpnWtManual && automaticWtG > 0 ? Math.abs(wtG - automaticWtG) / automaticWtG : 0;
   // Float noise stripped as for K⁺: 900 → 1080 g is 20 %, not above it.
   const tpnWtFar = !tpnWtOutOfRange && Number(tpnWtDiff.toPrecision(12)) > D.TPN_WT_MANUAL_MAX_DIFF;
   // -- Monday: the weekly length and HC before the order goes (Pp, 2026-11-22; Monday since 2026-11-29) --
@@ -2543,7 +2688,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
 
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g typed, automatic ${fmt(autoWtG, 0)} g (${wtG > autoWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   // GIR and dextrose g/kg/d are one figure in two units (g/kg/d = GIR × 1.44),
   // so one red line carries both (Pp, 2026-11-14). Until then a second line,
   // "Dextrose over KCMH max", fired on every order above 17.3 g/kg/d, which is
@@ -3109,7 +3254,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     });
   };
   const refuseBehindRelease = () => {
-    if (dirty) writeDraft(currentInputs());
+    if (dirty) writeDraft(inputsToKeep());
     setReleaseBehind({ on: "submit", draft: !!dirty });
     showToast(RELEASE_BEHIND_TEXT, "error");
   };
@@ -3226,11 +3371,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // record that reads as 0 to every trend, target band and alert downstream.
     // Step 1 is force-opened because the user may have collapsed it, and a
     // toast naming a field they cannot see is a dead end.
-    if (asDraft && (blankFields.has("curWtG") || !(curWtG > 0))) {
-      setOpenSteps(prev => new Set(prev).add(1));
-      showToast("บันทึกร่างต้องมีน้ำหนักปัจจุบัน (Current weight) อย่างน้อย", "error");
-      return;
-    }
+    // A draft needs no weight since 2026-12-24 (Pp: "แต่ให้เขียน draft ได้ก่อน"):
+    // it is stored as 0, its per-kg figures as 0, and its box reopens blank.
     // ── TPN calc. weight out of range (Pp, 2026-10-08) ───────────────
     // Draft or not: gas-backend.gs refuses the row either way, and a
     // reason cannot confirm a weight no infant here has.
@@ -3242,6 +3384,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     if (!asDraft && missingFields.length > 0) {
       setOpenSteps(prev => new Set(prev).add(1));
       showToast(`ยังกรอกไม่ครบ — ต้องกรอก: ${missingFields.map(f => f.label).join(", ")}`, "error");
+      return;
+    }
+    // ── Two weights far apart and none chosen (Pp, 2026-12-24) — see wtChoiceDue ──
+    if (!asDraft && wtChoiceDue) {
+      setWtBoxOn(false);
+      setWtAskClosed(false);
       return;
     }
     // ── No route on a bag (Pp, 2026-10-21) — see routeMissing ─────────────
@@ -3416,9 +3564,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // a fully-weaned-to-EN day (totalTPN_mL === 0) must not be logged as "TPN ...".
       // A draft whose route is not chosen yet logs plain "TPN" (still parenteral
       // to isParenteralEntry); a submitted bag always has a route (routeMissing).
+      // With no weight anywhere there is no calc, so its feeds are read as typed.
       route: calc.totalTPN_mL > 0
         ? (route === "central" ? "TPN central" : route === "peripheral" ? "TPN peripheral" : "TPN")
-        : (calc.enVolPerKg > 0 ? "Enteral only" : "NPO"),
+        : (calc.enVolPerKg > 0 || (!(wtKg > 0) && enVol * enFreq + enVol2 * enFreq2 > 0) ? "Enteral only" : "NPO"),
       status: asDraft ? "draft" : "submitted", ..._suppPayload,
       // tpnWtG: the resolved dosing weight these numbers were computed with,
       // so a reopened row can tell when a birth-weight edit has re-dosed it
@@ -3432,7 +3581,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // printJsonV: the version of the sticker figures saved beside it (below),
       // the one trace of them the ward sync carries back (it does not read
       // Daily_Log AM). Absent for an order with no bag. Not an input either.
-      calcInput: { ...captureState(), tpnWtG: dosingWtAtSave, constantsVersion: D.CONSTANTS_VERSION,
+      calcInput: { ...captureState(), tpnWtG: dosingWtAtSave > 0 ? dosingWtAtSave : "", constantsVersion: D.CONSTANTS_VERSION,
         stops: growthSkipNew ? submitStops.filter(id => id !== "CR-GROWTH-WEEKLY") : submitStops,
         // printedFigures: every figure the front sheet prints, as printed, so a
         // later release that moves one can say which (heldFigureChanges). Not an
@@ -3494,7 +3643,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // reload, and the draft — still based on the stamp that conflicted — is
     // what brings the typed values back onto the newer row. Only when there
     // is something unsaved to bring back.
-    if (res.conflict) { if (dirty) writeDraft(currentInputs()); setConflict(res.current); return; }
+    if (res.conflict) { if (dirty) writeDraft(inputsToKeep()); setConflict(res.current); return; }
     if (!res.ok) return; // gasPost already surfaced an error toast
     if (releaseInFlight) warnIfSentBehind();
 
@@ -3602,6 +3751,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
 
   return (
     <>
+      {wtAskOpen && (
+        <WeightChoice today={{ name: heldName, g: autoWtG }} last={priorWt} diff={holdDiff}
+          note={autoWtG === curWtG ? "" : `น้ำหนัก DOL ${dol} (${fmt(curWtG, 0)} g) ยังไม่ถึง birth weight เลยเทียบจาก birth weight`}
+          onToday={takeToday} onLast={() => setWtKeptFor(autoWtG)}
+          onClose={() => setWtAskClosed(true)}
+          onEdit={() => {
+            setWtAskClosed(true);
+            setOpenSteps(prev => new Set(prev).add(1));
+            setTimeout(() => document.querySelector(".s1-curwt input")?.focus(), 0);
+          }} />
+      )}
       {/* The host serves another release (tabIsBehindRelease, 2026-11-17): found when the
           form opened, or on a Submit it refused. Stays until the reload. */}
       {releaseBehind && (
@@ -3701,6 +3861,19 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         </div>
       )}
 
+      {/* The weight still to come (Pp, 2026-12-24, from the ward: the order is
+          typed after morning rounds, before the infant is weighed, and nobody
+          went back to change the weight). Submit waits for it; a draft does not. */}
+      {!scratch && !(curWtG > 0) && !conflict && (
+        <div role="status" className="calc-no-weight" style={{ padding:"8px 12px", background:"var(--warn-bg)", border:"1px solid var(--warn-line)",
+             borderRadius:8, marginBottom:10, fontSize:12.5, color:"var(--warn)", lineHeight:1.5,
+             display:"flex", alignItems:"center", gap:8 }}>
+          <span style={{ flex: "none", display: "inline-flex" }}><Icon name="info" size={13} color="var(--warn)" /></span>
+          <span><strong>ยังไม่ได้ใส่น้ำหนัก DOL {dol}</strong>{" "}{centerPoint ? "ใส่ Current weight ใน Step 1 ก่อนบันทึก"
+            : <>{wtG > 0 && <>ตอนนี้คิดจาก TPN calc. weight <span className="num">{fmt(wtG, 0)}</span> g ไปก่อน </>}เก็บเป็น draft ได้ แต่ก่อน Submit หรือพิมพ์ ต้องชั่งแล้วใส่ Current weight และเช็กตัวเลขอีกรอบ</>}</span>
+        </div>
+      )}
+
       {/* Prefill notice — appears on patient switch if restored from previous submission */}
       {!editEntry && prefilledFrom && (
         <div style={{ padding:"8px 12px", background:"var(--brand-bg)", border:"1px solid var(--brand-line)",
@@ -3710,14 +3883,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           <span>{prefilledFrom.baseline
             ? <>ดึงข้อมูลจากบันทึกล่าสุด (DOL <strong>{prefilledFrom.dol}</strong>) มาเป็นค่าตั้งต้น — ตรวจสอบและปรับก่อนบันทึก
                 {prefilledFrom.weightFrom && <>
-                  {" · "}น้ำหนักใช้ค่า{prefilledFrom.weightFrom.src === "order" ? "ในคำสั่ง" : "ที่ชั่ง"}ล่าสุด <strong>{prefilledFrom.weightFrom.w} g</strong> (DOL {prefilledFrom.weightFrom.dol})
-                  {" แทนน้ำหนักในบันทึกเดิม "}{prefilledFrom.weightWas} g
+                  {" "}ส่วน Current weight ใช้ค่าที่ชั่งไว้ตอน DOL {prefilledFrom.weightFrom.dol} คือ <strong>{prefilledFrom.weightFrom.w} g</strong>
+                  {!tpnWtHeld && <>{" แทนน้ำหนักในบันทึกเดิม "}{prefilledFrom.weightWas} g</>}
                 </>}</>
             // The browser's copy of a previous submission records when it was
             // saved, not which day's order it was: say the former rather than
             // print the DOL number it stored, which goes stale like any other.
             : <>Prefilled from previous submission (saved <strong>{window.NEOFEED_FMT_DATE?.(D.normalizeDateStr(new Date(prefilledFrom.savedAt))) || D.normalizeDateStr(new Date(prefilledFrom.savedAt))}</strong>) — review and adjust before submitting today.</>}</span>
-          <button className="btn sm" style={{ marginLeft:"auto", padding:"3px 10px" }}
+          <button className="btn sm" style={{ marginLeft:"auto", padding:"3px 10px", flex:"none", whiteSpace:"nowrap" }}
             onClick={() => setPrefilledFrom(null)}>Dismiss</button>
         </div>
       )}
@@ -3746,11 +3919,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           </div>
         </div>
         <StepBody open={openSteps.has(1)}><div className="card-b">
-          <div className="s1-grid" style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 12, alignItems: "stretch" }}>
+          <div className="s1-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr)) minmax(min-content, 1fr)", gap: 12, alignItems: "stretch" }}>
             <div>
               <NumField label="Target fluid" unit="mL/kg/d" value={fluidTargetPerKg} onChange={setFluidTargetPerKg} step={5}
                 key={`${formIdentity}·fluidTargetPerKg`} name="fluidTargetPerKg" required seedZero={seedsZero("fluidTargetPerKg")} onBlankChange={reportBlank}
-                hint={`= ${fmt(fluidTargetPerKg * wtKg, 0)} mL/d · attending discretion`} />
+                hint={`= ${fmt(fluidTargetPerKg * wtKg, 0)} mL/d`} />
               <PresetChips values={[60, 80, 100, 120, 150]} current={fluidTargetPerKg} onSelect={setFluidTargetPerKg} />
             </div>
             <NumField label="Other IV" unit="mL/d" value={otherIV_mL} onChange={setOtherIV_mL} step={1}
@@ -3759,29 +3932,39 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             <NumField label="Drug volume" unit="mL/d" value={drug_mL} onChange={setDrug_mL} step={1}
               key={`${formIdentity}·drug_mL`} name="drug_mL" required seedZero={seedsZero("drug_mL")} onBlankChange={reportBlank}
               hint={`= ${fmt(drug_mL / wtKg, 1)} mL/kg/d`} />
-            <NumField label="Current weight" unit="g" value={curWtG} onChange={setCurWtG} step={5}
-              key={`${formIdentity}·curWtG`} name="curWtG" required seedZero={seedsZero("curWtG")} onBlankChange={reportBlank} />
+            <div className="s1-curwt" {...wtBoxFocus}><NumField label="Current weight" unit="g" value={curWtG} onChange={typeCurWt} step={5}
+              key={`${formIdentity}·curWtG`} name="curWtG" required seedZero={seedsZero("curWtG")} onBlankChange={reportBlank}
+              hint={lastWeightHint} /></div>
             {/* Editable since 2026-09-15 — prefilled by the birth-weight-floor
                 rule exactly as before, but the attending can overrule it.
                 Typing the automatic figure back in clears the override, so
                 the field resumes tracking the weight instead of freezing at
                 a number that merely matched it once. */}
-            <NumField label="TPN calc. weight" unit="g" value={wtG} step={5}
+            <div className="s1-tpnwt" {...wtBoxFocus}><NumField label="TPN calc. weight" unit="g" value={wtG} step={5}
               key={`${formIdentity}·tpnWtG`} name="tpnWtG" required seedZero={seedsZero("tpnWtG")} onBlankChange={reportBlank}
-              onChange={(v) => setTpnWtOverrideG(v === autoWtG ? 0 : v)}
-              hint={tpnWtManual
-                ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(autoWtG, 0)} g`
+              onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? 0 : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
+              hint={tpnWtHeld ? <span className="one-line">= น้ำหนักที่ใช้คิดครั้งก่อน{priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}</span>
+                : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
                 : usingBirthWeight ? "= birth weight (not yet regained)"
-                : curWtG > 0 ? weightSourceHint : "—"} />
+                : wtG > 0 ? <span className="one-line">{weightSourceHint}</span> : "—"} /></div>
           </div>
-          {tpnWtManual && (
+          {tpnWtHeld && (
+            <div className="tpn-wt-held" role="status" style={{ marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 }}>
+              <span>
+                {autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`} <span className="num" style={{ fontWeight: 600 }}>{fmt(autoWtG, 0)}</span> g {holdDiff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน {fmt(Math.abs(holdDiff) * 100, 0)}% ตอนนี้ยังคิดจาก <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g {holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้"}{heldName}
+              </span>
+              <button className="btn" style={{ fontSize: 12, padding: "3px 10px" }}
+                onClick={takeToday}>ใช้{heldName} {fmt(autoWtG, 0)} g</button>
+            </div>
+          )}
+          {tpnWtManual && !tpnWtHeld && (
             <div className="tpn-wt-manual" style={{ marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span>
-                TPN calc. weight ถูกแก้เป็น <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g —
-                ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = {fmt(autoWtG, 0)} g)
+                TPN calc. weight ถูกแก้เป็น <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g — ทุก dose/target
+                ด้านล่างคิดจากค่านี้ (อัตโนมัติ = {fmt(automaticWtG, 0)} g)
               </span>
               <button className="btn" style={{ fontSize: 11.5, padding: "3px 10px" }}
-                onClick={() => setTpnWtOverrideG(0)}>ใช้ค่าอัตโนมัติ</button>
+                onClick={() => { if (prefillWtG === automaticWtG) setTpnWtOverrideG(0); else takeToday(); }}>ใช้ค่าอัตโนมัติ</button>
             </div>
           )}
         </div></StepBody>
@@ -4933,7 +5116,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               </div>
             )}
             <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 }}>
-              <span className="num">{scratch ? "ไม่ผูกกับผู้ป่วย" : (D.patientName(patient) || "—")}</span> · DOL <span className="num">{dol}</span> · {curWtG}g{usingBirthWeight && <> (calc. at birth weight {wtG}g)</>}{tpnWtManual && <> (calc. weight set manually to {wtG}g)</>} · {route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"}
+              <span className="num">{scratch ? "ไม่ผูกกับผู้ป่วย" : (D.patientName(patient) || "—")}</span> · DOL <span className="num">{dol}</span> · {curWtG > 0 ? `${curWtG}g` : `ยังไม่ได้ใส่น้ำหนัก${standInWtG > 0 ? ` (คิดจาก ${wtG}g)` : ""}`}{curWtG > 0 && usingBirthWeight && <> (calc. at birth weight {wtG}g)</>}{curWtG > 0 && tpnWtManual && <> (calc. weight {tpnWtHeld ? "kept from the last order" : "set manually"}: {wtG}g)</>} · {route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"}
             </div>
             {/* Whom to call about this order (TPN team, 2026-09-22) — the same
                 name the printed form carries (savedByOf). */}

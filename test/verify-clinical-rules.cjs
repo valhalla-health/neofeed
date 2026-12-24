@@ -174,6 +174,9 @@ const alertRows = () => [...container.querySelectorAll('.calc-bottom .alert-row'
   level: ['crit', 'warn', 'info'].find(c => a.classList.contains(c)),
   title: a.querySelector('.title')?.textContent || '' }));
 
+// "prior": g dosed on by the order of the day before (CR-WT-HOLD).
+const priorOrder = (inf) => inf.prior ? { entryId: 'cr-prior', ts: '2026-10-26', dol: (inf.dol ?? 10) - 1, weight: inf.prior, status: 'submitted',
+  route: 'Enteral only', calcInput: { curWtG: inf.prior, tpnWtG: inf.prior, tpnWtOverrideG: 0 } } : null;
 function mount(c, log) {
   act(() => { root.unmount(); });
   root = ReactDOM.createRoot(container);
@@ -183,7 +186,7 @@ function mount(c, log) {
   const patient = { sessionId: 'CR-' + c._at, name: 'CR', bw, ...(inf.ga != null ? { ga: inf.ga } : {}), currentBed: inf.bed || 'NICU 5', diagnosis: '-',
     weights: [{ dol: 1, w: bw }], admissionDate: '2026-10-18' };
   act(() => { root.render(React.createElement(window.Calculator, {
-    patient, dol: inf.dol ?? 10, editEntry: null, baselineEntry: null, previousEntry: null, logDate: '2026-10-27',
+    patient, dol: inf.dol ?? 10, editEntry: null, baselineEntry: priorOrder(inf), previousEntry: priorOrder(inf), logDate: '2026-10-27',
     userLabel: 'Dr Rules (rules@kcmh.test)', onLog: log, onUpdate: () => Promise.resolve({ ok: true, lastModified: 'lm-u' }),
     onSaved() {}, onWeightChange() {} })); });
   act(() => { container.querySelectorAll('.card-h.clickable').forEach(h => h.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))); });

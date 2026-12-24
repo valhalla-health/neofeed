@@ -736,6 +736,7 @@
   .alert-row.info .ico { background: var(--brand); color: #fff; }
   .alert-row.info .title { color: var(--brand-ink); }
   .alert-row .title { font-weight: 600; }
+  .field-hint .one-line { white-space: nowrap; }
   .alert-row .body { color: var(--ink-2); margin-top: 1px; }
   .alert-row .meta { color: var(--ink-3); font-size: 11px; margin-top: 4px; font-family: "IBM Plex Mono", monospace; }
 
@@ -1702,6 +1703,7 @@
     .two-col { grid-template-columns: minmax(0, 1fr) !important; }
     /* Step 1: 5-col inputs → 2-col */
     .s1-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+    .s1-grid > .s1-tpnwt { grid-column: 1 / -1; }
     /* Step 2 sub-rows: 3-col → 2-col */
     /* The amino-acid row is one column since its stock Volume left the screen
        (Pp, 2026-11-06), so its five chips sit on one line. */
@@ -2308,13 +2310,13 @@
   <!-- App data and modules. The .jsx sources are precompiled to compiled/ by
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
-  <script src="data.js?v=b87f00cd2c"></script>
+  <script src="data.js?v=437e49d1a0"></script>
   <script src="compiled/icons.js?v=ca5ba93ec4"></script>
-  <script src="compiled/calculator.js?v=47e80479a1"></script>
-  <script src="compiled/fenton.js?v=1b214176c5"></script>
-  <script src="compiled/registry.js?v=e8ea62268d"></script>
-  <script src="compiled/log.js?v=5a09e03efc"></script>
-  <script src="compiled/app.js?v=f8e1a3668c"></script>
+  <script src="compiled/calculator.js?v=9be8c22d2d"></script>
+  <script src="compiled/fenton.js?v=bd09cf7cf3"></script>
+  <script src="compiled/registry.js?v=79cb0823df"></script>
+  <script src="compiled/log.js?v=4f3ea11354"></script>
+  <script src="compiled/app.js?v=de9bf6540a"></script>
 
   <!-- Google Fonts, deliberately after every script. In <head> a slow fonts
        request held back all of them (measured up to 3.6 s); here it only

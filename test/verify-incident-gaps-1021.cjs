@@ -229,6 +229,7 @@ const asSaved = (entry, extra) => ({ ...entry, entryId: 'e-1', lastModified: 'lm
     eq('the next day\'s order starts on Peripheral', routeOn(), ['Peripheral']);
     ok('…with no route notice', !routeNotice(), text(routeNotice()));
     fillRequired(150);
+    setField('Current weight', 1500);   // never carried over since 2026-12-24
     eq('…and Submit is enabled once the day\'s boxes are filled', submitBtn()?.disabled, false);
 
     mount({ patient: pt('RT-1500', 1500), onLog: box.onLog, editEntry: asSaved(peripheralEntry, { ts: '2026-10-21', dol: 5 }), previousEntry: null });

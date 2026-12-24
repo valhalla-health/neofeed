@@ -29,6 +29,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const metric = printMetric || metricState;
   const [view, setView] = React.useState(null); // {x,y,w,h} viewBox override
   const dragRef = React.useRef(null);
+  // The measurement whose label is open: { key, dol }. Null = the newest one.
+  const [picked, setPicked] = React.useState(null);
 
   // The SVG is drawn in a fixed 760-wide coordinate space, then scaled to fit
   // its container via `width: 100%`. On a phone the container is often under
@@ -50,6 +52,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // sexValid: the <svg> only exists once there is a chart to draw, so a record
   // corrected from an unknown sex must attach the observer then.
   }, [sexValid]);
+  // On a phone the chart is taller than it is wide: at the desktop shape the
+  // five curves had about 125 px of height between them (Pp, 2026-12-24).
+  const tall = !printMetric && renderedWidth < 520;
+  // A zoom belongs to the shape it was made in (a phone turned on its side).
+  React.useEffect(() => { setView(null); }, [tall]);
 
   if (!sexValid) {
     return (
@@ -234,13 +241,22 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   : metric === "length" ? "Length (cm)"
   : "Head Circumference (cm)";
 
+  // What can be drawn: a cell typed as "37 cm" or left as "" has no height on
+  // the chart, and one of them broke the line and every dot after it. The
+  // readouts still read `points`.
+  const drawn = points.filter(p => String(p.value).trim() !== "" && Number.isFinite(Number(p.value)));
+
   // domain
-  const yVals = dataset.flatMap(r => r.slice(1));
-  const yMin = 0;
-  const yMax = Math.max(...yVals) * 1.05;
+  const yVals = [...dataset.flatMap(r => r.slice(1)), ...drawn.map(p => Number(p.value))];
+  const yStep = metric !== "weight" ? 5 : tall ? 500 : 1000;
+  // Length and head circumference start at the 5 cm line under the lowest
+  // curve or measurement. From 0 cm, half the plot was empty and the five
+  // curves were squeezed together (Pp, 2026-12-24). Weight starts at 0.
+  const yMin = metric === "weight" ? 0 : Math.max(0, Math.floor((Math.min(...yVals) - 0.5) / yStep) * yStep);
+  const yMax = yMin + (Math.max(...yVals) - yMin) * 1.05;
 
   // chart geometry
-  const W = 760, H = 460;
+  const W = 760, H = tall ? 840 : 460;
   // scale <1 once the rendered SVG is narrower than its 760 design width;
   // px() inflates a coordinate-space size so it still renders at its intended
   // on-screen size (capped at 1 so desktop, which never shrinks, is untouched).
@@ -256,11 +272,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
 
   // build curves
   const PERCENTILES = [
-    { idx: 1, label: "3rd",  color: "oklch(82.4% 0.039 139)", w: 1.2, dash: "4 3" },
-    { idx: 2, label: "10th", color: "oklch(64% 0.043 150)",   w: 1.4, dash: "" },
+    { idx: 1, label: "3rd",  color: "oklch(62% 0.06 145)", w: 1.2, dash: "4 3" },
+    { idx: 2, label: "10th", color: "oklch(52% 0.055 155)",   w: 1.4, dash: "" },
     { idx: 3, label: "50th", color: "oklch(38.5% 0.047 170)", w: 2.0, dash: "" },
-    { idx: 4, label: "90th", color: "oklch(64% 0.043 150)",   w: 1.4, dash: "" },
-    { idx: 5, label: "97th", color: "oklch(82.4% 0.039 139)", w: 1.2, dash: "4 3" },
+    { idx: 4, label: "90th", color: "oklch(52% 0.055 155)",   w: 1.4, dash: "" },
+    { idx: 5, label: "97th", color: "oklch(62% 0.06 145)", w: 1.2, dash: "4 3" },
   ];
 
   // Proper Catmull-Rom → cubic Bezier (tension 0.5) for smooth monotonic curves
@@ -311,8 +327,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
 
   // Y ticks - auto by data
   const yTicks = [];
-  const niceStep = metric === "weight" ? 1000 : metric === "length" ? 10 : 5;
-  for (let v = 0; v <= yMax; v += niceStep) yTicks.push(v);
+  for (let v = yMin; v <= yMax; v += yStep) yTicks.push(v);
 
   // 3rd, 11th, 12th, 13th, 21st, 22nd, 51st: the readout used to append "th"
   // to every centile ("~51th", "~3th"; fentongrowth.ca check, 2026-10-17).
@@ -368,10 +383,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return `~${ordinal(Math.round(p))}`;
   };
 
-  // current percentile estimate
-  const currentPercentile = (() => {
-    if (points.length === 0) return null;
-    const last = points[points.length - 1];
+  // The percentile of one plotted measurement: the newest one for the readout,
+  // the tapped one for its label.
+  const percentileOf = (last) => {
+    if (!last) return null;
     const lms = last.dol !== 1 ? lmsAt(last.pma)
       : metric === "weight" ? null
       : (birthLmsAt(last.pma) || lmsAt(last.pma));
@@ -379,9 +394,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     // Length and head circumference have no rows to read between: outside the
     // curve there is no percentile (the "starts at" line below says where).
     if (metric !== "weight") return null;
-    const vals = rowAt(dataset, last.pma);
+    const vals = rowAt(last.dol === 1 ? birthDataset : monitorDataset, last.pma);
     return vals ? centileAmong(vals, last.value) : null;
-  })();
+  };
+  const currentPercentile = percentileOf(points[points.length - 1]);
   // The curves start after the axis does (weight at 22.5 weeks, head at 23.0,
   // length at 24.0), so a measurement in between has no reference to be read
   // against. Say where it begins, rather
@@ -410,6 +426,71 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     }
     return ys;
   })();
+
+  // The curves' strokes and the infant's own line, dots and label are sized in
+  // screen pixels at every zoom: markPx() is px() times the zoom. Sized with
+  // the chart, dots a day apart overlapped just as much zoomed in as out, and
+  // each dot's white ring hid the dot before it (Pp, 2026-12-24).
+  const vb = view || { x: 0, y: 0, w: W, h: H };
+  const markPx = (v) => px(v) * (vb.w / W);
+  const marks = drawn.map(p => ({ ...p, x: xScale(p.pma), y: yScale(p.value) }));
+
+  // The line runs through every measurement. A dot is drawn only where it
+  // stands clear of the dot before it, so a stretch with no dots is a stretch
+  // with no measurements; zooming in brings the rest out. Paper cannot be
+  // zoomed or tapped, so the printed chart has them all.
+  const dotMarks = (() => {
+    if (printMetric) return marks;
+    const shown = [];
+    marks.forEach(m => {
+      const prev = shown[shown.length - 1];
+      if (!prev || Math.hypot(m.x - prev.x, m.y - prev.y) >= markPx(7)) shown.push(m);
+    });
+    return shown;
+  })();
+
+  // The labelled point: the one tapped, else the newest.
+  const pickKey = `${patient.sessionId}|${metric}`;
+  const newestMark = marks[marks.length - 1] || null;
+  const activeMark = (picked && picked.key === pickKey && marks.find(m => m.dol === picked.dol)) || newestMark;
+
+  // Its label stays inside the visible plot, clear of the centile names at the
+  // right edge, on whichever side covers fewest of the infant's own points.
+  const markLabel = (() => {
+    const m = activeMark;
+    if (!m || m.x < vb.x || m.x > vb.x + vb.w || m.y < vb.y || m.y > vb.y + vb.h) return null;
+    const centile = percentileOf(m);
+    const text = `DOL ${m.dol} · ${m.value} ${metric === "weight" ? "g" : "cm"}${centile ? ` · ${centile}` : ""}`;
+    const w = markPx(text.length * 6.1 + 12), h = markPx(20), gap = markPx(9), edge = markPx(3);
+    const left = Math.max(pad.l, vb.x) + edge, right = Math.min(W - pad.r, vb.x + vb.w) - edge - w;
+    const top = Math.max(pad.t, vb.y) + edge, bottom = Math.min(H - pad.b, vb.y + vb.h) - edge - h;
+    const near = markPx(3);
+    const covered = (b) => marks.filter(q =>
+      q.x > b.x - near && q.x < b.x + w + near && q.y > b.y - near && q.y < b.y + h + near).length;
+    const best = [
+      // Under the infant's line first: that side is usually clear of the curves.
+      ...[1, 3, 5, 7, 9, 11, 13].map(k => [m.x + gap, m.y + gap * k]), [m.x - gap - w, m.y - gap - h],
+      [m.x + gap, m.y - gap - h], [m.x - gap - w, m.y + gap],
+    ].map(([x, y]) => ({
+      // Panned until the plot is narrower than the label, the view's edge wins.
+      x: Math.min(vb.x + vb.w - edge - w, Math.max(left, Math.min(right, x))),
+      y: Math.min(vb.y + vb.h - edge - h, Math.max(top, Math.min(bottom, y))),
+    }))
+      .reduce((a, b) => (covered(b) < covered(a) ? b : a));
+    return { ...best, w, h, text };
+  })();
+
+  // A tap (not a drag) opens the nearest measurement within a fingertip;
+  // anywhere else goes back to the newest.
+  const pickAt = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dist = (m) => Math.hypot(
+      (m.x - vb.x) / vb.w * rect.width - (e.clientX - rect.left),
+      (m.y - vb.y) / vb.h * rect.height - (e.clientY - rect.top));
+    const hit = marks.reduce((a, m) => (!a || dist(m) < dist(a) ? m : a), null);
+    setPicked(hit && dist(hit) <= 24 ? { key: pickKey, dol: hit.dol } : null);
+  };
 
   return (
     <div className={printMetric ? "growth-print-chart" : "card"} data-metric={metric}>
@@ -482,18 +563,27 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
               onPointerMove={(e) => {
                 if (!dragRef.current) return;
                 const d = dragRef.current;
+                // A fingertip wobbles: under 5 px it is still a tap.
+                if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+                d.moved = true;
                 const dx = (e.clientX - d.sx) * d.scaleX;
                 const dy = (e.clientY - d.sy) * d.scaleY;
                 setView({ x: d.v.x - dx, y: d.v.y - dy, w: d.v.w, h: d.v.h });
               }}
-              onPointerUp={(e) => { dragRef.current = null; e.currentTarget.releasePointerCapture(e.pointerId); }}
+              onPointerUp={(e) => {
+                const tapped = dragRef.current && !dragRef.current.moved;
+                dragRef.current = null;
+                e.currentTarget.releasePointerCapture(e.pointerId);
+                if (tapped) pickAt(e);
+              }}
+              onPointerCancel={() => { dragRef.current = null; }}
             >
               {/* background grid */}
               <rect x={pad.l} y={pad.t} width={W - pad.l - pad.r} height={H - pad.t - pad.b} fill="var(--surface)" />
               {yTicks.map(t => (
                 <line key={`y${t}`} x1={pad.l} x2={W - pad.r} y1={yScale(t)} y2={yScale(t)} stroke="oklch(94% 0.008 198)" />
               ))}
-              {xTicks.map(t => (
+              {xTicks.flatMap(t => t + 2 < GA_MAX ? [t, t + 2] : [t]).map(t => (
                 <line key={`x${t}`} y1={pad.t} y2={H - pad.b} x1={xScale(t)} x2={xScale(t)} stroke="oklch(94% 0.008 198)" />
               ))}
               {/* 10th-90th band */}
@@ -501,7 +591,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
 
               {/* percentile curves */}
               {PERCENTILES.map(p => (
-                <path key={p.label} d={curvePath(p.idx)} stroke={p.color} strokeWidth={p.w} fill="none" strokeDasharray={p.dash} />
+                <path key={p.label} d={curvePath(p.idx)} stroke={p.color} strokeWidth={markPx(p.w)} fill="none" strokeDasharray={p.dash && `${markPx(4)} ${markPx(3)}`} />
               ))}
 
               {/* axes */}
@@ -528,25 +618,35 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
               ))}
 
               {/* patient path */}
-              {points.length > 1 && (
+              {marks.length > 1 && (
                 <path
-                  d={points.map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.pma)} ${yScale(p.value)}`).join(" ")}
-                  stroke="oklch(35% 0.10 25)"
-                  strokeWidth="2"
+                  className="fenton-infant-line"
+                  d={marks.map((m, i) => `${i === 0 ? "M" : "L"} ${m.x} ${m.y}`).join(" ")}
+                  stroke="oklch(50% 0.18 25)"
+                  strokeWidth={markPx(2)}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
                   fill="none"
                 />
               )}
-              {points.map((p, i) => (
-                <g key={i}>
-                  <circle cx={xScale(p.pma)} cy={yScale(p.value)} r={px(4)} fill="oklch(50% 0.18 25)" stroke="#fff" strokeWidth={px(1.5)} />
-                  {i === points.length - 1 && (
-                    <g>
-                      <rect x={xScale(p.pma) + px(8)} y={yScale(p.value) - px(22)} width={px(78)} height={px(20)} fill="oklch(24% 0.022 205 / .93)" rx={px(4)} />
-                      <text x={xScale(p.pma) + px(14)} y={yScale(p.value) - px(9)} fontSize={px(10)} fill="#fff" fontFamily="IBM Plex Mono, monospace">DOL {p.dol} · {metric === "weight" ? p.value : p.value}{metric === "weight" ? "g" : "cm"}</text>
-                    </g>
-                  )}
-                </g>
+              {dotMarks.map((m, i) => (
+                <circle key={i} className="fenton-dot" cx={m.x} cy={m.y} r={markPx(printMetric ? 2 : 2.4)} fill="oklch(50% 0.18 25)" />
               ))}
+              {/* Only the newest and the tapped point are large and ringed. */}
+              {[newestMark, activeMark !== newestMark && activeMark].filter(Boolean).map(m => (
+                <circle key={`big${m.dol}`} className="fenton-dot-big" cx={m.x} cy={m.y} r={markPx(4.5)} fill="oklch(50% 0.18 25)" stroke="#fff" strokeWidth={markPx(1.5)} />
+              ))}
+              {markLabel && (
+                <g className="fenton-mark-label">
+                  {/* Ties the label to its point when it sits further down. */}
+                  {markLabel.y > activeMark.y + markPx(10) && (
+                    <line x1={activeMark.x} x2={Math.max(markLabel.x + markPx(6), Math.min(markLabel.x + markLabel.w - markPx(6), activeMark.x))}
+                      y1={activeMark.y + markPx(5.5)} y2={markLabel.y} stroke="oklch(24% 0.022 205)" strokeWidth={markPx(1)} />
+                  )}
+                  <rect x={markLabel.x} y={markLabel.y} width={markLabel.w} height={markLabel.h} fill="oklch(24% 0.022 205 / .93)" rx={markPx(4)} />
+                  <text x={markLabel.x + markPx(6)} y={markLabel.y + markPx(13.5)} fontSize={markPx(10)} fill="#fff" fontFamily="IBM Plex Mono, monospace">{markLabel.text}</text>
+                </g>
+              )}
             </svg>
           </div>
 
@@ -603,8 +703,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
 
             <div className="legend" style={{ flexDirection: "column", gap: 6 }}>
               <div className="s"><span className="b" style={{ background: "oklch(38.5% 0.047 170)" }}></span>50th percentile</div>
-              <div className="s"><span className="b" style={{ background: "oklch(64% 0.043 150)" }}></span>10th & 90th</div>
-              <div className="s"><span className="b" style={{ background: "oklch(82.4% 0.039 139)", borderTop: "2px dashed oklch(82.4% 0.039 139)" }}></span>3rd & 97th</div>
+              <div className="s"><span className="b" style={{ background: "oklch(52% 0.055 155)" }}></span>10th & 90th</div>
+              <div className="s"><span className="b" style={{ background: "oklch(62% 0.06 145)", borderTop: "2px dashed oklch(62% 0.06 145)" }}></span>3rd & 97th</div>
               <div className="s"><span className="b" style={{ background: "oklch(50% 0.18 25)" }}></span>Patient</div>
             </div>
           </div>
@@ -657,7 +757,10 @@ function GrowthVelocity({ points, metric = "weight", patient, entries }) {
         <div className="num" style={{ fontSize: 22, fontWeight: 500, color }}>
           {D_F.displayNum(gv.vel, 1)}<span style={{ fontSize: 11, color: "var(--ink-3)", marginLeft: 4 }}>g/kg/d</span>
         </div>
-        <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 }}>Target ≥ 15 g/kg/d · {gv.days} วัน</div>
+        <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 2, lineHeight: 1.45 }}>
+          <span className="num">{D_F.displayNum(gv.gPerDay, 0)}</span> g/day · {gv.days} วัน (DOL {gv.from.dol}→{gv.to.dol})
+          <br />Target {gv.target}
+        </div>
       </div>
     );
   }
