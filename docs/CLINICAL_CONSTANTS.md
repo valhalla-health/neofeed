@@ -140,6 +140,12 @@ with one of the four now-red values and no reason for it is held at Print until 
 any new critical title, so a bump would add nothing but a re-save of every other order. No second clinician's
 sign-off: the decisions are Pp's alone.
 
+A sixth, 2026-12-24, keeps `2026-11-24.2`: the weight a new order starts from (`TPN_WT_HOLD_DIFF`, `TPN_WT_ASK_DIFF`,
+`CR-WT-HOLD`). They choose the weight that fills TPN calc. weight on a new order, 10 % and 15 % from the last
+order's. A saved order keeps the weight it was dosed on and prints as it did, and no limit or dose formula moves,
+so a bump would only make the ward re-save every old order. No second clinician's sign-off: the decisions are Pp's
+alone.
+
 Format `YYYY-MM-DD` or `YYYY-MM-DD.N`. `test/verify-provenance-stamp.cjs` enforces the format and
 rejects a leading `=`, `+`, `-` or `@`, which a spreadsheet would read as a formula.
 
