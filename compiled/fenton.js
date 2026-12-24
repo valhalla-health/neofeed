@@ -169,14 +169,13 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return `${n}${suffix}`;
   };
   const centileAmong = (vals, value) => {
-    const refs = [3, 10, 50, 90, 97];
     if (value < vals[0]) return "<3rd";
     if (value >= vals[4]) return ">97th";
     for (let i = 0; i < 4; i++) {
       if (value >= vals[i] && value < vals[i + 1]) {
         const ff = (value - vals[i]) / (vals[i + 1] - vals[i]);
-        const p = refs[i] + ff * (refs[i + 1] - refs[i]);
-        return `~${ordinal(Math.round(p))}`;
+        const p = 100 * phi(CENTILE_Z[i] + ff * (CENTILE_Z[i + 1] - CENTILE_Z[i]));
+        return `~${ordinal(Math.min(97, Math.max(3, Math.round(p))))}`;
       }
     }
     return null;

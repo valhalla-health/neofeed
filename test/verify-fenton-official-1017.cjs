@@ -16,7 +16,9 @@
 //   §2  ASSERTED. Weight, growth monitoring, PMA under 37 weeks, and weight
 //       on DOL 1 at any GA: within ±5 points of the official
 //       percentile, and "<3rd" / ">97th" only when the official value is
-//       below 3 / above 97. Why ±5: the app reads linearly between its p10,
+//       below 3 / above 97. (Since 2026-12-24 the app reads between curves on
+//       the z scale and verify-fenton-weight-centile-z-1224.cjs holds these
+//       points within ±2; this ±5 stays as it was.) Why ±5: the app read linearly between its p10,
 //       p50 and p90 curves, and a straight line between z = −1.28 and 0
 //       strays at most 4.0 points from Φ (at z ≈ −0.70, the 24th, read as the
 //       28th; mirrored above the median), plus 0.5 for rounding to a whole

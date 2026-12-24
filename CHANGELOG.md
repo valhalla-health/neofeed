@@ -7,6 +7,98 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-24 (1) — A weight between two centile curves is read on the z scale
+
+Frontend only: `fenton.jsx`, one function (`centileAmong`). No table, dose figure or printed order moves
+and `CONSTANTS_VERSION` stays. What changes is the "Current trajectory" percentile of a weight under 36.5
+weeks, and of a weight on DOL 1 at any GA, on screen and on the printed growth sheet (พิมพ์กราฟ), which
+shows the same panel.
+
+For those weights the app has no L, M, S. It holds the five centile rows of `FENTON_WEIGHT` (3rd, 10th,
+50th, 90th, 97th) and reads a weight between two of them. It did that in a straight line on the centile, so
+a weight halfway from the 10th to the 50th read "~30th". Weight at one age is close to normal, so halfway
+is z = −0.64, the 26th. The reading was right at the five curves and up to 5 points off Fenton's own
+calculator near the 25th and the 75th: a girl at 23+0 weighing 563 g read "~70th" where Fenton says the 75th.
+
+`centileAmong` now goes in a straight line on z between the two curves and shows 100·Φ(z). The curves, the
+"<3rd" and ">97th" wording and everything from 36.5 weeks, length and head circumference are untouched.
+
+- **Measured on this PC** against the chart authors' R calculator for the Fenton 2025 chart (not in this
+  repo: its licence does not allow passing it on). It returns the same z as fentongrowth.ca's Growth
+  Monitoring on the 291 whole-day points of this repo's fixtures. On 392 made-up weights under 36.5 weeks
+  (both sexes, 23+0 to 36+3, seven centiles) the app's worst gap went from 5.0 centile points to 1.9, the
+  mean from 1.16 to 0.24, the points more than 2 off from 112 to none, and those more than 1 off from 113 to 32, all
+  near the 25th and the 75th. A DOL-1 weight was not in that set: it rests on the 10 fixture points of §2 below.
+  Weight from 36.5 weeks (154 points, worst 0.2), length (518, worst 0.6) and
+  head (546, worst 0.8) did not move.
+- `test/verify-fenton-weight-centile-z-1224.cjs`, new, 169 checks. §1 is the rule from the app's own rows.
+  §2 holds the 40 fentongrowth.ca weight points that take this path within ±2 points. On the parent commit
+  85 of the 169 fail.
+- `test/verify-fenton-half-week-1017.cjs`: §5's 740 g at 26+0 now reads "~14th" (was "~16th"), and §6
+  places its ordinal weights by z, as the app now reads them. 65 pass.
+- Not done: the reading is still a line between five curves. Closing the last 1.9 points needs Fenton's
+  L, M, S under 36.5 weeks, solved from fentongrowth.ca as the later ages were.
+
+## Session 2026-12-23 (7) — The Peditrace cap reads "max 15 mL/day" on the order and in Step 5
+
+Frontend only: `calculator.jsx`, two strings. No figure moves and `CONSTANTS_VERSION` stays.
+
+The Normal Requirement cell of the printed order read `Peditrace 1 mL/kg/day (max 15 mL)`, and Step 5's
+hint under the Peditrace row read the same. The cap is a daily one (`CR-PEDITRACE-CAP`: the KCMH worksheet
+and the SmPC's "maximum daily dose of 15 ml"), and the Soluvit N cell one row up already says
+`(max 10 mL/day)`. Both places now end `mL/day)`. Pp chose this wording on 2026-12-23.
+
+- `data.js` already said "maximum 15 mL/day" in its three places (the reference card, the guidance
+  line and a comment), and `app.jsx`'s reference page too. They are unchanged.
+- `test/verify-safety-review.cjs` gains three checks: the order's cell and the hint each carry the
+  period, and no Peditrace cap in `calculator.jsx` is left without one. All three fail on the code
+  before this change.
+- The rule's block in the `neofeed-clinical-rules` skill is unchanged: it records the 15 and where it
+  is coded, not this wording, and no line it points at moved.
+
+Checked: `run_checks --level ci --phase pre` and `--phase sources` on this branch. The compiled pass
+runs in CI.
+
+## Session 2026-12-23 (6) — Corrections to (5), from the review of its branch
+
+Documents only: `STATUS.md`, `STATUS-HISTORY.md`, `AGENTS.md`. A reader who had not seen the work checked (5)
+against the files and found four things wrong in its wording. The move itself stands.
+
+- (5) calls the 📝 entries "not recorded as live". Twelve of them say they are live (for example "live via
+  release #324"). The note at the top of `STATUS.md` now says the 📝 entries keep the mark they were written
+  with and that nobody has sorted them. Sorting them is a separate piece of work.
+- (5) says 98 dated entries moved. 95 are dated; three are undated paragraphs that follow a moved entry
+  and moved with it. It says 31 📝 entries stay; with this branch's own entry there are 32.
+- (5) says no line was added but the two headers. This branch's own `STATUS.md` entry is added too, and the
+  1,782 lines leave out blank lines and bare `>` lines: 91 bare `>` separators were dropped.
+- (5) calls the six kept sections "not a dated record". The release-gate section's facts table still names
+  backend `@56` and `31a4226` as live, from September 2026. The note now says the first entry wins, and
+  where the frontend's rollback is found.
+
+The rule in `AGENTS.md` and in the note now says who moves what: after a release, the next PR on the repo,
+beside its own work, writes the new ✅ entry and moves the ✅ entry before it and the entries that release made
+live. No PR exists only to record a release (`REFERENCE.md` § Deploying, and rolling back).
+
+## Session 2026-12-23 (5) — `STATUS.md` keeps what is live and what waits; the rest moves to `STATUS-HISTORY.md`
+
+Documents only: `STATUS.md`, new `STATUS-HISTORY.md`, `AGENTS.md`, `HANDOFF.md`. No code, no test, no served file
+(`.assetsignore` excludes `*.md`).
+
+`STATUS.md` had reached 201 KB, about 55,000 tokens for a session that reads it to learn what is live. It now
+holds a five-line note on how to read it, the newest ✅ entry (backend `@83`, release #353, rollback), the
+31 📝 entries not recorded as live, and the six sections that are not a dated record (the release gate, the
+repository's security settings, what Cloudflare does not serve, the response headers, what a human has
+exercised, the GitHub Pages retirement): 40 KB. `STATUS-HISTORY.md` holds the other 98 dated entries, the state
+block of 2026-11-01 and the twelve "How … was verified" sections, 162 KB, in their old order.
+
+The move was made by a script that compares every non-blank line before and after: 1,782 lines before, 1,782
+after, none lost, none changed, none added except the two files' headers. Whether each 📝 entry is live was
+not judged: the marks are as they were.
+
+`AGENTS.md` now says a PR that records a release moves the entries that release made live to the top of
+`STATUS-HISTORY.md`, unchanged, and that the history file is grepped, never read whole. `HANDOFF.md` lists the
+new file.
+
 ## Session 2026-12-23 (4) — The Calculator's amino-acid field reads "10% Amino acid", with no trade name
 
 `data.js` (`KCMH_STOCK.aminoven10.short`), `calculator.jsx` (Step 3 field label), rebuilt `compiled/` and both shells,

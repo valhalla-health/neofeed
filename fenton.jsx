@@ -324,15 +324,21 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   };
 
   // The percentile of `value` among one row's five centile values [p3 … p97].
+  // Between two curves it is read on the z scale: weight at one age is close
+  // to normal, so a weight halfway from the 10th to the 50th is z = −0.64, the
+  // 26th. Until 2026-12-24 the centile itself went in a straight line and that
+  // weight read "~30th": right at the five curves, up to 5 points off Fenton's
+  // own calculator near the 25th and the 75th
+  // (test/verify-fenton-weight-centile-z-1224.cjs).
   const centileAmong = (vals, value) => {
-    const refs = [3, 10, 50, 90, 97];
     if (value < vals[0]) return "<3rd";
     if (value >= vals[4]) return ">97th";
     for (let i = 0; i < 4; i++) {
       if (value >= vals[i] && value < vals[i+1]) {
         const ff = (value - vals[i]) / (vals[i+1] - vals[i]);
-        const p = refs[i] + ff * (refs[i+1] - refs[i]);
-        return `~${ordinal(Math.round(p))}`;
+        const p = 100 * phi(CENTILE_Z[i] + ff * (CENTILE_Z[i+1] - CENTILE_Z[i]));
+        // The curves are the 3rd and the 97th, so inside them the reading stays 3 to 97.
+        return `~${ordinal(Math.min(97, Math.max(3, Math.round(p))))}`;
       }
     }
     return null;
