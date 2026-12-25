@@ -1,6 +1,12 @@
 "use strict";
 const D_L = window.NEOFEED_DATA;
 const n = (v, d = 1) => D_L.displayNum(v, d);
+function trendStatus(metricKey, y, [lo, hi]) {
+  if (y >= lo && y <= hi) return "ok";
+  if (y > hi && metricKey === "kcal") return "warn";
+  if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
+  return y < lo * 0.7 || y > hi * 1.3 ? "crit" : "warn";
+}
 function pickTarget(metricKey, entry, patient) {
   const RT = D_L.ruleTablesFor(patient);
   if (!entry) return null;
@@ -11,16 +17,16 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "kcal") return RT.ENTERAL_TARGETS.kcal();
     if (metricKey === "pro") return RT.ENTERAL_TARGETS.protein();
     if (metricKey === "gir") return null;
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na") return RT.ENTERAL_TARGETS.na();
     if (metricKey === "k") return RT.ENTERAL_TARGETS.k();
     if (metricKey === "ca") return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p") return RT.ENTERAL_TARGETS.p();
   } else {
     if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol);
-    if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol);
-    if (metricKey === "gir") return RT.TARGETS.girTarget();
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "gir") return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na") return RT.TPN_TARGETS.na(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "k") return RT.TPN_TARGETS.k(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "ca") return RT.TPN_TARGETS.ca(dol, wt, patient?.bw, patient?.ga);
@@ -127,13 +133,7 @@ function TrendGraph({ entries, patient }) {
   const latest = points[points.length - 1];
   const targetBand = latest ? latest.band : null;
   const isENMode = latest && D_L.isFullEn(latest.raw);
-  let status = "empty";
-  if (latest && targetBand) {
-    const [lo, hi] = targetBand;
-    if (latest.y >= lo && latest.y <= hi) status = "ok";
-    else if (latest.y < lo * 0.7 || latest.y > hi * 1.3) status = "crit";
-    else status = "warn";
-  }
+  const status = latest && targetBand ? trendStatus(metric.key, latest.y, targetBand) : "empty";
   const statusColor = status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn)" : status === "crit" ? "var(--crit)" : "var(--ink-3)";
   const bandSteps = (() => {
     const withBand = points.filter((p) => p.band);
@@ -462,7 +462,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.na, 1), " / ", n(e.k, 1)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.ca, 0), " / ", n(e.p, 0)),
           /* @__PURE__ */ React.createElement("td", { style: { color: "var(--ink-2)" } }, e.route),
-          /* @__PURE__ */ React.createElement("td", null, e.carried ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "ไม่มีใบสั่ง · คิดจากนม DOL ", e.from) : pending ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "กำลังบันทึก…") : /* @__PURE__ */ React.createElement("span", { className: `chip${D_L.isDraftEntry(e) ? " warn" : " ok"}` }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_L.isDraftEntry(e) ? Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก" : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted")),
+          /* @__PURE__ */ React.createElement("td", null, e.carried ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "ไม่มีใบสั่ง · คิดจากนม DOL ", e.from) : pending ? /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), "กำลังบันทึก…") : /* @__PURE__ */ React.createElement("span", { className: `chip${D_L.isDraftEntry(e) ? " warn" : " ok"}` }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_L.isDraftEntry(e) ? Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก" : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted"), !e.carried && D_L.isTrialOrder(e) && /* @__PURE__ */ React.createElement("span", { className: "chip warn trial-chip", style: { marginLeft: 6 } }, !D_L.isDraftEntry(e) && !D_L.trialWard(patient) && D_L.normalizeDateStr(e.ts) >= D_L.todayLocal() ? "ลองคำนวณ · ต้อง Submit ใหม่" : "ลองคำนวณ")),
           onDeleteEntry && /* @__PURE__ */ React.createElement("td", { onClick: (e2) => e2.stopPropagation() }, e.entryId && !pending && /* @__PURE__ */ React.createElement("button", { className: "icon-btn", title: "ลบบันทึกนี้", onClick: (ev) => handleDelete(ev, e) }, /* @__PURE__ */ React.createElement(Icon, { name: "trash", size: 14, color: "var(--crit)" })))
         );
       });
@@ -644,7 +644,7 @@ function NursingEntryModal({ patient, record, entries, onClose, onSubmit }) {
       style: { width: 460 },
       onClick: (e) => e.stopPropagation()
     },
-    /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, editing ? "แก้ไข I/O ประจำวัน" : "บันทึก I/O ประจำวัน", " · ", D_L.patientName(patient) || "—", /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 400, color: "var(--ink-3)" } }, " · ", patient?.currentBed || "—")), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose, "aria-label": "ปิด", disabled: busy }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))),
+    /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, editing ? "แก้ไข I/O ประจำวัน" : "บันทึก I/O ประจำวัน", " · ", D_L.patientName(patient) || "—", /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 400, color: "var(--ink-3)" } }, " · ", window.NEOFEED_DATA.bedLabelOf(patient?.currentBed) || "—")), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose, "aria-label": "ปิด", disabled: busy }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))),
     /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 12 } }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", { htmlFor: "nio-date" }, "ยอด 24 ชม. ที่ปิดยอดเช้าวันที่"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(
       "input",
       {

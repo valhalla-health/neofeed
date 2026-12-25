@@ -135,7 +135,7 @@ T.section('§1 the sync carries only the caller\'s wards', () => withNow(NOON, (
   T.eq('1.8 …and carries their log rows for PED only', Object.keys(pedReply.log || {}).sort(), ped);
   T.eq('1.9 the reply says which wards it holds', [sync(g, 'nicuDoc').wards, sync(g, 'pedNurse').wards, sync(g, 'noWard').wards],
     [['NICU', 'SCN'], ['PED'], []]);
-  T.eq('1.10 an admin\'s reply holds every ward of the table', sync(g, 'admin').wards, ['NICU', 'SCN', 'PED']);
+  T.eq('1.10 an admin\'s reply holds every ward of the table', sync(g, 'admin').wards, ['NICU', 'SCN', 'SK15A', 'SK6', 'PICU', 'PED']);
   T.ok('1.11 a ward cell in any case and spacing reads the same (" scn ; nicu ")', (() => {
     const s = g.sheet('Staff').data; const row = s.find(r => r[0] === ACCOUNTS.nicuNurse.email);
     row[8] = ' scn ; nicu '; g.expireStaffCache(ACCOUNTS.nicuNurse.email);
@@ -358,7 +358,7 @@ T.section('§10 setting an account\'s wards', () => withNow(NOON, () => {
   const row = (list.staff || []).find(s => s.email === ACCOUNTS.pedNurse.email) || {};
   T.eq('10.5 …the PED nurse holds PED', [row.role, row.wards], ['nurse', ['PED']]);
   T.ok('10.6 …and no password hash, salt or temp password', !/password_hash|salt|temp/i.test(Object.keys(row).join(' ')) && !JSON.stringify(list).includes(g.sheet('Staff').data[1][4]));
-  T.eq('10.7 …with the ward table to choose from', (list.wardTable || []).map(w => w.key), ['NICU', 'SCN', 'PED']);
+  T.eq('10.7 …with the ward table to choose from', (list.wardTable || []).map(w => w.key), ['NICU', 'SCN', 'SK15A', 'SK6', 'PICU', 'PED']);
   const set = g.as('admin', { action: 'setStaffWards', email: ACCOUNTS.noWard.email, wards: ['SCN', 'NICU'] });
   T.ok('10.8 an admin gives the new account NICU and SCN', set.ok === true, set);
   T.eq('10.9 …the cell holds them in table order', g.sheet('Staff').data.find(r => r[0] === ACCOUNTS.noWard.email)[8], 'NICU,SCN');

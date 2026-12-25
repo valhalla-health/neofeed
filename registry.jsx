@@ -30,11 +30,11 @@ function RegStatMark({ tone }) {
 // would alphabetize to iso < NICU < SCN instead. Numeric ordering within a
 // run (NICU 2 before NICU 10, iso 1-2 before iso 2-1) still comes from the
 // numeric localeCompare below.
-const WARD_RANK = Object.fromEntries(D_R.WARD_BED_RUNS.map((r, i) => [r.prefix.toLowerCase(), i]));
+const WARD_RANK = Object.fromEntries(D_R.WARD_BED_RUNS.map((r, i) => [r.prefix, i]));
 const bedSort = (a, b) => {
   const bedA = a.currentBed || "zzz";
   const bedB = b.currentBed || "zzz";
-  const rank = (bed) => WARD_RANK[(bed.match(/^[a-z]+/i) || [""])[0].toLowerCase()] ?? D_R.WARD_BED_RUNS.length;
+  const rank = (bed) => WARD_RANK[D_R.bedWard(bed)] ?? D_R.WARD_BED_RUNS.length;
   return rank(bedA) - rank(bedB) ||
     bedA.localeCompare(bedB, undefined, { numeric: true, sensitivity: "base" });
 };
@@ -57,22 +57,22 @@ const bedSort = (a, b) => {
 // `bed-chip` keeps any chip inside its column (the shells' .bed-chip rule).
 function BedChip({ p, style, stacked }) {
   if (D_R.isParked(p)) {
-    const title = `ย้ายออกจาก ${D_R.lastBed(p)} แล้ว — ยังไม่ได้เลือกเตียงใหม่`;
+    const title = `ย้ายออกจาก ${D_R.bedLabelOf(D_R.lastBed(p))} แล้ว — ยังไม่ได้เลือกเตียงใหม่`;
     if (stacked) {
       return (
         <span className="bed-chip bed-wait" style={style} title={title}>
           <span className="chip warn"><span className="d" />รอเตียง</span>{" "}
-          <span className="bed-wait-from">จาก {D_R.lastBed(p)}</span>
+          <span className="bed-wait-from">จาก {D_R.bedLabelOf(D_R.lastBed(p))}</span>
         </span>
       );
     }
     return (
       <span className="bed-chip chip warn" style={style} title={title}>
-        <span className="d" />รอเตียง · จาก {D_R.lastBed(p)}
+        <span className="d" />รอเตียง · จาก {D_R.bedLabelOf(D_R.lastBed(p))}
       </span>
     );
   }
-  return <span className="bed-chip chip" style={style}><span className="d" />{p.currentBed || D_R.lastBed(p)}</span>;
+  return <span className="bed-chip chip" style={style}><span className="d" />{D_R.bedLabelOf(p.currentBed || D_R.lastBed(p))}</span>;
 }
 
 // The two chips on the ward list that are also controls (Pp, 2026-10-28). A
@@ -112,7 +112,7 @@ function confirmStatusChange(patient, status, go) {
   if (status !== "Expired" || D_R.patientStatus(patient) === "Expired") { go(); return; }
   const who = D_R.patientName(patient) || patient.sessionId;
   const bed = D_R.normalizeBed(patient.currentBed);
-  window.NEOFEED_ASK.askThen(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${bed})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?\nจะย้ายออกจากรายชื่อ ward`, go);
+  window.NEOFEED_ASK.askThen(`ยืนยันบันทึก ${who}${bed ? ` (เตียง ${D_R.bedLabelOf(bed)})` : ""} เป็น Expired (เสียชีวิต) ใช่หรือไม่?\nจะย้ายออกจากรายชื่อ ward`, go);
 }
 
 // Switch patient's bed cell for an infant who has left the unit (Discharged,
@@ -125,7 +125,7 @@ function LeftUnitBed({ p, style }) {
   return (
     <span className="bed-chip bed-wait bed-left" style={style} title={`${D_R.patientStatus(p)} — ออกจาก unit แล้ว`}>
       <span className="chip"><span className="d" />{D_R.patientStatus(p)}</span>{" "}
-      {from && <span className="bed-wait-from">จาก {from}</span>}
+      {from && <span className="bed-wait-from">จาก {D_R.bedLabelOf(from)}</span>}
     </span>
   );
 }
@@ -191,7 +191,7 @@ function TestTag({ p }) {
     style={{ marginLeft: 6, fontSize: 10.5, verticalAlign: "middle" }}>TEST</span>;
 }
 
-function WardTile({ label, sub, list, log, today, onPick }) {
+function WardTile({ label, sub, list, log, today, onPick, trial = false }) {
   // D.needsEntryOn, as the ward's own Needs entry tile: a No TPN infant is
   // asked every 3 days (Pp, 2026-11-14), so this is not active − logged.
   const needs  = list.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length;
@@ -201,6 +201,7 @@ function WardTile({ label, sub, list, log, today, onPick }) {
         padding: "22px 24px", borderRadius: 12, cursor: "pointer", textAlign: "left", width: "100%" }}>
       <div style={{ fontSize: 22, fontWeight: 600, color: "var(--brand-2)", letterSpacing: "-0.02em" }}>{label}</div>
       <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{sub}</div>
+      {trial && <span className="chip warn ward-trial">ลองคำนวณ ไม่ส่งห้อง TPN</span>}
       <div style={{ display: "flex", gap: 14, marginTop: 8, fontSize: 12.5 }}>
         <span><span className="num" style={{ fontSize: 18, fontWeight: 600 }}>{list.length}</span>
           <span style={{ color: "var(--ink-3)" }}> active</span></span>
@@ -212,16 +213,41 @@ function WardTile({ label, sub, list, log, today, onPick }) {
   );
 }
 
+// A plump push pin with a smile (Pp, 2026-12-25: "รูปน่ารักๆ"). Its colours are the .ward-pin rule's: pale until
+// pinned. Coral, not --crit: red on this page means an infant still needs an entry.
+function PinArt() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <g transform="rotate(28 16 16)" strokeLinecap="round" strokeLinejoin="round">
+        <path className="needle" d="M16 21v8" fill="none" strokeWidth="2" />
+        <path className="skirt" d="M8.5 21c0-3.6 3.2-5.6 7.5-5.6s7.5 2 7.5 5.6c0 .8-.6 1.2-1.4 1.2H9.9c-.8 0-1.4-.4-1.4-1.2z" strokeWidth="1.4" />
+        <circle className="head" cx="16" cy="10" r="7.6" strokeWidth="1.4" />
+        <path className="shine" d="M11.6 8.2c.5-1.5 1.7-2.5 3.1-2.7" fill="none" strokeWidth="1.5" />
+        <path className="face" d="M13.4 10.2h.01M18.6 10.2h.01M14.2 12.4c.9 1 2.7 1 3.6 0" fill="none" strokeWidth="1.5" />
+      </g>
+    </svg>
+  );
+}
+
 // One ward's tile with its Print order button under it (Pp, 2026-10-12: a
 // print button on the first page, for each ward, in the same words as the
 // calculator's). A sibling of the tile, not inside it: the tile is itself a
 // <button>, and a button inside a button is invalid HTML that browsers pull
 // apart. The count is the ward's Logged today — the orders it would list.
-function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList }) {
+function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList, pinned = false, onPin }) {
   const logged = list.filter(p => D_R.hasLogOnDate(log[p.sessionId], today)).length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} />
+      {/* The pin sits on the tile's top right corner (Pp, 2026-12-25), beside the tile's <button>, not inside it. */}
+      <div style={{ position: "relative" }}>
+        <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} trial={!!(D_R.wardByKey(ward) || {}).trialOnly} />
+        {onPin && (
+          <button type="button" className={`ward-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned} onClick={() => onPin(ward)}
+            aria-label={`Pin ${label} ไว้บนสุด`} title={pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"}>
+            <PinArt />
+          </button>
+        )}
+      </div>
       {onPrintList && (
         <button type="button" className="btn ward-print" onClick={() => onPrintList(ward)}
           aria-label={`Print order ${label} — submit แล้ว ${logged} ราย`}>
@@ -238,16 +264,87 @@ function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList 
 // from before ward scope) is every ward, as before. The server sends only these
 // wards' infants, so this is the view of a rule the server keeps, not the rule.
 function heldWards(wards) {
-  return Array.isArray(wards) ? D_R.WARDS.filter(w => wards.includes(w.key)) : D_R.WARDS;
+  // Such a backend does not know สก.'s beds either, so they are not offered.
+  return D_R.WARDS.filter(w => Array.isArray(wards) ? wards.includes(w.key) : !w.group);
 }
 
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null }) {
+// The wards one account pinned to the top of the ward page, in the order pinned, any number of them (Pp, 2026-12-25).
+// Kept in this browser under the account's e-mail, so each person on a shared PC has their own; ward keys only, no
+// infant. Signing out leaves them (app.jsx signOut clears by prefix, and this is not one of its prefixes).
+const wardPinsKey = (email) => `neofeed_wardpins_${String(email || "").trim().toLowerCase()}`;
+function readWardPins(email) {
+  try {
+    const v = JSON.parse(localStorage.getItem(wardPinsKey(email)) || "[]");
+    return Array.isArray(v) ? [...new Set(v.filter(k => D_R.wardByKey(k)))] : [];
+  } catch { return []; }
+}
+
+// The wards of สก. not open yet, in Pp's order with their former names (2026-12-25): text on the screen and nothing
+// else. A ward's line leaves this list the day its row enters WARDS (REFERENCE.md § Adding a ward).
+const SOON_WARDS = [
+  ["สก 18A", "เดิม 21C"], ["สก 18B", "เดิม 19C1"], ["สก 17A", "เดิม 28B"], ["สก 17B", "เดิม 19C2"],
+  ["สก 16A", "เดิม 18C"], ["สก 16B", "Transplant"], ["สก 15B", "เดิม 15G2 เด็กโต"], ["สก 14B", "PedSx"],
+];
+// The one tile of สก.: a tap opens its wards (Pp, 2026-12-25). It holds the group's wards this account holds, as
+// ordinary tiles, and for an admin the names still to come. It starts open for an account with no other ward, and
+// its second line counts the infants inside, so a closed tile hides none who still needs an entry.
+function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
+  const [open, setOpen] = React.useState(startOpen);
+  return (
+    <>
+      <button type="button" className="ward-sk" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, alignSelf: "start",
+          padding: "22px 24px", borderRadius: 12, border: "1px solid var(--line)", background: "none", color: "var(--ink-3)", font: "inherit", cursor: "pointer", textAlign: "left", width: "100%" }}>
+        <span>
+          <span style={{ display: "block", fontSize: 22, fontWeight: 600, color: "var(--brand-2)" }}>สก.</span>
+          <span style={{ display: "block", fontSize: 12, marginTop: 6 }}>
+            {cells.length ? `${cells.length} วอร์ด · ${active} active · ` : allPinned ? "Pin ไว้ข้างบนครบแล้ว" : "ยังไม่มีวอร์ดที่เปิดใช้"}
+            {cells.length > 0 && <span style={{ color: needs ? "var(--crit)" : "var(--ok)" }}>{needs} needs entry</span>}
+          </span>
+        </span>
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={18} />
+      </button>
+      {open && cells}
+      {open && soon && (
+        <div className="card ward-soon-list" style={{ gridColumn: "1 / -1", padding: "14px 18px" }}>
+          <div style={{ fontSize: 13, color: "var(--ink-2)" }}>ยังไม่เปิดใช้ {SOON_WARDS.length} วอร์ด</div>
+          <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
+            {SOON_WARDS.map(([name, was]) => (
+              <li key={name} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+                <span style={{ fontWeight: 600 }}>{name}</span>
+                <span style={{ fontSize: 13, color: "var(--ink-3)", textAlign: "right" }}>{was}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null, userEmail = "" }) {
+  const [pins, setPins] = React.useState(() => readWardPins(userEmail));
+  React.useEffect(() => { setPins(readWardPins(userEmail)); }, [userEmail]);
+  // Read again at the tap: another tab of this account may have pinned since.
+  const togglePin = (ward) => {
+    const now = readWardPins(userEmail);
+    const next = pins.includes(ward) ? now.filter(k => k !== ward) : [...now.filter(k => k !== ward), ward];
+    try { localStorage.setItem(wardPinsKey(userEmail), JSON.stringify(next)); } catch {}
+    setPins(next);
+  };
   // One list per ward in the table, then "other" (the test area).
   const groups = Object.fromEntries([...D_R.WARDS.map(w => [w.key, []]), ["other", []]]);
   const active = patients.filter(isActivePatient);
   active.forEach(p => groups[D_R.patientWard(p)].push(p));
   const tile = (ward) => ({ ward, list: groups[ward], log, today, onPick: () => onPick(ward), onPrintList });
   const mine = heldWards(wards);
+  // Pinned wards come first, a ward of สก. too; a pinned ward the account no longer holds shows nowhere.
+  const pinned = pins.map(k => mine.find(w => w.key === k)).filter(Boolean);
+  const rest = mine.filter(w => !pinned.includes(w));
+  const plain = rest.filter(w => !w.group), sk = rest.filter(w => w.group);
+  const skList = sk.flatMap(w => groups[w.key]);
+  const cell = (w) => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)}
+    pinned={pinned.includes(w)} onPin={userEmail ? togglePin : undefined} />;
 
   return (
     <>
@@ -273,14 +370,12 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
       )}
       <div className="ward-gate" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 }}>
         {/* One tile per ward the account holds (data.js WARDS order). */}
-        {mine.map(w => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)} />)}
-        {/* สก. (Pp, 2026-12-23) has no ward in the table yet, so it takes no patient and no account
-            can hold it: an admin sees that it is coming, a doctor sees the wards they hold. */}
-        {role === "admin" && (
-          <div className="ward-soon" style={{ padding: "22px 24px", borderRadius: 12, border: "1px dashed var(--line)" }}>
-            <div style={{ fontSize: 22, fontWeight: 600, color: "var(--ink-3)" }}>สก.</div>
-            <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 6 }}>ยังไม่เปิดใช้</div>
-          </div>
+        {pinned.map(cell)}
+        {plain.map(cell)}
+        {/* สก.'s wards sit behind one tile: an account sees the ones it holds, an admin also the ones to come. */}
+        {(sk.length > 0 || role === "admin") && (
+          <SkWards cells={sk.map(cell)} active={skList.length} soon={role === "admin"} startOpen={plain.length + pinned.length === 0 && sk.length > 0} allPinned={pinned.some(w => w.group)}
+            needs={skList.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length} />
         )}
         {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
             bed, which no other tile reaches. No Print order: neither kind prints for the pharmacy. */}
@@ -384,7 +479,8 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
   const today = D_R.useTodayLocal();
   // Tabs for the wards this account holds, then "other" as the ward page shows it (ward-scoped access).
   const otherShown = D_R.TEST_AREA_OPEN || patients.some(p => D_R.patientWard(p) === "other");
-  const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : !Array.isArray(wards) || wards.includes(w));
+  const held = heldWards(wards).map(w => w.key);
+  const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : held.includes(w));
   const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs.length ? tabs[0][0] : "");
   const wardName = wardTitle(ward);
   const rank = (r) => WARD_TPN_RANK[r.level] ?? (r.onTpn ? 2 : 3);
@@ -502,13 +598,17 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
 // learned of the hold only when Print refused. The title names the day and what
 // to do: a revision of an order with TPN, or one that stops it, is phoned to the
 // TPN room (Pp, 2026-11-03: "โทรด้วย").
+const TRIAL_RESUBMIT = "order นี้แค่ลองคำนวณไว้ ยังไม่ถึงห้อง TPN เปิดตรวจแล้วกด Submit ใหม่";
 const RESUBMIT_HOW = "หมอเปิด order ดูตัวเลขที่เปลี่ยน กด Submit ใหม่";
 const resubmitHowFor = (entry) =>
-  RESUBMIT_HOW + (D_R.orderHadTpn(entry) || D_R.orderCancelsTpn(entry) ? " แล้วโทรบอกห้อง TPN" : "");
+  RESUBMIT_HOW + (D_R.isTrialOrder(entry) ? "" : D_R.orderHadTpn(entry) || D_R.orderCancelsTpn(entry) ? " แล้วโทรบอกห้อง TPN" : "");
 function ResubmitTag({ p, entries, today }) {
   if (!isActivePatient(p)) return null;
+  // A trial from a ward of สก., now on NICU or SCN: the TPN room has not got it (D.isTrialOrder).
+  const trial = !D_R.trialWard(p) && [today, D_R.addDaysToDateStr(today, 1)].some(d => todaysOrders(entries, d).some(D_R.isTrialOrder));
+  if (trial) return <span className="log-badge is-resubmit" title={TRIAL_RESUBMIT}>ต้อง Submit ใหม่</span>;
   const due = D_R.resubmitDue(entries, today);
-  if (!due) return null;
+  if (!due || D_R.isTrialOrder(due.entry)) return null;
   return <span className="log-badge is-resubmit"
     title={`order ${due.tomorrow ? "พรุ่งนี้" : "วันนี้"}บันทึกไว้ก่อน NeoFeed ปรับการคำนวณ ยังพิมพ์ไม่ได้ · ${resubmitHowFor(due.entry)}`}>ต้อง Submit ใหม่</span>;
 }
@@ -548,7 +648,7 @@ function wardPrintableOrder(p, entries, ward, today) {
   // order of the same day (Pp, 2026-11-01, 2026-12-19; D.orderPrints).
   // An order held for a new Submit is left out (Pp, 2026-11-17): the Print gate
   // would only hold it back mid-run, and its row says what to do instead.
-  return orders.length === 1 && !isPendingRow(orders[0])
+  return orders.length === 1 && !isPendingRow(orders[0]) && !D_R.isTrialOrder(orders[0])
     && D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))
     && !D_R.orderHeldForResubmit(orders[0]) ? orders[0] : null;
 }
@@ -806,7 +906,7 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
   const printable = rows.flatMap(({ p }) => {
     const order = wardPrintableOrder(p, log[p.sessionId], ward, today);
     return order ? [{ sessionId: p.sessionId, entryId: order.entryId,
-      label: [D_R.isParked(p) ? "รอเตียง" : (p.currentBed || D_R.lastBed(p)), D_R.patientName(p),
+      label: [D_R.isParked(p) ? "รอเตียง" : D_R.bedLabelOf(p.currentBed || D_R.lastBed(p)), D_R.patientName(p),
         p.twinSuffix && multiplesLabel(p)].filter(Boolean).join(" ") }] : [];
   });
   // Which of them Print sends (Pp, 2026-10-28, second ask: "ให้สามารถมีปุ่ม
@@ -872,9 +972,12 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
           // 2026-11-17): the row says so and why, its button opens the order, where
           // the Calculator lists the figures that moved, and Print ทั้งหมด leaves it
           // out (wardPrintableOrder).
-          const resub = !!one && !pending && !noTpn && D_R.orderHeldForResubmit(one);
-          const open = pending || noTpn ? null : one ? () => onPrint(p.sessionId, one.entryId) : () => onOpenPatient(p.sessionId);
-          const action = pending ? "กำลังบันทึก…" : noTpn ? "No TPN — ไม่ต้องพิมพ์" : resub ? "เปิด order เพื่อ Submit ใหม่" : one ? "Print order" : `${orders.length} ใบสั่งวันนี้ — เลือกใน Dashboard`;
+          // A trial never prints (D.isTrialOrder); on NICU or SCN it waits for a Submit there.
+          const trial = !!one && !pending && D_R.isTrialOrder(one) && D_R.trialWard(p);
+          const trialMoved = !!one && !pending && D_R.isTrialOrder(one) && !trial;
+          const resub = trialMoved || !!one && !pending && !noTpn && !trial && D_R.orderHeldForResubmit(one);
+          const open = pending || trial || (noTpn && !trialMoved) ? null : one ? () => onPrint(p.sessionId, one.entryId) : () => onOpenPatient(p.sessionId);
+          const action = pending ? "กำลังบันทึก…" : trial ? "ลองคำนวณ พิมพ์ไม่ได้" : noTpn && !trialMoved ? "No TPN — ไม่ต้องพิมพ์" : resub ? "เปิด order เพื่อ Submit ใหม่" : one ? "Print order" : `${orders.length} ใบสั่งวันนี้ — เลือกใน Dashboard`;
           const item = itemFor.get(p.sessionId);
           // The tick sits beside the card, not in it: the card is itself a
           // button (rowA11y), and a control inside a control is not reachable
@@ -899,12 +1002,13 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
                 {resub
                   ? <span className="log-badge is-resubmit">ต้อง Submit ใหม่</span>
                   : <span className="log-badge is-logged">✓ SUBMITTED</span>}
-                {resub && <span className="pr-resub-note">NeoFeed ปรับการคำนวณหลังบันทึก order นี้ ยังพิมพ์ไม่ได้ · {resubmitHowFor(one)}</span>}
+                {trialMoved && <span className="pr-resub-note">{TRIAL_RESUBMIT}</span>}
+                {resub && !trialMoved && <span className="pr-resub-note">NeoFeed ปรับการคำนวณหลังบันทึก order นี้ ยังพิมพ์ไม่ได้ · {resubmitHowFor(one)}</span>}
               </div>
-              <button type="button" className={"btn sm" + (one && !pending && !noTpn && !resub ? " primary" : "")} disabled={pending || noTpn}
+              <button type="button" className={"btn sm" + (one && !pending && !noTpn && !resub && !trial ? " primary" : "")} disabled={!open}
                 tabIndex={-1} onClick={e => { e.stopPropagation(); open?.(); }}>
-                {one && !pending && !noTpn && !resub && <Icon name="pdf" size={12} color="#fff" />} {action}
-                {!pending && !noTpn && <Icon name="arrow" size={11} color={one && !resub ? "#fff" : undefined} />}
+                {one && !pending && !noTpn && !resub && !trial && <Icon name="pdf" size={12} color="#fff" />} {action}
+                {open && <Icon name="arrow" size={11} color={one && !resub ? "#fff" : undefined} />}
               </button>
             </div>
             </div>
@@ -970,7 +1074,7 @@ function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, s
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {[...gaps].sort(bedSort).map(p => {
-          const label = `${p.currentBed || "รอเตียง"} · ${D_R.patientName(p) || p.sessionId}`;
+          const label = `${D_R.bedLabelOf(p.currentBed) || "รอเตียง"} · ${D_R.patientName(p) || p.sessionId}`;
           const draft = D_R.hasDraftOnDate(log[p.sessionId], yesterday);
           const text = <><span>{label}</span>{draft && <span className="chip warn">มีร่าง ยังไม่ Submit</span>}</>;
           return onOpen ? (
@@ -1005,7 +1109,7 @@ function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, s
 
 function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChange, onSelect, onAdd, onEdit, onDelete, mergeBaseFor,
   printWard, onPrintWard, onPrintOrder, onPrintAll, onOpenWardTpn, wards = null,
-  onOpenEntryDay, onSync, syncing = false }) {
+  onOpenEntryDay, onSync, syncing = false, userEmail = "" }) {
   const [filter, setFilter]         = React.useState("");
   // Which stats tile the list is narrowed to: null (every active infant),
   // "logged" or "needs" (Pp, 2026-10-12: tap Active / Logged today / Needs
@@ -1063,7 +1167,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       onOpenPatient={onSelect}
       onShowNeeds={() => { setFilter(""); setStatFilter("needs"); onPrintWard?.(null); onWardChange?.(printWard); }} />
   );
-  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role}
+  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role} userEmail={userEmail}
     onPick={(w) => { setStatFilter(null); onWardChange?.(w); }}
     onPrintList={onPrintOrder ? onPrintWard : undefined} />;
 
@@ -1394,7 +1498,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
 
         {activeSorted.length === 0 && (
           <div style={{ padding: "48px 16px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 }}>
-            {q ? miss : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward}`}
+            {q ? miss : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : wardTitle(ward)}`}
           </div>
         )}
         {activeSorted.length > 0 && shownActive.length === 0 && (
@@ -1614,7 +1718,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
         {(q ? activeSorted.length === 0 : sorted.length === 0) && (
           <div style={{ padding: "48px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 }}>
             {q ? miss : ward === "other" && !D_R.TEST_AREA_OPEN ? "ยังไม่มีผู้ป่วยในกลุ่มนี้"
-              : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`}
+              : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : wardTitle(ward)} — กด New session เพื่อเริ่มต้น`}
           </div>
         )}
         {activeSorted.length > 0 && shownActive.length === 0 && (
@@ -1628,7 +1732,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
           occupied by whoever is in it, including a patient the ward gate is
           currently hiding from view. */}
       {/* Each modal closes itself once its request succeeds (useModalSubmit). */}
-      {showAdd          && <NewPatientModal patients={patients} ward={ward} wards={wards} onClose={() => setShowAdd(false)}
+      {showAdd          && <NewPatientModal patients={patients} ward={ward} wards={heldWards(wards).map(w => w.key)} onClose={() => setShowAdd(false)}
         onSubmit={(p, extra) => onAdd(p, { ...extra, entryLockWard: ward, entryLockSkip: entrySkip })} />}
       {/* The last gap filled while it is open (a Sync): it asks for nothing more. */}
       {showLock && lockGaps.length > 0 && (
@@ -1722,7 +1826,7 @@ function BedSelect({ value, onChange, allowUnassigned = false, style, occupancy,
         // built with their sessionId excluded, so this can only fire for
         // someone else's bed.
         return <option key={b} value={b} disabled={!!holder && !occupiedSelectable}>
-          {holder ? `${b} · ไม่ว่าง (${D_R.patientName(holder) || holder.sessionId})` : b}
+          {holder ? `${D_R.bedLabelOf(b)} · ไม่ว่าง (${D_R.patientName(holder) || holder.sessionId})` : D_R.bedLabelOf(b)}
         </option>;
       })}
       {!isKnown && <option value={current}>{current} (ไม่อยู่ในรายการเตียง)</option>}
@@ -1980,7 +2084,8 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   // The first run of beds (data.js WARD_BED_RUNS) of a ward the account holds, from any tile: an SCN
   // account does not receive NICU's infants, so NICU's beds would all read as free to it (2026-12-23).
   const [bed, setBed]           = React.useState(() => (ward === "other" && D_R.TEST_AREA_OPEN ? "" : D_R.nextFreeBed(patients,
-    (D_R.WARD_BED_RUNS.find(r => !Array.isArray(wards) || wards.includes(r.ward)) || {}).prefix)));
+    (D_R.WARD_BED_RUNS.find(r => (D_R.wardByKey(ward) || {}).group && r.ward === ward)
+      || D_R.WARD_BED_RUNS.find(r => !Array.isArray(wards) || wards.includes(r.ward)) || {}).prefix)));
   // Who is in which bed right now. No exclusion: a session being registered
   // holds no bed yet, so every occupied bed belongs to somebody else.
   const occupancy = React.useMemo(() => D_R.bedOccupancy(patients), [patients]);
@@ -2020,8 +2125,6 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   // corrupt every subsequent dose for this patient, so block submission on it.
   // …and one infant per bed: registering onto an occupied bed would leave two
   // patients reading as the same bed on every board and handover sheet.
-  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue
-    && (D_R.TEST_AREA_OPEN || !!D_R.normalizeBed(bed));
   const { busy, error: submitError, submit, asked: duplicateAskedFor, duplicateAsk, confirmNewInfant } = useModalSubmit(onSubmit, onClose);
 
   // DOB = admitDate − (admitDol − 1) days
@@ -2035,6 +2138,11 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
     if (!admitDate) return today;
     return D_R.dobFromAdmitDol(admitDate, admitDol);
   }, [admitDate, admitDol]);
+  // สก. takes no child past the newborn line (data.js olderChildStop). Asked once the GA is in: a preterm infant
+  // over 28 days may still be under 44 weeks. The server refuses it too.
+  const olderStop = gaW !== "" && !admitIssue ? D_R.olderChildStop({ currentBed: bed, dob, admissionDate: admitDate, ga }) : "";
+  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue && !olderStop
+    && (D_R.TEST_AREA_OPEN || !!D_R.normalizeBed(bed));
 
   const registerPayload = () => ({
     sessionId, name, initials, bw, ga, twinSuffix: twin,
@@ -2167,6 +2275,7 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           </div>
           <PnIndicationFields indication={pnIndication} onIndication={setPnIndication}
             liverDx={liverDx} onLiverDx={setLiverDx} renalDx={renalDx} onRenalDx={setRenalDx} />
+          {olderStop && <div className="older-child-stop" role="alert" style={{ marginTop: 14, fontSize: 13, lineHeight: 1.55, color: "var(--crit)" }}>{olderStop}</div>}
           {submitError && <div style={{ marginTop: 14 }}><SubmitError error={submitError} /></div>}
           {duplicateAskedFor(registerPayload()) && (
             <div className="duplicate-ask" role="group" style={{ marginTop: 8, padding: "8px 12px", border: "1px solid var(--warn-line, var(--line-2))",
@@ -2181,6 +2290,7 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
             {!canSubmit && (
               <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" }}>
                 {bedTaken || (!D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed)) ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
+                : olderStop ? "รายนี้ยังลงทะเบียนที่วอร์ดนี้ไม่ได้"
                 : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้"
                 : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน"
                 : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"}
@@ -2433,7 +2543,7 @@ function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, merg
     next.has(i) ? next.delete(i) : next.add(i);
     return next;
   });
-  const hopLabel = (h) => `${D_R.normalizeBed(h.bed) || "—"} until ${h.date}`;
+  const hopLabel = (h) => `${D_R.bedLabelOf(D_R.normalizeBed(h.bed)) || "—"} until ${h.date}`;
 
   // Permanently deletes the session — removes it from Patient_Registry and
   // every Daily_Log row for it on the server (`handleDeletePatient` in
@@ -2620,7 +2730,7 @@ function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, merg
                 return (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 40, fontSize: 13 }}>
                     <span style={gone ? { textDecoration: "line-through", color: "var(--ink-4)" } : null}>
-                      {D_R.normalizeBed(h.bed) || "—"} <span style={{ color: "var(--ink-4)" }}>until {h.date}</span>
+                      {D_R.bedLabelOf(D_R.normalizeBed(h.bed)) || "—"} <span style={{ color: "var(--ink-4)" }}>until {h.date}</span>
                     </span>
                     {canDeleteHop && (
                       <button type="button" className="btn bed-hop-delete"
@@ -2757,7 +2867,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ink-2)" }}>
-            <span className="chip"><span className="d" />{currentBed || "—"}</span>
+            <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed) || "—"}</span>
             <span style={{ color: "var(--ink-3)" }}>→</span>
             <BedSelect value={bed} onChange={setBed} style={{ flex: 1 }} occupancy={occupancy} occupiedSelectable />
           </div>
@@ -2772,7 +2882,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
                   style={{ fontSize: 12 }}
                   disabled={!nextFree[w]}
                   onClick={() => setBed(nextFree[w])}>
-                  {w} · {nextFree[w] || "เต็ม"}
+                  {(D_R.WARD_BED_RUNS.find(r => r.prefix === w) || {}).bedLabel || w} · {D_R.bedLabelOf(nextFree[w]) || "เต็ม"}
                 </button>
               ))}
             </div>
@@ -2790,7 +2900,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
 
           {!currentBed && (
             <div style={{ fontSize: 11.5, color: "var(--warn-ink)" }}>
-              รอเตียง — ย้ายออกจาก {D_R.lastBed(patient) || "เตียงเดิม"} แล้ว เลือกเตียงใหม่ด้านบน
+              รอเตียง — ย้ายออกจาก {D_R.bedLabelOf(D_R.lastBed(patient)) || "เตียงเดิม"} แล้ว เลือกเตียงใหม่ด้านบน
             </div>
           )}
 
@@ -2800,7 +2910,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
               <div style={{ fontWeight: 600, marginBottom: 4 }}>Previous beds</div>
               {/* A line entered by mistake is deleted in Edit (Pp, 2026-11-12). */}
               {patient.bedHistory.map((h, i) => (
-                <div key={i}>{D_R.normalizeBed(h.bed) || "—"} <span style={{ color: "var(--ink-4)" }}>until {h.date}</span></div>
+                <div key={i}>{D_R.bedLabelOf(D_R.normalizeBed(h.bed)) || "—"} <span style={{ color: "var(--ink-4)" }}>until {h.date}</span></div>
               ))}
             </div>
           )}
@@ -2873,10 +2983,10 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
           {changed && !bedTaken && (
             <div style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 }}>
               {status === "Active"
-                ? <>กลับเข้ารายชื่อ ward{bed ? <> ที่เตียง <strong>{bed}</strong></>
-                    : D_R.lastBed(patient) ? <> · รอเตียง (จาก {D_R.lastBed(patient)}) เลือกเตียงด้วย ⇄</> : null}</>
+                ? <>กลับเข้ารายชื่อ ward{bed ? <> ที่เตียง <strong>{D_R.bedLabelOf(bed)}</strong></>
+                    : D_R.lastBed(patient) ? <> · รอเตียง (จาก {D_R.bedLabelOf(D_R.lastBed(patient))}) เลือกเตียงด้วย ⇄</> : null}</>
                 : current === "Active"
-                  ? <>ย้ายไปอยู่ในรายการ Discharged / Transferred / Expired{bed ? <> · เตียง <strong>{bed}</strong> จะว่าง</> : null}</>
+                  ? <>ย้ายไปอยู่ในรายการ Discharged / Transferred / Expired{bed ? <> · เตียง <strong>{D_R.bedLabelOf(bed)}</strong> จะว่าง</> : null}</>
                   : <>เปลี่ยนจาก {current} เป็น {status}</>}
             </div>
           )}

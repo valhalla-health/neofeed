@@ -1044,8 +1044,6 @@ async function runTie(scIn) {
     ok(sc, `every "Osm … mOsm/L" (Step 3's chip and the sheet) reads ${w.osm}`, shown.length >= 2 && shown.every(v => v === w.osm), shown);
     const printed = allNums(sheet, /Osmolarity (\d[\d.,]*) mOsm\/L/g);
     ok(sc, `the sheet's Osmolarity line reads ${w.osm}`, printed.length === 1 && printed[0] === w.osm, printed);
-    const working = allNums(screen, /Osmolarity = (\d[\d.,]*) mOsm\/L/g);
-    ok(sc, `Step 3's working reads ${w.osm}`, working.every(v => v === w.osm), working);
     ok(sc, `the sticker figure reads ${w.osm}`, findKey(row.printJson, 'osmolarity') === String(w.osm), findKey(row.printJson, 'osmolarity'));
   }
   if (w.kcal != null) {

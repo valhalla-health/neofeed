@@ -8,6 +8,17 @@ const D_L = window.NEOFEED_DATA;
 // 2026-09-22) — D_L.displayNum.
 const n = (v, d = 1) => D_L.displayNum(v, d);
 
+// The colour of the latest figure on its band: red past 0.7 x the low end or
+// 1.3 x the high end. Energy above its band is amber at any figure (Pp,
+// 2026-12-25), and GIR is red only past GIR_HARD_HI, as in the Calculator: its
+// band is by day since then, and 1.3 x a DOL 1 band is well inside the limit.
+function trendStatus(metricKey, y, [lo, hi]) {
+  if (y >= lo && y <= hi) return "ok";
+  if (y > hi && metricKey === "kcal") return "warn";
+  if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
+  return y < lo * 0.7 || y > hi * 1.3 ? "crit" : "warn";
+}
+
 // ============================================================
 // TrendGraph — single-metric trend with target zone + axis toggle
 // ============================================================
@@ -30,16 +41,16 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "kcal")  return RT.ENTERAL_TARGETS.kcal();
     if (metricKey === "pro")   return RT.ENTERAL_TARGETS.protein();
     if (metricKey === "gir")   return null; // GIR n/a when fully enteral
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na")    return RT.ENTERAL_TARGETS.na();
     if (metricKey === "k")     return RT.ENTERAL_TARGETS.k();
     if (metricKey === "ca")    return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p")     return RT.ENTERAL_TARGETS.p();
   } else {
     if (metricKey === "kcal")  return RT.TPN_TARGETS.kcal(dol);
-    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol);
-    if (metricKey === "gir")   return RT.TARGETS.girTarget();
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "gir")   return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     // Na and K also take the weight group (Jochum 2018 < 1500 g), on the
     // fluid tier's weight, as the Calculator's tiles do.
     if (metricKey === "na")    return RT.TPN_TARGETS.na(dol, wt, patient?.bw, patient?.ga);
@@ -210,13 +221,7 @@ function TrendGraph({ entries, patient }) {
   // chart is per-day (bandSteps below).
   const targetBand = latest ? latest.band : null;
   const isENMode = latest && D_L.isFullEn(latest.raw);
-  let status = "empty";
-  if (latest && targetBand) {
-    const [lo, hi] = targetBand;
-    if (latest.y >= lo && latest.y <= hi) status = "ok";
-    else if (latest.y < lo * 0.7 || latest.y > hi * 1.3) status = "crit";
-    else status = "warn";
-  }
+  const status = latest && targetBand ? trendStatus(metric.key, latest.y, targetBand) : "empty";
   const statusColor = status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn)" : status === "crit" ? "var(--crit)" : "var(--ink-3)";
 
   // ── The target band, as it actually moved ─────────────────────────────
@@ -646,6 +651,8 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                               <span className="d" />{D_L.isDraftEntry(e) ? (Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก")
                                 : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted"}
                             </span>}
+                        {!e.carried && D_L.isTrialOrder(e) && <span className="chip warn trial-chip" style={{ marginLeft: 6 }}>
+                          {!D_L.isDraftEntry(e) && !D_L.trialWard(patient) && D_L.normalizeDateStr(e.ts) >= D_L.todayLocal() ? "ลองคำนวณ · ต้อง Submit ใหม่" : "ลองคำนวณ"}</span>}
                       </td>
                       {onDeleteEntry && (
                         <td onClick={e2 => e2.stopPropagation()}>
@@ -879,7 +886,7 @@ function NursingEntryModal({ patient, record, entries, onClose, onSubmit }) {
         <div className="picker-h" style={{ justifyContent: "space-between" }}>
           <div style={{ fontWeight: 600, fontSize: 15 }}>
             {editing ? "แก้ไข I/O ประจำวัน" : "บันทึก I/O ประจำวัน"} · {D_L.patientName(patient) || "—"}
-            <span style={{ fontWeight: 400, color: "var(--ink-3)" }}> · {patient?.currentBed || "—"}</span>
+            <span style={{ fontWeight: 400, color: "var(--ink-3)" }}> · {window.NEOFEED_DATA.bedLabelOf(patient?.currentBed) || "—"}</span>
           </div>
           {/* Not while a save is in flight: the save answers into this form
               (its writes are quiet), so closing it would hide a refusal. */}

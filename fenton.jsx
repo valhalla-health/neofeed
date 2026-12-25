@@ -986,7 +986,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
                 <div style={{ fontSize: 9 }}>HN · AN</div>
               </div>
             </td>
-            <td style={cell} colSpan={2}>อายุ: DOL <strong>{currentDol || "—"}</strong> &nbsp; ตึก: <strong>{patient.currentBed || "—"}</strong>
+            <td style={cell} colSpan={2}>อายุ: DOL <strong>{currentDol || "—"}</strong> &nbsp; ตึก: <strong>{window.NEOFEED_DATA.bedLabelOf(patient.currentBed) || "—"}</strong>
               <br />GA แรกเกิด: <strong>{D_F.fmtGA(patient.ga)}</strong> &nbsp;
               เพศ: <strong>{patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—"}</strong> &nbsp;
               น้ำหนักแรกเกิด: <strong>{!String(patient.bw == null ? "" : patient.bw).trim() || Number(patient.bw) === 0 ? "—" : Number.isFinite(Number(patient.bw)) ? `${D_F.displayNum(patient.bw, 0)} g` : String(patient.bw)}</strong></td>

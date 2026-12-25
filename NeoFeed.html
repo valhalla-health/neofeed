@@ -1376,6 +1376,15 @@
   /* The ward gate's Print order button under each tile, and the ward print
      list's footer (registry.jsx WardGateCell, WardPrintList). */
   .ward-print { width: 100%; justify-content: center; }
+  .ward-pin { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+    background: none; display: grid; place-items: center; cursor: pointer; transition: transform .15s ease; }
+  .ward-pin:hover { transform: rotate(-10deg) scale(1.1); }
+  .ward-pin .head, .ward-pin .skirt { fill: #f3f1ec; stroke: #a9a79f; }
+  .ward-pin .needle, .ward-pin .face { stroke: #a9a79f; }
+  .ward-pin .shine { stroke: #fff; }
+  .ward-pin.is-on .head, .ward-pin.is-on .skirt { fill: #f4a08c; stroke: #b9573f; }
+  .ward-pin.is-on .needle { stroke: #7d8a86; }
+  .ward-pin.is-on .face { stroke: #6f2f20; }
   .ward-print-n { color: var(--ink-3); font-size: 12px; font-weight: 400; }
   .print-list { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
   .print-row {
@@ -2310,13 +2319,13 @@
   <!-- App data and modules. The .jsx sources are precompiled to compiled/ by
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
-  <script src="data.js?v=a8b291f6ae"></script>
+  <script src="data.js?v=bb8836dfa1"></script>
   <script src="compiled/icons.js?v=ca5ba93ec4"></script>
-  <script src="compiled/calculator.js?v=f39ea037fd"></script>
-  <script src="compiled/fenton.js?v=bd09cf7cf3"></script>
-  <script src="compiled/registry.js?v=741012bc3a"></script>
-  <script src="compiled/log.js?v=e4a3cc3651"></script>
-  <script src="compiled/app.js?v=da3ddc419e"></script>
+  <script src="compiled/calculator.js?v=52bdb52939"></script>
+  <script src="compiled/fenton.js?v=b31b19a019"></script>
+  <script src="compiled/registry.js?v=a45732e029"></script>
+  <script src="compiled/log.js?v=7b7319cea0"></script>
+  <script src="compiled/app.js?v=f3ee621834"></script>
 
   <!-- Google Fonts, deliberately after every script. In <head> a slow fonts
        request held back all of them (measured up to 3.6 s); here it only

@@ -151,8 +151,8 @@ eq('iso room is part of NICU',   D.wardGroup('iso 2-1'), 'NICU');
 eq('SCN bed → SCN',              D.wardGroup('SCN 30'),  'SCN');
 eq('no bed → other (still reachable)', D.wardGroup(''),  'other');
 eq('free-text bed → other',      D.wardGroup('9B2'),     'other');
-eq('every canonical bed lands in NICU or SCN',
-  D.BED_OPTIONS.every(b => ['NICU', 'SCN'].includes(D.wardGroup(b))), true);
+eq('every canonical bed lands in a ward of the table',
+  D.BED_OPTIONS.every(b => D.WARDS.some(w => w.key === D.wardGroup(b))), true);
 
 // Structural: every place a bed can be SET must go through the one picker,
 // so "a bed is one of BED_OPTIONS" holds by construction rather than by

@@ -164,6 +164,14 @@ const badge = (p, entries) => (typeof global.alertBadgeFor === 'function')
     ok('a legacy "TPN + EBM" row keeps it', !!legacyPN.find(a => a.id === 'electrolyte-audit'), ids(legacyPN));
     const noRoute = global.computeAlerts(P.pnOk, [order({ route: undefined })]);
     ok('a row with no route keeps it (unknown reads as PN)', !!noRoute.find(a => a.id === 'electrolyte-audit'), ids(noRoute));
+    // Term by GA at birth: parenteral protein 1.5–3.5, so 2.0 is in range and 1.4 is not (Pp, 2026-12-25, Q37).
+    const term = { ...P.pnOk, ga: 38, bw: 3000, weight: 3000, currentWeight: 3000 };
+    const proLow = (p, pro) => ids(global.computeAlerts(p, [order({ weight: p.bw, pro })])).includes('protein-low');
+    eq('term, PN protein 2.0: no "Protein below DOL target"', proLow(term, 2.0), false);
+    eq('…at 1.4 it is raised', proLow(term, 1.4), true);
+    const lowTerm = global.computeAlerts(term, [order({ weight: 3000, pro: 1.4 })]).find(a => a.id === 'protein-low') || {};
+    eq('…and does not credit 1.5–3.5 to ESPGHAN 2018 (Vera)', /1.5–3.5/.test(lowTerm.body) && !/ESPGHAN 2018/.test(lowTerm.body + lowTerm.ref), true);
+    eq('…and the preterm infant at 2.0 still raises it', proLow(P.pnOk, 2.0), true);
     const orderless = global.computeAlerts(P.pnOk, []);
     ok('an infant with no order at all gets no PN reminder', !orderless.find(a => a.id === 'electrolyte-audit'), ids(orderless));
     const draftOnly = global.computeAlerts(P.pnOk, [order({ status: 'draft' })]);
