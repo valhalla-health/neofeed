@@ -36,25 +36,24 @@
   // The wards and beds: a copy of data.js WARDS (this page never loads data.js), written by
   // tools/ward-table.cjs; a blocking check fails when it differs (paediatric-wards, design D1).
   // The sticker's ward, the room's ward groups and the bed sort all read it.
-  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest d71e3b542837). ──
+  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9f413e87a092). ──
   // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
   const WARD_TABLE = {
     "wards": [
       {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
       {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-      {"key":"SK15A","label":"สก 15A","stickerLabel":"","bedLabel":"สก 15A","group":"สก"},
-      {"key":"SK6","label":"สก 6","stickerLabel":"","bedLabel":"สก 6","group":"สก"},
-      {"key":"SK6IPCCU","label":"สก 6 IPCCU","stickerLabel":"","bedLabel":"สก 6 IPCCU","group":"สก"},
-      {"key":"PICU","label":"PICU","stickerLabel":"","bedLabel":"PICU","group":"สก"}
+      {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก"},
+      {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก"},
+      {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก"}
     ],
     "runs": [
       {"prefix":"NICU","ward":"NICU","rooms":false},
       {"prefix":"iso","ward":"NICU","rooms":true},
       {"prefix":"SCN","ward":"SCN","rooms":false},
-      {"prefix":"SK15A","ward":"SK15A","rooms":false},
-      {"prefix":"SK6","ward":"SK6","rooms":false},
-      {"prefix":"SK6IPCCU","ward":"SK6IPCCU","rooms":false},
-      {"prefix":"PICU","ward":"PICU","rooms":false}
+      {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
+      {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
+      {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
+      {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
     ]
   };
   // ── end of the generated ward table ──
@@ -170,10 +169,11 @@
     return w ? w.stickerLabel : "";
   }
 
-  // A bed as the room reads it: "SK15A 1" is "สก 15A-1" (the ward's bedLabel); any other bed as sent.
+  // A bed as the room reads it: "SK15A 1" is "สก 15A-1" (its run's bedLabel); any other bed as sent.
   function bedText(bed) {
-    const w = bedWardOf(bed);
-    return w && w.bedLabel ? `${w.bedLabel}-${String(bed).split(" ")[1]}` : String(bed || "");
+    const [prefix, n] = String(bed || "").split(" ");
+    const run = WARD_TABLE.runs.find((r) => r.prefix === prefix);
+    return run && run.bedLabel && n ? `${run.bedLabel}-${n}` : String(bed || "");
   }
 
   // A stock the bag does not get: printJson's string reads as zero ("0", "0.0"). The worksheet

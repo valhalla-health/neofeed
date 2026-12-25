@@ -1,5 +1,5 @@
-// verify-sk-wards-1225.cjs — the first four wards of สก. (Pp, 2026-12-25): สก 15A, สก 6, สก 6 IPCCU and PICU, beds
-// 1–10, under the newborn rules, with no child past the newborn age line registered there.
+// verify-sk-wards-1225.cjs — the first wards of สก. (Pp, 2026-12-25): สก 15A, สก 6 with IPCCU, and PICU, beds
+// 1–10 (IPCCU 1–4), under the newborn rules, with no child past the newborn age line registered there.
 //
 //   § 1  data.js: the rows, the bed labels people read, search, next free bed, the entry lock left to NICU and SCN
 //   § 2  the age line, on the spec's edge days, the same answer in data.js and gas-backend.gs
@@ -26,19 +26,19 @@ const T = recorder('THE FIRST WARDS OF สก.');
 const box = { console, Math, Date, JSON, Intl }; box.window = box; box.globalThis = box;
 vm.createContext(box); vm.runInContext(read('data.js'), box, { filename: 'data.js' });
 const D = box.NEOFEED_DATA;
-const SK = ['SK15A', 'SK6', 'SK6IPCCU', 'PICU'];
+const SK = ['SK15A', 'SK6', 'PICU'];
 const TODAY = wardToday();
 const PWD = 'Sk-Ward-Password-1';
 
 if (typeof D.bedLabelOf !== 'function') { T.ok('0 data.js holds the wards of สก.', false); T.done(); process.exit(1); }
 
 T.section('§ 1 the rows and the bed labels', () => {
-  T.eq('1.1 NICU, SCN, then the four', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...SK]);
-  T.eq('1.2 ten beds each', SK.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [10, 10, 10, 10]);
-  T.eq('1.3 beds as people read them', ['SK15A 1', 'SK6 10', 'SK6IPCCU 2', 'PICU 3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', ''].map(D.bedLabelOf),
-    ['สก 15A-1', 'สก 6-10', 'สก 6 IPCCU-2', 'PICU-3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', '']);
-  T.eq('1.4 SK6 and SK6IPCCU are two wards', ['SK6 1', 'SK6IPCCU 1', 'sk6-2', 'sk6ipccu 3'].map(b => [D.normalizeBed(b), D.wardGroup(b)]),
-    [['SK6 1', 'SK6'], ['SK6IPCCU 1', 'SK6IPCCU'], ['SK6 2', 'SK6'], ['SK6IPCCU 3', 'SK6IPCCU']]);
+  T.eq('1.1 NICU, SCN, then the three', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...SK]);
+  T.eq('1.2 ten beds each, and IPCCU\'s four on สก 6', SK.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [10, 14, 10]);
+  T.eq('1.3 beds as people read them', ['SK15A 1', 'SK6 10', 'IPCCU 2', 'PICU 3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', ''].map(D.bedLabelOf),
+    ['สก 15A-1', 'สก 6-10', 'IPCCU-2', 'PICU-3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', '']);
+  T.eq('1.4 สก 6 and IPCCU are one ward', ['SK6 1', 'IPCCU 1', 'sk6-2', 'ipccu-3'].map(b => [D.normalizeBed(b), D.wardGroup(b)]),
+    [['SK6 1', 'SK6'], ['IPCCU 1', 'SK6'], ['SK6 2', 'SK6'], ['IPCCU 3', 'SK6']]);
   T.eq('1.5 the next free bed', D.nextFreeBed([{ sessionId: 'a', status: 'Active', currentBed: 'SK15A 1' }], 'SK15A'), 'SK15A 2');
   const ps = [{ sessionId: 'NF-1', name: 'กข คง', status: 'Active', currentBed: 'SK15A 4' }, { sessionId: 'NF-2', name: 'จฉ ชซ', status: 'Active', currentBed: 'SCN 4' }];
   T.eq('1.6 a search for "สก 15A" or "SK15A" finds the bed', ['สก 15A', 'sk15a'].map(q => D.searchPatients(ps, q).hits.map(p => p.sessionId)), [['NF-1'], ['NF-1']]);
@@ -111,6 +111,8 @@ T.section('§ 3 the backend', () => {
   const ga = edit('admin', rec('NF-410006', 'SK15A 6', 40), rec('NF-410006', 'SK15A 6', 40, { ga: 30 }));
   T.ok('3.6b …nor can an edit of the GA', !pre.error && ga.code === 'OlderChild' && Number(row(g, 'NF-410006')[4]) === 30, [pre, ga]);
   const dx = edit('sk', rec('NF-410001', 'SK15A 1', 5, { diagnosis: 'y' }));
+  const ip = add('admin', rec('NF-410008', 'IPCCU 4', 3));
+  T.ok('3.6c IPCCU 4 is a bed of สก 6', !ip.error && row(g, 'NF-410008')[10] === 'IPCCU 4' && g.sb._patientWardOfRow(row(g, 'NF-410008')) === 'SK6', ip);
   T.ok('3.7 any other edit there saves', !dx.error && row(g, 'NF-410001')[11] === 'y', dx);
   const moved = edit('doc', rec('NF-410003', 'SK6 1', 40, { bedHistory: [{ bed: 'NICU 3', date: TODAY, at: new Date().toISOString() }] }));
   T.ok('3.8 an infant already on NICU may be moved to สก.', !moved.error && row(g, 'NF-410003')[10] === 'SK6 1', moved);
@@ -144,7 +146,7 @@ T.section('§ 4 every doctor in the Staff sheet gets สก.', () => {
   const rows = g.sheet('Audit_Log').data.length;
   const res = g.sb.applySkWardsGrant();
   T.eq('4.2 doctors hold their wards and สก.\'s; admin and nurse are as they were', cells(),
-    { admin: '', doc: 'NICU,SCN,SK15A,SK6,SK6IPCCU,PICU', sk: SK.join(','), nurse: 'NICU', blank: SK.join(',') });
+    { admin: '', doc: 'NICU,SCN,SK15A,SK6,PICU', sk: SK.join(','), nurse: 'NICU', blank: SK.join(',') });
   T.eq('4.3 an audit row for each', [res.changed, g.sheet('Audit_Log').data.length - rows], [3, 3]);
   T.eq('4.4 run again: nothing to do', [g.sb.applySkWardsGrant().changed, g.sheet('Audit_Log').data.length - rows], [0, 3]);
   T.ok('4.5 the log names no account', !/@kcmh/.test(g.env.logs.join('\n')));
@@ -155,9 +157,9 @@ T.section('§ 4 every doctor in the Staff sheet gets สก.', () => {
 T.section('§ 5 what the TPN room has not given', () => {
   const p = (b) => ({ currentBed: b });
   T.eq('5.1 no dead space is filled in on สก.; NICU and SCN start at 30', ['NICU 1', 'SCN 1', ...SK.map(k => k + ' 1')].map(b => [D.defaultDeadVolFor(p(b)), D.deadVolPending(p(b))]),
-    [[30, false], [30, false], [0, true], [0, true], [0, true], [0, true]]);
+    [[30, false], [30, false], [0, true], [0, true], [0, true]]);
   const C = W.loadCore ? W.loadCore(read('tpn-room-core.js')) : null;
-  if (C) T.eq('5.2 the room reads the bed as people do, with no sticker ward', [C.bedText('SK15A 1'), C.wardLabel('SK15A 1'), C.bedText('NICU 1'), C.wardLabel('NICU 1')], ['สก 15A-1', '', 'NICU 1', '9B2(NICU)']);
+  if (C) T.eq('5.2 the room reads the bed as people do, with no sticker ward', [C.bedText('SK15A 1'), C.bedText('IPCCU 2'), C.wardLabel('SK15A 1'), C.bedText('NICU 1'), C.wardLabel('NICU 1')], ['สก 15A-1', 'IPCCU-2', '', 'NICU 1', '9B2(NICU)']);
   const WT = require(path.join(TREE, 'tools', 'ward-table.cjs'));
   const bad = (r) => { const b = { console, Math, Date, JSON, Intl }; b.window = b; b.globalThis = b; vm.createContext(b); vm.runInContext(WT.plantWard(read('data.js'), r), b); return WT.validate(b.NEOFEED_DATA).length > 0; };
   T.eq('5.3 a half-filled pending row, and a prefix that reads as another ward\'s bed, are refused', [
@@ -180,14 +182,41 @@ T.section('§ 5 what the TPN room has not given', () => {
   await gate(['NICU', 'SCN'], 'doctor');
   T.eq('6.1 a doctor with no ward of สก. sees no สก.', [tiles(), !!sk()], [['NICU', 'SCN'], false]);
   await gate(['NICU', 'SCN', ...SK], 'doctor');
-  T.eq('6.2 closed at first, counting the infants inside', [tiles(), W.norm(sk())], [['NICU', 'SCN'], 'สก.4 วอร์ด · 1 active · 1 needs entry']);
+  T.eq('6.2 closed at first, counting the infants inside', [tiles(), W.norm(sk())], [['NICU', 'SCN'], 'สก.3 วอร์ด · 1 active · 1 needs entry']);
   await tap(sk());
-  T.eq('6.3 a tap opens the wards', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6', 'สก 6 IPCCU', 'PICU']);
+  T.eq('6.3 a tap opens the wards', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU']);
   T.ok('6.4 …with no list of wards to come, for a doctor', !probe().querySelector('.ward-soon-list'));
   await tap([...probe().querySelectorAll('.ward-tile')][2]);
   T.eq('6.5 a tap on สก 15A opens it', picks, ['SK15A']);
   await gate(['SK15A'], 'doctor');
   T.eq('6.6 an account with สก. alone finds it open', tiles(), ['สก 15A']);
+
+  // Pinned wards: each account's own, first on the page, any number.
+  window.localStorage.clear();
+  const ALL = ['NICU', 'SCN', ...SK];
+  const page = (email, wards = ALL, role = 'doctor') => render(h(G.WardGate, { key: email + role, patients: infants, log: {}, today, onPick: noop, onPrintList: noop, wards, role, userEmail: email }));
+  const pin = (label) => [...probe().querySelectorAll('button.ward-pin')].find(b => b.getAttribute('aria-label') === `Pin ${label} ไว้บนสุด`);
+  await page('a@kcmh.test');
+  T.eq('6.15 no pin: the order as before', tiles(), ['NICU', 'SCN']);
+  await tap(sk()); await tap(pin('PICU')); await tap(pin('SCN'));
+  T.eq('6.16 PICU then SCN pinned: first, in that order, out of สก.', tiles(), ['PICU', 'SCN', 'NICU', 'สก 15A', 'สก 6 / IPCCU']);
+  T.eq('6.17 the button says so', [pin('PICU').getAttribute('aria-pressed'), pin('NICU').getAttribute('aria-pressed')], ['true', 'false']);
+  await page('b@kcmh.test');
+  T.eq('6.18 another account on the same PC has its own', tiles(), ['NICU', 'SCN']);
+  await page('A@kcmh.test ');
+  T.eq('6.19 the first account finds its pins again', tiles(), ['PICU', 'SCN', 'NICU']);
+  await page('A@kcmh.test ', ['NICU', 'SCN']);
+  T.eq('6.20 a pinned ward the account no longer holds is not shown', tiles(), ['SCN', 'NICU']);
+  await page('a@kcmh.test'); await tap(pin('PICU')); await tap(pin('SCN'));
+  T.eq('6.21 unpinned: as before', tiles(), ['NICU', 'SCN']);
+  await tap(sk());
+  for (const l of ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU']) await tap(pin(l));
+  T.eq('6.22 all five pinned; สก. has nothing left to open', [tiles(), !!sk()], [['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU'], false]);
+  T.eq('6.23 what is kept: ward keys only', JSON.parse(window.localStorage.getItem('neofeed_wardpins_a@kcmh.test')), ALL);
+  window.localStorage.setItem('neofeed_wardpins_a@kcmh.test', '{broken');
+  await page('a@kcmh.test', ALL, 'admin');
+  T.eq('6.24 a broken note is no pin', tiles(), ['NICU', 'SCN']);
+  window.localStorage.clear();
 
   const form = async (ward) => { await render(h(G.NewPatientModal, { key: ward, patients: infants, ward, wards: ['NICU', 'SCN', ...SK], onClose: noop, onSubmit: noop })); };
   const field = (label) => [...probe().querySelectorAll('.field')].find(f => W.norm(f.querySelector('label')).startsWith(label));
@@ -262,6 +291,10 @@ T.section('§ 5 what the TPN room has not given', () => {
   T.eq('7.12 a nurse is still not asked', asks(), false);
   await calc({ patient: child('SCN 2'), baselineEntry: { ...order(25), calcInput: { ...order(25).calcInput, deadVolFor: 'SK15A' } } });
   T.eq('7.13 a copy on SCN of an order from สก. starts at 30', [Number(dead().value), asks()], [30, false]);
+  await calc({ patient: child('NICU 4'), editEntry: forWard(25, 'SK15A') });
+  T.eq('7.13b an order from สก. opened again on NICU is asked for NICU\'s', asks(), true);
+  await set(dead(), '30');
+  T.eq('7.13c …and typed, it is taken', asks(), false);
   const open = { key: 'moving', dol: 13, editEntry: null, baselineEntry: order(30), previousEntry: null, userLabel: 'Dr T', userEmail: 'doc@kcmh.test',
     onLog: async () => ({ ok: true }), onUpdate: async () => ({ ok: true }), onSaved: noop, onWeightChange: noop };
   await render(h(window.Calculator || G.Calculator, { ...open, patient: child('NICU 1') }));

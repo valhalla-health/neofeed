@@ -33,6 +33,8 @@ const Icon = ({ name, size = 16, color = "currentColor", stroke = 1.6 }) => {
     // The patient card's expand / collapse (app.jsx PatientStrip).
     chevronDown:  "M5 9l7 7 7-7",
     chevronUp:    "M5 15l7-7 7 7",
+    // A push pin: the ward page's Pin button.
+    pin:       "M8 3h8l-1.5 7 3.5 4H6l3.5-4L8 3zM12 14v7",
     check:     "M5 13l4 4L19 7",
     x:         "M6 6l12 12M18 6l-12 12",
     info:      "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z",

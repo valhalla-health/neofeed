@@ -7,14 +7,15 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-25 (5) — The first four wards of สก.: สก 15A, สก 6, สก 6 IPCCU and PICU, newborn rules only
+## Session 2026-12-25 (5) — The first wards of สก.: สก 15A, สก 6 / IPCCU and PICU, newborn rules only
 
 Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine`, `olderChildStop`, `deadVolPending`),
 `gas-backend.gs` (`_pastNewbornLine`, `registerPatient`, `grantSkWards`), `registry.jsx` (`SkWards`), `calculator.jsx`,
 `app.jsx`, `log.jsx`, `fenton.jsx`, `tpn-room-core.js`, `tpn-room.jsx`, `tools/ward-table.cjs`,
 `test/verify-sk-wards-1225.cjs` (new). Needs a backend deploy. No NICU or SCN figure moves; `CONSTANTS_VERSION` stays.
 
-- Pp, 2026-12-25: open 15G1, PICU, สก 6 and IPCCU first, beds 1–10, by the phase 2 spec. สก 6 and IPCCU are two wards.
+- Pp, 2026-12-25: open 15G1, PICU, สก 6 and IPCCU first, beds 1–10, by the phase 2 spec. สก 6 and
+  IPCCU are one ward (Pp, later that day), with IPCCU's beds 1–4 beside สก 6's 1–10.
 - **No older child.** The older-child values are unsigned and not in the code, so both sides refuse to register a child
   past the newborn line on these wards. NICU and SCN take them as before.
 - **Nothing guessed for the TPN room.** Its sticker label and dead space are not in: the room's page says so in place of
@@ -26,6 +27,9 @@ Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine
   the eight still to come. สก 17B was 19C2 (Pp's correction).
 - `applySkWardsGrant` gives every doctor in the Staff sheet these wards (Pp). Not run yet.
 - On the admin's dashboard a ward of สก. shows, and its beds count, only while an infant is on it.
+- **Pin a ward (Pp).** A Pin button on each ward puts it first on the ward page, in the order pinned, any number; a
+  pinned ward of สก. comes out of its tile. Kept per account in the browser (`neofeed_wardpins_<e-mail>`), so a phone
+  and a ward PC each keep their own.
 - The Need Entry lock stays on NICU and SCN, the wards Pp named for it.
 - The QI submit times and weekly totals stay on NICU and SCN (`QI_SUBMIT_WARDS`), so their figures do not move.
 

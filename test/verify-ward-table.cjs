@@ -301,7 +301,8 @@ const scenarios = {
       v.wardTpn.FIX.tabs.filter(t => !EXTRA_LABELS.includes(t)).join('|') === 'NICU|SCN|FIX|ยังไม่ได้เลือกเตียง');
     const fixCensus = v.census.wards.find(w => w.ward === 'FIX');
     A.eq('5.20 a census card: FIX, 3 beds, 1 held, 1 infant', fixCensus && [fixCensus.label, fixCensus.capacity, fixCensus.occupied, fixCensus.active], ['FIX', 3, 1, 1]);
-    A.eq('5.21 …and the unit counts 3 more beds', v.census.total.capacity, loadData(read('data.js')).BED_OPTIONS.length + 3);
+    // NICU, SCN and FIX: a ward of สก. with no infant is not on the page, nor in this sum.
+    A.eq('5.21 …and the unit counts 3 more beds', v.census.total.capacity, 50 + 3);
     A.eq('5.22 the usage chart has a FIX card, after SCN', v.usage.map(u => u.ward).filter(notExtra), ['NICU', 'SCN', 'FIX']);
     A.eq('5.23 New session still starts on the next free NICU bed', v.newSessionBed.FIX, 'NICU 2');
   },

@@ -57,7 +57,7 @@ function validate(D) {
     if (pending && (w.stickerLabel !== '' || w.deadVolMl !== null)) {
       out.push(`${at}: tpnPending needs stickerLabel "" and deadVolMl null; with the TPN room's values in, drop the flag`);
     }
-    for (const f of ['bedLabel', 'group']) {
+    for (const f of ['group']) {
       if (w[f] !== undefined && (typeof w[f] !== 'string' || !w[f].trim())) out.push(`${at}: ${f} is blank`);
     }
     for (const f of pending ? ['label', 'sub'] : ['label', 'sub', 'stickerLabel']) {
@@ -77,6 +77,7 @@ function validate(D) {
       prefixes.add(p.toLowerCase());
       const flat = Number.isInteger(r.count) && r.count > 0;
       const rooms = Array.isArray(r.rooms) && r.rooms.length > 0 && r.rooms.every(n => Number.isInteger(n) && n > 0);
+      if (r.bedLabel !== undefined && (rooms || typeof r.bedLabel !== 'string' || !r.bedLabel.trim())) out.push(`${at}: run "${p}" has a bedLabel that is blank or on rooms`);
       if (flat === rooms) out.push(`${at}: run "${p}" needs either count (a whole number above 0) or rooms (a list of them)`);
     }
   }
@@ -92,8 +93,8 @@ function validate(D) {
 function tableCopy(D) {
   return {
     wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel,
-      ...(w.bedLabel ? { bedLabel: w.bedLabel } : {}), ...(w.group ? { group: w.group } : {}) })),
-    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms })),
+      ...(w.group ? { group: w.group } : {}) })),
+    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) })),
   };
 }
 const digest = (copy) => crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex').slice(0, 12);

@@ -2628,8 +2628,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
   // A ward whose dead space the TPN room has not given yet (WARDS tpnPending): a bag needs one typed, never a 0
   // taken for granted. Not asked of a nurse, who enters I/O and cannot change the order.
-  const deadVolOld = deadVol_mL > 0 && D.deadVolPending(patient) && deadVolFor !== D.patientWard(patient);
-  const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
+  const deadVolOld = deadVol_mL > 0 && deadVolFor !== (D.deadVolPending(patient) ? D.patientWard(patient) : "");
+  const deadVolMissing = !nurseAccount && bagOrdered && (deadVolOld || (!(deadVol_mL > 0) && D.deadVolPending(patient))) && !centerPoint && !scratch;
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   // Stocks that add up to more than the bag as printed (WFI below 0): no
   // order, as for the bottle (Pp, 2026-10-28: "ถ้า WFI ติดลบ ให้ ไม่สามารถสั่งได้").

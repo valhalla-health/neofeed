@@ -1866,6 +1866,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       patients,
       activeId,
       role,
+      userEmail: user?.email || "",
       log,
       ward,
       onWardChange: setWard,

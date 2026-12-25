@@ -1782,8 +1782,8 @@ function Calculator({
   const stockAtZeroMl = stocksAtZeroMl.length > 0;
   const stockAtZeroMlText = `${stocksAtZeroMl.join(", ")} ปัดแล้วเหลือ 0 mL ห้อง TPN ตวงไม่ได้ — ปรับขนาดยา หรือเอาออกจากถุง`;
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
-  const deadVolOld = deadVol_mL > 0 && D.deadVolPending(patient) && deadVolFor !== D.patientWard(patient);
-  const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
+  const deadVolOld = deadVol_mL > 0 && deadVolFor !== (D.deadVolPending(patient) ? D.patientWard(patient) : "");
+  const deadVolMissing = !nurseAccount && bagOrdered && (deadVolOld || !(deadVol_mL > 0) && D.deadVolPending(patient)) && !centerPoint && !scratch;
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   const bagOverfull = bagOrdered && calc.wfiVol < 0;
   const bagOverfullText = `ส่วนประกอบรวม ${fmt(calc.componentVol, 1)} mL เกินถุง ${fmt(calc.preparedVol, 1)} mL ไป ${fmt(Math.abs(calc.wfiVol), 1)} mL ห้อง TPN ผสมไม่ได้ — เพิ่มปริมาตร TPN หรือลดขนาดยา`;

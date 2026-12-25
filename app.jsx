@@ -2883,7 +2883,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
           {/* Print ทั้งหมด's one print job, in place of the list it came from. */}
           {view === "registry" && printBatch && printWard === printBatch.ward &&
             <WardPrintBatch batch={printBatch} patients={patients} log={log} onBack={() => setPrintBatch(null)} />}
-          {view === "registry" && !(printBatch && printWard === printBatch.ward) && <PatientRegistry patients={patients} activeId={activeId} role={role} log={log} ward={ward} onWardChange={setWard} wards={myWards}
+          {view === "registry" && !(printBatch && printWard === printBatch.ward) && <PatientRegistry patients={patients} activeId={activeId} role={role} userEmail={user?.email || ""} log={log} ward={ward} onWardChange={setWard} wards={myWards}
             printWard={printWard} onPrintWard={setPrintWard} onPrintOrder={openOrderToPrint} onPrintAll={startPrintAll}
             onSelect={(id) => {setEditEntry(null);setActiveId(id);setView(growthDueFor(id) ? "fenton" : "log");}} onAdd={handleAddPatient} onEdit={handleEditPatient} mergeBaseFor={mergeBaseFor} onDelete={canDeletePatient ? handleDeletePatient : undefined}
             onOpenWardTpn={() => goTo("wardtpn")}

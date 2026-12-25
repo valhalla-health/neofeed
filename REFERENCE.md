@@ -255,10 +255,10 @@ buttons, the census and usage cards, the backend's bed check and its usage and Q
 groups, bed sort and sticker label all read it. Until 2026-11-22 each wrote NICU and SCN out by hand. A ward added to
 the table is a data change: one row, two generated copies, and no other edit.
 
-**สก.'s wards since 2026-12-25 (Pp): สก 15A, สก 6, สก 6 IPCCU and PICU, for children under the newborn line only.**
+**สก.'s wards since 2026-12-25 (Pp): สก 15A, สก 6 with IPCCU, and PICU, for children under the newborn line only.**
 A row with a `group` refuses a registration past that line (`olderChildStop`, `_pastNewbornLine`): 28 days, or for
 an infant born before 37 weeks, 44+0 weeks PMA. An infant already on NICU or SCN may be moved there, and one who passes the line
-during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` (a bed
+during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` on a run of beds (a bed
 reads "<bedLabel>-<n>" on screen and paper; the record keeps "<prefix> <n>"), `group` (the wards behind one tile), and
 `tpnPending: true`, with `stickerLabel: ""` and `deadVolMl: null`, while the TPN room has not given those two: its
 page then prints no sticker for the ward, and Submit asks for the dead space. To open another of them, add its row,

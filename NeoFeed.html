@@ -1375,7 +1375,10 @@
   .reg-filter-note .btn.reg-filter-all { flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 4px 10px; }
   /* The ward gate's Print order button under each tile, and the ward print
      list's footer (registry.jsx WardGateCell, WardPrintList). */
-  .ward-print { width: 100%; justify-content: center; }
+  .ward-cell-btns { display: flex; gap: 8px; }
+  .ward-print { flex: 1 1 auto; justify-content: center; }
+  .ward-pin { flex: 0 0 auto; margin-left: auto; justify-content: center; }
+  .ward-pin.is-on { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
   .ward-print-n { color: var(--ink-3); font-size: 12px; font-weight: 400; }
   .print-list { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
   .print-row {
@@ -2310,13 +2313,13 @@
   <!-- App data and modules. The .jsx sources are precompiled to compiled/ by
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
-  <script src="data.js?v=74a18927be"></script>
-  <script src="compiled/icons.js?v=ca5ba93ec4"></script>
-  <script src="compiled/calculator.js?v=b20e0ae8a6"></script>
+  <script src="data.js?v=9a38f07768"></script>
+  <script src="compiled/icons.js?v=cf1a9b0ecc"></script>
+  <script src="compiled/calculator.js?v=cc25a7ffd2"></script>
   <script src="compiled/fenton.js?v=b31b19a019"></script>
-  <script src="compiled/registry.js?v=de25b219c3"></script>
+  <script src="compiled/registry.js?v=7e41643b4d"></script>
   <script src="compiled/log.js?v=0023768879"></script>
-  <script src="compiled/app.js?v=43f3bc93fc"></script>
+  <script src="compiled/app.js?v=6f40f8fa52"></script>
 
   <!-- Google Fonts, deliberately after every script. In <head> a slow fonts
        request held back all of them (measured up to 3.6 s); here it only

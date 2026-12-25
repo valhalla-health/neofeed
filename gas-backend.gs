@@ -1076,25 +1076,24 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest d71e3b542837). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9f413e87a092). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
     {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
     {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-    {"key":"SK15A","label":"สก 15A","stickerLabel":"","bedLabel":"สก 15A","group":"สก"},
-    {"key":"SK6","label":"สก 6","stickerLabel":"","bedLabel":"สก 6","group":"สก"},
-    {"key":"SK6IPCCU","label":"สก 6 IPCCU","stickerLabel":"","bedLabel":"สก 6 IPCCU","group":"สก"},
-    {"key":"PICU","label":"PICU","stickerLabel":"","bedLabel":"PICU","group":"สก"}
+    {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก"},
+    {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก"},
+    {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก"}
   ],
   "runs": [
     {"prefix":"NICU","ward":"NICU","rooms":false},
     {"prefix":"iso","ward":"NICU","rooms":true},
     {"prefix":"SCN","ward":"SCN","rooms":false},
-    {"prefix":"SK15A","ward":"SK15A","rooms":false},
-    {"prefix":"SK6","ward":"SK6","rooms":false},
-    {"prefix":"SK6IPCCU","ward":"SK6IPCCU","rooms":false},
-    {"prefix":"PICU","ward":"PICU","rooms":false}
+    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
+    {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
+    {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
+    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
   ]
 };
 // ── end of the generated ward table ──
@@ -1202,8 +1201,7 @@ function _bedLabelOf(bed) {
   var s = _normBed(bed);
   var m = s.match(WARD_BED_LABEL_RE);
   var run = m ? _wardBedRun(m[1]) : null;
-  var ward = run ? WARD_TABLE.wards.filter(function (w) { return w.key === run.ward; })[0] : null;
-  return ward && ward.bedLabel ? ward.bedLabel + "-" + m[2] : s;
+  return run && run.bedLabel ? run.bedLabel + "-" + m[2] : s;
 }
 
 // The newborn age line for the wards with a `group` (สก.; Pp, 2026-12-23 and 2026-12-25): under 28 days, or born

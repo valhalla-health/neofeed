@@ -3503,14 +3503,14 @@ function moveGrowthRows(rows, shift, admitDolBefore, admitDolAfter) {
 //                 QI_SubmitTimes ("other" is taken: no bed, or a bed in no row)
 //   label, sub    the tile's two lines ("TPN ทั้งหอ" and the census use label)
 //   stickerLabel  the ward on the TPN room's bag sticker
-//   bedLabel      (optional) how a flat bed reads on screen and paper: "<bedLabel>-<n>", so
-//                 "SK15A 1" shows as "สก 15A-1" (bedLabelOf). Without it a bed shows as stored.
 //   group         (optional) the wards behind one tile, "สก". A new record on a ward with a
 //                 group must be under the newborn age line (olderChildStop)
 //   tpnPending    (optional) the TPN room has not given stickerLabel and deadVolMl yet
 //   beds          runs of beds, each a prefix and either `count` (flat beds
 //                 "<prefix> 1" … "<prefix> <count>") or `rooms` (beds per room:
-//                 [2, 2, 4] is "<prefix> 1-1", "1-2", "2-1", "2-2", "3-1" … "3-4")
+//                 [2, 2, 4] is "<prefix> 1-1", "1-2", "2-1", "2-2", "3-1" … "3-4").
+//                 A flat run may carry `bedLabel`, how its beds read on screen and paper:
+//                 "SK15A 1" shows as "สก 15A-1" (bedLabelOf). Without it a bed shows as stored
 //   deadVolMl     the dead space (ปริมาตรคาสาย) a new TPN order on the ward
 //                 starts with, mL/day: the ward's giving set (defaultDeadVolFor).
 //                 It moves printed bag amounts, so a new ward's value comes from
@@ -3544,17 +3544,16 @@ const WARDS = freezeWards([
     beds: [{ prefix: "NICU", count: 12 }, { prefix: "iso", rooms: [2, 2, 4] }], deadVolMl: NEWBORN_DEAD_VOL_ML },
   { key: "SCN", label: "SCN", sub: "SCN 1–30", stickerLabel: "9B1(SCN)",
     beds: [{ prefix: "SCN", count: 30 }], deadVolMl: NEWBORN_DEAD_VOL_ML },
-  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). `tpnPending`: the TPN room has not given
+  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). สก 6 and IPCCU are one ward, IPCCU's beds 1–4.
+  // `tpnPending`: the TPN room has not given
   // the sticker label and dead space, so neither is guessed: the room cannot print the sticker, and a TPN order
   // needs its dead space typed. Fill both and drop the flag when the room answers.
-  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", bedLabel: "สก 15A", group: "สก", tpnPending: true,
-    stickerLabel: "", beds: [{ prefix: "SK15A", count: 10 }], deadVolMl: null },
-  { key: "SK6", label: "สก 6", sub: "เตียง 1–10", bedLabel: "สก 6", group: "สก", tpnPending: true,
-    stickerLabel: "", beds: [{ prefix: "SK6", count: 10 }], deadVolMl: null },
-  { key: "SK6IPCCU", label: "สก 6 IPCCU", sub: "เตียง 1–10", bedLabel: "สก 6 IPCCU", group: "สก", tpnPending: true,
-    stickerLabel: "", beds: [{ prefix: "SK6IPCCU", count: 10 }], deadVolMl: null },
-  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", bedLabel: "PICU", group: "สก", tpnPending: true,
-    stickerLabel: "", beds: [{ prefix: "PICU", count: 10 }], deadVolMl: null },
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "SK15A", count: 10, bedLabel: "สก 15A" }], deadVolMl: null },
+  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–10 · IPCCU เตียง 1–4", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
+  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({
@@ -3564,7 +3563,8 @@ function freezeWards(rows) {
 // Every run of beds, in table order: { prefix, ward, rooms }. `rooms` is true
 // for a two-part "<room>-<bed>" label. The transfer dialog offers one button
 // per run, and the ward list and the TPN room sort beds by run.
-const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms }))));
+const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms,
+  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) }))));
 function bedRunOf(prefix) {
   const p = String(prefix || "").toLowerCase();
   return WARD_BED_RUNS.find(r => r.prefix.toLowerCase() === p) || null;
@@ -3612,8 +3612,8 @@ function normalizeBed(bed) {
 function bedLabelOf(bed) {
   const s = normalizeBed(bed);
   const m = s.match(BED_LABEL_RE);
-  const ward = m ? wardByKey(bedRunOf(m[1]).ward) : null;
-  return ward && ward.bedLabel ? `${ward.bedLabel}-${m[2]}` : String(bed ?? "");
+  const run = m ? bedRunOf(m[1]) : null;
+  return run && run.bedLabel ? `${run.bedLabel}-${m[2]}` : String(bed ?? "");
 }
 
 // The canonical bed list, from the ward table. It lives here rather than in

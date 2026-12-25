@@ -217,17 +217,27 @@ function WardTile({ label, sub, list, log, today, onPick }) {
 // calculator's). A sibling of the tile, not inside it: the tile is itself a
 // <button>, and a button inside a button is invalid HTML that browsers pull
 // apart. The count is the ward's Logged today — the orders it would list.
-function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList }) {
+function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList, pinned = false, onPin }) {
   const logged = list.filter(p => D_R.hasLogOnDate(log[p.sessionId], today)).length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
       <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} />
-      {onPrintList && (
-        <button type="button" className="btn ward-print" onClick={() => onPrintList(ward)}
-          aria-label={`Print order ${label} — submit แล้ว ${logged} ราย`}>
-          <Icon name="pdf" size={14} /> Print order
-          <span className="ward-print-n"><span className="num">{logged}</span> ราย</span>
-        </button>
+      {(onPrintList || onPin) && (
+        <div className="ward-cell-btns">
+          {onPrintList && (
+            <button type="button" className="btn ward-print" onClick={() => onPrintList(ward)}
+              aria-label={`Print order ${label} — submit แล้ว ${logged} ราย`}>
+              <Icon name="pdf" size={14} /> Print order
+              <span className="ward-print-n"><span className="num">{logged}</span> ราย</span>
+            </button>
+          )}
+          {onPin && (
+            <button type="button" className={`btn ward-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned} onClick={() => onPin(ward)}
+              aria-label={`Pin ${label} ไว้บนสุด`} title={pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"}>
+              <Icon name="pin" size={14} /> Pin
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -242,6 +252,17 @@ function heldWards(wards) {
   return D_R.WARDS.filter(w => Array.isArray(wards) ? wards.includes(w.key) : !w.group);
 }
 
+// The wards one account pinned to the top of the ward page, in the order pinned, any number of them (Pp, 2026-12-25).
+// Kept in this browser under the account's e-mail, so each person on a shared PC has their own; ward keys only, no
+// infant. Signing out leaves them (app.jsx signOut clears by prefix, and this is not one of its prefixes).
+const wardPinsKey = (email) => `neofeed_wardpins_${String(email || "").trim().toLowerCase()}`;
+function readWardPins(email) {
+  try {
+    const v = JSON.parse(localStorage.getItem(wardPinsKey(email)) || "[]");
+    return Array.isArray(v) ? [...new Set(v.filter(k => D_R.wardByKey(k)))] : [];
+  } catch { return []; }
+}
+
 // The wards of สก. not open yet, in Pp's order with their former names (2026-12-25): text on the screen and nothing
 // else. A ward's line leaves this list the day its row enters WARDS (REFERENCE.md § Adding a ward).
 const SOON_WARDS = [
@@ -251,7 +272,7 @@ const SOON_WARDS = [
 // The one tile of สก.: a tap opens its wards (Pp, 2026-12-25). It holds the group's wards this account holds, as
 // ordinary tiles, and for an admin the names still to come. It starts open for an account with no other ward, and
 // its second line counts the infants inside, so a closed tile hides none who still needs an entry.
-function SkWards({ cells, active, needs, soon, startOpen }) {
+function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
   const [open, setOpen] = React.useState(startOpen);
   return (
     <>
@@ -261,7 +282,7 @@ function SkWards({ cells, active, needs, soon, startOpen }) {
         <span>
           <span style={{ display: "block", fontSize: 22, fontWeight: 600, color: "var(--brand-2)" }}>สก.</span>
           <span style={{ display: "block", fontSize: 12, marginTop: 6 }}>
-            {cells.length ? `${cells.length} วอร์ด · ${active} active · ` : "ยังไม่มีวอร์ดที่เปิดใช้"}
+            {cells.length ? `${cells.length} วอร์ด · ${active} active · ` : allPinned ? "Pin ไว้ข้างบนครบแล้ว" : "ยังไม่มีวอร์ดที่เปิดใช้"}
             {cells.length > 0 && <span style={{ color: needs ? "var(--crit)" : "var(--ok)" }}>{needs} needs entry</span>}
           </span>
         </span>
@@ -285,16 +306,29 @@ function SkWards({ cells, active, needs, soon, startOpen }) {
   );
 }
 
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null }) {
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null, userEmail = "" }) {
+  const [pins, setPins] = React.useState(() => readWardPins(userEmail));
+  React.useEffect(() => { setPins(readWardPins(userEmail)); }, [userEmail]);
+  // Read again at the tap: another tab of this account may have pinned since.
+  const togglePin = (ward) => {
+    const now = readWardPins(userEmail);
+    const next = pins.includes(ward) ? now.filter(k => k !== ward) : [...now.filter(k => k !== ward), ward];
+    try { localStorage.setItem(wardPinsKey(userEmail), JSON.stringify(next)); } catch {}
+    setPins(next);
+  };
   // One list per ward in the table, then "other" (the test area).
   const groups = Object.fromEntries([...D_R.WARDS.map(w => [w.key, []]), ["other", []]]);
   const active = patients.filter(isActivePatient);
   active.forEach(p => groups[D_R.patientWard(p)].push(p));
   const tile = (ward) => ({ ward, list: groups[ward], log, today, onPick: () => onPick(ward), onPrintList });
   const mine = heldWards(wards);
-  const plain = mine.filter(w => !w.group), sk = mine.filter(w => w.group);
+  // Pinned wards come first, a ward of สก. too; a pinned ward the account no longer holds shows nowhere.
+  const pinned = pins.map(k => mine.find(w => w.key === k)).filter(Boolean);
+  const rest = mine.filter(w => !pinned.includes(w));
+  const plain = rest.filter(w => !w.group), sk = rest.filter(w => w.group);
   const skList = sk.flatMap(w => groups[w.key]);
-  const cell = (w) => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)} />;
+  const cell = (w) => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)}
+    pinned={pinned.includes(w)} onPin={userEmail ? togglePin : undefined} />;
 
   return (
     <>
@@ -320,10 +354,11 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
       )}
       <div className="ward-gate" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 }}>
         {/* One tile per ward the account holds (data.js WARDS order). */}
+        {pinned.map(cell)}
         {plain.map(cell)}
         {/* สก.'s wards sit behind one tile: an account sees the ones it holds, an admin also the ones to come. */}
         {(sk.length > 0 || role === "admin") && (
-          <SkWards cells={sk.map(cell)} active={skList.length} soon={role === "admin"} startOpen={plain.length === 0 && sk.length > 0}
+          <SkWards cells={sk.map(cell)} active={skList.length} soon={role === "admin"} startOpen={plain.length + pinned.length === 0 && sk.length > 0} allPinned={pinned.some(w => w.group)}
             needs={skList.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length} />
         )}
         {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
@@ -1050,7 +1085,7 @@ function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, s
 
 function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChange, onSelect, onAdd, onEdit, onDelete, mergeBaseFor,
   printWard, onPrintWard, onPrintOrder, onPrintAll, onOpenWardTpn, wards = null,
-  onOpenEntryDay, onSync, syncing = false }) {
+  onOpenEntryDay, onSync, syncing = false, userEmail = "" }) {
   const [filter, setFilter]         = React.useState("");
   // Which stats tile the list is narrowed to: null (every active infant),
   // "logged" or "needs" (Pp, 2026-10-12: tap Active / Logged today / Needs
@@ -1108,7 +1143,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       onOpenPatient={onSelect}
       onShowNeeds={() => { setFilter(""); setStatFilter("needs"); onPrintWard?.(null); onWardChange?.(printWard); }} />
   );
-  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role}
+  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role} userEmail={userEmail}
     onPick={(w) => { setStatFilter(null); onWardChange?.(w); }}
     onPrintList={onPrintOrder ? onPrintWard : undefined} />;
 
@@ -2823,7 +2858,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
                   style={{ fontSize: 12 }}
                   disabled={!nextFree[w]}
                   onClick={() => setBed(nextFree[w])}>
-                  {(D_R.wardByKey(D_R.wardGroup(`${w} 1`)) || {}).bedLabel || w} · {D_R.bedLabelOf(nextFree[w]) || "เต็ม"}
+                  {(D_R.WARD_BED_RUNS.find(r => r.prefix === w) || {}).bedLabel || w} · {D_R.bedLabelOf(nextFree[w]) || "เต็ม"}
                 </button>
               ))}
             </div>
