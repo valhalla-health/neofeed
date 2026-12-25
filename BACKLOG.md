@@ -730,7 +730,11 @@ clinical judgement. Everything else is engineering sequencing.
       tomorrow (`CHANGELOG.md` 2026-09-25 (1)). #121 fixes that one refusal with `withNow(Date.now(), …)`;
       this line is the class. Other harnesses also fix `TODAY` at load and were not swept. Start
       `Date.now()` just before midnight, run each of them at a few offsets, and pin any that fail the same
-      way.
+      way. **Swept 2026-12-25** (`CHANGELOG.md` 2026-12-25 (1)): the eleven that failed on
+      `review-0917-boot.cjs` are fixed there. Left, each seen red at one offset or more:
+      `verify-admin-census`, `verify-bed-transfer-0927`, `verify-calc-oracle`, `verify-mobile-bed-button`,
+      `verify-review-0917-backend-sync`, `verify-review-0917-backend-writes`, `verify-safety-fixes-0923`
+      and `verify-ward-requests-1204`.
 - [ ] 🧱 **infra · A hand-stubbed GAS harness can pass its "must reject" cases for the wrong reason.**
       `test/verify-input-validation.cjs:25` is `throws(name, fn)` — it asserts only that *something* was
       thrown, never what. It is the one harness left that stubs the GAS globals by hand (the other five

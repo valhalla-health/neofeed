@@ -2535,3 +2535,9 @@ superseded row, "other" and an unknown infant left out; a week not yet settled h
 protein by day of life, with no infant count on a block row; the tab written once per finished period and unchanged after an erasure and a late order;
 no patient field; out of `doPost`'s reach, and a schema fault or a foreign header throws before anything is written.
 No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 planted rule changes each turn it red.
+
+## The shared boot and midnight, 2026-12-25 — one harness added
+
+`verify-boot-midnight-1225.cjs` loads `review-0917-boot.cjs` in a child process whose clock starts at a chosen Bangkok
+time, and checks that the boot's `TODAY` is still the live day 400 ms later: at midday, 0.1 s before midnight, the same
+before the growth day, and late on the growth day. No npm dependencies. Three of its four cases are red on the old boot.
