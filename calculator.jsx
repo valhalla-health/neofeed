@@ -1203,6 +1203,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // set (ปริมาตรคาสาย, sheet G8). Pharmacy prepares totalTPN_mL + this (sheet G7).
   // 0 = no overfill, which is how NeoFeed behaved before the Factor existed.
   const [deadVol_mL, setDeadVol_mL] = useState(0);
+  // When the dead space in the box was saved, for an order opened again; null once it is typed, or on a new order.
+  // One saved on NICU does not pass for the ward the infant has since moved to (D.deadVolFromEarlierWard).
+  const [deadVolSavedAt, setDeadVolSavedAt] = useState(null);
+  const typeDeadVol = (v) => { setDeadVol_mL(v); setDeadVolSavedAt(null); };
   const [dexPct, setDexPct] = useState(0);
   const [aaPerKg, setAaPerKg] = useState(0);
   const [aaProduct, setAaProduct] = useState("aminoven10");   // KCMH_STOCK key — see aaStockKey
@@ -1680,6 +1684,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       at: editEntry.calcInput?.orderAt || editEntry.lastModified || "",
       revision: Number(editEntry.calcInput?.orderRev) || editEntry.revisionNumber || 1,
     } : null);
+    setDeadVolSavedAt(editEntry && !D.isDraftEntry(editEntry) ? (editEntry.calcInput?.orderAt || editEntry.lastModified || "") : null);
     setSavedDosingWt(editEntry ? savedDosingWeightOf(editEntry) : null);
     setSavedCalcVersion(editEntry ? D.savedCalcVersionOf(editEntry) : null);
     setSavedFiguresV(savedFiguresVOf(editEntry));
@@ -1725,6 +1730,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find(m => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
       }
+      if (D.isDraftEntry(editEntry) && D.deadVolFromEarlierWard(patient, editEntry.lastModified)) src.deadVol_mL = 0;
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n));
       setPrefilledFrom(null);
@@ -1899,6 +1905,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // Typed before the infant was weighed: keep the weight now in the box.
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
       : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    if (D.deadVolFromEarlierWard(patient, draftOffer.savedAt)) typed.deadVol_mL = 0;
+    if (Number(typed.deadVol_mL) !== Number(deadVol_mL)) setDeadVolSavedAt(null);
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
@@ -2620,7 +2628,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
   // A ward whose dead space the TPN room has not given yet (WARDS tpnPending): a bag needs one typed, never a 0
   // taken for granted. Not asked of a nurse, who enters I/O and cannot change the order.
-  const deadVolMissing = !nurseAccount && bagOrdered && !(deadVol_mL > 0) && !centerPoint && !scratch && D.deadVolPending(patient);
+  const deadVolOld = deadVolSavedAt !== null && deadVol_mL > 0 && D.deadVolFromEarlierWard(patient, deadVolSavedAt);
+  const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   // Stocks that add up to more than the bag as printed (WFI below 0): no
   // order, as for the bottle (Pp, 2026-10-28: "ถ้า WFI ติดลบ ให้ ไม่สามารถสั่งได้").
@@ -4340,11 +4349,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                       table's deadVolMl), so a ward with another giving set is not
                       named here (openspec/changes/paediatric-wards, task 3.2). */}
                   <NumField label="ปริมาตรคาสาย (dead space)" unit="mL/day"
-                    value={deadVol_mL} onChange={setDeadVol_mL} step={1}
-                    hint={`${deadVol_mL > 0 ? "stays in the line" : D.deadVolPending(patient) ? "วอร์ดนี้ยังไม่มีค่าตั้งต้น ต้องกรอกเอง" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`} />
+                    value={deadVol_mL} onChange={typeDeadVol} step={1}
+                    hint={`${deadVolOld ? "ค่านี้มาจากวอร์ดก่อนย้าย กรอกค่าของวอร์ดนี้" : deadVol_mL > 0 ? "stays in the line" : D.deadVolPending(patient) ? "วอร์ดนี้ยังไม่มีค่าตั้งต้น ต้องกรอกเอง" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`} />
                   {/* The TPN room's line volumes (TPN team, 2026-09-28); 0 or any
                       other value is typed in the box above. */}
-                  <PresetChips values={[30, 50, 100]} current={deadVol_mL} onSelect={setDeadVol_mL} />
+                  <PresetChips values={[30, 50, 100]} current={deadVolOld ? null : deadVol_mL} onSelect={typeDeadVol} />
                 </div>
                 <div style={{ padding:"8px 10px", background:"var(--bg-2)", borderRadius:6, fontSize:12 }}>
                   <div style={{ color:"var(--ink-3)", fontSize:10, textTransform:"uppercase", letterSpacing:"0.04em" }}>Prepared (เตรียมจริง)</div>

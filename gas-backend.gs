@@ -5506,12 +5506,15 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     if (ruleSet !== storedSet && !_ruleSetOpen(ruleSet)) throw _codedError(RULE_SET_CLOSED_MSG, "RuleSetClosed", false);
     // สก. takes no child past the newborn line: not a new record, nor an edit of the dates or GA that would make
     // the record one. A date that cannot be read is refused too. A bed move from NICU or SCN leaves all three as stored,
-    // and passes, and so does a corrected date or GA on a record already past the line. A record that was on no ward
+    // and passes, and so does a corrected date or GA on a record already past the line,
+    // unless it makes the child older still. A record that was on no ward
     // is asked as a new one.
     var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
     var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
     var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;
-    var ageStands = fromAWard && (sameAge || (newLine === true && _pastNewbornLine(stored[6], stored[7], stored[4]) === true));
+    var ageDays = function (dob, on) { return Date.parse(_fmtDate(on || "")) - Date.parse(_fmtDate(dob || "")); };
+    var ageStands = fromAWard && (sameAge || (newLine === true && _pastNewbornLine(stored[6], stored[7], stored[4]) === true
+      && ageDays(m.dob, m.admissionDate) <= ageDays(stored[6], stored[7])));
     if (!ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
       throw _codedError(OLDER_CHILD_MSG, "OlderChild", false);
     }

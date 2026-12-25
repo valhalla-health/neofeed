@@ -117,6 +117,8 @@ T.section('§ 3 the backend', () => {
   const on6 = rec('NF-410003', 'SK6 1', 40, { bedHistory: [{ bed: 'NICU 3', date: TODAY, at: new Date().toISOString() }] });
   const fix = edit('admin', { ...on6, dob: addDays(TODAY, -38) }, on6);
   T.ok('3.8b …and a wrong date of birth corrected there, though past the line either way', !fix.error, fix);
+  const older3 = edit('admin', { ...on6, dob: addDays(TODAY, -1100) }, { ...on6, dob: addDays(TODAY, -38) });
+  T.ok('3.8d …but not to a child older still', older3.code === 'OlderChild', older3);
   add('admin', rec('NF-410007', 'OR 1', 40));
   const noWard = edit('admin', rec('NF-410007', 'SK6 6', 40), rec('NF-410007', 'OR 1', 40));
   T.ok('3.8c an older child on no ward cannot come in by a bed move', noWard.code === 'OlderChild' && row(g, 'NF-410007')[10] === 'OR 1', noWard);
@@ -243,5 +245,22 @@ T.section('§ 5 what the TPN room has not given', () => {
   T.eq('7.5 a nurse, who cannot change the order, is not asked', asks(), false);
   await calc({ patient: child('SK15A 1'), editEntry: todays(0) });
   T.eq('7.6 a doctor on the same order is', asks(), true);
+
+  // An order made on NICU this morning, opened after the move at 10:00 (made-up times on the ward's day).
+  const moved = { ...child('SK15A 1'), bedHistory: [{ bed: 'NICU 3', date: today, at: today + 'T03:00:00.000Z' }] };
+  const at = (dv, time, over) => { const e = todays(dv); return { ...e, lastModified: today + time, ...over, calcInput: { ...e.calcInput, orderAt: today + time } }; };
+  const EARLY = 'T02:00:00.000Z', LATE = 'T04:00:00.000Z';
+  await calc({ patient: moved, editEntry: at(30, EARLY) });
+  T.eq('7.7 today\'s NICU order, opened after the move: its 30 shows, and this ward\'s is asked for', [Number(dead().value), asks()], [30, true]);
+  await tap([...field('ปริมาตรคาสาย').parentElement.querySelectorAll('button')].find(b => W.norm(b) === '30' || /^30\b/.test(W.norm(b))));
+  T.eq('7.8 …30 pressed for this ward: taken', [Number(dead().value), asks()], [30, false]);
+  await calc({ patient: moved, editEntry: at(30, EARLY, { status: 'draft' }) });
+  T.eq('7.9 a draft kept on NICU opens with none', [Number(dead().value) || 0, asks()], [0, true]);
+  await calc({ patient: moved, editEntry: at(25, LATE) });
+  T.eq('7.10 an order saved after the move stands', [Number(dead().value), asks()], [25, false]);
+  await calc({ patient: moved, editEntry: at(30, EARLY), nurseAccount: true });
+  T.eq('7.11 a nurse is still not asked', asks(), false);
+  await calc({ patient: { ...moved, currentBed: 'SCN 2' }, editEntry: at(30, EARLY) });
+  T.eq('7.12 nor is anyone after a move to SCN', asks(), false);
   T.done();
 })().catch(e => { console.error(e); process.exit(1); });

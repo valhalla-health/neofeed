@@ -747,6 +747,11 @@ function Calculator({
   const noTpnOn = noTpn && !centerPoint;
   const [totalTPN_mL, setTotalTPN_mL] = useState(0);
   const [deadVol_mL, setDeadVol_mL] = useState(0);
+  const [deadVolSavedAt, setDeadVolSavedAt] = useState(null);
+  const typeDeadVol = (v) => {
+    setDeadVol_mL(v);
+    setDeadVolSavedAt(null);
+  };
   const [dexPct, setDexPct] = useState(0);
   const [aaPerKg, setAaPerKg] = useState(0);
   const [aaProduct, setAaProduct] = useState("aminoven10");
@@ -1068,6 +1073,7 @@ function Calculator({
       at: editEntry.calcInput?.orderAt || editEntry.lastModified || "",
       revision: Number(editEntry.calcInput?.orderRev) || editEntry.revisionNumber || 1
     } : null);
+    setDeadVolSavedAt(editEntry && !D.isDraftEntry(editEntry) ? editEntry.calcInput?.orderAt || editEntry.lastModified || "" : null);
     setSavedDosingWt(editEntry ? savedDosingWeightOf(editEntry) : null);
     setSavedCalcVersion(editEntry ? D.savedCalcVersionOf(editEntry) : null);
     setSavedFiguresV(savedFiguresVOf(editEntry));
@@ -1094,6 +1100,7 @@ function Calculator({
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
       }
+      if (D.isDraftEntry(editEntry) && D.deadVolFromEarlierWard(patient, editEntry.lastModified)) src.deadVol_mL = 0;
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n));
       setSavedOrderKey(orderKeyWithoutIo(n));
@@ -1250,6 +1257,8 @@ function Calculator({
     if (!draftOffer) return;
     setNursingApplied(null);
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    if (D.deadVolFromEarlierWard(patient, draftOffer.savedAt)) typed.deadVol_mL = 0;
+    if (Number(typed.deadVol_mL) !== Number(deadVol_mL)) setDeadVolSavedAt(null);
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     const nAutoG = Math.max(n.curWtG, bwG);
     const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
@@ -1772,7 +1781,8 @@ function Calculator({
   const stockAtZeroMl = stocksAtZeroMl.length > 0;
   const stockAtZeroMlText = `${stocksAtZeroMl.join(", ")} ปัดแล้วเหลือ 0 mL ห้อง TPN ตวงไม่ได้ — ปรับขนาดยา หรือเอาออกจากถุง`;
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
-  const deadVolMissing = !nurseAccount && bagOrdered && !(deadVol_mL > 0) && !centerPoint && !scratch && D.deadVolPending(patient);
+  const deadVolOld = deadVolSavedAt !== null && deadVol_mL > 0 && D.deadVolFromEarlierWard(patient, deadVolSavedAt);
+  const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   const bagOverfull = bagOrdered && calc.wfiVol < 0;
   const bagOverfullText = `ส่วนประกอบรวม ${fmt(calc.componentVol, 1)} mL เกินถุง ${fmt(calc.preparedVol, 1)} mL ไป ${fmt(Math.abs(calc.wfiVol), 1)} mL ห้อง TPN ผสมไม่ได้ — เพิ่มปริมาตร TPN หรือลดขนาดยา`;
@@ -3092,11 +3102,11 @@ function Calculator({
       label: "ปริมาตรคาสาย (dead space)",
       unit: "mL/day",
       value: deadVol_mL,
-      onChange: setDeadVol_mL,
+      onChange: typeDeadVol,
       step: 1,
-      hint: `${deadVol_mL > 0 ? "stays in the line" : D.deadVolPending(patient) ? "วอร์ดนี้ยังไม่มีค่าตั้งต้น ต้องกรอกเอง" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`
+      hint: `${deadVolOld ? "ค่านี้มาจากวอร์ดก่อนย้าย กรอกค่าของวอร์ดนี้" : deadVol_mL > 0 ? "stays in the line" : D.deadVolPending(patient) ? "วอร์ดนี้ยังไม่มีค่าตั้งต้น ต้องกรอกเอง" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`
     }
-  ), /* @__PURE__ */ React.createElement(PresetChips, { values: [30, 50, 100], current: deadVol_mL, onSelect: setDeadVol_mL })), /* @__PURE__ */ React.createElement("div", { style: { padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6, fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.04em" } }, "Prepared (เตรียมจริง)"), /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontWeight: 700, fontSize: 15, color: "var(--ink)" } }, fmt(calc.preparedVol, 1), " mL/day"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, marginTop: 1 } }, "delivered ", fmt(totalTPN_mL, 1), " mL", deadVol_mL > 0 && totalTPN_mL > 0 ? ` + ${fmt(deadVol_mL, 1)}, ปัดขึ้นหลักสิบ` : ""))), /* @__PURE__ */ React.createElement("div", { className: "dex-gir-row", style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10, alignItems: "start" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement(PresetChips, { values: [30, 50, 100], current: deadVolOld ? null : deadVol_mL, onSelect: typeDeadVol })), /* @__PURE__ */ React.createElement("div", { style: { padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6, fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.04em" } }, "Prepared (เตรียมจริง)"), /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontWeight: 700, fontSize: 15, color: "var(--ink)" } }, fmt(calc.preparedVol, 1), " mL/day"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, marginTop: 1 } }, "delivered ", fmt(totalTPN_mL, 1), " mL", deadVol_mL > 0 && totalTPN_mL > 0 ? ` + ${fmt(deadVol_mL, 1)}, ปัดขึ้นหลักสิบ` : ""))), /* @__PURE__ */ React.createElement("div", { className: "dex-gir-row", style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10, alignItems: "start" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Dextrose final",
