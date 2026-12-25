@@ -5,7 +5,8 @@ function trendStatus(metricKey, y, [lo, hi]) {
   if (y >= lo && y <= hi) return "ok";
   if (y > hi && metricKey === "kcal") return "warn";
   if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
-  return y < lo * 0.7 || y > hi * 1.3 ? "crit" : "warn";
+  const redAbove = metricKey === "pro" ? Math.max(hi * 1.3, D_L.PROTEIN_HARD_HI) : hi * 1.3;
+  return y < lo * 0.7 || y > redAbove ? "crit" : "warn";
 }
 function pickTarget(metricKey, entry, patient) {
   const RT = D_L.ruleTablesFor(patient);

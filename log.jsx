@@ -12,11 +12,13 @@ const n = (v, d = 1) => D_L.displayNum(v, d);
 // 1.3 x the high end. Energy above its band is amber at any figure (Pp,
 // 2026-12-25), and GIR is red only past GIR_HARD_HI, as in the Calculator: its
 // band is by day since then, and 1.3 x a DOL 1 band is well inside the limit.
+// Protein, for the same reason, is never red below PROTEIN_HARD_HI.
 function trendStatus(metricKey, y, [lo, hi]) {
   if (y >= lo && y <= hi) return "ok";
   if (y > hi && metricKey === "kcal") return "warn";
   if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
-  return y < lo * 0.7 || y > hi * 1.3 ? "crit" : "warn";
+  const redAbove = metricKey === "pro" ? Math.max(hi * 1.3, D_L.PROTEIN_HARD_HI) : hi * 1.3;
+  return y < lo * 0.7 || y > redAbove ? "crit" : "warn";
 }
 
 // ============================================================

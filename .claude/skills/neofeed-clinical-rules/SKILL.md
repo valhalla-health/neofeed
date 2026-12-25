@@ -440,7 +440,7 @@ keeps PN amino acid above 3.5 to trials. Pp, 2026-11-18, Q10: "PN amino acid เ
 critical (เส้น critical 4.5 รวมนมคงเดิม)": parenteral amino acid above 3.5 is amber, and 4.5 on TPN + feed
 stays the only critical line. No code changed: on the parenteral band the tile's amber starts above 3.5
 (since 2026-12-18 the tile alone: the "Protein off target" line is gone)
-(`CR-TGT-PROTEIN`; on DOL 1 above 2.5), and the enteral band tops out at 4.0, so amino acid above 3.5 plus
+(`CR-TGT-PROTEIN`; on DOL 1 above 2.0, term above 1.0), and the enteral band tops out at 4.0, so amino acid above 3.5 plus
 any counted feed at the switch (`CR-U-SWITCH`) is above 4.0 and amber. Donor milk at 120 mL/kg/d adds only
 0.96 g/kg/d, so AA 3.5 with it is 4.46, amber and not critical (Vera, 2026-11-24).
 
@@ -974,7 +974,8 @@ Term (Pp, 2026-12-25, Q37): Thai CPG 2565 Table 2.1 (p. 8, PDF p. 28) and R 3.4 
 acid alone; the figure this band grades is TPN amino acid plus the counted feed, so she joined 3.0 with the 3.5
 already in use. So TPN amino acid alone at 3.0–3.5 in a term infant stays green, above the CPG's "not over 3".
 Source: ESPGHAN 2018, van Goudoever R 3.1 (day 1 at least 1.5) and R 3.2 (from day 2 2.5–3.5); the DOL-1
-cap of 2.5 until 2026-12-25 was the Thai CPG's Table 2.1 (PDF p. 32), not ESPGHAN's. Day-1 starts in Avery Table 60.1 (2–3,
+band of 1.5–2.5 until 2026-12-25 was van Goudoever's Table 3 (p. 2319) and the Thai CPG's Table 2.1 (PDF p. 32).
+The trend graph's latest figure is red under 0.7 × the low end, and above only past 1.3 × the high end and 4.5 both. Day-1 starts in Avery Table 60.1 (2–3,
 ch 60 p. 2) and Fanaroff ch 42 (2.5–3.0) show amber. Pp, 2026-11-20, Q14: "Q12-14 ok", kept as coded (ASPEN 2023 starts amino acid at no more than
 3 g/kg/d). Enteral: Embleton R1 and Table 1.
 

@@ -71,6 +71,7 @@ for (const [k, y, band, want] of [
   ['kcal', 50, [90, 120], 'crit'], ['kcal', 80, [90, 120], 'warn'],
   ['gir', 5, [8, 10], 'warn'], ['gir', 2, [8, 10], 'warn'], ['gir', 7, [2.5, 5], 'warn'], ['gir', 12, [2.5, 5], 'warn'], ['gir', 12.5, [8, 10], 'crit'], ['gir', 9, [8, 10], 'ok'],
   ['pro', 5, [2.5, 3.5], 'crit'], ['fluid', 160, [80, 120], 'crit'],
+  ['pro', 1.5, [0, 1], 'warn'], ['pro', 3, [1, 2], 'warn'], ['pro', 4.6, [0, 1], 'crit'], ['pro', 4.5, [2.5, 3.5], 'warn'], ['pro', 5.1, [3.5, 4], 'warn'],
 ]) eq(`${k} ${y} on ${band.join('–')}`, trendStatus(k, y, band), want);
 
 console.log(`\n${fail === 0 ? 'LOG NA K GA 1120: ALL PASS' : `LOG NA K GA 1120: ${fail} FAILED`} (${pass} passed)`);

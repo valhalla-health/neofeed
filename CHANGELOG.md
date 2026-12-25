@@ -11,7 +11,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 Branch `claude/term-energy-by-dol`. `data.js` (`EARLY_ACUTE`, `TPN_TARGETS.protein` and `.kcal`, `TARGETS.girTarget`), `calculator.jsx`,
 `log.jsx`, `app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN` and `CR-TGT-KCAL` (Q40). Bands on screen
-only: no dose, stop, red line or printed figure moves, so `CONSTANTS_VERSION` stays.
+only: no dose, stop, critical limit or printed figure moves, so `CONSTANTS_VERSION` stays.
 
 - **Source.** Moltu 2021, ESPGHAN CoN, JPGN 2021;73:274–289, Table 2 (p. 283), the parenteral rows.
 - **DOL 1, early acute.** Preterm protein 1–2 g/kg/d (was 1.5–2.5), GIR target 3.5–5.5 mg/kg/min (was 4–8), energy 40–55 kcal/kg/d (was
@@ -22,7 +22,10 @@ only: no dose, stop, red line or printed figure moves, so `CONSTANTS_VERSION` st
 - **Preterm energy on DOL 3–7 stays 70–100**, which the TPN team wrote on 2026-10-25 beside Moltu's 60–80. On the same sheet they left the
   question of term rows blank.
 - By DOL and not by phase of illness (Pp): an infant who falls ill later keeps the later bands.
-- The Reference page's amino-acid card lists the DOL 1 bands.
+- **Trend graph.** Its latest protein figure turned red at 1.3 × the band's top, which on the new DOL 1 bands is 1.3 g/kg/d (term) and 2.6
+  (preterm), far under the Calculator's 4.5. It is now never red at or below `PROTEIN_HARD_HI`; from DOL 2 nothing changes. Its low side, red
+  under 0.7 × the band's foot, follows the new bands.
+- The Guidelines page lists the DOL 1 bands, protein and energy in the amino-acid card and GIR in the GIR card.
 - Pp only; no second clinician.
 
 ## Session 2026-12-25 (8) — The GIR target follows the day and birth status, and a term infant's protein band is 1.5–3.5

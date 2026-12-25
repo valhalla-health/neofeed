@@ -5156,7 +5156,6 @@ function GuidelinesPanel() {
               <SectionHead>NeoFeed's DOL 1 bands · early acute, ESPGHAN 2021</SectionHead>
               {[["Preterm", D_A.EARLY_ACUTE.preterm], ["Term", D_A.EARLY_ACUTE.term]].flatMap(([who, b]) => [
                 <RangeRow key={who + "p"} label={`${who}, protein`} {...span(b.protein)} unit="g/kg/day" />,
-                <RangeRow key={who + "g"} label={`${who}, GIR`} {...span(b.gir)} unit="mg/kg/min" />,
                 <RangeRow key={who + "k"} label={`${who}, energy (DOL 1–2)`} {...span(b.kcal)} unit="kcal/kg/day" />,
               ])}
               <SectionHead>Specific AAs</SectionHead>
@@ -5184,6 +5183,8 @@ function GuidelinesPanel() {
               <RangeRow label="Advance" min="+1" max={`+${G.pn.gir.preterm.step}`} unit="mg/kg/min per day" />
               <RangeRow label="Term start" min={G.pn.gir.term.start[0]} max={G.pn.gir.term.start[1]} unit="mg/kg/min" />
               <RangeRow label="Term target" min={G.pn.gir.term.target[0]} max={G.pn.gir.term.target[1]} unit="mg/kg/min" />
+              <RangeRow label="NeoFeed's DOL 1 target, preterm" {...span(D_A.EARLY_ACUTE.preterm.gir)} unit="mg/kg/min" note="Early acute, ESPGHAN 2021" />
+              <RangeRow label="NeoFeed's DOL 1 target, term" {...span(D_A.EARLY_ACUTE.term.gir)} unit="mg/kg/min" note="Early acute, ESPGHAN 2021" />
               <SectionHead>Hyperglycemia management</SectionHead>
               <Rule level="warn" title={`BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`} body="Reduce GIR first (step down 1–2 mg/kg/min)" />
               <Rule level="crit" title={`BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`} body={`Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised`} />
