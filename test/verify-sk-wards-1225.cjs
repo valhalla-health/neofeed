@@ -201,6 +201,7 @@ T.section('§ 5 what the TPN room has not given', () => {
   await tap(sk()); await tap(pin('PICU')); await tap(pin('SCN'));
   T.eq('6.16 PICU then SCN pinned: first, in that order, out of สก.', tiles(), ['PICU', 'SCN', 'NICU', 'สก 15A', 'สก 6 / IPCCU']);
   T.eq('6.17 the button says so', [pin('PICU').getAttribute('aria-pressed'), pin('NICU').getAttribute('aria-pressed')], ['true', 'false']);
+  T.eq('6.17b a picture with no words, on the tile\'s corner and not inside its button', [W.norm(pin('PICU')) || '', !!pin('PICU').querySelector('svg'), !!pin('PICU').closest('.ward-tile')], ['', true, false]);
   await page('b@kcmh.test');
   T.eq('6.18 another account on the same PC has its own', tiles(), ['NICU', 'SCN']);
   await page('A@kcmh.test ');

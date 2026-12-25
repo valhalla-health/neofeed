@@ -132,9 +132,23 @@ function WardTile({ label, sub, list, log, today, onPick }) {
     /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 14, marginTop: 8, fontSize: 12.5 } }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontSize: 18, fontWeight: 600 } }, list.length), /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)" } }, " active")), /* @__PURE__ */ React.createElement("span", { style: { color: needs === 0 ? "var(--ok)" : "var(--crit)" } }, /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontSize: 18, fontWeight: 600 } }, needs), /* @__PURE__ */ React.createElement("span", null, " needs entry")))
   );
 }
+function PinArt() {
+  return /* @__PURE__ */ React.createElement("svg", { width: "26", height: "26", viewBox: "0 0 32 32", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("g", { transform: "rotate(28 16 16)", strokeLinecap: "round", strokeLinejoin: "round" }, /* @__PURE__ */ React.createElement("path", { className: "needle", d: "M16 21v8", fill: "none", strokeWidth: "2" }), /* @__PURE__ */ React.createElement("path", { className: "skirt", d: "M8.5 21c0-3.6 3.2-5.6 7.5-5.6s7.5 2 7.5 5.6c0 .8-.6 1.2-1.4 1.2H9.9c-.8 0-1.4-.4-1.4-1.2z", strokeWidth: "1.4" }), /* @__PURE__ */ React.createElement("circle", { className: "head", cx: "16", cy: "10", r: "7.6", strokeWidth: "1.4" }), /* @__PURE__ */ React.createElement("path", { className: "shine", d: "M11.6 8.2c.5-1.5 1.7-2.5 3.1-2.7", fill: "none", strokeWidth: "1.5" }), /* @__PURE__ */ React.createElement("path", { className: "face", d: "M13.4 10.2h.01M18.6 10.2h.01M14.2 12.4c.9 1 2.7 1 3.6 0", fill: "none", strokeWidth: "1.5" })));
+}
 function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList, pinned = false, onPin }) {
   const logged = list.filter((p) => D_R.hasLogOnDate(log[p.sessionId], today)).length;
-  return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8, minWidth: 0 } }, /* @__PURE__ */ React.createElement(WardTile, { label, sub, list, log, today, onPick }), (onPrintList || onPin) && /* @__PURE__ */ React.createElement("div", { className: "ward-cell-btns" }, onPrintList && /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ React.createElement(WardTile, { label, sub, list, log, today, onPick }), onPin && /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: `ward-pin${pinned ? " is-on" : ""}`,
+      "aria-pressed": pinned,
+      onClick: () => onPin(ward),
+      "aria-label": `Pin ${label} ไว้บนสุด`,
+      title: pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"
+    },
+    /* @__PURE__ */ React.createElement(PinArt, null)
+  )), onPrintList && /* @__PURE__ */ React.createElement(
     "button",
     {
       type: "button",
@@ -145,19 +159,7 @@ function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList,
     /* @__PURE__ */ React.createElement(Icon, { name: "pdf", size: 14 }),
     " Print order",
     /* @__PURE__ */ React.createElement("span", { className: "ward-print-n" }, /* @__PURE__ */ React.createElement("span", { className: "num" }, logged), " ราย")
-  ), onPin && /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      className: `btn ward-pin${pinned ? " is-on" : ""}`,
-      "aria-pressed": pinned,
-      onClick: () => onPin(ward),
-      "aria-label": `Pin ${label} ไว้บนสุด`,
-      title: pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"
-    },
-    /* @__PURE__ */ React.createElement(Icon, { name: "pin", size: 14 }),
-    " Pin"
-  )));
+  ));
 }
 function heldWards(wards) {
   return D_R.WARDS.filter((w) => Array.isArray(wards) ? wards.includes(w.key) : !w.group);

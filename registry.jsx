@@ -212,6 +212,22 @@ function WardTile({ label, sub, list, log, today, onPick }) {
   );
 }
 
+// A plump push pin with a smile (Pp, 2026-12-25: "รูปน่ารักๆ"). Its colours are the .ward-pin rule's: pale until
+// pinned. Coral, not --crit: red on this page means an infant still needs an entry.
+function PinArt() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <g transform="rotate(28 16 16)" strokeLinecap="round" strokeLinejoin="round">
+        <path className="needle" d="M16 21v8" fill="none" strokeWidth="2" />
+        <path className="skirt" d="M8.5 21c0-3.6 3.2-5.6 7.5-5.6s7.5 2 7.5 5.6c0 .8-.6 1.2-1.4 1.2H9.9c-.8 0-1.4-.4-1.4-1.2z" strokeWidth="1.4" />
+        <circle className="head" cx="16" cy="10" r="7.6" strokeWidth="1.4" />
+        <path className="shine" d="M11.6 8.2c.5-1.5 1.7-2.5 3.1-2.7" fill="none" strokeWidth="1.5" />
+        <path className="face" d="M13.4 10.2h.01M18.6 10.2h.01M14.2 12.4c.9 1 2.7 1 3.6 0" fill="none" strokeWidth="1.5" />
+      </g>
+    </svg>
+  );
+}
+
 // One ward's tile with its Print order button under it (Pp, 2026-10-12: a
 // print button on the first page, for each ward, in the same words as the
 // calculator's). A sibling of the tile, not inside it: the tile is itself a
@@ -221,23 +237,22 @@ function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList,
   const logged = list.filter(p => D_R.hasLogOnDate(log[p.sessionId], today)).length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} />
-      {(onPrintList || onPin) && (
-        <div className="ward-cell-btns">
-          {onPrintList && (
-            <button type="button" className="btn ward-print" onClick={() => onPrintList(ward)}
-              aria-label={`Print order ${label} — submit แล้ว ${logged} ราย`}>
-              <Icon name="pdf" size={14} /> Print order
-              <span className="ward-print-n"><span className="num">{logged}</span> ราย</span>
-            </button>
-          )}
-          {onPin && (
-            <button type="button" className={`btn ward-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned} onClick={() => onPin(ward)}
-              aria-label={`Pin ${label} ไว้บนสุด`} title={pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"}>
-              <Icon name="pin" size={14} /> Pin
-            </button>
-          )}
-        </div>
+      {/* The pin sits on the tile's top right corner (Pp, 2026-12-25), beside the tile's <button>, not inside it. */}
+      <div style={{ position: "relative" }}>
+        <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} />
+        {onPin && (
+          <button type="button" className={`ward-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned} onClick={() => onPin(ward)}
+            aria-label={`Pin ${label} ไว้บนสุด`} title={pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"}>
+            <PinArt />
+          </button>
+        )}
+      </div>
+      {onPrintList && (
+        <button type="button" className="btn ward-print" onClick={() => onPrintList(ward)}
+          aria-label={`Print order ${label} — submit แล้ว ${logged} ราย`}>
+          <Icon name="pdf" size={14} /> Print order
+          <span className="ward-print-n"><span className="num">{logged}</span> ราย</span>
+        </button>
       )}
     </div>
   );

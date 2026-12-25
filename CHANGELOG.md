@@ -27,7 +27,7 @@ Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine
   the eight still to come. สก 17B was 19C2 (Pp's correction).
 - `applySkWardsGrant` gives every doctor in the Staff sheet these wards (Pp). Not run yet.
 - On the admin's dashboard a ward of สก. shows, and its beds count, only while an infant is on it.
-- **Pin a ward (Pp).** A Pin button on each ward puts it first on the ward page, in the order pinned, any number; a
+- **Pin a ward (Pp).** The push pin on each ward's top right corner puts it first on the ward page, in the order pinned, any number; a
   pinned ward of สก. comes out of its tile. Kept per account in the browser (`neofeed_wardpins_<e-mail>`), so a phone
   and a ward PC each keep their own.
 - The Need Entry lock stays on NICU and SCN, the wards Pp named for it.
