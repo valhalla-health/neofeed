@@ -1105,6 +1105,8 @@ ESPGHAN 2022, 3.0–5.0 mmol/kg.
 {"case": "no GA, 2,499 g, DOL 10: preterm", "side": "inside", "fn": "TPN_TARGETS.ca", "args": [10, 2499], "want": [64, 140]}
 {"case": "term on full feeds: the enteral band", "side": "inside", "fn": "TARGETS.ca", "args": [10, true, 3000, 3000, 39], "want": [120, 200]}
 {"case": "GA 39+0, 3 kg, DOL 10, Ca 60 / P 40.3: the sheet prints the term bands", "side": "outside", "infant": {"g": 3000, "ga": 39}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 2, "10% Ca gluconate": 60, "Glycophos": 2.6}, "expect": {"prints": ["Ca 30–60 mg/kg/day (Ca:P 1–1.7:1 mass)", "P 20–40 mg/kg/day"], "shows": "Range30–60", "hides": "CalciumLow"}}
+{"case": "GA 38+0, born 1,400 g, now 1,500 g, DOL 20: still preterm (Q35)", "side": "inside", "fn": "TPN_TARGETS.ca", "args": [20, 1500, 1400, 38], "want": [64, 140]}
+{"case": "the same infant at 1,501 g: term, the change Pp kept (Q35)", "side": "outside", "fn": "TPN_TARGETS.ca", "args": [20, 1501, 1400, 38], "want": [30, 60]}
 ```
 
 ### CR-TGT-P · phosphorus band
@@ -1986,8 +1988,8 @@ An answered question keeps its evidence, so it can be reopened.
 - **Q34 · `CR-TGT-CA`, `CR-TGT-P`, `CR-TGT-MG`, `CR-TGT-CAP`:** answered, Pp 2026-12-25, the same reply: term by GA at birth of 37
   weeks or more, not PMA. By PMA, GA 28+0 at 1,600 g went from Ca 64–140 to 30–60 between DOL 63 and 64, with the risk
   of metabolic bone disease still there. Na and K stay on PMA (Q23).
-- **Q35 · the same four:** open. The 1,500 g line is read on the held weight, so a term infant born small, GA 38+0 at 1,400 g, goes
-  from the preterm rows to the term ones between 1,500 and 1,501 g (Ca 64–140 to 30–60). Keep that, or GA at birth alone?
+- **Q35 · the same four:** answered, Pp 2026-12-25: "คงแบบเดิม". The 1,500 g line stays, read on the held weight, so a term infant
+  born small, GA 38+0 at 1,400 g, has the preterm rows until more than 1,500 g, then the term ones (Ca 64–140 to 30–60).
 
 ## Sources
 

@@ -13,7 +13,8 @@ Branch `claude/nice-euler-tjepmg`. `data.js`, `calculator.jsx`, `log.jsx`, `app.
 `neofeed-clinical-rules`, `docs/CLINICAL_CONSTANTS.md`. `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges
 move, no dose, volume or mL does, and an order saved before is held for a re-save before it reprints.
 Pp only; no second clinician. Source: Mihatsch 2018's birth-to-6-months row and Thai CPG 2565 Table 6.1 (PDF p. 61),
-from Pp's table; 1.25 and 1.85 are the unit's own numbers around its 1.7. Pp settled Q33 (both ends) and Q34 (GA at birth) the same day.
+from Pp's table; 1.25 and 1.85 are the unit's own numbers around its 1.7. Pp settled Q33 (both ends),
+Q34 (GA at birth) and Q35 (the 1,500 g line stays) the same day.
 
 - **Term** (born at ≥ 37 weeks and > 1,500 g; an ex-preterm keeps the preterm rows after PMA 37, unlike Na and K): PN Ca 30–60, P 20–40, Mg 2.4–5 mg/kg/d and Ca:P
   1.0–1.7 on every day (Q30). A term infant at the guideline's own maximum read Low on both tiles from DOL 8, and
