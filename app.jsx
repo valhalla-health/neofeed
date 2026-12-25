@@ -5154,7 +5154,7 @@ function GuidelinesPanel() {
             <div className="card-h">
               <Icon name="drop" size={14} color="var(--brand)" />
               Fluid targets (mL/kg/day) by DOL + birth weight
-              <Badge>Jochum 2018</Badge>
+              <Badge>Fanaroff · Thai CPG 2565</Badge>
             </div>
             <div className="card-b">
               {/* TARGETS.fluid: Fanaroff Table 96.1, by birth weight only (Pp,
@@ -5165,6 +5165,17 @@ function GuidelinesPanel() {
                   ["<750g", PN.fluid.under750], ["750–1000g", PN.fluid.from750to1000],
                   ["1001–1500g", PN.fluid.from1001to1500], [">1500g", PN.fluid.over1500],
                 ].map(([label, t]) => [label, ...["d1to2", "d3to7", "d8plus"].map((d) => rng(t[d]))])}
+              />
+              <div style={{ margin: "6px 0 14px", fontSize: 11, color: "var(--ink-3)" }}>
+                Fanaroff: the default plan in Step 1 starts at the lower end.
+              </div>
+              {/* The band the trend graph draws, read through TARGETS.fluidBand
+                  at one weight per row (Pp, 2026-12-25). */}
+              <PhaseTable
+                cols={["Trend graph band", "DOL 1", "DOL 2", "DOL 3", "DOL 4", "DOL 5", "DOL 6–7", "DOL 8+"]}
+                rows={[
+                  ["<750g", 700, 26], ["750–999g", 900, 27], ["1000g", 1000, 27], ["1001–1500g", 1200, 29], [">1500g preterm", 2000, 34], ["Term", 3000, 38],
+                ].map(([label, g, ga]) => [label, ...[1, 2, 3, 4, 5, 6, 8].map((d) => rng(D_A.TARGETS.fluidBand(d, g, g, ga)))])}
               />
               {/* Typed: IWL 30 and 120 are held only in PN.fluid.note's text, the
                   incubator's 80–90 % humidity and the UO target nowhere. */}

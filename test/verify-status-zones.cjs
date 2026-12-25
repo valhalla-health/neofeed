@@ -157,7 +157,6 @@ console.log('\n── § 2 each bar is tiled exactly, and red means a hard limit
 const HARD = {                                          // where red must start, as % of the bar
   'GIR (readout)': 12 / 16 * 100,                       // TPN team, 2026-10-25: red above 12 (it was 13, Praew 2026-09-22)
   'Protein': 4.5 / 5.5 * 100,                           // TPN team, 2026-10-25 (it was 4.8)
-  'Energy (total)': 160 / 180 * 100,                    // ESPGHAN 2022: never above 160 (D.KCAL_HARD_HI)
   'K⁺ in bag': 120 / 200 * 100,                         // central: red above 120 on a bar that ends at the 200 maximum (D.K_BAG_MEQ_PER_L, 2026-09-28)
 };
 for (const { name, container } of mounted) {

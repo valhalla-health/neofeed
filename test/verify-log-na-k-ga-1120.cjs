@@ -53,10 +53,19 @@ eq('GA 28+0, 1,600 g, DOL 64 (PMA 37+0): Ca stays on the preterm row, by GA at b
 eq('…and P 50–108', pickTarget('p', row(64, 1600), { bw: 1000, ga: 28 }), [50, 108]);
 eq('no GA, 3 kg, DOL 10: the 2,500 g fallback, Na 2–3', pickTarget('na', row(10, 3000), { bw: 3000 }), [2, 3]);
 
-console.log('\n── the Log tab picks the fluid band by weight, Fanaroff Table 96.1 (Q24) ──');
+console.log('\n── the Log tab picks the joined fluid band, Fanaroff and Thai CPG (Q39) ──');
 eq('GA 34+0, 2,600 g, DOL 1: > 1,500 g, 60–80', pickTarget('fluid', row(1, 2600), { bw: 2600, ga: 34 }), [60, 80]);
-eq('GA 38+0, 2,600 g, DOL 1: the same row, no GA', pickTarget('fluid', row(1, 2600), { bw: 2600, ga: 38 }), [60, 80]);
-eq('600 g, DOL 1: < 750 g, 100–200', pickTarget('fluid', row(1, 600), { bw: 600, ga: 24 }), [100, 200]);
+eq('GA 38+0, 2,600 g, DOL 1: the term row, 40–80', pickTarget('fluid', row(1, 2600), { bw: 2600, ga: 38 }), [40, 80]);
+eq('GA 29, 1,200 g, DOL 5: 80–180', pickTarget('fluid', row(5, 1200), { bw: 1200, ga: 29 }), [80, 180]);
+eq('600 g, DOL 1: 100–200 with the CPG 80–100', pickTarget('fluid', row(1, 600), { bw: 600, ga: 24 }), [80, 200]);
+
+console.log('\n── the latest figure: energy never red above its band, GIR red only past 12 (Q36, Q38) ──');
+for (const [k, y, band, want] of [
+  ['kcal', 160, [90, 120], 'warn'], ['kcal', 200, [115, 140], 'warn'], ['kcal', 120, [90, 120], 'ok'],
+  ['kcal', 50, [90, 120], 'crit'], ['kcal', 80, [90, 120], 'warn'],
+  ['gir', 5, [8, 10], 'warn'], ['gir', 2, [8, 10], 'warn'], ['gir', 7, [2.5, 5], 'warn'], ['gir', 12, [2.5, 5], 'warn'], ['gir', 12.5, [8, 10], 'crit'], ['gir', 9, [8, 10], 'ok'],
+  ['pro', 5, [2.5, 3.5], 'crit'], ['fluid', 160, [80, 120], 'crit'],
+]) eq(`${k} ${y} on ${band.join('–')}`, trendStatus(k, y, band), want);
 
 console.log(`\n${fail === 0 ? 'LOG NA K GA 1120: ALL PASS' : `LOG NA K GA 1120: ${fail} FAILED`} (${pass} passed)`);
 process.exit(fail === 0 ? 0 : 1);

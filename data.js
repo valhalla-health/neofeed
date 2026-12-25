@@ -975,14 +975,24 @@ const ENTERAL_TARGETS = {
 };
 
 // Fanaroff 12th ed. Table 96.1 (ch 96 p. 4), total water by birth weight and
-// age, mL/kg/day: the fluid band every tile, the No-TPN minimum and the Step 1
-// default read (TARGETS.fluid; Pp, 2026-11-20). One copy: the Reference page
+// age, mL/kg/day: the No-TPN minimum and the Step 1 default read its lower end
+// (TARGETS.fluid; Pp, 2026-11-20), and TARGETS.fluidBand joins it with the CPG. One copy: the Reference page
 // shows it through ESPGHAN_TARGETS.pn.fluid.
 const FLUID_BY_BW = {
   under750:       { d1to2: [100, 200], d3to7: [120, 200], d8plus: [120, 180] },
   from750to1000:  { d1to2: [80, 150],  d3to7: [100, 150], d8plus: [120, 180] },
   from1001to1500: { d1to2: [60, 100],  d3to7: [80, 150],  d8plus: [120, 180] },
   over1500:       { d1to2: [60, 80],   d3to7: [100, 150], d8plus: [120, 180] },
+};
+
+// Thai CPG 2565 Tables 5.1 (p. 26) and 5.2 (p. 27), mL/kg/day: DOL 1 to 5, then
+// the days 6-7 of its phase 2 and phase 3 after them. DOL 5 is in both tables;
+// 5.1's figure is used. 1,500 g itself is on the 1,000-1,500 g row (Q26).
+const FLUID_CPG = {
+  term:           [[40, 60],  [50, 70],   [60, 80],   [60, 100],  [100, 140], [140, 170], [140, 160]],
+  over1500:       [[60, 80],  [80, 100],  [100, 120], [120, 140], [140, 160], [140, 160], [140, 160]],
+  from1000to1500: [[70, 90],  [90, 110],  [110, 130], [130, 150], [160, 180], [140, 160], [140, 160]],
+  under1000:      [[80, 100], [100, 120], [120, 140], [140, 160], [160, 180], [140, 160], [140, 160]],
 };
 
 // ── TARGETS — general DOL + weight-aware lookup ───────────────
@@ -1014,6 +1024,18 @@ const TARGETS = {
     const row = w < 750 ? FLUID_BY_BW.under750 : w <= 1000 ? FLUID_BY_BW.from750to1000
       : w <= 1500 ? FLUID_BY_BW.from1001to1500 : FLUID_BY_BW.over1500;
     return (!dol || dol <= 2) ? row.d1to2 : dol <= 7 ? row.d3to7 : row.d8plus;
+  },
+  // The fluid band the trend graph draws: `fluid` joined with the Thai CPG's row
+  // for the day, lowest end to highest (Pp, 2026-12-25). Step 1's default plan
+  // and the No-TPN minimum stay on `fluid`, so neither starts lower. Term is
+  // _bornTerm, as for Ca, P and protein.
+  fluidBand: (dol, wtG, bwG, ga) => {
+    const w = (bwG && wtG < bwG) ? bwG : wtG;
+    const rows = _bornTerm(wtG, bwG, ga) ? FLUID_CPG.term : w < 1000 ? FLUID_CPG.under1000
+      : w <= 1500 ? FLUID_CPG.from1000to1500 : FLUID_CPG.over1500;
+    const cpg = !dol || dol <= 1 ? rows[0] : dol <= 5 ? rows[dol - 1] : dol <= 7 ? rows[5] : rows[6];
+    const base = TARGETS.fluid(dol, wtG, bwG);
+    return [Math.min(base[0], cpg[0]), Math.max(base[1], cpg[1])];
   },
 
   // GIR mg/kg/min — Joosten K et al. 2018 (ESPGHAN)
@@ -1542,10 +1564,8 @@ function rangeStatus(value, [lo, hi], { hardHi = null, hardLo = null } = {}) {
 // source). From 2026-09-22 to 2026-10-27 it was 13, with 12–13 an amber
 // margin (Praew: "GIR bar turn red at >13").
 const GIR_HARD_HI = 12;
-// Energy ceiling — ESPGHAN 2022 EN: 140–160 kcal/kg/d only for suboptimal
-// growth, once protein and other nutrients are sufficient, and never above
-// 160 (CUPA 2023 lecture, slide 17). 140–160 grades amber, above 160 red.
-const KCAL_HARD_HI = 160;
+// Energy has no red: above its band it is amber at any figure, with no reason
+// asked (Pp, 2026-12-25). Until then above 160 kcal/kg/d was critical.
 // Hard limits that had no source from the first commit until the TPN team set
 // them (2026-10-25, provenance audit of 2026-10-17 § 3.8). Each is critical
 // above the figure, so it is ordered only with a reason; NPE:AA below 12 is a
@@ -4497,7 +4517,7 @@ window.NEOFEED_DATA = {
   rangeStatus, estimateOsmolarity, calcGIR, girToGPerKg, displayNum,
   // The ONE GIR grading — the Calculator and the Alerts page both call it, so
   // the same saved GIR can never be amber on one screen and red on the other.
-  girStatus, gradeNum, GIR_HARD_HI, KCAL_HARD_HI,
+  girStatus, gradeNum, GIR_HARD_HI,
   PROTEIN_HARD_HI, LIPID_IV_KCAL_PER_G, caPStatus, LIPID_IV_HARD_HI, K_IV_HARD_HI, NPE_IV_CRIT_LO, OSM_PERIPHERAL_MAX, DEX_PERIPHERAL_MAX_PCT,
   // Step 3's Lipid volume tap: the syringe to a whole mL, the dose from it;
   // both pumps' rates to 0.1 mL/hr and the hours they run; lipid g/kg/h on those

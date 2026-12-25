@@ -148,6 +148,12 @@ order's. A saved order keeps the weight it was dosed on and prints as it did, an
 so a bump would only make the ward re-save every old order. No second clinician's sign-off: the decisions are Pp's
 alone.
 
+A seventh, 2026-12-25, keeps `2026-12-25.1`: energy above 160 kcal/kg/d is amber, not critical (`KCAL_HARD_HI` is gone,
+Q38), and the trend graph's fluid band joins Fanaroff Table 96.1 with Thai CPG 2565 Tables 5.1 and 5.2
+(`TARGETS.fluidBand`, `FLUID_CPG`, Q39). Step 1's default plan and the No-TPN minimum stay on `TARGETS.fluid`. No dose,
+volume or printed figure moves. A new order above 160 prints no energy reason; a reason already saved still prints. No
+second clinician's sign-off: the decisions are Pp's alone.
+
 Format `YYYY-MM-DD` or `YYYY-MM-DD.N`. `test/verify-provenance-stamp.cjs` enforces the format and
 rejects a leading `=`, `+`, `-` or `@`, which a spreadsheet would read as a formula.
 

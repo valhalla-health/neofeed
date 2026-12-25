@@ -145,7 +145,6 @@
     "LIPID_IV_KCAL_PER_G": { "unit": "kcal/g of IV lipid", "sign": "positive" },
     "LIPID_GKGH.max": { "unit": "g/kg/h", "sign": "positive" },
     "K_IV_HARD_HI": { "unit": "mEq/kg/d", "sign": "positive" },
-    "KCAL_HARD_HI": { "unit": "kcal/kg/d", "sign": "positive" },
     "MAX_ZN_MG_DAY": { "unit": "mg elemental Zn/d", "sign": "positive" },
     "NPE_IV_CRIT_LO": { "unit": "kcal non-protein/g amino acid", "sign": "positive" },
     "HEPARIN_USUAL_MAX_U_ML": { "unit": "U/mL of the prepared bag", "sign": "positive" },
@@ -177,7 +176,7 @@
   "bands": {
     "TPN_TARGETS": {
       "protein": { "args": "dol,wtG,bwG", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
-      "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" }, "hiAtMost": "KCAL_HARD_HI" },
+      "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" } },
       "lipid": { "args": "dol", "unit": "g/kg/d", "hiAtMost": "LIPID_IV_HARD_HI" },
       "na": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "na" } },
       "k": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "k" }, "hiAtMost": "K_IV_HARD_HI" },
@@ -190,7 +189,7 @@
     },
     "ENTERAL_TARGETS": {
       "protein": { "args": "none", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
-      "kcal": { "args": "none", "unit": "kcal/kg/d", "within": { "backend": "kcal" }, "hiAtMost": "KCAL_HARD_HI" },
+      "kcal": { "args": "none", "unit": "kcal/kg/d", "within": { "backend": "kcal" } },
       "lipid": { "args": "none", "unit": "g/kg/d",
         "within": { "lo": 2.4, "hi": 13, "proposed": "0.5x to 1.5x today's 4.8-8.1 (ESPGHAN 2022, data.js)" } },
       "na": { "args": "none", "unit": "mmol/kg/d", "within": { "backend": "na" } },
@@ -204,12 +203,13 @@
     },
     "TARGETS": {
       "fluid": { "args": "dol,wtG,bwG", "unit": "mL/kg/d", "within": { "backend": "fluid" } },
+      "fluidBand": { "args": "dol,wtG,bwG", "unit": "mL/kg/d", "within": { "backend": "fluid" } },
       "gir": { "args": "none", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "girTarget": { "args": "dol,wtG,bwG", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "girPreterm": { "args": "none", "shape": "object", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "girTerm": { "args": "none", "shape": "object", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "protein": { "args": "dol", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
-      "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" }, "hiAtMost": "KCAL_HARD_HI" },
+      "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" } },
       "lipid": { "args": "dol", "unit": "g/kg/d",
         "within": { "lo": 0.25, "hi": 13, "proposed": "0.5x to 1.5x today's 0.5-8.1 (ESPGHAN 2018 and 2022, data.js)" } },
       "na": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "na" } },
