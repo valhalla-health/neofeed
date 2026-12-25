@@ -249,7 +249,8 @@ on its clean checkout and fails if that changes anything (stale or hand-edited `
 shell tokens), and checks shell byte-identity. Alongside it, parallel shards (§ CI in parallel shards, the
 last section) run every `verify-*.cjs` (plus `DEAD=0` for the Factor harness) **twice**: against the
 sources, and with the compiled preload, where a harness that mounts modules but swapped none fails the step.
-`verify-calc-compare.cjs` alone runs once, in the sources pass, since it never loads `compiled/`. CI runs
+`verify-calc-compare.cjs`, `verify-babel-cache.cjs` and `verify-boot-midnight-1225.cjs` run once, in the
+sources pass, for the reason each has in `tools/checks.json`. CI runs
 on each pull request and on pushes to `main`; a push to `release` runs nothing, since its tree is always a
 `main` commit already passed.
 The sources pass installs no browser, so there `verify-sync-gate-and-poll.cjs`'s Chromium measurement
@@ -2535,3 +2536,10 @@ superseded row, "other" and an unknown infant left out; a week not yet settled h
 protein by day of life, with no infant count on a block row; the tab written once per finished period and unchanged after an erasure and a late order;
 no patient field; out of `doPost`'s reach, and a schema fault or a foreign header throws before anything is written.
 No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 planted rule changes each turn it red.
+
+## The shared boot and midnight, 2026-12-25 — one harness added
+
+`verify-boot-midnight-1225.cjs` loads `review-0917-boot.cjs` in a child process whose clock starts at a chosen Bangkok
+time, and checks that the boot's `TODAY` is still the live day 1.5 s later: at midday, 1 s and 4 minutes before midnight,
+1 s before the growth day, and late on the growth day. No npm dependencies. Sources pass only, as it mounts no `.jsx`.
+Four of its five cases are red on the old boot.
