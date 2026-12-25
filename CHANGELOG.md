@@ -13,12 +13,13 @@ Branch `claude/zinc-target`. `data.js` (`znTargetFor`, `ZN_BAG_MAX_MG_L`, `znTop
 `CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
 
 Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย". Peditrace 1 mL/kg gives 0.25 mg/kg/d,
-and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35) and says to add zinc for them (Q11, p. 96).
+and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35, PDF p. 55) and says to add zinc for them (Q11, p. 96, PDF p. 116).
 
 - **The target** shows under the zinc total for an infant born before 37 weeks, by GA at birth alone. It turns amber
   below 0.4 or above 0.5, and the folded Step 5 says when it is not reached. No alert line, as decided on 2026-12-18.
 - **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
-- **The bag** shows an amber line above 10 mg/L (p. 96, precipitation), and the button says so before it is pressed.
+- **The bag** shows an amber line above 10 mg/L (p. 96, precipitation), and the button says so before it is pressed. The folded
+  Step 5 says it too (Vera).
 - **Not on Center Point:** the target shows and the button does not, because its packet has no ZnSO₄ slot.
 - **Second clinician:** none yet. Pp asked for it in chat; the TPN team has not seen it.
 - **For the TPN team:** the CPG gives no age at which the preterm target ends, so it does not end here. Feeds are not counted; the target is

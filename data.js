@@ -1197,11 +1197,11 @@ const LIPID_GKGH = { max: 0.17, pumpMax: 0.2 };
 // Total elemental zinc reaching the infant per day — Peditrace plus ZnSO₄ —
 // above which an order is a critical alert (KCMH TPN team, 2026-09-22).
 const MAX_ZN_MG_DAY = 5;
-// Zinc in the bag, mg/L, above which it may precipitate (Thai CPG 2565 p. 96,
+// Zinc in the bag, mg/L, above which it may precipitate (Thai CPG 2565 p. 96, PDF p. 116,
 // Q11: "ไม่เกิน 10 มก./ลิตร"). An amber line under the zinc total; it moves no dose.
 const ZN_BAG_MAX_MG_L = 10;
 // PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null.
-// Thai CPG 2565 Table 7.1 (p. 35): "ทารกเกิดก่อนกำหนด" 400–500 mcg/kg/d, no age
+// Thai CPG 2565 Table 7.1 (p. 35, PDF p. 55): "ทารกเกิดก่อนกำหนด" 400–500 mcg/kg/d, no age
 // at which it ends; Q11 (p. 96): the trace-element products in Thailand fall
 // short of it, so zinc is added. Domellöf 2018 R 7.8 the same. By GA at birth
 // alone: a term infant of 1,500 g or less is the CPG's term row, unlike Ca, P and

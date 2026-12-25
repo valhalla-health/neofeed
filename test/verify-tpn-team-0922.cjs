@@ -235,10 +235,12 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     at({ ga: 36.6 });
     ok('born at 36+6 wk: the target shows, not reached on Peditrace alone', /0\.4–0\.5 mg\/kg\/d/.test(target()) && /ยังไม่ถึงเป้า/.test(target()), box());
     ok('…and nothing is filled in by itself', !(Number(inputFor('ZnSO₄').value) > 0), inputFor('ZnSO₄').value);
-    ok('…the button offers 0.2 mg/kg/d', /0\.2 mg\/kg\/d/.test(text(add())), text(add()));
+    ok('…the button offers 0.2 mg Zn/kg/d', /ใส่ ZnSO₄ 0\.2 mg Zn\/kg\/d/.test(text(add())), text(add()));
     click(add());
     eq('one tap fills ZnSO₄ 0.2', Number(inputFor('ZnSO₄').value), 0.2);
     ok('…0.45 mg/kg/d, on target, button gone', /0\.45 mg\/kg\/d/.test(box()) && !/ยังไม่ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
+    setField('ZnSO₄', 0.1);
+    ok('0.1 already typed: the button says it changes it to 0.2, not adds 0.2', /ปรับ ZnSO₄ เป็น 0\.2 mg Zn\/kg\/d/.test(text(add())), text(add()));
     setField('ZnSO₄', 0.15);
     ok('0.4 mg/kg/d is on target', !/ยังไม่ถึงเป้า|เกินเป้า/.test(target()), box());
     setField('ZnSO₄', 0.25);
@@ -263,7 +265,12 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     setField('ZnSO₄', 0.25); setField('Volume(mL/day)', 100);
     ok('1 mg in 100 mL = 10 mg/L: no line', !container.querySelector('.zn-conc'), box());
     setField('Volume(mL/day)', 90);
-    ok('1 mg in 90 mL = 11.1 mg/L: the line shows', /11\.1 mg\/L/.test(text(container.querySelector('.zn-conc'))), box());
+    ok('1 mg in 90 mL = 11.1 mg/L: the line shows', /11\.1 mg\/L/.test(text(container.querySelector('.zn-conc'))) && /ลด ZnSO₄/.test(text(container.querySelector('.zn-conc'))), box());
+    click(head());
+    ok('…and folded, Step 5 still names it', /Zinc ในถุง 11\.1 mg\/L/.test(text(head())), text(head()));
+    click(head());
+    setField('ZnSO₄', 0); setField('Volume(mL/day)', 45);
+    ok('Peditrace alone, 0.5 mg in 45 mL: raise the volume, with no ZnSO₄ to lower', /เพิ่ม volume/.test(text(container.querySelector('.zn-conc'))) && !/ลด ZnSO₄/.test(text(container.querySelector('.zn-conc'))), box());
   });
 
   await section('§1b ZnSO₄ is saved, diffed, compounded × Factor and printed', async () => {

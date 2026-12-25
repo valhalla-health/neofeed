@@ -4800,6 +4800,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               {znPerKg > 0 && <span className="step-summary-chip">ZnSO₄ {znPerKg} mg Zn/kg</span>}
               {/* Step 5 starts folded, so the shortfall is said here too. */}
               {znLow && <span className="step-summary-chip zn-low-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · ยังไม่ถึงเป้า {tZn.join("–")} mg/kg/d</span>}
+              {znMgPerL > D.ZN_BAG_MAX_MG_L && <span className="step-summary-chip zn-conc-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc ในถุง {fmt(znMgPerL, 1)} mg/L · เกิน {D.ZN_BAG_MAX_MG_L}</span>}
               <span className="step-summary-chip">Heparin {heparinUmL} U/mL</span>
             </div>
           )}
@@ -4839,22 +4840,22 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                     </div>
                     {tZn && (
                       <div className="zn-target" style={{ marginTop:4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" }}>
-                        เป้าเด็กเกิดก่อน {D.PRETERM_GA_WK} wk <span className="num">{tZn.join("–")}</span> mg/kg/d ทาง PN (ไม่นับนม){znLow ? " · ยังไม่ถึงเป้า" : znHigh ? " · เกินเป้า" : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
+                        เป้า zinc ทาง PN (ไม่นับนม) เด็กเกิดก่อน {D.PRETERM_GA_WK} wk: <span className="num">{tZn.join("–")}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? " · เกินเป้า" : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
                       </div>
                     )}
                     {znAdd > 0 && !centerPoint && (
                       <button type="button" className="btn sm zn-add" style={{ marginTop:6 }} onClick={() => setZnPerKg(znAdd)}>
-                        ใส่ ZnSO₄ {znAdd} mg/kg/d
+                        {znPerKg > 0 ? "ปรับ ZnSO₄ เป็น" : "ใส่ ZnSO₄"} {znAdd} mg Zn/kg/d
                       </button>
                     )}
                     {znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && (
                       <div className="zn-add-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
-                        ถ้าใส่ ในถุงจะเป็น <span className="num">{fmt(znAddMgPerL, 1)}</span> mg/L เกิน {D.ZN_BAG_MAX_MG_L} mg/L ให้ใส่น้อยลงหรือเพิ่ม volume
+                        ถ้าใส่เท่านี้ zinc ในถุงจะเป็น <span className="num">{fmt(znAddMgPerL, 1)}</span> mg/L เกิน {D.ZN_BAG_MAX_MG_L} mg/L เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume
                       </div>
                     )}
                     {znMgPerL > D.ZN_BAG_MAX_MG_L && (
                       <div className="zn-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
-                        ในถุง <span className="num">{fmt(znMgPerL, 1)}</span> mg/L · เกิน {D.ZN_BAG_MAX_MG_L} mg/L เสี่ยงตกตะกอน ให้ลด ZnSO₄ หรือเพิ่ม volume
+                        Zinc ในถุง <span className="num">{fmt(znMgPerL, 1)}</span> mg/L เกิน {D.ZN_BAG_MAX_MG_L} mg/L เสี่ยงตกตะกอน {znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"}
                       </div>
                     )}
                   </div>
