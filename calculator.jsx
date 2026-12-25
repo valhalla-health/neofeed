@@ -140,6 +140,8 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     noTpn: src.noTpn === true,
     totalTPN_mL: src.totalTPN_mL ?? 0,
     deadVol_mL: src.deadVol_mL ?? 0,
+    // Only on an order whose dead space was typed for a ward of สก. (deadVolFor); no other row gains a key.
+    ...(src.deadVolFor ? { deadVolFor: String(src.deadVolFor) } : {}),
     dexPct: src.dexPct ?? 0,
     aaPerKg: src.aaPerKg ?? 0,
     // Which amino-acid stock (a KCMH_STOCK key). Absent from every entry saved
@@ -193,10 +195,11 @@ function calcInputKey(inputs) {
 // wards). A saved order being reopened never comes through here: its dead
 // space is part of the record, and so is an unsaved draft's. On a ward whose
 // dead space is not known yet nothing is carried: the order copied from may
-// have been made on NICU or SCN, and its 30 mL would pass as this ward's.
+// have been made on NICU or SCN, and its 30 mL would pass as this ward's. Nor
+// does one typed for such a ward follow the infant to NICU.
 function newOrderDeadVol(src, patient) {
   if (window.NEOFEED_DATA.deadVolPending(patient)) return 0;
-  const v = Number(src?.deadVol_mL);
+  const v = src?.deadVolFor ? 0 : Number(src?.deadVol_mL);
   return v > 0 ? v : window.NEOFEED_DATA.defaultDeadVolFor(patient);
 }
 
@@ -1203,10 +1206,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // set (ปริมาตรคาสาย, sheet G8). Pharmacy prepares totalTPN_mL + this (sheet G7).
   // 0 = no overfill, which is how NeoFeed behaved before the Factor existed.
   const [deadVol_mL, setDeadVol_mL] = useState(0);
-  // When the dead space in the box was saved, for an order opened again; null once it is typed, or on a new order.
-  // One saved on NICU does not pass for the ward the infant has since moved to (D.deadVolFromEarlierWard).
-  const [deadVolSavedAt, setDeadVolSavedAt] = useState(null);
-  const typeDeadVol = (v) => { setDeadVol_mL(v); setDeadVolSavedAt(null); };
+  // The ward the dead space was typed for, where the TPN room still owes that ward's (D.deadVolPending); "" otherwise.
+  // Saved with the order, so NICU's 30 mL never passes for a ward of สก. after a transfer.
+  const [deadVolFor, setDeadVolFor] = useState("");
+  const typeDeadVol = (v) => { setDeadVol_mL(v); setDeadVolFor(D.deadVolPending(patient) ? D.patientWard(patient) : ""); };
   const [dexPct, setDexPct] = useState(0);
   const [aaPerKg, setAaPerKg] = useState(0);
   const [aaProduct, setAaProduct] = useState("aminoven10");   // KCMH_STOCK key — see aaStockKey
@@ -1512,6 +1515,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     noTpnStash.current = null;
     setTotalTPN_mL(n.totalTPN_mL);
     setDeadVol_mL(n.deadVol_mL);
+    setDeadVolFor(n.deadVolFor || "");
     setDexPct(n.dexPct);
     setAaPerKg(n.aaPerKg);
     setAaProduct(n.aaProduct);
@@ -1684,7 +1688,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       at: editEntry.calcInput?.orderAt || editEntry.lastModified || "",
       revision: Number(editEntry.calcInput?.orderRev) || editEntry.revisionNumber || 1,
     } : null);
-    setDeadVolSavedAt(editEntry && !D.isDraftEntry(editEntry) ? (editEntry.calcInput?.orderAt || editEntry.lastModified || "") : null);
     setSavedDosingWt(editEntry ? savedDosingWeightOf(editEntry) : null);
     setSavedCalcVersion(editEntry ? D.savedCalcVersionOf(editEntry) : null);
     setSavedFiguresV(savedFiguresVOf(editEntry));
@@ -1730,7 +1733,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find(m => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
       }
-      if (D.isDraftEntry(editEntry) && D.deadVolFromEarlierWard(patient, editEntry.lastModified)) src.deadVol_mL = 0;
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n));
       setPrefilledFrom(null);
@@ -1764,7 +1766,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // A day without one never had its route chosen for a bag: every such row
       // saved before then holds the old default, "central", so an infant on
       // feeds alone, or coming back to TPN, would start a bag on Central unasked.
-      const src = { ...base, deadVol_mL: newOrderDeadVol(base, patient),
+      const src = { ...base, deadVol_mL: newOrderDeadVol(base, patient), deadVolFor: "",
         route: bagRouteFrom(base) };
       // The plan carries over from the previous order; the WEIGHT never does
       // (boxWeight, above). Until 2026-09-23 the whole row came over, weight
@@ -1812,7 +1814,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // bag, as the baseline above does.
     // It may have been a draft nobody submitted, so its weight stands in for nothing.
     setPriorWt(null);
-    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient) }, 0, false, fluidMidpoint(wtDefault));
+    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient), deadVolFor: "" }, 0, false, fluidMidpoint(wtDefault));
 
     if (restored?.savedAt) {
       setPrefilledFrom({ savedAt: restored.savedAt });
@@ -1837,7 +1839,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const currentInputs = () => normalizeCalcInput({
     curWtG, tpnWtOverrideG, fluidTargetPerKg, otherIV_mL, drug_mL,
     ioInput, ioOutput, drainContent, ioUseTpnWt, noDrain,
-    route, noTpn: noTpnOn, totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaProduct: aaStockKey, lipidPerKg, lipidDripHours,
+    route, noTpn: noTpnOn, totalTPN_mL, deadVol_mL, deadVolFor, dexPct, aaPerKg, aaProduct: aaStockKey, lipidPerKg, lipidDripHours,
     naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
     enType, enVol, enFreq, enType2, enVol2, enFreq2, isMEN,
     inclSoluvit, inclPeditrace, znPerKg, inclAddamel, heparinUmL,
@@ -1905,8 +1907,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // Typed before the infant was weighed: keep the weight now in the box.
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
       : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
-    if (D.deadVolFromEarlierWard(patient, draftOffer.savedAt)) typed.deadVol_mL = 0;
-    if (Number(typed.deadVol_mL) !== Number(deadVol_mL)) setDeadVolSavedAt(null);
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
@@ -2628,7 +2628,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
   // A ward whose dead space the TPN room has not given yet (WARDS tpnPending): a bag needs one typed, never a 0
   // taken for granted. Not asked of a nurse, who enters I/O and cannot change the order.
-  const deadVolOld = deadVolSavedAt !== null && deadVol_mL > 0 && D.deadVolFromEarlierWard(patient, deadVolSavedAt);
+  const deadVolOld = deadVol_mL > 0 && D.deadVolPending(patient) && deadVolFor !== D.patientWard(patient);
   const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   // Stocks that add up to more than the bag as printed (WFI below 0): no

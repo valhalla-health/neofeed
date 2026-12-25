@@ -20,7 +20,8 @@ Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine
 - **Nothing guessed for the TPN room.** Its sticker label and dead space are not in: the room's page says so in place of
   the sticker, and a TPN order cannot be submitted until its dead space is typed. A copied order brings no dead
   space along: after a transfer, NICU's 30 mL would have passed as this ward's. An
-  order or draft saved before the move asks for it again too.
+  order or draft saved before the move asks for it again too: the order keeps the ward it was typed for
+  (`calcInput.deadVolFor`, on these wards only).
 - A bed is stored as "SK15A 1" and reads "สก 15A-1". A tap on สก. opens the wards the account holds; an admin also sees
   the eight still to come. สก 17B was 19C2 (Pp's correction).
 - `applySkWardsGrant` gives every doctor in the Staff sheet these wards (Pp). Not run yet.

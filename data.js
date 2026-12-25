@@ -3744,18 +3744,6 @@ function deadVolPending(patient) {
   const ward = wardByKey(patientWard(patient));
   return !!(ward && ward.tpnPending);
 }
-// Whether a dead space set at `at` (an ISO time) was set on another ward than the one the patient is on now, where the
-// TPN room still owes this ward's: the last bed left on another ward was left after it. A time that cannot be read
-// counts as before the move.
-function deadVolFromEarlierWard(patient, at) {
-  if (!deadVolPending(patient)) return false;
-  const here = patientWard(patient);
-  const hops = (Array.isArray(patient.bedHistory) ? patient.bedHistory : []).filter(h => h && normalizeBed(h.bed) && wardGroup(h.bed) !== here);
-  if (!hops.length) return false;
-  const hop = hops[hops.length - 1];
-  const left = Date.parse(hop.at || `${hop.date}T23:59:59+07:00`);
-  return !(Date.parse(at || "") > left);
-}
 // The labels of the wards that start at `ml` of dead space, in table order.
 // The calculator's dead-space hint names them ("NICU/SCN starts at 30").
 function wardLabelsStartingAt(ml) {
@@ -4520,7 +4508,7 @@ window.NEOFEED_DATA = {
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
-  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending, deadVolFromEarlierWard,
+  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,

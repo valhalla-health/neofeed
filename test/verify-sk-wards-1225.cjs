@@ -246,21 +246,37 @@ T.section('§ 5 what the TPN room has not given', () => {
   await calc({ patient: child('SK15A 1'), editEntry: todays(0) });
   T.eq('7.6 a doctor on the same order is', asks(), true);
 
-  // An order made on NICU this morning, opened after the move at 10:00 (made-up times on the ward's day).
-  const moved = { ...child('SK15A 1'), bedHistory: [{ bed: 'NICU 3', date: today, at: today + 'T03:00:00.000Z' }] };
-  const at = (dv, time, over) => { const e = todays(dv); return { ...e, lastModified: today + time, ...over, calcInput: { ...e.calcInput, orderAt: today + time } }; };
-  const EARLY = 'T02:00:00.000Z', LATE = 'T04:00:00.000Z';
-  await calc({ patient: moved, editEntry: at(30, EARLY) });
+  // The order keeps the ward its dead space was typed for, so no time has to be compared.
+  const forWard = (dv, ward, over) => { const e = todays(dv); return { ...e, ...over, calcInput: { ...e.calcInput, ...(ward ? { deadVolFor: ward } : {}) } }; };
+  await calc({ patient: child('SK15A 1'), editEntry: forWard(30, '') });
   T.eq('7.7 today\'s NICU order, opened after the move: its 30 shows, and this ward\'s is asked for', [Number(dead().value), asks()], [30, true]);
-  await tap([...field('ปริมาตรคาสาย').parentElement.querySelectorAll('button')].find(b => W.norm(b) === '30' || /^30\b/.test(W.norm(b))));
+  await tap([...field('ปริมาตรคาสาย').parentElement.querySelectorAll('button')].find(b => /^30\b/.test(W.norm(b))));
   T.eq('7.8 …30 pressed for this ward: taken', [Number(dead().value), asks()], [30, false]);
-  await calc({ patient: moved, editEntry: at(30, EARLY, { status: 'draft' }) });
-  T.eq('7.9 a draft kept on NICU opens with none', [Number(dead().value) || 0, asks()], [0, true]);
-  await calc({ patient: moved, editEntry: at(25, LATE) });
-  T.eq('7.10 an order saved after the move stands', [Number(dead().value), asks()], [25, false]);
-  await calc({ patient: moved, editEntry: at(30, EARLY), nurseAccount: true });
-  T.eq('7.11 a nurse is still not asked', asks(), false);
-  await calc({ patient: { ...moved, currentBed: 'SCN 2' }, editEntry: at(30, EARLY) });
-  T.eq('7.12 nor is anyone after a move to SCN', asks(), false);
+  await calc({ patient: child('SK15A 1'), editEntry: forWard(30, '', { status: 'draft' }) });
+  T.eq('7.9 a draft kept on NICU is asked too', asks(), true);
+  await calc({ patient: child('SK15A 1'), editEntry: forWard(25, 'SK15A') });
+  T.eq('7.10 an order whose dead space was typed for this ward stands', [Number(dead().value), asks()], [25, false]);
+  await calc({ patient: child('PICU 1'), editEntry: forWard(25, 'SK15A') });
+  T.eq('7.11 …and is asked again on another ward of สก.', asks(), true);
+  await calc({ patient: child('SK15A 1'), editEntry: forWard(30, ''), nurseAccount: true });
+  T.eq('7.12 a nurse is still not asked', asks(), false);
+  await calc({ patient: child('SCN 2'), baselineEntry: { ...order(25), calcInput: { ...order(25).calcInput, deadVolFor: 'SK15A' } } });
+  T.eq('7.13 a copy on SCN of an order from สก. starts at 30', [Number(dead().value), asks()], [30, false]);
+  const open = { key: 'moving', dol: 13, editEntry: null, baselineEntry: order(30), previousEntry: null, userLabel: 'Dr T', userEmail: 'doc@kcmh.test',
+    onLog: async () => ({ ok: true }), onUpdate: async () => ({ ok: true }), onSaved: noop, onWeightChange: noop };
+  await render(h(window.Calculator || G.Calculator, { ...open, patient: child('NICU 1') }));
+  const before = asks();
+  await render(h(window.Calculator || G.Calculator, { ...open, patient: child('SK15A 1') }));
+  T.eq('7.14 the infant moves while the form is open: asked from then on', [before, asks()], [false, true]);
+  // What is saved: the ward goes with a สก. order, and an NICU order gains no key.
+  const sent = async (bed, dv) => {
+    let out = null;
+    await calc({ patient: child(bed), baselineEntry: order(30), onLog: async (e) => { out = e; return { ok: true, entryId: 'e-1', lastModified: 'l' }; } });
+    if (dv) await set(dead(), dv);
+    await tap(probe().querySelector('button.save-draft'));
+    return out && [out.calcInput.deadVol_mL, 'deadVolFor' in out.calcInput ? out.calcInput.deadVolFor : null];
+  };
+  T.eq('7.15 saved on สก 15A with its ward', await sent('SK15A 1', '25'), [25, 'SK15A']);
+  T.eq('7.16 saved on NICU as before', await sent('NICU 1'), [30, null]);
   T.done();
 })().catch(e => { console.error(e); process.exit(1); });

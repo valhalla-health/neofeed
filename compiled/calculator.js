@@ -80,6 +80,8 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     noTpn: src.noTpn === true,
     totalTPN_mL: src.totalTPN_mL ?? 0,
     deadVol_mL: src.deadVol_mL ?? 0,
+    // Only on an order whose dead space was typed for a ward of สก. (deadVolFor); no other row gains a key.
+    ...src.deadVolFor ? { deadVolFor: String(src.deadVolFor) } : {},
     dexPct: src.dexPct ?? 0,
     aaPerKg: src.aaPerKg ?? 0,
     // Which amino-acid stock (a KCMH_STOCK key). Absent from every entry saved
@@ -126,7 +128,7 @@ function calcInputKey(inputs) {
 }
 function newOrderDeadVol(src, patient) {
   if (window.NEOFEED_DATA.deadVolPending(patient)) return 0;
-  const v = Number(src?.deadVol_mL);
+  const v = src?.deadVolFor ? 0 : Number(src?.deadVol_mL);
   return v > 0 ? v : window.NEOFEED_DATA.defaultDeadVolFor(patient);
 }
 function bagRouteFrom(src) {
@@ -747,10 +749,10 @@ function Calculator({
   const noTpnOn = noTpn && !centerPoint;
   const [totalTPN_mL, setTotalTPN_mL] = useState(0);
   const [deadVol_mL, setDeadVol_mL] = useState(0);
-  const [deadVolSavedAt, setDeadVolSavedAt] = useState(null);
+  const [deadVolFor, setDeadVolFor] = useState("");
   const typeDeadVol = (v) => {
     setDeadVol_mL(v);
-    setDeadVolSavedAt(null);
+    setDeadVolFor(D.deadVolPending(patient) ? D.patientWard(patient) : "");
   };
   const [dexPct, setDexPct] = useState(0);
   const [aaPerKg, setAaPerKg] = useState(0);
@@ -948,6 +950,7 @@ function Calculator({
     noTpnStash.current = null;
     setTotalTPN_mL(n.totalTPN_mL);
     setDeadVol_mL(n.deadVol_mL);
+    setDeadVolFor(n.deadVolFor || "");
     setDexPct(n.dexPct);
     setAaPerKg(n.aaPerKg);
     setAaProduct(n.aaProduct);
@@ -1073,7 +1076,6 @@ function Calculator({
       at: editEntry.calcInput?.orderAt || editEntry.lastModified || "",
       revision: Number(editEntry.calcInput?.orderRev) || editEntry.revisionNumber || 1
     } : null);
-    setDeadVolSavedAt(editEntry && !D.isDraftEntry(editEntry) ? editEntry.calcInput?.orderAt || editEntry.lastModified || "" : null);
     setSavedDosingWt(editEntry ? savedDosingWeightOf(editEntry) : null);
     setSavedCalcVersion(editEntry ? D.savedCalcVersionOf(editEntry) : null);
     setSavedFiguresV(savedFiguresVOf(editEntry));
@@ -1100,7 +1102,6 @@ function Calculator({
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
       }
-      if (D.isDraftEntry(editEntry) && D.deadVolFromEarlierWard(patient, editEntry.lastModified)) src.deadVol_mL = 0;
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n));
       setSavedOrderKey(orderKeyWithoutIo(n));
@@ -1118,6 +1119,7 @@ function Calculator({
       const src = {
         ...base,
         deadVol_mL: newOrderDeadVol(base, patient),
+        deadVolFor: "",
         route: bagRouteFrom(base)
       };
       const baselineWeight = src.curWtG ?? src.wtG ?? baselineEntry.weight;
@@ -1149,7 +1151,7 @@ function Calculator({
     const wtDefault = recorded?.w ?? restored?.curWtG ?? restored?.wtG ?? patient.bw ?? 0;
     const fresh = restored ? { ...restored, ...NEW_DAY_IO } : {};
     setPriorWt(null);
-    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient) }, 0, false, fluidMidpoint(wtDefault));
+    applyCalcInput({ ...fresh, route: bagRouteFrom(fresh), curWtG: boxWeight, tpnWtOverrideG: 0, deadVol_mL: newOrderDeadVol(fresh, patient), deadVolFor: "" }, 0, false, fluidMidpoint(wtDefault));
     if (restored?.savedAt) {
       setPrefilledFrom({ savedAt: restored.savedAt });
     } else {
@@ -1173,6 +1175,7 @@ function Calculator({
     noTpn: noTpnOn,
     totalTPN_mL,
     deadVol_mL,
+    deadVolFor,
     dexPct,
     aaPerKg,
     aaProduct: aaStockKey,
@@ -1257,8 +1260,6 @@ function Calculator({
     if (!draftOffer) return;
     setNursingApplied(null);
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
-    if (D.deadVolFromEarlierWard(patient, draftOffer.savedAt)) typed.deadVol_mL = 0;
-    if (Number(typed.deadVol_mL) !== Number(deadVol_mL)) setDeadVolSavedAt(null);
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     const nAutoG = Math.max(n.curWtG, bwG);
     const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
@@ -1781,7 +1782,7 @@ function Calculator({
   const stockAtZeroMl = stocksAtZeroMl.length > 0;
   const stockAtZeroMlText = `${stocksAtZeroMl.join(", ")} ปัดแล้วเหลือ 0 mL ห้อง TPN ตวงไม่ได้ — ปรับขนาดยา หรือเอาออกจากถุง`;
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
-  const deadVolOld = deadVolSavedAt !== null && deadVol_mL > 0 && D.deadVolFromEarlierWard(patient, deadVolSavedAt);
+  const deadVolOld = deadVol_mL > 0 && D.deadVolPending(patient) && deadVolFor !== D.patientWard(patient);
   const deadVolMissing = !nurseAccount && bagOrdered && (!(deadVol_mL > 0) || deadVolOld) && !centerPoint && !scratch && D.deadVolPending(patient);
   const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   const bagOverfull = bagOrdered && calc.wfiVol < 0;
