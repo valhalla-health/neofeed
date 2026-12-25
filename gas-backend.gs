@@ -6946,6 +6946,263 @@ function qiSubmitTimesNightly() {
   return qiSubmitTimesRefresh();
 }
 
+// ── QI: the unit's TPN orders per finished week, as totals (Pp, 2026-12-24) ──
+// Pp, 2026-12-24: the totals as a draft, hidden when they come from fewer than
+// 5 infants, with no ward split. One tab, QI_WeeklyTotals, for the whole unit
+// (the wards of QI_SUBMIT_WARDS together, as QI_SubmitTimes' "ALL" row):
+//   kind "week"   one row per week, Monday to Sunday: infants, orders, late
+//                 (after the cut-off) and revised
+//   kind "block"  four rows per 28 days, one per band of day of life: the
+//                 mean of Daily_Log's kcal (H) and pro (G) columns
+// An order is counted as qiSubmitDays counts it: the current row whose route
+// starts "TPN", not a draft, of an infant with a registry row that is not
+// erased, in a ward of the ward table at the moment of Submit.
+//
+// Three rules keep counts that come from 1 to 4 infants out of the tab. They
+// do not cover a shown row whose infants are all alike: 5 infants, 5 orders
+// and 5 late says each of the five had one order and it was late.
+//  1. A row from fewer than QI_WEEKLY_MIN_INFANTS infants is hidden: "yes" in
+//     `hidden` and every figure blank. A period with no order is hidden too.
+//     What is kept back is the row's figures. That it has fewer than 5 infants
+//     is what "hidden" says, and the shown week rows of the same 28 days can
+//     narrow that (16 infants in a week over four hidden bands is 4 in each,
+//     when every infant has an order with energy and protein).
+//  2. Inside a shown row, a count that comes from 1 to 4 infants is blank, and
+//     so is a count that leaves 1 to 4 infants behind it (orders minus late is
+//     the orders on time). 0 is shown. This covers each count and the
+//     differences that are themselves a count of orders. `late` and `revised`
+//     overlap, so their difference in general counts no set of orders and is
+//     not tested; where it does (revised 0, or late equal to orders) it equals
+//     a count that is.
+//  3. A finished period is written once and never again. The run only adds
+//     the periods the tab does not hold yet; it never clears or rewrites a row.
+//     Totals rebuilt after an erasure, a late revision or a discharge would
+//     differ from the earlier ones by one infant, and the two subtracted would
+//     show that infant. So a later change in Daily_Log does not reach a
+//     written row, and an erasure does not lower one (REFERENCE.md § QI: weekly
+//     totals has what that leaves open).
+//
+// Admission-day orders (Pp, 2026-12-12, as in QI_SubmitTimes): a late admission
+// forces an order after the cut-off that is not a process failure, so `late`
+// counts only timed orders not dated the infant's admission day (Patient_Registry
+// H), and `late_of` is how many of those there were. `late_of` is blank when
+// it comes from 1 to 4 infants, or when the orders outside it (admission-day
+// ones and ones with no Submit stamp) do, since `orders` minus `late_of` is
+// their count. `late` is blank too when `orders` minus `late` comes from 1 to 4.
+//
+// A period is written once it has been over for QI_WEEKLY_SETTLE_DAYS whole
+// days, so a version sent after midnight on its last day is in.
+// Nothing here is reachable from doPost: qiWeeklyTotalsRefresh() runs from the
+// editor (REFERENCE.md § QI: weekly totals). The tab holds no patient field.
+var QI_WEEKLY_TAB = "QI_WeeklyTotals";
+var QI_WEEKLY_MIN_INFANTS = 5;       // Pp, 2026-12-24
+// The first Monday on or after QI_SUBMIT_FROM: weeks and 28-day blocks are
+// both counted from it, so a block is always four whole weeks of the tab.
+var QI_WEEKLY_FROM = "2026-11-02";
+var QI_WEEKLY_SETTLE_DAYS = 2;
+var QI_WEEKLY_BLOCK_DAYS = 28;
+var QI_WEEKLY_BANDS = [["DOL 1-3", 1, 3], ["DOL 4-7", 4, 7], ["DOL 8-14", 8, 14], ["DOL 15+", 15, Infinity]];
+var QI_WEEKLY_HEADERS = ["kind", "from", "to", "group", "hidden", "infants", "orders", "late", "late_of", "late_pct",
+  "revised", "kcal_mean", "protein_mean", "min_infants", "cutoff", "frozen_at"];
+var QI_WEEKLY_WIDTH = QI_WEEKLY_HEADERS.length;   // 16, A–P
+
+function _qiWeeklyCell() {
+  return { ids: {}, orders: 0, late: 0, lateOf: 0, lateIds: {}, lateNot: {}, outIds: {},
+    revised: 0, revIds: {}, revNot: {}, kcal: [], pro: [] };
+}
+function _qiWeeklyMean(list) {
+  var sum = 0;
+  for (var i = 0; i < list.length; i++) sum += list[i];
+  return list.length ? Math.round(sum / list.length * 10) / 10 : "";
+}
+
+// Pure: Daily_Log and Patient_Registry rows exactly as getValues() returns them
+// (row 0 the header; Daily_Log A–AM, as qiSubmitDays) -> { rows, leftOut }.
+// `rows`: one array per QI_WEEKLY_HEADERS, every week from `opts.from` that ends
+// on or before `opts.through`, then every 28-day block that does. `opts`: from
+// (a Monday, default QI_WEEKLY_FROM), through ("YYYY-MM-DD", ward time; default
+// QI_WEEKLY_SETTLE_DAYS + 1 days before `now`), minInfants, cutoff ("HH:MM"),
+// now (a Date). `leftOut` counts, by reason, the TPN orders in those weeks that
+// this build leaves out of every row, and in noNutrition the ones of a finished
+// 28-day block that it counts in their week but leaves out of the means. It is for the run's log and is never
+// written to the tab.
+function qiWeeklyTotals(logRows, patRows, opts) {
+  opts = opts || {};
+  var now = opts.now instanceof Date ? opts.now : new Date();
+  var k = opts.minInfants == null ? QI_WEEKLY_MIN_INFANTS : Number(opts.minInfants);
+  if (!isFinite(k)) throw new Error("minInfants must be a number");
+  var cutoff = opts.cutoff == null ? QI_SUBMIT_CUTOFF : String(opts.cutoff);
+  var cutoffMs = _qiClockMs(cutoff);
+  if (cutoffMs == null) throw new Error("cutoff must be HH:MM, 00:00 to 23:59");
+  var from = String(opts.from || QI_WEEKLY_FROM);
+  var through = String(opts.through || _addDaysKey_(_wardDateKey(now), -(QI_WEEKLY_SETTLE_DAYS + 1)));
+  var out = { rows: [], leftOut: { noRegistryRow: 0, erased: 0, drafts: 0, otherWard: 0, noNutrition: 0 } };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(through)) return out;
+  if (new Date(from + "T00:00:00Z").getUTCDay() !== 1) throw new Error("from must be a Monday");
+
+  var weeks = [], blocks = [];
+  for (var w = from; _addDaysKey_(w, 6) <= through; w = _addDaysKey_(w, 7)) weeks.push(_qiWeeklyCell());
+  for (var b = from; _addDaysKey_(b, QI_WEEKLY_BLOCK_DAYS - 1) <= through; b = _addDaysKey_(b, QI_WEEKLY_BLOCK_DAYS)) {
+    blocks.push(QI_WEEKLY_BANDS.map(_qiWeeklyCell));
+  }
+  if (!weeks.length) return out;
+  var last = _addDaysKey_(from, 7 * weeks.length - 1);
+  var fromMs = Date.parse(from + "T00:00:00Z");
+
+  var pat = {};
+  for (var i = 1; i < (patRows ? patRows.length : 0); i++) {
+    var id = String((patRows[i] || [])[0] || "");
+    if (id) pat[id] = patRows[i];
+  }
+  var rows = (logRows || []).slice(1);
+  var byEntryId = {};
+  for (var e = 0; e < rows.length; e++) byEntryId[String(rows[e][25] || "")] = rows[e];
+  var instantMs = function (v) { var d = _sheetInstant_(v); return d ? d.getTime() : null; };
+
+  for (var r = 0; r < rows.length; r++) {
+    var row = rows[r];
+    if (row[37]) continue;                                   // superseded by a later revision
+    if (!/^TPN/.test(String(row[13] || ""))) continue;       // the TPN room's orders only
+    var date = _wardDateKey(row[0]);
+    if (!date || date < from || date > last) continue;
+    var sid = String(row[1] || "");
+    var p = pat[sid];
+    if (!p) { out.leftOut.noRegistryRow++; continue; }
+    if (_isPdpaErased(p)) { out.leftOut.erased++; continue; }
+    if (String(row[14] || "").trim().toLowerCase() === "draft") { out.leftOut.drafts++; continue; }
+    var midnight = _qiMidnightMs(date);
+    var signer = _orderSignerWalk(row, byEntryId).row;
+    var finalMs = instantMs(signer[33]);
+    var seenMs = finalMs == null ? instantMs(row[26]) : finalMs;
+    var ward = _qiWardAt(p, seenMs == null ? midnight + QI_DAY_MS - 1 : seenMs);
+    if (QI_SUBMIT_WARDS.indexOf(ward) < 0) { out.leftOut.otherWard++; continue; }
+
+    var day = Math.round((Date.parse(date + "T00:00:00Z") - fromMs) / QI_DAY_MS);
+    var c = weeks[Math.floor(day / 7)];
+    var timed = finalMs != null;
+    var admitDay = String(_fmtDate(p[7]) || "").trim();
+    var isAdmitDay = admitDay !== "" && admitDay === date;
+    // By the minute shown, as QI_SubmitTimes' after_cutoff.
+    var late = timed && Math.floor((finalMs - midnight) / 60000) * 60000 > cutoffMs;
+    var rev = _numSafe((_parseJson(row[24], {}) || {}).orderRev, 0) || _numSafe(signer[35], 1);
+    c.ids[sid] = 1; c.orders++;
+    if (timed && !isAdmitDay) {
+      c.lateOf++;
+      if (late) { c.late++; c.lateIds[sid] = 1; } else c.lateNot[sid] = 1;
+    } else c.outIds[sid] = 1;
+    if (timed && rev > 1) { c.revised++; c.revIds[sid] = 1; } else c.revNot[sid] = 1;
+
+    var bands = blocks[Math.floor(day / QI_WEEKLY_BLOCK_DAYS)];
+    if (!bands) continue;                                    // its block is not over yet
+    var dol = Number(row[2]), kcal = Number(row[7]), pro = Number(row[6]);
+    if (row[7] === "" || row[6] === "" || row[7] == null || row[6] == null
+        || !isFinite(kcal) || !isFinite(pro) || !isFinite(dol) || kcal <= 0 || pro < 0 || dol < 1) {
+      out.leftOut.noNutrition++;
+      continue;
+    }
+    // The first band whose last day is not before `dol`, so a day of life
+    // that is not a whole number still falls in one band.
+    for (var q = 0; q < QI_WEEKLY_BANDS.length; q++) {
+      if (dol > QI_WEEKLY_BANDS[q][2]) continue;
+      bands[q].ids[sid] = 1; bands[q].kcal.push(kcal); bands[q].pro.push(pro);
+      break;
+    }
+  }
+
+  var count = function (set) { return Object.keys(set).length; };
+  var small = function (set) { var n = count(set); return n > 0 && n < k; };
+  var union = function (a, b) { var u = {}, key; for (key in a) u[key] = 1; for (key in b) u[key] = 1; return u; };
+  var frozenAt = now.toISOString();
+  for (var wi = 0; wi < weeks.length; wi++) {
+    var wk = weeks[wi], wFrom = _addDaysKey_(from, 7 * wi);
+    var head = ["week", wFrom, _addDaysKey_(wFrom, 6), "ALL"];
+    if (count(wk.ids) < k) {
+      out.rows.push(head.concat(["yes", "", "", "", "", "", "", "", "", k, cutoff, frozenAt]));
+      continue;
+    }
+    // Vera, 2026-12-24. `late` leaves two counts behind it: late_of minus late
+    // (the orders on time) and orders minus late (those and the ones outside
+    // late_of). `late_of` is a count of its own infants and leaves orders minus
+    // late_of behind it.
+    var lateN = small(wk.lateIds) || small(wk.lateNot) || small(union(wk.lateNot, wk.outIds)) ? "" : wk.late;
+    var lateOf = small(wk.outIds) || small(union(wk.lateIds, wk.lateNot)) ? "" : wk.lateOf;
+    var latePct = lateN === "" || lateOf === "" || wk.lateOf === 0 ? "" : Math.round(100 * wk.late / wk.lateOf);
+    var revised = small(wk.revIds) || small(wk.revNot) ? "" : wk.revised;
+    out.rows.push(head.concat(["no", count(wk.ids), wk.orders, lateN, lateOf, latePct, revised, "", "", k, cutoff, frozenAt]));
+  }
+  for (var bi = 0; bi < blocks.length; bi++) {
+    var bFrom = _addDaysKey_(from, QI_WEEKLY_BLOCK_DAYS * bi), bTo = _addDaysKey_(bFrom, QI_WEEKLY_BLOCK_DAYS - 1);
+    for (var g = 0; g < QI_WEEKLY_BANDS.length; g++) {
+      var cell = blocks[bi][g], shown = count(cell.ids) >= k;
+      // No infant count on a block row (cold check, 2026-12-24): a week's
+      // `infants` less the shown bands' could bound a hidden band's count, and at 4 gave it.
+      out.rows.push(["block", bFrom, bTo, QI_WEEKLY_BANDS[g][0], shown ? "no" : "yes", "", "", "", "", "", "",
+        shown ? _qiWeeklyMean(cell.kcal) : "", shown ? _qiWeeklyMean(cell.pro) : "", k, cutoff, frozenAt]);
+    }
+  }
+  return out;
+}
+
+// Adds to QI_WeeklyTotals the finished weeks and blocks it does not hold yet,
+// from QI_WEEKLY_FROM. Run ▸ qiWeeklyTotalsRefresh from the editor. A period
+// already in the tab (its kind and its `from`) is skipped whole, whatever
+// Daily_Log says now: this function never clears, rewrites or deletes a row.
+// A tab whose header is not QI_WEEKLY_HEADERS stops the run before anything is
+// written. It reads two tabs and writes only its own, and takes no lock: run
+// it from one editor window at a time, or two runs can add a week twice. Logs
+// counts only.
+function qiWeeklyTotalsRefresh() {
+  var ss = _book();
+  var patSheet = getSheetPat(ss), logSheet = getSheetLog(ss);
+  _pharmacySchemaNow(patSheet, "Patient_Registry");
+  _pharmacySchemaNow(logSheet, "Daily_Log");
+  var sh = ss.getSheetByName(QI_WEEKLY_TAB);
+  var have = [];
+  var tabRows = sh ? sh.getLastRow() : 0;
+  if (tabRows >= 1) {
+    have = sh.getRange(1, 1, tabRows, Math.min(QI_WEEKLY_WIDTH, sh.getMaxColumns())).getValues();
+    if (have[0].map(String).join("|") !== QI_WEEKLY_HEADERS.join("|")) {
+      throw new Error("QI_WeeklyTotals: the tab's header is not this version's; nothing was written");
+    }
+  }
+  var held = {};
+  for (var h = 1; h < have.length; h++) {
+    var f = have[h][1];
+    held[String(have[h][0]) + "|" + (f instanceof Date ? _wardDateKey(f) : String(f))] = 1;
+  }
+  var lastRow = logSheet.getLastRow();
+  var width = Math.min(LOG_WIDTH, logSheet.getMaxColumns());
+  var logRows = lastRow < 1 ? [] : logSheet.getRange(1, 1, lastRow, width).getValues();
+  var out = qiWeeklyTotals(logRows, patSheet.getDataRange().getValues(), { now: new Date() });
+  var fresh = out.rows.filter(function (row) { return !held[row[0] + "|" + row[1]]; });
+
+  if (!sh) {
+    sh = ss.insertSheet(QI_WEEKLY_TAB);
+    try {
+      var extra = sh.getMaxColumns() - QI_WEEKLY_WIDTH;
+      if (extra > 0) sh.deleteColumns(QI_WEEKLY_WIDTH + 1, extra);
+    } catch (e) { Logger.log("QI_WeeklyTotals column trim skipped: " + e.message); }
+  }
+  var values = (tabRows >= 1 ? [] : [QI_WEEKLY_HEADERS.slice()]).concat(fresh);
+  if (values.length) {
+    var start = tabRows + 1;
+    var maxRows = sh.getMaxRows();
+    if (maxRows < tabRows + values.length) sh.insertRowsAfter(maxRows, tabRows + values.length - maxRows);
+    var range = sh.getRange(start, 1, values.length, QI_WEEKLY_WIDTH);
+    // Plain text, so the Sheet never turns a date into something else; the
+    // counts stay numbers and the two means keep one decimal.
+    range.setNumberFormat("@");
+    [6, 7, 8, 9, 10, 11, 14].forEach(function (col) { sh.getRange(start, col, values.length, 1).setNumberFormat("0"); });
+    [12, 13].forEach(function (col) { sh.getRange(start, col, values.length, 1).setNumberFormat("0.0"); });
+    range.setValues(values);
+  }
+  var left = out.leftOut;
+  Logger.log("QI_WeeklyTotals: " + fresh.length + " rows added, " + (have.length ? have.length - 1 : 0) + " kept. Left out: "
+    + left.erased + " erased, " + left.noRegistryRow + " without a registry row, " + left.otherWard + " outside the wards, "
+    + left.drafts + " drafts; " + left.noNutrition + " orders without energy or protein left out of the means.");
+  return { ok: true, added: fresh.length, kept: have.length ? have.length - 1 : 0, leftOut: left };
+}
+
 // ── Utility ───────────────────────────────────────────────────
 // Defuses Google Sheets/Excel formula injection: a cell value written via
 // setValue()/setValues() that *starts* with =, +, -, or @ is interpreted as

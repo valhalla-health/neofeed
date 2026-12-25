@@ -478,6 +478,16 @@ clinical judgement. Everything else is engineering sequencing.
       3. **An erasure and a CSV already downloaded.** `pseudonymizePatient` clears `QI_Export`, but a copy on a
          PC or with an analyst keeps the infant's rows. The erasure procedure needs a step for it: a list of
          who holds which export, and a way to give the infant's `research_id` per project (none is built).
+- [ ] ⚖️ **PDPA · `QI_WeeklyTotals` (2026-12-24) waits on three answers — Praew / DPO.** Built and tested, not
+      set up (`REFERENCE.md` § QI: weekly totals).
+      1. **Lawful basis for totals.** The same question as the QI export above, for aggregates.
+      2. **An erasure and a written row.** A row is written once and an erasure does not lower it: rebuilding it
+         would show the erased infant as the difference. Keep written totals as they are, or blank every row the
+         infant was in.
+      3. **The threshold.** 5 infants here by Pp's word; tables made from `QI_Export` use cells of 7 or fewer.
+      A pull from outside the Sheet (a route, a key, a schedule) is not built and waits on the first answer.
+      Whatever leaves the Sheet, it is this tab's weeks or `QI_SubmitTimes`' days, not both for the same weeks: the
+      two subtracted show an erased infant's orders (`REFERENCE.md`).
 - [ ] 🧹 **chore · praewpp-workspace: the local checker reads the one `QI_Export` CSV.** A `--check-only` mode
       for `neofeed_pseudonymize.py` (PR praewxtvl/praewpp-workspace#80): the identifier scan and the k-report on
       the downloaded CSV, a small-cell rule (≤ 7 suppressed or rounded to 5) for any table made from it, and the
@@ -720,7 +730,11 @@ clinical judgement. Everything else is engineering sequencing.
       tomorrow (`CHANGELOG.md` 2026-09-25 (1)). #121 fixes that one refusal with `withNow(Date.now(), …)`;
       this line is the class. Other harnesses also fix `TODAY` at load and were not swept. Start
       `Date.now()` just before midnight, run each of them at a few offsets, and pin any that fail the same
-      way.
+      way. **Swept 2026-12-25** (`CHANGELOG.md` 2026-12-25 (1)): the eleven that failed on
+      `review-0917-boot.cjs` are fixed there. Left, each seen red at one offset or more:
+      `verify-admin-census`, `verify-bed-transfer-0927`, `verify-calc-oracle`, `verify-mobile-bed-button`,
+      `verify-review-0917-backend-sync`, `verify-review-0917-backend-writes`, `verify-safety-fixes-0923`
+      and `verify-ward-requests-1204`.
 - [ ] 🧱 **infra · A hand-stubbed GAS harness can pass its "must reject" cases for the wrong reason.**
       `test/verify-input-validation.cjs:25` is `throws(name, fn)` — it asserts only that *something* was
       thrown, never what. It is the one harness left that stubs the GAS globals by hand (the other five
@@ -780,10 +794,8 @@ clinical judgement. Everything else is engineering sequencing.
         which holds the new "= X mL/d"; the line under the chips still gives mL/kg/d and the bag mL. PR #87
         is reworking the phone layout.
 - [ ] 🩺 **safety · Decisions from the 2026-09-18 ward requests — Praew's** (`CHANGELOG.md` 2026-09-18 (2)).
-      - **Term infants.** The Ca / P / Mg tiles use the preterm rows for every infant. ESPGHAN 2018's
-        0–6 month row (the table the team sent) is lower: Ca 30–60, P 20–40 mg, Mg 0.1–0.2 mmol
-        (0.2–0.4 mEq). A term infant past DOL 7 reads "off target" low against the growing-preterm row.
-        Asked again on the 2026-10-19 sheet (§ 2.5 item 7); not answered on 2026-10-25.
+      - ~~**Term infants.** The Ca / P / Mg tiles use the preterm rows for every infant.~~ **Done 2026-12-25** (Pp):
+        the PN tiles use ESPGHAN 2018's birth-to-6-months row for a term infant (`CR-TGT-CA`, Q30).
       - **FYI for the team's table:** it prints growing-preterm Ca and P as 1.6–3.5 mmol **(100–140 /
         77–108 mg)**. Those mg figures are 2.5–3.5 mmol; 1.6 mmol is 64 mg Ca / 50 mg P. The published table
         disagrees with itself, and NeoFeed uses the mmol column (64–140 / 50–108 — `CONSTANTS_VERSION`
@@ -875,9 +887,9 @@ clinical judgement. Everything else is engineering sequencing.
       640 on its sticker, whose figure is the right one. **Built 2026-11-15** (`CHANGELOG.md` 2026-11-15 (4)): every whole
       number goes through `displayNum`, the printed front's Ca gluconate mg and oral supplements included;
       `verify-calc-sum.cjs` § 4 and `tools/ci_bans.js` `raw-round-display` hold it.
-- [ ] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
+- [x] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
       app reads the real clock, so a run across 00:00 ICT gives a DOL off by one. Re-run it alone; it needs a pinned
-      jsdom clock.
+      jsdom clock. **Fixed 2026-12-25** in the shared boot (`CHANGELOG.md` 2026-12-25 (1)).
 - [ ] 💊 **product · An Addamel N field for the older-children ward** (Pp, 2026-10-30), its own PR. The form
       prints "☐ Addamel N" and never offers it. `stickerFigures` leaves both Addamel rows null when it is
       ticked, because the calc has no volume for it, so a field means a volume there too.

@@ -29,16 +29,23 @@ const GAS_URL = 'https://example.test/macros/s/AKfycTEST/exec';
 // the first such Sunday after that commit, five of them failed at an unchanged
 // commit ("click target not found" on New log). On the real growth day this whole
 // process (fixtures, TODAY and the app) therefore runs on the day after, at the
-// same time of day. Forward, not back: a run started late cannot cross midnight
-// into another growth day. A harness that wants that day moves there on purpose
-// with clock.advance (verify-growth-weekly-print-1116.cjs). The day is data.js
-// GROWTH_WEEKDAY (Sunday until 2026-11-29, Monday since).
+// same time of day (10 minutes later when it is nearly midnight, below). Forward,
+// not back: a run started late cannot cross midnight into another growth day. A
+// harness that wants that day moves there on purpose with clock.advance
+// (verify-growth-weekly-print-1116.cjs). The day is data.js GROWTH_WEEKDAY
+// (Sunday until 2026-11-29, Monday since).
+//
+// Never across midnight either (2026-12-25): TODAY is fixed below while the app reads
+// the live clock, so a process started in the last 5 minutes of the Bangkok day (a
+// scenario is killed after 3) starts 10 minutes later, on the next day
+// (verify-boot-midnight-1225.cjs).
 {
   const RealDate = Date;
   const growthWeekday = Number(fs.readFileSync(DIR + 'data.js', 'utf8').match(/const GROWTH_WEEKDAY = (\d);/)[1]);
-  const bkkDay = new RealDate(RealDate.now() + 7 * 3600e3).getUTCDay();
-  if (bkkDay === growthWeekday) {
-    const shift = 24 * 3600e3;
+  const DAY = 24 * 3600e3, MINUTE = 60e3, bkkNow = RealDate.now() + 7 * 3600e3;
+  let shift = DAY - bkkNow % DAY <= 5 * MINUTE ? 10 * MINUTE : 0;
+  if (new RealDate(bkkNow + shift).getUTCDay() === growthWeekday) shift += DAY;
+  if (shift) {
     global.Date = class NextDayDate extends RealDate {
       constructor(...args) { if (args.length === 0) super(RealDate.now() + shift); else super(...args); }
       static now() { return RealDate.now() + shift; }
@@ -285,6 +292,9 @@ function boot(opts = {}) {
     dataSrc = open;
   }
   vm.runInThisContext(dataSrc);
+  // Yesterday's open Need Entry holds a ward (data.js ENTRY_LOCK, 2026-12-25). Most
+  // fixtures here have no order for yesterday, so it is off unless `entryLock` asks for it.
+  if (window.NEOFEED_DATA.ENTRY_LOCK) window.NEOFEED_DATA.ENTRY_LOCK.from = opts.entryLock ? '2000-01-01' : '9999-12-31';
   ['icons.jsx', 'calculator.jsx', 'fenton.jsx', 'registry.jsx', 'log.jsx'].forEach(load);
   const appSrc = babel.transformSync(fs.readFileSync(DIR + 'app.jsx', 'utf8'),
     { presets, filename: 'app.jsx', configFile: false, babelrc: false }).code;

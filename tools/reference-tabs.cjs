@@ -273,7 +273,7 @@ function checkReferenceTabs(input, spec) {
       const label = (name, v) => { const rs = (coded.get(name) || []).map(h => h.rule); return `${name} = ${v}${rs.length ? ` (${rs.join(', ')})` : ''}`; };
       b = { ...b, hiLabel: b.hiAtMost ? label(b.hiAtMost, hiMax) : '', loLabel: b.loAtLeast ? label(b.loAtLeast, loMin) : '' };
       const grid = argGrid(b.args);
-      if (!grid) { fail(where, `args ${show(b.args)} in ${SPEC_FILE} is not none, dol, "dol,wtG,bwG" or "dol,isEnteral"`); continue; }
+      if (!grid) { fail(where, `args ${show(b.args)} in ${SPEC_FILE} is not none, dol, "dol,wtG,bwG", "dol,isEnteral" or "dol,isEnteral,wtG,bwG"`); continue; }
       const problems = new Map();   // problem kind → { first message, count }
       const note = (kind, msg) => {
         if (!problems.has(kind)) problems.set(kind, { msg, count: 0 });
@@ -362,6 +362,7 @@ function argGrid(args) {
   if (args === 'none') return [[]];
   if (args === 'dol') return DOLS.map(d => [d]);
   if (args === 'dol,isEnteral') return DOLS.flatMap(d => [[d, false], [d, true]]);
+  if (args === 'dol,isEnteral,wtG,bwG') return argGrid('dol,wtG,bwG').flatMap(([d, w, b]) => [[d, false, w, b], [d, true, w, b]]);
   if (args === 'dol,wtG,bwG') return DOLS.flatMap(d => WEIGHTS_G.flatMap(w => [[d, w, undefined], [d, w, w], [d, w, w + 600]]));
   return null;
 }

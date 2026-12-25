@@ -7,6 +7,93 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (3) — Yesterday's open Need Entry holds the ward's new work
+
+Branch `claude/need-entry-lock`. `data.js` (`ENTRY_LOCK`, `entryLockGaps`), `registry.jsx` (`EntryLockNotice`,
+New session), `app.jsx` (`EntryLockGate`, `handleAddPatient`, the order handlers), `test/verify-entry-lock-1225.cjs`
+(new), `test/review-0917-boot.cjs`. Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays.
+
+Pp, 2026-12-25: in NICU and SCN, when the day before is not fully entered, nothing new can be started the next day,
+and an alert says to complete Need Entry first. Asked the same day: it starts on 2026-12-26, and an urgent case may go
+on with a reason. She did not pick what is held, so her first words ("เซสชันใดได้เลย") are read as both ways of starting.
+
+- **Held:** New session, and a new order dated today, for every infant of that ward. **Not held:** an order already
+  begun today, any edit, a back-dated order, printing, the growth page, a nurse's I/O.
+- **Who holds it:** an infant on the unit yesterday and now, whom `needsEntryOn` asked yesterday and who has nothing
+  Submitted for that day. A draft is not Submitted. A No TPN infant inside the 3 days, one admitted today and one
+  discharged do not hold it. Each ward answers for itself; only yesterday is asked about, not older days.
+- **The alert** names each infant with a tap to yesterday's order (or its draft), a Sync button for an entry made on
+  another device, and the reason box. A reason covers one infant's order, or one registration and that infant's first
+  order. It is saved as `calcInput.entryLockSkip` `{reason, day, at}` and not printed.
+- **An open form is never shut:** the question is asked on the way in, so a Sync or midnight takes no typed figures away.
+- It is a rule of the screen. `gas-backend.gs` does not check it, so a tab from before the release is not held.
+
+## Session 2026-12-25 (2) — Ca:P: term bands, the preterm band from DOL 8, and no red line on DOL 1–3
+
+Branch `claude/nice-euler-tjepmg`. `data.js`, `calculator.jsx`, `log.jsx`, `app.jsx` (Reference page),
+`neofeed-clinical-rules`, `docs/CLINICAL_CONSTANTS.md`. `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges
+move, no dose, volume or mL does, and an order saved before is held for a re-save before it reprints.
+Pp only; no second clinician. Source: Mihatsch 2018's birth-to-6-months row and Thai CPG 2565 Table 6.1 (PDF p. 61),
+from Pp's table; 1.25 and 1.85 are the unit's own numbers around its 1.7. Pp settled Q33 (both ends),
+Q34 (GA at birth) and Q35 (the 1,500 g line stays) the same day.
+
+- **Term** (born at ≥ 37 weeks and > 1,500 g; an ex-preterm keeps the preterm rows after PMA 37, unlike Na and K): PN Ca 30–60, P 20–40, Mg 2.4–5 mg/kg/d and Ca:P
+  1.0–1.7 on every day (Q30). A term infant at the guideline's own maximum read Low on both tiles from DOL 8, and
+  Ca 45 / P 30 read High on DOL 1–7. The Log's Ca and P bands follow. Enteral bands are unchanged.
+- **Preterm from DOL 8: Ca:P 1.25–1.85**, was 1.0–1.7 (Q31). 1.0, the first days' ratio, was still green there, and a
+  preterm formula at 1.71–1.82 was amber. DOL 1–7 stays 1.0–1.3, which is the guideline's molar 0.8–1.0.
+- **Ca with no P is not red on DOL 1–3** (Q32): the tile is amber, with no alert line, no reason and nothing in the
+  printed red box. Critical from DOL 4 as before.
+
+## Session 2026-12-25 (1) — Eleven harnesses no longer go red when a run crosses midnight
+
+Branch `pulse/2026-12-25-midnight-session-harness`. `test/review-0917-boot.cjs`, `test/verify-boot-midnight-1225.cjs`
+(new), `tools/checks.json`, `test/README.md`, `BACKLOG.md`. Test tooling only: nothing either host serves changes, and
+`CONSTANTS_VERSION` stays.
+
+- **The defect.** `review-0917-boot.cjs` fixes `TODAY` when it loads, and the app it drives reads the live clock. A
+  scenario that began just before 00:00 in Bangkok had fixtures dated yesterday. It is the class `BACKLOG.md` kept
+  open after release #120's post-merge run went red on 2026-09-25, in a different harness.
+- **How it was seen.** Every harness was started 100, 300, 700 and 1200 ms before midnight, from the sources. Eleven
+  of the 30 harnesses on this boot failed at one offset or more: back-button, nursing-frontend, paed-floor, print-all,
+  registry-chip-taps, resubmit-tag, review-0917-session, review-0917-sync, single-source-weight-dol, ward-print and
+  weight-rules. All 30 passed at the normal time.
+- **The fix.** The boot already moves a run off the growth day. It now also starts a process 10 minutes later when it
+  begins in the last 5 minutes of the Bangkok day; a scenario is killed after 3 minutes. If that lands on the growth
+  day, it goes on to the day after. No assertion in an existing harness changed.
+- **Checked.** The new harness is red on the old boot (4 of 5 cases) and green on the new one, in the sources pass
+  only, because it mounts no `.jsx`. The 30 harnesses pass at 100, 700 and 2000 ms before midnight.
+- **Not fixed.** Eight harnesses that do not use this boot also failed in the sweep; `BACKLOG.md` § Next names them.
+
+## Session 2026-12-24 (4) — QI: `QI_WeeklyTotals`, the unit's weekly totals, written once per finished week
+
+Branch `claude/qi-weekly-totals`. `gas-backend.gs` (`qiWeeklyTotals`, `qiWeeklyTotalsRefresh`),
+`test/verify-qi-weekly-totals-1224.cjs`, `REFERENCE.md` (§ QI: weekly totals). Backend only, editor-run, not set
+up. No figure that is saved, printed or dosed moves, and `CONSTANTS_VERSION` stays.
+
+- **What it adds** (Pp, 2026-12-24: the totals as a draft, hidden below 5 infants, no ward split). One tab for
+  NICU and SCN together: per week, infants, TPN orders, orders after the 14:00 cut-off and revised orders; per 28
+  days and band of day of life, infants and the mean of the `kcal` and `pro` columns. The counts are
+  `QI_SubmitTimes`' `ALL` rows added up, and the harness checks that on the same rows.
+- **Three rules against a single infant showing.** A row from fewer than 5 infants is hidden. On a shown row a
+  count from 1 to 4 infants, or one that leaves 1 to 4 behind it, is blank. And a finished period is written once:
+  the run only adds periods, because totals built twice can differ by one infant and the difference is that infant.
+- **Admission-day orders are outside `late`**, as Pp decided for `QI_SubmitTimes` on 2026-12-12.
+- **No route out.** Nothing is reachable from `doPost`, and no key or trigger is added: `PRD.md` keeps a QI
+  export out until its lawful basis is settled. What a PDPA erasure does to a written row is open (`BACKLOG.md`).
+- **Vera, before the PR (NO BLOCK, two 🟠 fixed).** `late` was shown when `orders` less `late` came from 1 to 4
+  infants with only admission-day or untimed orders, and `late_of` was shown when it came itself from 1 to 4
+  infants. Both are blank now, each with her case in the harness, red before the fix. Her two 🟡 are in
+  `REFERENCE.md`: the means are per kg per day with TPN and enteral together, and this tab and `QI_SubmitTimes`
+  are not both released for the same weeks.
+- **A second reader, on the hiding rule alone.** Block rows no longer carry `infants`: a week's `infants` less the
+  shown bands' bounded a hidden band's (19 in the week, three bands of 5 shown, so the hidden one held 4). A day of
+  life that is not a whole number now falls in a band. Not changed: `late` less `revised`, which counts no set of
+  orders (`REFERENCE.md`). A third reader: when all four bands are hidden, a shown week's `infants` still narrows
+  how many each holds. The docs now say what is kept back, a hidden row's figures, and no longer say its infant
+  count cannot be narrowed.
+- **Checked:** the harness is red against `main`'s backend, and 22 planted rule changes each turn it red.
+
 ## Session 2026-12-24 (3) — The day's weight is typed every day
 
 Same branch and PR as (2). `calculator.jsx`, `log.jsx`, `registry.jsx`, `app.jsx`, `fenton.jsx`, `data.js` and

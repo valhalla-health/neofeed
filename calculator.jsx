@@ -2363,15 +2363,16 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // weight; the enteral rows ignore it.
   const tNa    = T.na(dol, wtG, patient?.bw, patient?.ga); // mmol/kg/day, DOL-specific; term by GA (Q23)
   const tK     = T.k(dol, wtG, patient?.bw, patient?.ga);  // mmol/kg/day, DOL-specific; term by GA (Q23)
-  const tCa    = T.ca(dol, calc.useEnteralTargets);      // mg/kg/day, route-aware
-  const tP     = T.p(dol, calc.useEnteralTargets);       // mg/kg/day, route-aware
+  const tCa    = T.ca(dol, wtG, patient?.bw, patient?.ga);   // mg/kg/day; T is route-aware; term by GA at birth (Pp, 2026-12-25)
+  const tP     = T.p(dol, wtG, patient?.bw, patient?.ga);    // mg/kg/day; T is route-aware; term by GA at birth
   // Ca:P mass ratio (TARGETS.caP, CR-TGT-CAP): DOL 1–7 1.0–1.3, Mihatsch 2018
-  // R 8.12's molar 0.8–1.0 × 1.294; from DOL 8 the unit's 1.0–1.7. This comment
+  // R 8.12's molar 0.8–1.0 × 1.294; from DOL 8 the unit's 1.25–1.85;
+  // term 1.0–1.7 on every day (Pp, 2026-12-25). This comment
   // said "ESPGHAN 2018 molar 0.8–1.3" until 2026-11-20 (Q7); the guideline does not.
-  const tCaP = RT.TARGETS.caP(dol);         // mass ratio: DOL 1–7 [1.0, 1.3], then [1.0, 1.7] (Q7)
+  const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
   // Mg is typed, graded and printed in elemental mg/kg/d (TPN team, 2026-09-28
   // and 2026-10-28; Pp chose mg entry and ESPGHAN's mg figures on 2026-10-28):
-  // 2.5–5 in the first days (DOL 1–7, D.FIRST_DAYS_LAST_DOL), 5–7.5 growing.
+  // 2.5–5 in the first days (DOL 1–7, D.FIRST_DAYS_LAST_DOL), 5–7.5 growing, term 2.4–5.
   // The order still stores mEq (calcInput.mgPerKg), so compounding, saved rows
   // and Center Point's packet are unchanged; mgMgPerKg is that dose in mg, to 2
   // decimals, which is what the box shows and what the tile grades.
@@ -2380,7 +2381,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // Typed mg → stored mEq, to 10 decimals: 4.861 mg is 0.4 mEq, not
   // 0.4000000000000001, so retyping a saved dose leaves the order unchanged.
   const setMgFromMg = (mg) => setMgPerKg(Number((mg / D.MG_MG_PER_MEQ).toFixed(10)));
-  const tMg = RT.TARGETS.mg(dol);
+  const tMg = RT.TARGETS.mg(dol, wtG, patient?.bw, patient?.ga);
 
   // Non-protein energy per g amino acid — classic NPC:N 150:1 ÷ 6.25 g AA/g N = at least 24 kcal/g AA
   // (was briefly [30, 40] — that "correction" was unverified; reverted per clinical review 2026-08-11)
@@ -2433,9 +2434,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // empty bag lost the critical). The bag tile is graded on the bag alone:
   // empty with no Ca in it, amber for bag Ca with P only elsewhere.
   const caPNoPAnywhere = mineral.totCa > 0 && !(mineral.totP > 0);
+  // On DOL 1–3 (D.CAP_NO_P_GRACE_DOL) it is amber, with no alert line and no
+  // reason: Na glycophosphate often cannot be given yet (Pp, 2026-12-25).
+  const caPNoPCrit = caPNoPAnywhere && !(dol >= 1 && dol <= D.CAP_NO_P_GRACE_DOL);
   const caPTpnStatus = (!isFinite(mineral.tpnCaP) && mineral.tpnCaP > 0)
-    ? (caPNoPAnywhere ? "crit" : "warn") : D.caPStatus(mineral.tpnCaP, dol);
-  const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol);
+    ? (caPNoPCrit ? "crit" : "warn") : D.caPStatus(mineral.tpnCaP, dol, wtG, patient?.bw, patient?.ga);
+  const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol, wtG, patient?.bw, patient?.ga);
   // Below D.MG_MEQ_HABIT_MG the dose was most likely typed in mEq, the unit
   // this box took until 2026-10-28: critical, so Submit asks (Pp, 2026-10-29).
   // The tile's bar draws it red through statusAt, as GIR's does.
@@ -2444,7 +2448,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // Step 6 total-intake statuses — same targets as Step 4, applied to IV + feed + oral
   const sTotCa  = D.rangeStatus(mineral.totCa, tCa);
   const sTotP   = D.rangeStatus(mineral.totP, tP);
-  const sTotCaP = caPTpnOnly ? (caPNoPAnywhere ? "crit" : "empty") : D.caPStatus(mineral.totCaP, dol);   // DOL 1–7: only "no P anywhere"; the band grades the bag
+  const sTotCaP = caPTpnOnly ? (caPNoPCrit ? "crit" : caPNoPAnywhere ? "warn" : "empty") : D.caPStatus(mineral.totCaP, dol, wtG, patient?.bw, patient?.ga);   // DOL 1–7: only "no P anywhere"; the band grades the bag
   const sNPE = D.rangeStatus(calc.npeN, tNPE);
   const sPE = D.rangeStatus(calc.peRatio, tPE);
   // K⁺ concentration of the bag, by route (D.K_BAG_MEQ_PER_L; TPN team and
@@ -2778,10 +2782,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     pushTile(sCa, "Calcium",    calc.caKg, 0, tCa, "mg/kg/d");
     pushTile(sP,  "Phosphorus", calc.pKg,  0, tP,  "mg/kg/d");
   }
-  const caPStatus = caPTpnOnly ? (caPNoPAnywhere ? "crit" : sCaP) : mineral.hasOral ? sTotCaP : sCaP;
+  const caPStatus = caPTpnOnly ? (caPNoPCrit ? "crit" : sCaP) : mineral.hasOral ? sTotCaP : sCaP;
   const caPValue  = caPTpnOnly && sCaP !== "crit" ? mineral.tpnCaP : mineral.hasOral ? mineral.totCaP : calc.caP;
   const caPScope  = caPTpnOnly ? " (TPN)" : mineral.hasOral ? " (รวม oral supp)" : "";
-  // The critical is "no P from any source" (CR-CAP-NO-P) on every DOL, so its
+  // The critical is "no P from any source" (CR-CAP-NO-P) from DOL 4, so its
   // title, which a saved reason names, keeps the every-source scope.
   if (caPStatus === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `Ca:P ratio${mineral.hasOral ? " (รวม oral supp)" : ""} — ไม่มี P`, body: `Ca ${fmt(mineral.hasOral ? mineral.totCa : calc.caKg, 0)} mg/kg/d แต่ P = 0 — เสี่ยง metabolic bone disease / สั่ง phosphate ร่วมด้วย.`, ref: "ESPGHAN 2018" });
   // Only on the enteral targets, so never for a MEN feed (its P:E would be the
@@ -4701,7 +4705,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               <Tile label="Magnesium" value={mgMgPerKg} unit=" mg/kg/d" target={tMg} status={sMg} statusAt={mgStatusAt} decimals={2} max={12} />
               {mgPerKg > 0 && (
                 <div className="mg-mgkg" style={{ marginTop:-4, fontSize:10.5, textAlign:"right", color:"var(--ink-3)" }}
-                  title={`ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Mihatsch): preterm, first days ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.dol1.join("–")} mmol (${RT.TPN_TARGETS.mg(1).map(v => fmt(v, 1)).join("–")} mg)/kg/d; growing ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.growing.join("–")} mmol (${RT.TPN_TARGETS.mg(D.FIRST_DAYS_LAST_DOL + 1).map(v => fmt(v, 1)).join("–")} mg)/kg/d · 1 mmol Mg = 2 mEq`}>
+                  title={`ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Mihatsch): preterm, first days ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.dol1.join("–")} mmol (${RT.TPN_TARGETS.mg(1).map(v => fmt(v, 1)).join("–")} mg)/kg/d; growing ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.growing.join("–")} mmol (${RT.TPN_TARGETS.mg(D.FIRST_DAYS_LAST_DOL + 1).map(v => fmt(v, 1)).join("–")} mg)/kg/d; term ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.term.join("–")} mmol (${RT.TPN_TARGETS.mg(1, 3000).map(v => fmt(v, 1)).join("–")} mg)/kg/d · 1 mmol Mg = 2 mEq`}>
                   = {fmt(mgPerKg, 2)} mEq/kg/d · TPN only
                 </div>
               )}
@@ -5910,7 +5914,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
   // Kept on the paper-form front too (Praew, 2026-09-22).
   const rng = (r) => (r ? `${r[0]}–${r[1]}` : "—");
   // The Ca:P band the sheet prints, from the patient's rule set (data.js ruleTablesFor).
-  const caPBand = D.ruleTablesFor(patient).TARGETS.caP(dol);
+  const caPBand = D.ruleTablesFor(patient).TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
   const tgtNote = targets ? `NeoFeed target DOL ${dol} · ${targets.source}` : "";
   const savedAtLabel = savedAtLabelOf(savedMeta?.at);
 
