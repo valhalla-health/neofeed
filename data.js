@@ -818,7 +818,11 @@ function _bornTerm(wtG, bwG, ga) {
 const TPN_TARGETS = {
   // Amino acids g/kg/day — van Goudoever et al. 2018
   // R3.1: Day 1 ≥1.5 g/kg (LOE 1++, RG A) | R3.2: Day 2+ 2.5–3.5 g/kg (LOE 1+, RG A)
-  protein: (dol) => {
+  // Term (_bornTerm): 1.5–3.5 on every day (Pp, 2026-12-25). The Thai CPG 2565
+  // Table 2.1 and R 3.4 give 1.5–3.0 for parenteral amino acid alone; the tile
+  // counts the feed too, so she joined it with the 3.5 the unit already used.
+  protein: (dol, wtG, bwG, ga) => {
+    if (_bornTerm(wtG, bwG, ga)) return [1.5, 3.5];
     if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5 (target 1.5–2.5 g/kg)
     return [2.5, 3.5];                  // Day 2+: 2.5–3.5 g/kg (>3.5 research only)
   },
@@ -1018,7 +1022,14 @@ const TARGETS = {
   // for every infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหมด");
   // it was 4, Mesotten R 5.4's preterm minimum, where the term minimum is 2.5.
   gir: () => [2.5, 12],
-  girTarget: () => [8, 10],    // optimal anabolic GIR
+  // The target by birth status and day (Pp, 2026-12-25; Thai CPG 2565 Table 4.1,
+  // the same figures as Mesotten R 5.4): the row's start on DOL 1, its target
+  // from DOL 2. No day known reads as day 1. Until then 8–10 for every infant.
+  // It grades nothing: the colours are gir's 2.5–12.
+  girTarget: (dol, wtG, bwG, ga) => {
+    const row = _bornTerm(wtG, bwG, ga) ? TARGETS.girTerm() : TARGETS.girPreterm();
+    return !dol || dol <= 1 ? row.start : row.target;
+  },
   girPreterm: () => ({ start: [4, 8], target: [8, 10], max: 12, step: 2 }),
   girTerm:    () => ({ start: [2.5, 5], target: [5, 10], max: 12 }),
 

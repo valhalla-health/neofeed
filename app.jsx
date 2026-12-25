@@ -277,7 +277,7 @@ function computeAlerts(patient, allEntries) {
     // so a genuinely under-fed baby read as on target and never alerted.
     const lastDol = D_A.entryDol(patient, last);
     const tGir  = RT.TARGETS.gir();
-    const tPro  = isEN ? T.protein() : T.protein(lastDol);
+    const tPro  = isEN ? T.protein() : T.protein(lastDol, last.weight || patient?.bw || 1000, patient?.bw, patient?.ga);
     const tKcal = isEN ? T.kcal()    : T.kcal(lastDol);
     // ── GIR: graded by D_A.girStatus, the same call the Calculator makes ──
     // This page used to grade it here, with its own rule (`> tGir[1]`), so a
@@ -5064,6 +5064,7 @@ function GuidelinesPanel() {
                   data.js does not hold as numbers, so they are typed. */}
               <RangeRow label="Advance" min="+1" max={`+${G.pn.gir.preterm.step}`} unit="mg/kg/min per day" />
               <RangeRow label="Term start" min={G.pn.gir.term.start[0]} max={G.pn.gir.term.start[1]} unit="mg/kg/min" />
+              <RangeRow label="Term target" min={G.pn.gir.term.target[0]} max={G.pn.gir.term.target[1]} unit="mg/kg/min" />
               <SectionHead>Hyperglycemia management</SectionHead>
               <Rule level="warn" title={`BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`} body="Reduce GIR first (step down 1–2 mg/kg/min)" />
               <Rule level="crit" title={`BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`} body={`Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised`} />

@@ -1683,7 +1683,8 @@ function Calculator({
   const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;
   const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);
   const tGir = RT.TARGETS.gir();
-  const tPro = T.protein(dol);
+  const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);
+  const tPro = T.protein(dol, wtG, patient?.bw, patient?.ga);
   const tKcal = T.kcal(dol);
   const tLip = T.lipid(dol);
   const tNa = T.na(dol, wtG, patient?.bw, patient?.ga);
@@ -3169,7 +3170,7 @@ function Calculator({
     fontWeight: 500,
     lineHeight: 1.1,
     color: sGir === "crit" ? "var(--crit)" : sGir === "warn" ? "var(--warn)" : "var(--ok)"
-  } }, fmt(calc.gir, 1), /* @__PURE__ */ React.createElement("wbr", null), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mg/kg/min")), /* @__PURE__ */ React.createElement(Meter, { value: calc.gir || 0, target: tGir, max: 16, optimal: RT.TARGETS.girTarget(), statusAt: girStatusAt }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--ink-3)", marginTop: 2 } }, "target ", RT.TARGETS.girTarget().join("–"), " · max ", D.GIR_HARD_HI))), /* @__PURE__ */ React.createElement("div", { className: "s2-aa-row", style: {
+  } }, fmt(calc.gir, 1), /* @__PURE__ */ React.createElement("wbr", null), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mg/kg/min")), /* @__PURE__ */ React.createElement(Meter, { value: calc.gir || 0, target: tGir, max: 16, optimal: tGirAim, statusAt: girStatusAt }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--ink-3)", marginTop: 2 } }, "target ", tGirAim.join("–"), " · max ", D.GIR_HARD_HI))), /* @__PURE__ */ React.createElement("div", { className: "s2-aa-row", style: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
     gap: 8,

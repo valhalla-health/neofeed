@@ -176,7 +176,7 @@
   },
   "bands": {
     "TPN_TARGETS": {
-      "protein": { "args": "dol", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
+      "protein": { "args": "dol,wtG,bwG", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
       "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" }, "hiAtMost": "KCAL_HARD_HI" },
       "lipid": { "args": "dol", "unit": "g/kg/d", "hiAtMost": "LIPID_IV_HARD_HI" },
       "na": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "na" } },
@@ -205,7 +205,7 @@
     "TARGETS": {
       "fluid": { "args": "dol,wtG,bwG", "unit": "mL/kg/d", "within": { "backend": "fluid" } },
       "gir": { "args": "none", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
-      "girTarget": { "args": "none", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
+      "girTarget": { "args": "dol,wtG,bwG", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "girPreterm": { "args": "none", "shape": "object", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "girTerm": { "args": "none", "shape": "object", "unit": "mg/kg/min", "within": { "backend": "gir" }, "hiAtMost": "GIR_HARD_HI" },
       "protein": { "args": "dol", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },

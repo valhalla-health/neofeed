@@ -2389,7 +2389,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;
   const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);   // wtG already floors at bw; pass bw so the tier does too (Fanaroff Table 96.1, by weight only)
   const tGir   = RT.TARGETS.gir();                         // [2.5, 12] display range
-  const tPro   = T.protein(dol);
+  const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);   // by day and term or preterm; grades nothing
+  const tPro   = T.protein(dol, wtG, patient?.bw, patient?.ga);   // term by GA at birth (Pp, 2026-12-25)
   const tKcal  = T.kcal(dol);
   const tLip   = T.lipid(dol);
   // Phase-aware electrolyte targets (updated ESPGHAN 2018 + 2022). The PN rows
@@ -4446,8 +4447,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                         readout's edge, 2026-09-25 phone sweep). */}
                     {fmt(calc.gir,1)}<wbr /><span style={{ fontSize:11, color:"var(--ink-3)", marginLeft:4, fontWeight:400 }}>mg/kg/min</span>
                   </div>
-                  <Meter value={calc.gir||0} target={tGir} max={16} optimal={RT.TARGETS.girTarget()} statusAt={girStatusAt} />
-                  <div style={{ fontSize:10, color:"var(--ink-3)", marginTop:2 }}>target {RT.TARGETS.girTarget().join("–")} · max {D.GIR_HARD_HI}</div>
+                  <Meter value={calc.gir||0} target={tGir} max={16} optimal={tGirAim} statusAt={girStatusAt} />
+                  <div style={{ fontSize:10, color:"var(--ink-3)", marginTop:2 }}>target {tGirAim.join("–")} · max {D.GIR_HARD_HI}</div>
                 </div>
               </div>
 

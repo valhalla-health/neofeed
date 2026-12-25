@@ -37,8 +37,8 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "p")     return RT.ENTERAL_TARGETS.p();
   } else {
     if (metricKey === "kcal")  return RT.TPN_TARGETS.kcal(dol);
-    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol);
-    if (metricKey === "gir")   return RT.TARGETS.girTarget();
+    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "gir")   return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
     // Na and K also take the weight group (Jochum 2018 < 1500 g), on the
     // fluid tier's weight, as the Calculator's tiles do.

@@ -328,9 +328,21 @@ infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหม�
 minimum, so a preterm infant at 2.5–4 no longer shows amber. Outside 2.5–12 the GIR is graded amber
 (`girStatus`, which the ward pages read too) but raises no alert line since 2026-12-18; the line "GIR off
 target" is gone ([Amber alerts](#amber-alerts-2026-12-18)).
+The target in the line under the meter, the meter's green zone and the trend graph's band follow birth status and
+day (`TARGETS.girTarget`; Pp, 2026-12-25, Q36): preterm 4–8 on DOL 1, 8–10 from DOL 2; term (`_bornTerm`, as Ca and P)
+2.5–5, then 5–10. Thai CPG 2565 Table 4.1 (p. 22, PDF p. 42), the figures of R 5.4. The sources reach the
+target by steps over 2–3 days, so DOL 2 below it is not an error, and no colour reads it. Until then it was
+8–10 for every infant on every day.
 
 ```rule
-{"rule": "CR-GIR-MAX", "kind": "critical", "coded": {"GIR_HARD_HI": 12}, "where": [{"file": "data.js", "line": 1533, "has": "const GIR_HARD_HI = 12;"}, {"file": "data.js", "line": 1020, "has": "gir: () => [2.5, 12],"}, {"file": "calculator.jsx", "line": 2703, "has": "if (calc.totalTPN_mL > 0 && (sGir === \"crit\" || dexOverMax)) alerts.push"}]}
+{"rule": "CR-GIR-MAX", "kind": "critical", "coded": {"GIR_HARD_HI": 12}, "where": [{"file": "data.js", "line": 1544, "has": "const GIR_HARD_HI = 12;"}, {"file": "data.js", "line": 1024, "has": "gir: () => [2.5, 12],"}, {"file": "data.js", "line": 1031, "has": "return !dol || dol <= 1 ? row.start : row.target;"}, {"file": "calculator.jsx", "line": 2743, "has": "if (calc.totalTPN_mL > 0 && (sGir === \"crit\" || dexOverMax)) alerts.push"}]}
+{"case": "target, GA 30, DOL 1: 4–8", "side": "inside", "fn": "TARGETS.girTarget", "args": [1, 1200, 1200, 30], "want": [4, 8]}
+{"case": "target, GA 30, DOL 2: 8–10", "side": "outside", "fn": "TARGETS.girTarget", "args": [2, 1200, 1200, 30], "want": [8, 10]}
+{"case": "target, GA 38, DOL 1: 2.5–5", "side": "inside", "fn": "TARGETS.girTarget", "args": [1, 3000, 3000, 38], "want": [2.5, 5]}
+{"case": "target, GA 38, DOL 2: 5–10", "side": "outside", "fn": "TARGETS.girTarget", "args": [2, 3000, 3000, 38], "want": [5, 10]}
+{"case": "target, GA 30 grown to 3 kg, DOL 60: preterm by birth, 8–10", "fn": "TARGETS.girTarget", "args": [60, 3000, 1200, 30], "want": [8, 10]}
+{"case": "target, no day known: day 1's", "fn": "TARGETS.girTarget", "args": [null, 1200, 1200, 30], "want": [4, 8]}
+{"case": "GA 38, 3 kg, DOL 2: the Calculator's line reads 5–10", "infant": {"g": 3000, "dol": 2, "ga": 38}, "route": "Central", "order": {"Volume(mL/day)": 200, "Dextrose final": 10, "10% Amino acid": 2}, "expect": {"shows": "target 5–10 · max 12"}}
 {"case": "GIR 11.94 (1.2 kg, 172 mL of D12) is not critical", "side": "inside", "infant": {"g": 1200}, "route": "Central", "order": {"Volume(mL/day)": 172, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 2}, "expect": {"no_alert": "GIR critically high", "submit": "no_reason"}}
 {"case": "GIR 12.01 (173 mL) is critical and reads 12.01", "side": "outside", "infant": {"g": 1200}, "route": "Central", "order": {"Volume(mL/day)": 173, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 2}, "expect": {"alert": "GIR critically high", "level": "crit", "submit": "asks_reason", "shows": "12.01 mg/kg/min — above 12"}}
 {"case": "2.5 is the bottom of the band", "side": "inside", "fn": "girStatus", "args": [2.5], "want": "ok"}
@@ -937,17 +949,24 @@ Pp's, 2026-09-24.
 
 ### CR-TGT-PROTEIN · protein band
 
-PN: DOL 1 1.5–2.5, DOL 2 on 2.5–3.5 g/kg/d. Enteral: 3.5–4.0. The ceiling is `CR-PROTEIN-MAX`.
+PN, preterm: DOL 1 1.5–2.5, DOL 2 on 2.5–3.5 g/kg/d. PN, term (`_bornTerm`, as Ca and P): 1.5–3.5 on every day.
+Enteral: 3.5–4.0, term too. The ceiling is `CR-PROTEIN-MAX`.
+Term (Pp, 2026-12-25, Q37): Thai CPG 2565 Table 2.1 (p. 8, PDF p. 28) and R 3.4 give 1.5–3.0, for parenteral amino
+acid alone; the figure this band grades is TPN amino acid plus the counted feed, so she joined 3.0 with the 3.5
+already in use. So TPN amino acid alone at 3.0–3.5 in a term infant stays green, above the CPG's "not over 3".
 Source: ESPGHAN 2018, van Goudoever R 3.1 (day 1 at least 1.5) and R 3.2 (from day 2 2.5–3.5); the DOL-1
 cap of 2.5 is the Thai CPG's Table 2.1 (PDF p. 32), not ESPGHAN's. Day-1 starts in Avery Table 60.1 (2–3,
-ch 60 p. 2) and Fanaroff ch 42 (2.5–3.0) show amber; term infants have their own cap, R 3.4: 3.0, not
-coded. Pp, 2026-11-20, Q14: "Q12-14 ok", kept as coded (ASPEN 2023 starts amino acid at no more than
+ch 60 p. 2) and Fanaroff ch 42 (2.5–3.0) show amber. Pp, 2026-11-20, Q14: "Q12-14 ok", kept as coded (ASPEN 2023 starts amino acid at no more than
 3 g/kg/d). Enteral: Embleton R1 and Table 1.
 
 ```rule
-{"rule": "CR-TGT-PROTEIN", "kind": "target", "where": [{"file": "data.js", "line": 822, "has": "if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5"}, {"file": "data.js", "line": 946, "has": "protein: () => [3.5, 4.0],"}]}
+{"rule": "CR-TGT-PROTEIN", "kind": "target", "where": [{"file": "data.js", "line": 826, "has": "if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5"}, {"file": "data.js", "line": 825, "has": "if (_bornTerm(wtG, bwG, ga)) return [1.5, 3.5];"}, {"file": "data.js", "line": 950, "has": "protein: () => [3.5, 4.0],"}]}
 {"case": "PN DOL 1", "side": "inside", "fn": "TPN_TARGETS.protein", "args": [1], "want": [1.5, 2.5]}
 {"case": "PN DOL 2", "side": "outside", "fn": "TPN_TARGETS.protein", "args": [2], "want": [2.5, 3.5]}
+{"case": "PN, GA 36, DOL 2: the preterm band", "side": "outside", "fn": "TPN_TARGETS.protein", "args": [2, 2600, 2600, 36], "want": [2.5, 3.5]}
+{"case": "PN, GA 37, DOL 1: the term band", "side": "inside", "fn": "TPN_TARGETS.protein", "args": [1, 3000, 3000, 37], "want": [1.5, 3.5]}
+{"case": "PN, GA 37, DOL 10: the same", "side": "inside", "fn": "TPN_TARGETS.protein", "args": [10, 3000, 3000, 37], "want": [1.5, 3.5]}
+{"case": "GA 38, 3 kg, amino acid 2 on DOL 5: in range", "infant": {"g": 3000, "dol": 5, "ga": 38}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 10, "10% Amino acid": 2}, "expect": {"shows": "Range1.5–3.5"}}
 {"case": "enteral", "fn": "ENTERAL_TARGETS.protein", "args": [], "want": [3.5, 4]}
 ```
 
@@ -1990,6 +2009,10 @@ An answered question keeps its evidence, so it can be reopened.
   of metabolic bone disease still there. Na and K stay on PMA (Q23).
 - **Q35 · the same four:** answered, Pp 2026-12-25: "คงแบบเดิม". The 1,500 g line stays, read on the held weight, so a term infant
   born small, GA 38+0 at 1,400 g, has the preterm rows until more than 1,500 g, then the term ones (Ca 64–140 to 30–60).
+- **Q36 · `CR-GIR-MAX`:** answered, Pp 2026-12-25: "ทำเรื่อง GIR ตามที่แนะนำ", to the recommendation that the GIR target
+  line split preterm from term and day 1 from day 2 on, with the colours (2.5–12) and the ceiling of 12 unchanged.
+- **Q37 · `CR-TGT-PROTEIN`:** answered, Pp 2026-12-25: a term infant's amino acid "ให้ใช้ตาม CPG", but if NeoFeed's
+  figure counts the feed as well, one band that joins the two, "เช่น 1.5 ถึง 3.5". It does count the feed.
 
 ## Sources
 

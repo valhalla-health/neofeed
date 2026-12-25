@@ -7,6 +7,21 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (8) — The GIR target follows the day and birth status, and a term infant's protein band is 1.5–3.5
+
+Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.protein`), `calculator.jsx`, `log.jsx`,
+`app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX` and `CR-TGT-PROTEIN` (Q36, Q37). Screens only: no dose, stop, red line
+or printed figure moves, so `CONSTANTS_VERSION` stays. (7) is on `claude/zinc-target`.
+
+- **GIR.** The line under the meter said "target 8–10" for every infant on every day. It now reads preterm 4–8 on DOL 1
+  and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1). The meter's green zone and the trend graph's
+  band follow. The colours stay on 2.5–12 and the ceiling on 12.
+- **Protein, term, parenteral targets.** 1.5–3.5 g/kg/d on every day, where a term infant had the preterm 1.5–2.5 and
+  2.5–3.5. The CPG's 1.5–3.0 is for parenteral amino acid alone, and NeoFeed's figure adds the counted feed, so Pp joined
+  the two. The tile, the trend graph and the patient page's "Protein below DOL target" read it.
+- Term is by GA at birth, 37 weeks or more, as for Ca and P (Q34, Q35).
+- The Reference page's GIR card gains "Term target".
+
 ## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
 
 Branch `claude/sk-ward-list`. `data.js` (`WARDS` `trialOnly`, `trialWard`, `isTrialOrder`), `calculator.jsx`, `registry.jsx`,

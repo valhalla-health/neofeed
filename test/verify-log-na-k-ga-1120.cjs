@@ -42,6 +42,13 @@ eq('GA 34+0, born 2,600 g, DOL 10: Ca on the preterm row 64–140', pickTarget('
 eq('…and P 50–108', pickTarget('p', row(10, 2600), { bw: 2600, ga: 34 }), [50, 108]);
 eq('GA 38+0, 3 kg, DOL 10: Ca on the term row 30–60', pickTarget('ca', row(10, 3000), { bw: 3000, ga: 38 }), [30, 60]);
 eq('…and P 20–40', pickTarget('p', row(10, 3000), { bw: 3000, ga: 38 }), [20, 40]);
+// GIR's band by day and birth status, and term protein on the PN targets (Pp, 2026-12-25, Q36, Q37).
+eq('GA 30, 1,200 g, DOL 1: GIR 4–8', pickTarget('gir', row(1, 1200), { bw: 1200, ga: 30 }), [4, 8]);
+eq('…and DOL 2: 8–10', pickTarget('gir', row(2, 1200), { bw: 1200, ga: 30 }), [8, 10]);
+eq('GA 38, 3 kg, DOL 1: GIR 2.5–5', pickTarget('gir', row(1, 3000), { bw: 3000, ga: 38 }), [2.5, 5]);
+eq('…and DOL 2: 5–10', pickTarget('gir', row(2, 3000), { bw: 3000, ga: 38 }), [5, 10]);
+eq('GA 38, 3 kg, DOL 10: protein 1.5–3.5', pickTarget('pro', row(10, 3000), { bw: 3000, ga: 38 }), [1.5, 3.5]);
+eq('GA 34, born 2,600 g, DOL 10: protein 2.5–3.5', pickTarget('pro', row(10, 2600), { bw: 2600, ga: 34 }), [2.5, 3.5]);
 eq('GA 28+0, 1,600 g, DOL 64 (PMA 37+0): Ca stays on the preterm row, by GA at birth (Q34)', pickTarget('ca', row(64, 1600), { bw: 1000, ga: 28 }), [64, 140]);
 eq('…and P 50–108', pickTarget('p', row(64, 1600), { bw: 1000, ga: 28 }), [50, 108]);
 eq('no GA, 3 kg, DOL 10: the 2,500 g fallback, Na 2–3', pickTarget('na', row(10, 3000), { bw: 3000 }), [2, 3]);
