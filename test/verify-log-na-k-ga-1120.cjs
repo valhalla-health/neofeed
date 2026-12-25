@@ -37,6 +37,13 @@ eq('…and K 1–3', pickTarget('k', row(10, 2600), { bw: 2600, ga: 34 }), [1, 3
 eq('GA 38+0, 3 kg, DOL 10: Na on the term row 2–3', pickTarget('na', row(10, 3000), { bw: 3000, ga: 38 }), [2, 3]);
 eq('…and K 1.5–3', pickTarget('k', row(10, 3000), { bw: 3000, ga: 38 }), [1.5, 3]);
 eq('GA 28+0, 1,600 g, DOL 64 (PMA 37+0): Na on the term row 2–3', pickTarget('na', row(64, 1600), { bw: 1000, ga: 28 }), [2, 3]);
+// Ca and P take the same row since 2026-12-25 (Pp).
+eq('GA 34+0, born 2,600 g, DOL 10: Ca on the preterm row 64–140', pickTarget('ca', row(10, 2600), { bw: 2600, ga: 34 }), [64, 140]);
+eq('…and P 50–108', pickTarget('p', row(10, 2600), { bw: 2600, ga: 34 }), [50, 108]);
+eq('GA 38+0, 3 kg, DOL 10: Ca on the term row 30–60', pickTarget('ca', row(10, 3000), { bw: 3000, ga: 38 }), [30, 60]);
+eq('…and P 20–40', pickTarget('p', row(10, 3000), { bw: 3000, ga: 38 }), [20, 40]);
+eq('GA 28+0, 1,600 g, DOL 64 (PMA 37+0): Ca stays on the preterm row, by GA at birth (Q34)', pickTarget('ca', row(64, 1600), { bw: 1000, ga: 28 }), [64, 140]);
+eq('…and P 50–108', pickTarget('p', row(64, 1600), { bw: 1000, ga: 28 }), [50, 108]);
 eq('no GA, 3 kg, DOL 10: the 2,500 g fallback, Na 2–3', pickTarget('na', row(10, 3000), { bw: 3000 }), [2, 3]);
 
 console.log('\n── the Log tab picks the fluid band by weight, Fanaroff Table 96.1 (Q24) ──');

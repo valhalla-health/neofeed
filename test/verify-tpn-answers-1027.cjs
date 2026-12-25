@@ -379,7 +379,7 @@ const pt = (sid, bw) => ({ sessionId: sid, name: sid.slice(0, 2), bw, currentBed
     ok('Cu: preterm and term from ESPGHAN_TARGETS', /micronutrients\.cu\.term/.test(app)
       && D.ESPGHAN_TARGETS.pn.micronutrients.cu.preterm === 40 && D.ESPGHAN_TARGETS.pn.micronutrients.cu.term === 20);
     ok('Ca/P/Mg heads read FIRST_DAYS_LAST_DOL', /const FD = D_A\.FIRST_DAYS_LAST_DOL;/.test(app)
-      && /First days \(DOL 1–\{FD\}\)/.test(app) && /Growing preterm \(DOL \{FD \+ 1\}\+\)/.test(app));
+      && /First days, preterm \(DOL 1–\{FD\}\)/.test(app) && /Growing preterm \(DOL \{FD \+ 1\}\+\)/.test(app));
     ok('the electrolyte table has the day columns the tiles use', /\["Electrolyte","D1–2","D3","D4–5","D6–7","D8\+","Notes"\]/.test(app));
     ok('vitamin D row says at most 1,000 IU/day', /at most \$\{D_A\.displayNum\(D_A\.VIT_D_MAX_IU_DAY, 0\)\} IU\/day/.test(app));
     // …and GA since 2026-11-20 (Q23: the term row by PMA); verify-log-na-k-ga-1120 runs it.

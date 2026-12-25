@@ -23,8 +23,8 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
     if (metricKey === "na") return RT.TPN_TARGETS.na(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "k") return RT.TPN_TARGETS.k(dol, wt, patient?.bw, patient?.ga);
-    if (metricKey === "ca") return RT.TPN_TARGETS.ca(dol);
-    if (metricKey === "p") return RT.TPN_TARGETS.p(dol);
+    if (metricKey === "ca") return RT.TPN_TARGETS.ca(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "p") return RT.TPN_TARGETS.p(dol, wt, patient?.bw, patient?.ga);
   }
   return null;
 }

@@ -7,6 +7,23 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (2) — Ca:P: term bands, the preterm band from DOL 8, and no red line on DOL 1–3
+
+Branch `claude/nice-euler-tjepmg`. `data.js`, `calculator.jsx`, `log.jsx`, `app.jsx` (Reference page),
+`neofeed-clinical-rules`, `docs/CLINICAL_CONSTANTS.md`. `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges
+move, no dose, volume or mL does, and an order saved before is held for a re-save before it reprints.
+Pp only; no second clinician. Source: Mihatsch 2018's birth-to-6-months row and Thai CPG 2565 Table 6.1 (PDF p. 61),
+from Pp's table; 1.25 and 1.85 are the unit's own numbers around its 1.7. Pp settled Q33 (both ends),
+Q34 (GA at birth) and Q35 (the 1,500 g line stays) the same day.
+
+- **Term** (born at ≥ 37 weeks and > 1,500 g; an ex-preterm keeps the preterm rows after PMA 37, unlike Na and K): PN Ca 30–60, P 20–40, Mg 2.4–5 mg/kg/d and Ca:P
+  1.0–1.7 on every day (Q30). A term infant at the guideline's own maximum read Low on both tiles from DOL 8, and
+  Ca 45 / P 30 read High on DOL 1–7. The Log's Ca and P bands follow. Enteral bands are unchanged.
+- **Preterm from DOL 8: Ca:P 1.25–1.85**, was 1.0–1.7 (Q31). 1.0, the first days' ratio, was still green there, and a
+  preterm formula at 1.71–1.82 was amber. DOL 1–7 stays 1.0–1.3, which is the guideline's molar 0.8–1.0.
+- **Ca with no P is not red on DOL 1–3** (Q32): the tile is amber, with no alert line, no reason and nothing in the
+  printed red box. Critical from DOL 4 as before.
+
 ## Session 2026-12-25 (1) — Eleven harnesses no longer go red when a run crosses midnight
 
 Branch `pulse/2026-12-25-midnight-session-harness`. `test/review-0917-boot.cjs`, `test/verify-boot-midnight-1225.cjs`

@@ -1662,12 +1662,12 @@ function Calculator({
   const tLip = T.lipid(dol);
   const tNa = T.na(dol, wtG, patient?.bw, patient?.ga);
   const tK = T.k(dol, wtG, patient?.bw, patient?.ga);
-  const tCa = T.ca(dol, calc.useEnteralTargets);
-  const tP = T.p(dol, calc.useEnteralTargets);
-  const tCaP = RT.TARGETS.caP(dol);
+  const tCa = T.ca(dol, wtG, patient?.bw, patient?.ga);
+  const tP = T.p(dol, wtG, patient?.bw, patient?.ga);
+  const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
   const mgMgPerKg = mgPerKg > 0 ? Number(D.displayNum(mgPerKg * D.MG_MG_PER_MEQ, 2)) : 0;
   const setMgFromMg = (mg) => setMgPerKg(Number((mg / D.MG_MG_PER_MEQ).toFixed(10)));
-  const tMg = RT.TARGETS.mg(dol);
+  const tMg = RT.TARGETS.mg(dol, wtG, patient?.bw, patient?.ga);
   const tNPE = RT.TARGETS.npePerGAA();
   const tPE = RT.TARGETS.peRatio();
   const sFluid = D.rangeStatus(calc.totalFluidPerKg, tFluid);
@@ -1686,13 +1686,14 @@ function Calculator({
   const sP = D.rangeStatus(calc.pKg, tP);
   const caPTpnOnly = dol <= D.FIRST_DAYS_LAST_DOL;
   const caPNoPAnywhere = mineral.totCa > 0 && !(mineral.totP > 0);
-  const caPTpnStatus = !isFinite(mineral.tpnCaP) && mineral.tpnCaP > 0 ? caPNoPAnywhere ? "crit" : "warn" : D.caPStatus(mineral.tpnCaP, dol);
-  const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol);
+  const caPNoPCrit = caPNoPAnywhere && !(dol >= 1 && dol <= D.CAP_NO_P_GRACE_DOL);
+  const caPTpnStatus = !isFinite(mineral.tpnCaP) && mineral.tpnCaP > 0 ? caPNoPCrit ? "crit" : "warn" : D.caPStatus(mineral.tpnCaP, dol, wtG, patient?.bw, patient?.ga);
+  const sCaP = caPTpnOnly ? caPTpnStatus : D.caPStatus(calc.caP, dol, wtG, patient?.bw, patient?.ga);
   const mgStatusAt = (v) => D.rangeStatus(v, tMg, { hardLo: D.MG_MEQ_HABIT_MG });
   const sMg = mgStatusAt(mgMgPerKg);
   const sTotCa = D.rangeStatus(mineral.totCa, tCa);
   const sTotP = D.rangeStatus(mineral.totP, tP);
-  const sTotCaP = caPTpnOnly ? caPNoPAnywhere ? "crit" : "empty" : D.caPStatus(mineral.totCaP, dol);
+  const sTotCaP = caPTpnOnly ? caPNoPCrit ? "crit" : caPNoPAnywhere ? "warn" : "empty" : D.caPStatus(mineral.totCaP, dol, wtG, patient?.bw, patient?.ga);
   const sNPE = D.rangeStatus(calc.npeN, tNPE);
   const sPE = D.rangeStatus(calc.peRatio, tPE);
   const kLim = D.kBagLimitsFor(route);
@@ -1886,7 +1887,7 @@ function Calculator({
     pushTile(sCa, "Calcium", calc.caKg, 0, tCa, "mg/kg/d");
     pushTile(sP, "Phosphorus", calc.pKg, 0, tP, "mg/kg/d");
   }
-  const caPStatus = caPTpnOnly ? caPNoPAnywhere ? "crit" : sCaP : mineral.hasOral ? sTotCaP : sCaP;
+  const caPStatus = caPTpnOnly ? caPNoPCrit ? "crit" : sCaP : mineral.hasOral ? sTotCaP : sCaP;
   const caPValue = caPTpnOnly && sCaP !== "crit" ? mineral.tpnCaP : mineral.hasOral ? mineral.totCaP : calc.caP;
   const caPScope = caPTpnOnly ? " (TPN)" : mineral.hasOral ? " (รวม oral supp)" : "";
   if (caPStatus === "crit") alerts.push({ level: "crit", noPrintAck: true, title: `Ca:P ratio${mineral.hasOral ? " (รวม oral supp)" : ""} — ไม่มี P`, body: `Ca ${fmt(mineral.hasOral ? mineral.totCa : calc.caKg, 0)} mg/kg/d แต่ P = 0 — เสี่ยง metabolic bone disease / สั่ง phosphate ร่วมด้วย.`, ref: "ESPGHAN 2018" });
@@ -3234,7 +3235,7 @@ function Calculator({
     {
       className: "mg-mgkg",
       style: { marginTop: -4, fontSize: 10.5, textAlign: "right", color: "var(--ink-3)" },
-      title: `ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Mihatsch): preterm, first days ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.dol1.join("–")} mmol (${RT.TPN_TARGETS.mg(1).map((v) => fmt(v, 1)).join("–")} mg)/kg/d; growing ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.growing.join("–")} mmol (${RT.TPN_TARGETS.mg(D.FIRST_DAYS_LAST_DOL + 1).map((v) => fmt(v, 1)).join("–")} mg)/kg/d · 1 mmol Mg = 2 mEq`
+      title: `ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Mihatsch): preterm, first days ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.dol1.join("–")} mmol (${RT.TPN_TARGETS.mg(1).map((v) => fmt(v, 1)).join("–")} mg)/kg/d; growing ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.growing.join("–")} mmol (${RT.TPN_TARGETS.mg(D.FIRST_DAYS_LAST_DOL + 1).map((v) => fmt(v, 1)).join("–")} mg)/kg/d; term ${D.ESPGHAN_TARGETS.pn.electrolytes.mg.term.join("–")} mmol (${RT.TPN_TARGETS.mg(1, 3e3).map((v) => fmt(v, 1)).join("–")} mg)/kg/d · 1 mmol Mg = 2 mEq`
     },
     "= ",
     fmt(mgPerKg, 2),
@@ -3896,7 +3897,7 @@ function PrintOrderForm({
   printAcks = []
 }) {
   const rng = (r) => r ? `${r[0]}–${r[1]}` : "—";
-  const caPBand = D.ruleTablesFor(patient).TARGETS.caP(dol);
+  const caPBand = D.ruleTablesFor(patient).TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
   const tgtNote = targets ? `NeoFeed target DOL ${dol} · ${targets.source}` : "";
   const savedAtLabel = savedAtLabelOf(savedMeta?.at);
   const f = (n, d = 1) => isFinite(n) && n > 0 ? D.displayNum(n, d) : "—";

@@ -346,17 +346,19 @@ function expectedAlerts(sc, e) {
   const tierG = (sc.bw > 0 && e.wG < sc.bw) ? sc.bw : e.wG;
   const vlbw = tierG > 0 && tierG <= 1500;   // 1,500 g on the lighter row since 2026-11-20 (Jochum, Avery, Fanaroff)
   // Jochum Table 3's term row from DOL 8 (Q5): PMA 37 weeks or more above 1,500 g
-  // (Q23). Every oracle patient is GA 30+0, so PMA is 30 weeks + DOL − 1 days.
-  const term = 30 * 7 + Math.max(0, d - 1) >= 37 * 7 && !(tierG > 0 && tierG <= 1500);   // above 1,500 g (Q26)
+  // (Q23). Oracle patients are GA 30+0 unless the scenario gives `ga`; PMA is that + DOL − 1 days.
+  const gaDays = (sc.ga || 30) * 7;
+  const term = gaDays + Math.max(0, d - 1) >= 37 * 7 && !(tierG > 0 && tierG <= 1500);   // above 1,500 g (Q26)
+  const bornTerm = gaDays >= 37 * 7 && !vlbw;   // Ca, P, Mg and Ca:P go by GA at birth (Pp, 2026-12-25)
   const T = {
     pro: en ? [3.5, 4.0] : (d <= 1 ? [1.5, 2.5] : [2.5, 3.5]),
     kcal: en ? [115, 140] : (d <= 2 ? [45, 55] : d <= 7 ? [70, 100] : [90, 120]),
     lip: en ? [4.8, 8.1] : (d <= 1 ? [1.0, 2.0] : [1.0, 4.0]),   // DOL 1 1–2 (Q15)
     na: en ? [3, 5] : (d <= 2 ? [0, 2] : d === 3 ? (vlbw ? [0, 5] : [0, 3]) : d <= 7 ? (term ? (d <= 5 ? [1, 3] : [2, 3]) : [2, 5]) : (term ? [2, 3] : [3, 5])),
     k: en ? [2.3, 4.6] : (d <= 3 ? [0, 3] : d <= 5 ? [2, 3] : d <= 7 ? [1, 3] : (vlbw ? [2, 5] : term ? [1.5, 3] : [1, 3])),
-    ca: en ? [120, 200] : (d <= 7 ? [32, 80] : [64, 140]),
-    p: en ? [70, 115] : (d <= 7 ? [31, 62] : [50, 108]),
-    mg: d <= 7 ? [2.5, 5] : [5, 7.5],   // elemental mg/kg/d since 2026-10-28 (was 0.2-0.4 / 0.4-0.6 mEq)
+    ca: en ? [120, 200] : bornTerm ? [30, 60] : (d <= 7 ? [32, 80] : [64, 140]),
+    p: en ? [70, 115] : bornTerm ? [20, 40] : (d <= 7 ? [31, 62] : [50, 108]),
+    mg: bornTerm ? [2.4, 5] : d <= 7 ? [2.5, 5] : [5, 7.5],   // elemental mg/kg/d since 2026-10-28 (was 0.2-0.4 / 0.4-0.6 mEq)
   };
   const st = (v, [lo, hi], hard = {}) => v === 0 ? 'empty' : !isFinite(v) ? (v > 0 ? 'crit' : 'empty')
     : ((hard.hi != null && v > hard.hi) || (hard.lo != null && v < hard.lo)) ? 'crit' : (v < lo || v > hi) ? 'warn' : 'ok';
@@ -401,11 +403,13 @@ function expectedAlerts(sc, e) {
     const early = sc.dol <= 7;
     const cp = early ? e.tpnCaP : oral ? e.totCaP : e.caP;
     const allP = e.pTpnMg + e.enPKg * e.W + (sc.oP || 0) * e.W;
-    let s = st(isFinite(cp) ? Number(cp.toPrecision(12)) : cp, early ? [1.0, 1.3] : [1.0, 1.7]);
+    let s = st(isFinite(cp) ? Number(cp.toPrecision(12)) : cp, bornTerm ? [1.0, 1.7] : early ? [1.0, 1.3] : [1.25, 1.85]);   // Pp, 2026-12-25
     if (early && s === 'crit' && allP > 0) s = 'warn';
     // No P from any source is critical on every day, oral Ca with an empty bag included (Vera on #296).
     const allCa = sc.ca * e.W + e.enCaKg * e.W + (sc.oCa || 0) * e.W;
-    if (early && allCa > 0 && allP === 0) s = 'crit';
+    // Not on DOL 1–3, when Na glycophosphate often cannot be given yet: amber, no line (Pp, 2026-12-25).
+    if (early && allCa > 0 && allP === 0) s = d <= 3 ? 'warn' : 'crit';
+    if (d <= 3 && s === 'crit') s = 'warn';
     const critScope = oral ? ' (รวม oral supp)' : '', warnScope = early ? ' (TPN)' : critScope;
     if (s === 'crit') add('crit', `Ca:P ratio${critScope} — ไม่มี P`); void warnScope; }
   // Red with a reason since 2026-12-18 (Pp).
@@ -518,6 +522,10 @@ const SCEN = [
   { name: 'K2 two feeds reach full EN only together: BM 24 mL × 4 and Enfalac Premature 24 at 6 mL × 4', bw: 1000, cur: 1000, dol: 14,
     fluid: 160, ioOut: 60, tpn: 0, feed: 'BM_20', enVol: 24, enFreq: 4, feed2: 'ENFALAC_PREM_24', enVol2: 6, enFreq2: 4,
     weights: [{ dol: 1, w: 1000 }] },
+  // Born at term: the term Ca, P, Mg and Ca:P bands on both sides of DOL 7 (Pp, 2026-12-25).
+  ...[5, 10].map((dol) => ({ name: `T born at GA 39, 3 kg, DOL ${dol}: Ca 45, P 31, Mg 4`, ga: 39, bw: 3000, cur: 3000, dol,
+    fluid: 150, ioOut: 200, tpn: 300, dead: 30, dex: 12, aa: 2.5, lip: 2, naCl: 1, glyNa: 2, kCl: 2, mg: 0.33, ca: 45, hep: 0.5,
+    weights: [{ dol: 1, w: 3000 }, { dol: dol - 1, w: 3000 }] })),
   // A prepared volume with a second decimal: 80.45 + 50 = 130.45 mL prints as
   // 130.5, and the WFI must be taken from that (NF-17; it printed 42.9, now 43).
   // Since 2026-11-16 a bag with dead space is prepared at a multiple of 10 mL,
@@ -689,7 +697,7 @@ async function run(scIn) {
   const sc = { ...BASE, ...scIn };
   const e = expected(sc);
   if (NEG && sc.name.startsWith('A')) e.gir += 0.4;      // negative control: must be caught
-  const patient = { sessionId: 'OR-' + sc.name.slice(0, 1), name: 'Oracle', initials: 'OR', bw: sc.bw, ga: 30, sex: 'boys',
+  const patient = { sessionId: 'OR-' + sc.name.slice(0, 1), name: 'Oracle', initials: 'OR', bw: sc.bw, ga: sc.ga || 30, sex: 'boys',
     admissionDate: '2026-09-01', currentBed: 'NICU 1', diagnosis: '-', weights: sc.weights, lengths: [], hcs: [] };
   let saved = null;
   act(() => { root.unmount(); });

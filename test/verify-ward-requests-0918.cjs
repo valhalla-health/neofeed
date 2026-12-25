@@ -292,7 +292,11 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
       ioInput: 200, ioOutput: 80, drainContent: 0,
       calcInput: { curWtG: 2000, fluidTargetPerKg: 120, otherIV_mL: 0, drug_mL: 0, totalTPN_mL: 180, dexPct: 10, aaPerKg: 2,
         lipidPerKg: 2, naCl: 1, kCl: 1, caPerKg: 60, enType: 'BM_20', enVol: 5, enFreq: 8, isMEN: true } };
+    // Not on DOL 1–3 since 2026-12-25 (Pp: Na glycophosphate often cannot be given yet): amber, no line.
     mount({ patient: pt('MP-2000', 2000), editEntry: saved, onLog: logger().onLog });
+    ok('DOL 1: Ca with no P raises no Ca:P line', !alertTitles().some(t => /^Ca:P/.test(t)), alertTitles());
+    eq('…and the Ca:P (TPN) tile is amber', tileStatus('Ca:P ratio (TPN)'), 'warn');
+    mount({ patient: pt('MP-2000', 2000), dol: 4, editEntry: { ...saved, dol: 4 }, onLog: logger().onLog });
     ok('"Ca:P ratio — ไม่มี P" is a critical alert', alertRows().some(a => a.level === 'crit' && /^Ca:P ratio — ไม่มี P/.test(a.title)), alertRows());
     ok('…so the reopened order does not print until saved with a reason', !printForm());
   });

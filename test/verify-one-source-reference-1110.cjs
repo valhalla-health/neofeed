@@ -142,12 +142,12 @@ try {
     G.pn.aa.term.range = [1.22, 2.88];
     Object.assign(G.pn.lipid, { start: 0.44, step: 0.99, max: 3.77, tgCutoff: 222, kcalPerMl_20pct: 1.9 });
     Object.assign(G.pn.electrolytes, {
-      ca: { dol1: [0.71, 1.91], growing: [1.51, 3.31] }, p: { dol1: [0.91, 1.81], growing: [1.41, 3.21] },
-      mg: { dol1: [0.11, 0.21], growing: [0.21, 0.31] }, caP_molar: { firstDays: [0.71, 0.91], growingOptimum: 1.21 }, caP_mass: { firstDays: [0.91, 1.21], growing: [0.91, 1.61] },
+      ca: { dol1: [0.71, 1.91], growing: [1.51, 3.31], term: [0.79, 1.49] }, p: { dol1: [0.91, 1.81], growing: [1.41, 3.21], term: [0.69, 1.29] },
+      mg: { dol1: [0.11, 0.21], growing: [0.21, 0.31], term: [0.09, 0.19] }, caP_molar: { firstDays: [0.71, 0.91], growingOptimum: 1.21 }, caP_mass: { firstDays: [0.91, 1.21], growing: [0.91, 1.61], term: [1.05, 1.65] },
     });
-    d.TPN_TARGETS.ca = (dol) => dol <= REAL_FD ? [33, 81] : [65, 141];
-    d.TPN_TARGETS.p = (dol) => dol <= REAL_FD ? [32, 63] : [51, 109];
-    d.TPN_TARGETS.mg = (dol) => dol <= REAL_FD ? [2.6, 5.1] : [5.2, 7.6];
+    d.TPN_TARGETS.ca = (dol, wt) => wt === 3000 ? [29, 59] : dol <= REAL_FD ? [33, 81] : [65, 141];
+    d.TPN_TARGETS.p = (dol, wt) => wt === 3000 ? [19, 39] : dol <= REAL_FD ? [32, 63] : [51, 109];
+    d.TPN_TARGETS.mg = (dol, wt) => wt === 3000 ? [2.3, 4.9] : dol <= REAL_FD ? [2.6, 5.1] : [5.2, 7.6];
     G.pn.fluid.under750 = { d1to2: [101, 201], d3to7: [121, 202], d8plus: [122, 181] };
     G.pn.fluid.from750to1000 = { d1to2: [81, 151], d3to7: [102, 152], d8plus: [123, 182] };
     G.pn.fluid.from1001to1500 = { d1to2: [61, 101], d3to7: [82, 153], d8plus: [124, 183] };
@@ -190,9 +190,13 @@ try {
     ['Ca growing 1.51–3.31 = 65–141 mg', row('Ca', '1.51', '3.31', 'mmol/kg/day = 65–141 mg/kg')],
     ['P growing 1.41–3.21 = 51–109 mg', row('P', '1.41', '3.21', 'mmol/kg/day = 51–109 mg/kg')],
     ['Mg growing 0.21–0.31 = 5.2–7.6 mg', row('Mg', '0.21', '0.31', 'mmol/kg/day = 5.2–7.6 mg elemental')],
+    ['Ca term 0.79–1.49 = 29–59 mg', row('Ca', '0.79', '1.49', 'mmol/kg/day = 29–59 mg/kg')],
+    ['P term 0.69–1.29 = 19–39 mg', row('P', '0.69', '1.29', 'mmol/kg/day = 19–39 mg/kg')],
+    ['Mg term 0.09–0.19 = 2.3–4.9 mg', row('Mg', '0.09', '0.19', 'mmol/kg/day = 2.3–4.9 mg elemental')],
+    ['Mass, term 1.05–1.65', row('Mass, term', '1.05', '1.65')],
     ['Molar DOL 1–FD 0.71–0.91, stable growth 1.21:1', row(`Molar (PN), DOL 1–${REAL_FD}`, '0.71', '0.91', ':1 — stable growth: around 1.21:1')],
-    ['Mass DOL 1–FD 0.91–1.21', row(`Mass, DOL 1–${REAL_FD}`, '0.91', '1.21')],
-    ['Mass DOL FD+1 on 0.91–1.61', row(`Mass, DOL ${REAL_FD + 1}+`, '0.91', '1.61')],
+    ['Mass DOL 1–FD 0.91–1.21', row(`Mass, preterm DOL 1–${REAL_FD}`, '0.91', '1.21')],
+    ['Mass DOL FD+1 on 0.91–1.61', row(`Mass, preterm DOL ${REAL_FD + 1}+`, '0.91', '1.61')],
     ['Glycophos 2 mmol P + 3 mmol Na', '1 mL = 2 mmol P + 3 mmol Na'],
   ]);
   check('Fluid table', pn, [
@@ -310,8 +314,8 @@ try {
     ['TG 265', row('TG threshold', '—', '265')],
     ['P growing 1.6–3.5 = 50–108 mg', row('P', '1.6', '3.5', 'mmol/kg/day = 50–108 mg/kg')],
     ['Mg first days = 2.5–5 mg', row('Mg', '0.1', '0.2', 'mmol/kg/day = 2.5–5 mg elemental')],
-    ['Mass DOL 1–7 1–1.3 (Pp, Q7)', row('Mass, DOL 1–7', '1', '1.3')],
-    ['Mass DOL 8+ 1–1.7', row('Mass, DOL 8+', '1', '1.7')],
+    ['Mass DOL 1–7 1–1.3 (Pp, Q7)', row('Mass, preterm DOL 1–7', '1', '1.3')],
+    ['Mass DOL 8+ 1.25–1.85', row('Mass, preterm DOL 8+', '1.25', '1.85')],
     ['Molar DOL 1–7 0.8–1, stable growth 1.3', row('Molar (PN), DOL 1–7', '0.8', '1', ':1 — stable growth: around 1.3:1')],
     ['Glycophos 1 mmol P + 2 mmol Na', '1 mL = 1 mmol P + 2 mmol Na'],
     ['<750 g fluid row (Fanaroff Table 96.1)', '<750g 100–200 120–200 120–180'],
