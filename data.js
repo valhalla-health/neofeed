@@ -4483,7 +4483,7 @@ window.NEOFEED_DATA = {
   // for by mistake alongside KCMH_STOCK; see the warning at its declaration.
   SALT_SOURCES_REFERENCE_ONLY: SALT_SOURCES,
   // Target systems (backward-compatible function API)
-  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
+  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, bornTerm: _bornTerm, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
   // mg per mmol (Na, K, Ca, P), for a page that converts between them
   EN_MG_PER_MMOL,
   // Comprehensive ESPGHAN reference object (for display panels)

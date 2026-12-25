@@ -276,8 +276,11 @@ function computeAlerts(patient, allEntries) {
     // (protein 1.5–2.5, kcal 45–55) for an infant a week into its admission —
     // so a genuinely under-fed baby read as on target and never alerted.
     const lastDol = D_A.entryDol(patient, last);
+    const lastWt = last.weight || patient?.bw || 1000;
     const tGir  = RT.TARGETS.gir();
-    const tPro  = isEN ? T.protein() : T.protein(lastDol, last.weight || patient?.bw || 1000, patient?.bw, patient?.ga);
+    const tPro  = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
+    // A term infant's parenteral band joins the CPG's with the unit's 3.5, so it is not ESPGHAN's (Pp, 2026-12-25).
+    const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
     const tKcal = isEN ? T.kcal()    : T.kcal(lastDol);
     // ── GIR: graded by D_A.girStatus, the same call the Calculator makes ──
     // This page used to grade it here, with its own rule (`> tGir[1]`), so a
@@ -298,7 +301,7 @@ function computeAlerts(patient, allEntries) {
     // A low GIR is not raised while feeds are above half the day's fluid
     // (D_A.girLowExemptByFeeds; Pp, 2026-12-04), as on TPN ทั้งหอ.
     if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
     if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
   }
 
@@ -5039,7 +5042,8 @@ function GuidelinesPanel() {
               <RangeRow label="Day 2+ (preterm)" {...span(AA.day2plus.range)} unit="g/kg/day"
                 note="Needs non-protein energy ≥65 kcal/kg to utilise AA" highlight />
               <RangeRow label={`Above ${n(AA.day2plus.range[1])} g/kg`} min="—" max="—" unit="" note={AA.above35} />
-              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day" />
+              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day"
+                note={`Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(1, 3000).join("–")}`} />
               <SectionHead>Specific AAs</SectionHead>
               {/* Cysteine's 50–75 is held only as AA.cysteine's text. */}
               <RangeRow label="Cysteine" min="50" max="75" unit="mg/kg/day" note="Conditionally essential — add to preterm PN" />

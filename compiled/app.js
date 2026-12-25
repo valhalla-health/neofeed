@@ -194,14 +194,16 @@ function computeAlerts(patient, allEntries) {
     const src = isEN ? "ESPGHAN 2022" : "ESPGHAN 2018";
     const route = isEN ? "enteral" : "parenteral";
     const lastDol = D_A.entryDol(patient, last);
+    const lastWt = last.weight || patient?.bw || 1e3;
     const tGir = RT.TARGETS.gir();
-    const tPro = isEN ? T.protein() : T.protein(lastDol, last.weight || patient?.bw || 1e3, patient?.bw, patient?.ga);
+    const tPro = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
+    const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
     const tKcal = isEN ? T.kcal() : T.kcal(lastDol);
     const nA = (v, d = 1) => D_A.displayNum(v, d);
     const girS = D_A.girStatus(last.gir);
     if (girS === "crit") alerts.push({ id: "gir-high", level: "crit", title: "GIR critically high", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — above the ${D_A.GIR_HARD_HI} hard limit; reduce dextrose concentration.`, dol: lastDol, ref: "ESPGHAN 2018" });
     else if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
     if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
   }
   const gv = D_A.growthVelocity(patient, entries);
@@ -3276,7 +3278,15 @@ function GuidelinesPanel() {
       note: "Needs non-protein energy ≥65 kcal/kg to utilise AA",
       highlight: true
     }
-  ), /* @__PURE__ */ React.createElement(RangeRow, { label: `Above ${n(AA.day2plus.range[1])} g/kg`, min: "—", max: "—", unit: "", note: AA.above35 }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Term stable", ...span(PN.aa.term.range), unit: "g/kg/day" }), /* @__PURE__ */ React.createElement(SectionHead, null, "Specific AAs"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Cysteine", min: "50", max: "75", unit: "mg/kg/day", note: "Conditionally essential — add to preterm PN" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Glutamine", min: "—", max: "—", unit: "", note: "Do NOT supplement ≤2 yr (LOE 1++, RG A)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Arginine", min: "—", max: "—", unit: "", note: "May use for NEC prevention (LOE 1-, RG B)" }))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Glucose Infusion Rate (GIR)"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (preterm)", min: G.pn.gir.preterm.start[0], max: G.pn.gir.preterm.start[1], unit: "mg/kg/min", highlight: true }), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement(RangeRow, { label: `Above ${n(AA.day2plus.range[1])} g/kg`, min: "—", max: "—", unit: "", note: AA.above35 }), /* @__PURE__ */ React.createElement(
+    RangeRow,
+    {
+      label: "Term stable",
+      ...span(PN.aa.term.range),
+      unit: "g/kg/day",
+      note: `Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(1, 3e3).join("–")}`
+    }
+  ), /* @__PURE__ */ React.createElement(SectionHead, null, "Specific AAs"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Cysteine", min: "50", max: "75", unit: "mg/kg/day", note: "Conditionally essential — add to preterm PN" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Glutamine", min: "—", max: "—", unit: "", note: "Do NOT supplement ≤2 yr (LOE 1++, RG A)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Arginine", min: "—", max: "—", unit: "", note: "May use for NEC prevention (LOE 1-, RG B)" }))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Glucose Infusion Rate (GIR)"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (preterm)", min: G.pn.gir.preterm.start[0], max: G.pn.gir.preterm.start[1], unit: "mg/kg/min", highlight: true }), /* @__PURE__ */ React.createElement(
     RangeRow,
     {
       label: "Target (preterm)",

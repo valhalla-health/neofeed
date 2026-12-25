@@ -14,13 +14,14 @@ Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.
 or printed figure moves, so `CONSTANTS_VERSION` stays. (7) is on `claude/zinc-target`.
 
 - **GIR.** The line under the meter said "target 8–10" for every infant on every day. It now reads preterm 4–8 on DOL 1
-  and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1). The meter's green zone and the trend graph's
+  and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1, p. 22). The meter's green zone and the trend graph's
   band follow. The colours stay on 2.5–12 and the ceiling on 12.
 - **Protein, term, parenteral targets.** 1.5–3.5 g/kg/d on every day, where a term infant had the preterm 1.5–2.5 and
-  2.5–3.5. The CPG's 1.5–3.0 is for parenteral amino acid alone, and NeoFeed's figure adds the counted feed, so Pp joined
+  2.5–3.5. The CPG's 1.5–3.0 (Table 2.1, p. 8) is for parenteral amino acid alone, and NeoFeed's figure adds the counted feed, so Pp joined
   the two. The tile, the trend graph and the patient page's "Protein below DOL target" read it.
 - Term is by GA at birth, 37 weeks or more, as for Ca and P (Q34, Q35).
-- The Reference page's GIR card gains "Term target".
+- The Reference page's GIR card gains "Term target", and its term amino-acid row says the 1.5–3.0 is amino acid alone.
+- Pp only; no second clinician.
 
 ## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
 

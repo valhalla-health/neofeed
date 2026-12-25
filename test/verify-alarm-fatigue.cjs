@@ -169,6 +169,8 @@ const badge = (p, entries) => (typeof global.alertBadgeFor === 'function')
     const proLow = (p, pro) => ids(global.computeAlerts(p, [order({ weight: p.bw, pro })])).includes('protein-low');
     eq('term, PN protein 2.0: no "Protein below DOL target"', proLow(term, 2.0), false);
     eq('…at 1.4 it is raised', proLow(term, 1.4), true);
+    const lowTerm = global.computeAlerts(term, [order({ weight: 3000, pro: 1.4 })]).find(a => a.id === 'protein-low') || {};
+    eq('…and does not credit 1.5–3.5 to ESPGHAN 2018 (Vera)', /1.5–3.5/.test(lowTerm.body) && !/ESPGHAN 2018/.test(lowTerm.body + lowTerm.ref), true);
     eq('…and the preterm infant at 2.0 still raises it', proLow(P.pnOk, 2.0), true);
     const orderless = global.computeAlerts(P.pnOk, []);
     ok('an infant with no order at all gets no PN reminder', !orderless.find(a => a.id === 'electrolyte-audit'), ids(orderless));
