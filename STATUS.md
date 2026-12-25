@@ -1,7 +1,7 @@
 # NeoFeed — Status
 
 > **How to read this file.** The first entry is what the ward runs now, with the backend's rollback. The frontend
-> rolls back to the target its release PR names: for #360 that is release #356 (`174e8b8`, no tag), by
+> rolls back to the target its release PR names: for #367 that is release #362 (`1c931cb`), by
 > `npx wrangler rollback` or the Worker's Deployments tab (`REFERENCE.md` § Before and after, and rolling back).
 > The 📝 entries after it keep the mark they were written with: some already say they are live, and nobody has
 > sorted them since. The sections under the entries still carry versions from September 2026 (`@56`,
@@ -11,17 +11,11 @@
 > and moves the ✅ entry before it, and the entries that release made live, to the top of `STATUS-HISTORY.md`,
 > unchanged.
 
-> ✅ **2026-12-24 — Release #360 is live on both hosts (`release-2026-12-24-pr360`, `2033918`), with #357, #358 and #359; the backend stays at `@83`.** `verify-release.mjs` had 0 failures. The ward sees two changes: a weight between two centile curves is read on the z scale, and the Peditrace cap reads "max 15 mL/day". Release #356 (`174e8b8`, 2026-12-23) went out before it with #355's "10% Amino acid" label. Backend rollback: `@82`. Still open: the `purgeSessionRecords` trigger (`BACKLOG.md`).
+> ✅ **2026-12-25 — Release #367 is live on both hosts (`release-2026-12-25-pr367`, `9242658`), with #363 to #366; the backend stays at `@84`.** `verify-release.mjs` had 0 failures. The ward sees the Need Entry lock in NICU and SCN from 2026-12-26, and the term and preterm Ca, P, Mg and Ca:P bands (`CONSTANTS_VERSION` 2026-12-25.1, so an older order is saved again before it reprints). Release #362 (`1c931cb`, 2026-12-24, with #361) went out before it, after backend `@84`. Not tried: a signed-in session on the live app. Rollback: the frontend to `release-2026-12-24-pr362`.
 
-> 📝 **2026-12-25 (3) — From 2026-12-26, a NICU or SCN infant with no Submitted entry for yesterday holds that ward's New session and new orders for today, with an alert that names who is missing and a reason box for an urgent case; branch `claude/need-entry-lock`, live with the release after it.** Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (3).
-
-> 📝 **2026-12-25 (2) — Term infants get their own PN Ca, P, Mg and Ca:P bands, the preterm Ca:P band from DOL 8 is 1.25–1.85, and calcium with no phosphate is no longer red on DOL 1–3; branch `claude/nice-euler-tjepmg`, not released.** `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges move, no dose does; orders saved before the release need a re-save to reprint. `CHANGELOG.md` 2026-12-25 (2).
-
-> 📝 **2026-12-25 (1) — The shared test boot no longer lets a run cross midnight in Bangkok, which turned eleven harnesses red with no fault in the app; branch `pulse/2026-12-25-midnight-session-harness`.** Test tooling only: nothing to deploy, nothing either host serves changes, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (1).
+> 📝 **2026-12-25 (4) — On an admin's ward page, a tap on "สก." lists its 11 wards with their former names; none is open, so none takes an infant; branch `claude/sk-ward-list`, live with the release after it.** Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (4).
 
 > 📝 **2026-12-24 (4) — A `QI_WeeklyTotals` tab gives the unit's TPN orders per finished week (infants, orders, after the 14:00 cut-off, revised) and energy and protein per 28 days by day of life, for NICU and SCN together: hidden below 5 infants, small counts blank, and a finished period written once and never rebuilt; branch `claude/qi-weekly-totals`, in use only once Pp runs `clasp push` and then `qiWeeklyTotalsRefresh`, after the DPO's answer on QI use.** Backend only, editor-run, nothing reachable from `doPost`; no figure that is saved, printed or dosed moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-24 (4).
-
-> 📝 **2026-12-24 (2) and (3) — A new order starts with Current weight empty (figures show from yesterday's weight, which stays when today's is more than 10 % away; a draft saves without it, Submit and print wait for it), growth velocity leaves out repeated weights and passes 20 g/day from 2,000 g, a weight saved on the growth page moves the day's per-kg milk figures, and the growth chart is readable on a phone; branch `claude/fenton-readable-line`, live with the release after it. The backend goes first (`clasp deploy`): the ward's backend refuses a draft with no weight.** The weight a new order starts from changes; no limit or dose formula moves and a saved order prints as it did, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-24 (2) and (3).
 
 > 📝 **2026-12-23 (2) — The ward page shows only the wards an admin gave the account; ทดสอบระบบ is closed (`TEST_AREA_OPEN`), so New session needs a bed; a "ยังไม่ได้เลือกเตียง" tile appears only when a record has no bed or a bed in no ward; New session offers only the held wards' beds; admins see "สก. ยังไม่เปิดใช้", a label with no ward behind it; branch `claude/paed-floor-2a`, PR #352, live in release #353.** Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-23 (2).
 

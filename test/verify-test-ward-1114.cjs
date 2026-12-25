@@ -345,7 +345,8 @@ Object.assign(scenarios, {
     await t.start(); await t.settle();
     const gate = t.window.document.querySelector('.ward-gate');
     A.ok('8.1 no ทดสอบระบบ on the first page', !/ทดสอบระบบ/.test(t.text()));
-    A.eq('8.2 สก. is named, not yet open, and is no button', [...gate.querySelectorAll('.ward-soon')].map(x => [x.textContent, !!x.querySelector('button')]), [['สก.ยังไม่เปิดใช้', false]]);
+    // A button since 2026-12-25: a tap lists the building's wards (verify-ward-scope-frontend § 1b).
+    A.eq('8.2 สก. is named and not yet open', [...gate.querySelectorAll('.ward-soon')].map(x => x.textContent), ['สก.11 วอร์ด · ยังไม่เปิดใช้']);
     const cell = t.gateCell(/ยังไม่ได้เลือกเตียง/);
     A.ok('8.3 the record with no bed keeps a tile, with no Print order', !!cell && !cell.querySelector('.ward-print'));
     await t.pickWard('ยังไม่ได้เลือกเตียง');

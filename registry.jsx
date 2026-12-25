@@ -241,6 +241,45 @@ function heldWards(wards) {
   return Array.isArray(wards) ? D_R.WARDS.filter(w => wards.includes(w.key)) : D_R.WARDS;
 }
 
+// The wards behind สก., in Pp's order and with their former names (2026-12-25). Names on the screen and
+// nothing else: none is in data.js WARDS, so none has a bed, takes an infant or can be given to an account.
+// The rules an order follows go by age, and only the newborn set exists. A ward's line leaves this
+// list the day its row enters WARDS (REFERENCE.md § Adding a ward).
+const SOON_WARDS = [
+  ["สก 18A", "เดิม 21C"], ["สก 18B", "เดิม 19C1"], ["สก 17A", "เดิม 28B"], ["สก 17B", "เดิม 19C1"],
+  ["สก 16A", "เดิม 18C"], ["สก 16B", "Transplant"], ["สก 15A", "เดิม 15G1 เด็กเล็ก"], ["สก 15B", "เดิม 15G2 เด็กโต"],
+  ["สก 14B", "PedSx"], ["สก 6 และ IPCCU", ""], ["ภส 18C", "PICU"],
+];
+function SoonWards() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <button type="button" className="ward-soon" aria-expanded={open} onClick={() => setOpen(o => !o)}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, alignSelf: "start",
+          padding: "22px 24px", borderRadius: 12, border: "1px dashed var(--line)", background: "none", color: "var(--ink-3)", font: "inherit", cursor: "pointer", textAlign: "left", width: "100%" }}>
+        <span>
+          <span style={{ display: "block", fontSize: 22, fontWeight: 600, color: "var(--ink-3)" }}>สก.</span>
+          <span style={{ display: "block", fontSize: 12, color: "var(--ink-3)", marginTop: 6 }}>{SOON_WARDS.length} วอร์ด · ยังไม่เปิดใช้</span>
+        </span>
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={18} />
+      </button>
+      {open && (
+        <div className="card ward-soon-list" style={{ gridColumn: "1 / -1", padding: "14px 18px" }}>
+          <div style={{ fontSize: 13, color: "var(--ink-2)" }}>วอร์ดกลุ่มนี้ยังใช้ NeoFeed ไม่ได้ เพราะตอนนี้มีแค่เกณฑ์ของทารกแรกเกิด</div>
+          <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
+            {SOON_WARDS.map(([name, was]) => (
+              <li key={name} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+                <span style={{ fontWeight: 600 }}>{name}</span>
+                {was && <span style={{ fontSize: 13, color: "var(--ink-3)", textAlign: "right" }}>{was}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null }) {
   // One list per ward in the table, then "other" (the test area).
   const groups = Object.fromEntries([...D_R.WARDS.map(w => [w.key, []]), ["other", []]]);
@@ -275,13 +314,8 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
         {/* One tile per ward the account holds (data.js WARDS order). */}
         {mine.map(w => <WardGateCell key={w.key} label={w.label} sub={w.sub} {...tile(w.key)} />)}
         {/* สก. (Pp, 2026-12-23) has no ward in the table yet, so it takes no patient and no account
-            can hold it: an admin sees that it is coming, a doctor sees the wards they hold. */}
-        {role === "admin" && (
-          <div className="ward-soon" style={{ padding: "22px 24px", borderRadius: 12, border: "1px dashed var(--line)" }}>
-            <div style={{ fontSize: 22, fontWeight: 600, color: "var(--ink-3)" }}>สก.</div>
-            <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 6 }}>ยังไม่เปิดใช้</div>
-          </div>
-        )}
+            can hold it: an admin sees which wards are coming, a doctor sees the wards they hold. */}
+        {role === "admin" && <SoonWards />}
         {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
             bed, which no other tile reaches. No Print order: neither kind prints for the pharmacy. */}
         {(D_R.TEST_AREA_OPEN || patients.some(p => D_R.patientWard(p) === "other")) && (

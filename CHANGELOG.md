@@ -7,6 +7,19 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (4) — A tap on สก. lists its wards
+
+Branch `claude/sk-ward-list`. `registry.jsx` (`SOON_WARDS`, `SoonWards`), `test/verify-ward-scope-frontend.cjs` § 1b,
+`test/verify-test-ward-1114.cjs` 8.2. Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25, gave the building's wards and their former names, as options after a tap on สก. The tile was a
+  label; it is now a button that opens and closes the list, in her order.
+- **None is open.** The names are text on the screen, not rows of `WARDS`: no bed, no infant, no account can hold
+  one. Only the newborn rule set exists, and `REFERENCE.md` § Adding a ward keeps a real ward out until its own lands.
+- Still for admins only, as Pp decided on 2026-12-23.
+- 8.2 pinned "is no button"; it now pins the tile's words, and § 1b pins the list and that no row can be pressed.
+- `STATUS.md` catches up with releases #362 and #367.
+
 ## Session 2026-12-25 (3) — Yesterday's open Need Entry holds the ward's new work
 
 Branch `claude/need-entry-lock`. `data.js` (`ENTRY_LOCK`, `entryLockGaps`), `registry.jsx` (`EntryLockNotice`,
