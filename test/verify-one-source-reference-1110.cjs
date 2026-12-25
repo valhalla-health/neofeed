@@ -8,7 +8,7 @@
 // displayNum (no trailing zero: Pp, 2026-11-10, "ตัดศูนย์ท้าย").
 //
 // This harness plants other values in window.NEOFEED_DATA, renders the real
-// <GuidelinesPanel> in jsdom, and reads all three tabs. A figure still typed in
+// <GuidelinesPanel> in jsdom, and reads every tab. A figure still typed in
 // app.jsx keeps the old number and fails.
 //
 //   §1  PN tab: amino acid, lipid, Ca · P · Mg (mmol and the tiles' mg), Ca:P,
@@ -16,6 +16,7 @@
 //   §2  EN tab: macronutrients, minerals and vitamins, the feeding steps
 //       (MEF, step, HMF, Full EN) and the growth targets
 //   §3  WHO 2023 tab: the 2022 column of "ESPGHAN 2022 vs 2010"
+//   §5  the drugs + filter tab, typed from its sources: its safety rows and links
 //   §4  the real constants: today's words, and no figure ends in ".0"
 //
 // Fails against a360580 (PR #240's head), where these were literals: 70 of its 85
@@ -114,7 +115,7 @@ function page() {
     act(() => { b.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
     return { txt: words(probe), rows: rangeRows() };
   };
-  return { pn: tab('PN (ESPGHAN 2018)'), en: tab('EN (ESPGHAN 2022)'), who: tab('WHO 2023') };
+  return { pn: tab('PN (ESPGHAN 2018)'), en: tab('EN (ESPGHAN 2022)'), who: tab('WHO 2023'), drug: tab('ยา + Filter') };
 }
 // row(label, min, max, unit): a RangeRow with that label whose figures read
 // "min – max" and whose unit cell contains `unit`. A string: text on the tab.
@@ -347,6 +348,27 @@ try {
     ok(`${tab}: no figure ends in ".0"`, !zeros, zeros);
   }
 } catch (e) { ok(`(§4 ran to the end) ${e.message}`, false, e.stack.split('\n').slice(0, 3)); }
+
+// ── §5 the drugs + filter tab: reading only, typed from its sources ───────
+console.log('\n── §5 ยา + Filter: the rows that keep a drug or a filter safe are on the page ──');
+try {
+  const { drug } = page();
+  check('Drug', drug, [
+    ['ceftriaxone is refused in a newborn on IV Ca, on any line', 'รวมถึง PN ถึงให้คนละเส้นก็ห้าม'],
+    ['ceftriaxone in a preterm to corrected 41 weeks', 'preterm ห้ามให้จนถึง corrected age 41 สัปดาห์'],
+    ['ampicillin and furosemide are refused, as the CPG does', 'Ampicillin, furosemide ห้ามให้ร่วมกับ PN (CPG 2565 น. 65)'],
+    ['a pushed ampicillin still needs the PN stopped and a flush on both sides', 'แม้จะให้แบบ push ก็ต้องหยุด PN และ lipid ก่อน แล้ว flush NSS ทั้งก่อนและหลังให้ยา'],
+    ['stopping PN does not make ceftriaxone safe in a newborn', 'Ceftriaxone ไม่ใช้ลำดับนี้ ทารกอายุไม่เกิน 28 วัน'],
+    ['lipid never through 0.2 µm', 'ห้ามให้ lipid หรือ PN แบบ 3-in-1 ผ่าน 0.2 µm'],
+    ['a clogged filter stops the PN before anything else', 'หยุด PN ก่อน แล้วส่องดูถุงและสาย'],
+    ['the page says it is not a protocol', 'ยังไม่ใช่ protocol ของหน่วย'],
+  ]);
+  const links = [...probe.querySelectorAll('.guidelines-grid a')];
+  ok('Drug: every source link is https and opens beside the app',
+    links.length === 9 && links.every(a => a.href.startsWith('https://') && a.target === '_blank' && a.rel.includes('noopener')),
+    links.map(a => a.href));
+  if (process.env.DUMP_HTML) fs.writeFileSync(process.env.DUMP_HTML, probe.innerHTML);
+} catch (e) { ok(`(§5 ran to the end) ${e.message}`, false, e.stack.split('\n').slice(0, 3)); }
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

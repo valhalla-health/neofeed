@@ -4918,6 +4918,113 @@ function BottomNav({ view, setView, alertCount, alertLevel, logCount, role }) {
 }
 
 // ============================================================
+// PnDrugFilterGuide — drugs that precipitate with PN, and where the filter goes
+// ============================================================
+// Reading only: nothing here is a NeoFeed limit and no order reads it. Each figure
+// is the source's own, so it is typed here and data.js holds none of them.
+const PN_DRUG_FILTER_GUIDE = [
+  { icon: "drop", title: "Glycophos® กับ calcium", badge: "ESPGHAN 2018 R 14.15",
+    cols: ["เรื่อง", "สรุป"],
+    rows: [
+      ["Ca กับ P ยังตกตะกอนไหม", "ที่ความเข้มข้นที่ใช้จริงแทบไม่ตก ESPGHAN แนะนำให้ใช้ organic phosphate กันตะกอน"],
+      ["ถุงที่ต้องดูให้ดี", "ถุงที่ amino acid ต่ำ หรือ Ca กับ P สูงมาก งานวิจัยที่มีทดสอบแค่ในห้องแล็บ ยังต้องส่องดูตะกอนและใช้ filter"],
+      ["กันยาตกตะกอนได้ไหม", "ไม่ได้ ยาหลายตัวตกตะกอนเพราะ pH ส่วน ceftriaxone จับกับ Ca โดยตรง"],
+    ] },
+  { icon: "info", title: "ยาที่ต้องระวังเมื่อได้ PN", badge: "CPG 2565 · MHRA · ANMF · review 2024",
+    cols: ["ยา", "ทำอย่างไร"],
+    rows: [
+      ["Ceftriaxone อายุไม่เกิน 28 วัน", "ห้ามให้ถ้าได้หรือกำลังจะได้ Ca ทางหลอดเลือด รวมถึง PN ถึงให้คนละเส้นก็ห้าม ถ้ามีข้อใดข้อหนึ่งคือ ตัวเหลือง, albumin ต่ำ หรือ acidosis ก็ห้ามให้ ส่วน preterm ห้ามให้จนถึง corrected age 41 สัปดาห์ ถึงไม่ได้ Ca ก็ห้าม ให้เลือกยาอื่นแทน", "crit"],
+      ["Ceftriaxone อายุเกิน 28 วัน", "ถ้าเป็น preterm ต้องพ้น corrected age 41 สัปดาห์ด้วย ถ้ามียาอื่นให้ใช้ยาอื่นก่อน ห้ามผสมหรือให้ร่วมสายพร้อมกับ PN ที่มี Ca ให้ทีละอย่างต่อกันได้ถ้า flush คั่น ถ้าหยุด PN ไม่ได้และไม่มียาอื่น ให้คนละเส้นคนละตำแหน่งเท่านั้น", "warn"],
+      ["Ampicillin, furosemide", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65) ถึงผลทดสอบในห้องแล็บจะไม่ตรงกัน", "crit"],
+      ["Ampicillin แบบ push", "ถ้าใช้สายเดียวกับ PN แม้จะให้แบบ push ก็ต้องหยุด PN และ lipid ก่อน แล้ว flush NSS ทั้งก่อนและหลังให้ยา เพราะ ampicillin เข้ากับ NSS ได้ แต่เข้ากับ glucose, amino acid และ lipid ไม่ได้ ส่วน ANMF ให้ drip 30 นาที", "warn"],
+      ["Acyclovir, phenobarbital, amiodarone, rifampicin", "เข้ากับ PN ไม่ได้ ห้ามให้ร่วมสาย", "crit"],
+      ["Phenytoin, sodium bicarbonate", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65)", "crit"],
+      ["Fosphenytoin, aminophylline", "แต่ละงานวิจัยได้ผลไม่ตรงกัน ขึ้นกับความเข้มข้นและสูตร PN ให้เลี่ยงไว้ก่อน", "warn"],
+      ["Morphine, fentanyl, dopamine, cefotaxime, vancomycin", "เข้ากันได้ในสูตรที่ทดสอบ แต่สูตรอื่นอาจให้ผลต่างกัน ถามห้องยาก่อน", "ok"],
+    ] },
+  { icon: "info", title: "ถ้าจำเป็นต้องให้ยาตอนได้ PN ให้เลือกตามลำดับนี้", badge: "เรียบเรียงจาก ESPGHAN 2018 · ASPEN",
+    cols: ["ลำดับ", "ทำอย่างไร"],
+    rows: [
+      ["หลัก", "ถ้าไม่มีข้อมูลว่ายาเข้ากันได้ ให้เลี่ยงการผสมยากับ PN ในสาย (ESPGHAN R 14.18)"],
+      ["1. แยกเส้น", "ให้ยาคนละเส้นหรือคนละ lumen กับ PN"],
+      ["2. เปลี่ยนยา", "เลือกยาที่เข้ากับ PN ได้"],
+      ["3. สายเดียว ยาเข้ากันได้", "ต่อยาที่ Y-site ก่อนถึง filter และ flush ทั้งก่อนและหลังให้ยา"],
+      ["4. สายเดียว ยาเข้ากันไม่ได้", "หยุด PN และ lipid → flush ด้วยสารที่เข้าได้ทั้งกับ PN และยา → ให้ยา → flush อีกครั้ง → เริ่ม PN ต่อ"],
+      ["ระวังในข้อ 4", "ระวังน้ำตาลต่ำตอนหยุด PN ให้ flush ช้า ๆ ไม่งั้น PN ที่ค้างในสายจะเข้าตัวเด็กเป็น bolus นับปริมาตร flush รวมใน intake ด้วย", "warn"],
+      ["Ceftriaxone", "Ceftriaxone ไม่ใช้ลำดับนี้ ทารกอายุไม่เกิน 28 วันที่ได้ PN หรือ Ca และ preterm ที่ยังไม่พ้น corrected age 41 สัปดาห์ ห้ามให้ แม้จะแยกเส้นแล้วก็ตาม ให้เปลี่ยนยา ถ้าอายุเกิน 28 วันให้ดูตารางยา แยกแค่ lumen ไม่พอ", "crit"],
+    ] },
+  { icon: "drop", title: "วิธีต่อ filter และเรียงสายจนถึงตัวเด็ก", badge: "ESPGHAN 2018 R 11.5 · ASPEN 2022",
+    cols: ["แบบ", "ลำดับ"],
+    rows: [
+      ["A: 2 filter", "PN ที่ไม่มี lipid ผ่าน 0.2 µm ส่วน lipid ผ่าน 1.2 µm แล้วมารวมกันที่ Y ใกล้ตัวเด็ก แต่ตะกอนที่เกิดหลัง Y ไม่มี filter ดัก"],
+      ["B: filter เดียว", "PN กับ lipid รวมกันที่ Y → 1.2 µm → เด็ก แบบนี้ดักตะกอนที่เกิดหลัง Y ได้ แต่ 1.2 µm กันแบคทีเรียไม่ได้"],
+      ["Lipid กับ 0.2 µm", "ห้ามให้ lipid หรือ PN แบบ 3-in-1 ผ่าน 0.2 µm", "crit"],
+      ["Lipid ร่วมสายกับ PN", "ต้องมีข้อมูลว่าเข้ากับ PN สูตรนั้นได้ ถ้าไม่มีให้แยกเส้น (R 14.17)", "warn"],
+    ] },
+  { icon: "info", title: "เปลี่ยน filter และแก้ filter ตัน", badge: "ESPGHAN 2018 · ASPEN 2022 · INS 2021",
+    cols: ["เรื่อง", "ทำอย่างไร"],
+    rows: [
+      ["1.2 µm", "เปลี่ยนอย่างน้อยทุก 24 ชม. ถ้า lipid แยกเส้น INS 2021 ให้เปลี่ยน filter ทุก 12 ชม."],
+      ["0.2 µm", "ใช้ได้ถึง 96 ชม. เฉพาะเมื่อใช้รุ่นที่กัก endotoxin ได้ และ PN คงตัว ส่วน ASPEN ให้เปลี่ยนพร้อมถุงและสายใหม่ทุกครั้ง"],
+      ["Filter ตัน", "หยุด PN ก่อน แล้วส่องดูถุงและสาย ถ้าเห็นตะกอนหรือ lipid แยกชั้น ห้ามใช้ถุงนั้นต่อและแจ้งห้องยา ถ้าไม่เห็นค่อยเปลี่ยน filter อันใหม่ แต่ยังต้องแจ้งห้องยา ถ้าตันซ้ำให้เลิกใช้ถุงนั้น ระวังน้ำตาลต่ำตอนหยุด ห้ามถอด filter แล้วปล่อยให้ PN ไหลต่อ", "crit"],
+      ["เลือกรุ่น", "ดูขนาดรู เลือกรุ่นที่ priming volume น้อย ไล่อากาศได้ และคู่มือบอกว่าใช้กับ lipid ได้ ยังไม่เจองานวิจัยที่เทียบยี่ห้อกันโดยตรง"],
+    ] },
+];
+const PN_DRUG_FILTER_SOURCES = [
+  ["ESPGHAN 2018 Complications", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Complications.pdf"],
+  ["ESPGHAN 2018 Organisational aspects", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Organisational-aspects.pdf"],
+  ["ASPEN filter 2022", "https://nutritioncare.org/wp-content/uploads/2025/01/Filter-Shortage-Considerations-2022.pdf"],
+  ["Filter: สรุป ASPEN และ INS 2021", "https://dig.pharmacy.uic.edu/faqs/2021-2/august-2021-faqs/what-are-current-recommendations-for-filtering-parenteral-nutrition-pn-admixtures"],
+  ["MHRA ceftriaxone กับ Ca", "https://www.gov.uk/drug-safety-update/ceftriaxone-rocephin-incompatible-with-solutions-containing-calcium"],
+  ["Review ยากับ PN 2024", "https://pmc.ncbi.nlm.nih.gov/articles/PMC10892144/"],
+  ["ANMF ampicillin 2021", "https://www.anmfonline.org/wp-content/uploads/2023/05/Ampicillin_ANMFv3.0_20211014.pdf"],
+  ["Wang 2020 Ca กับ glycerophosphate", "https://pubmed.ncbi.nlm.nih.gov/32199865/"],
+  ["วิทยานิพนธ์จุฬาฯ 2559 Ca กับ glycerophosphate", "https://digital.car.chula.ac.th/chulaetd/50993"],
+];
+function PnDrugFilterGuide() {
+  const ink = { crit: "var(--crit-ink)", warn: "var(--warn-ink)", ok: "var(--ok)" };
+  return (
+    <div className="guidelines-grid">
+      {PN_DRUG_FILTER_GUIDE.map((t) => (
+        <div className="card" key={t.title} style={{ gridColumn: "1 / -1" }}>
+          <div className="card-h" style={{ flexWrap: "wrap" }}>
+            <Icon name={t.icon} size={14} color="var(--brand)" />
+            {t.title}
+            <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "var(--brand-bg)",
+              color: "var(--brand-2)", fontWeight: 600 }}>{t.badge}</span>
+          </div>
+          <div className="card-b">
+            <table className="tbl" style={{ tableLayout: "fixed", fontSize: 13.5, lineHeight: 1.55 }}>
+              <colgroup><col style={{ width: "38%" }} /><col /></colgroup>
+              <thead><tr>{t.cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+              <tbody>
+                {t.rows.map(([name, body, level]) => (
+                  <tr key={name}>
+                    <th scope="row" style={{ fontWeight: 600, fontSize: 13.5, textTransform: "none", letterSpacing: 0,
+                      background: "transparent", verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere",
+                      color: ink[level] || "var(--ink)" }}>{name}</th>
+                    <td style={{ verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere" }}>{body}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+      <div style={{ gridColumn: "1 / -1", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.7 }}>
+        สรุปไว้อ่านประกอบ ยังไม่ใช่ protocol ของหน่วย ก่อนให้ยาร่วมกับ PN ให้ห้องยาเช็กกับสูตรที่ใช้จริงทุกครั้ง
+        <div>
+          แหล่งข้อมูล: CPG 2565 น. 51, 65
+          {PN_DRUG_FILTER_SOURCES.map(([label, url]) => (
+            <React.Fragment key={url}> · <a href={url} target="_blank" rel="noopener noreferrer">{label}</a></React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // GuidelinesPanel — ESPGHAN 2018 PN + 2022 EN quick reference
 // ============================================================
 function GuidelinesPanel() {
@@ -5019,7 +5126,7 @@ function GuidelinesPanel() {
       </div>
 
       <Seg
-        tabs={[["pn","PN (ESPGHAN 2018)"], ["en","EN (ESPGHAN 2022)"], ["who","WHO 2023"]]}
+        tabs={[["pn","PN (ESPGHAN 2018)"], ["en","EN (ESPGHAN 2022)"], ["who","WHO 2023"], ["drug","ยา + Filter"]]}
         active={tab}
         onChange={setTab}
       />
@@ -5341,6 +5448,9 @@ function GuidelinesPanel() {
 
         </div>
       )}
+
+      {/* ═══════════ DRUGS + FILTER TAB ═══════════ */}
+      {tab === "drug" && <PnDrugFilterGuide />}
 
       {/* ═══════════ WHO 2023 TAB ═══════════ */}
       {tab === "who" && (

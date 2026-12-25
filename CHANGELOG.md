@@ -11,7 +11,7 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.protein`), `calculator.jsx`, `log.jsx`,
 `app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN`, `CR-TGT-KCAL` and `CR-TGT-FLUID` (Q36 to Q39). No dose, stop
-or printed figure moves; one red line, energy, goes, so `CONSTANTS_VERSION` stays. (7) is on `claude/zinc-target`.
+or printed figure moves; one red line, energy, goes, so `CONSTANTS_VERSION` stays.
 
 - **GIR.** The line under the meter said "target 8–10" for every infant on every day. It now reads preterm 4–8 on DOL 1
   and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1, p. 22). The meter's green zone and the trend graph's
@@ -35,6 +35,21 @@ or printed figure moves; one red line, energy, goes, so `CONSTANTS_VERSION` stay
   `test/verify-show-working-1028.cjs` now checks that none of it shows, and keeps its milk-line checks.
 - The Reference page's GIR card gains "Term target", and its term amino-acid row says the 1.5–3.0 is amino acid alone.
 - Pp only; no second clinician.
+
+## Session 2026-12-25 (7) — The Guidelines page has a tab on drugs with PN and on the filter
+
+Branch `claude/pn-drug-filter-guide`. `app.jsx` (`PN_DRUG_FILTER_GUIDE`, `PN_DRUG_FILTER_SOURCES`, `PnDrugFilterGuide`,
+the "ยา + Filter" tab of `GuidelinesPanel`), `test/verify-one-source-reference-1110.cjs` § 5. Reading only: no order,
+limit or printed sheet reads it, and `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25: a short guideline summary in easy tables, for whoever opens the app.
+- Five cards of two-column tables: sodium glycerophosphate with calcium, drugs to keep away from PN, the order of
+  choices when a drug must be given, where the filters go, and when to change a filter or what to do when it clogs.
+- Ampicillin by push has its own row: in a line shared with PN, the PN and lipid stop first, with a saline flush before
+  and after. ANMF 2021 lists glucose, amino acids and fat emulsions as incompatible, and gives the drug over 30 minutes.
+- Two steps are this page's own synthesis, not a quoted guideline: stopping and inspecting the bag before a clogged
+  filter is changed, and retiring a bag that clogs a second filter.
+- CPG 2565 p. 65 was not re-opened for this page. The page says it is not a unit protocol, and names no filter brand.
 
 ## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
 
