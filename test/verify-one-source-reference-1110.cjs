@@ -195,8 +195,8 @@ try {
     ['Mg term 0.09–0.19 = 2.3–4.9 mg', row('Mg', '0.09', '0.19', 'mmol/kg/day = 2.3–4.9 mg elemental')],
     ['Mass, term 1.05–1.65', row('Mass, term', '1.05', '1.65')],
     ['Molar DOL 1–FD 0.71–0.91, stable growth 1.21:1', row(`Molar (PN), DOL 1–${REAL_FD}`, '0.71', '0.91', ':1 — stable growth: around 1.21:1')],
-    ['Mass DOL 1–FD 0.91–1.21', row(`Mass, DOL 1–${REAL_FD}`, '0.91', '1.21')],
-    ['Mass DOL FD+1 on 0.91–1.61', row(`Mass, DOL ${REAL_FD + 1}+`, '0.91', '1.61')],
+    ['Mass DOL 1–FD 0.91–1.21', row(`Mass, preterm DOL 1–${REAL_FD}`, '0.91', '1.21')],
+    ['Mass DOL FD+1 on 0.91–1.61', row(`Mass, preterm DOL ${REAL_FD + 1}+`, '0.91', '1.61')],
     ['Glycophos 2 mmol P + 3 mmol Na', '1 mL = 2 mmol P + 3 mmol Na'],
   ]);
   check('Fluid table', pn, [
@@ -314,8 +314,8 @@ try {
     ['TG 265', row('TG threshold', '—', '265')],
     ['P growing 1.6–3.5 = 50–108 mg', row('P', '1.6', '3.5', 'mmol/kg/day = 50–108 mg/kg')],
     ['Mg first days = 2.5–5 mg', row('Mg', '0.1', '0.2', 'mmol/kg/day = 2.5–5 mg elemental')],
-    ['Mass DOL 1–7 1–1.3 (Pp, Q7)', row('Mass, DOL 1–7', '1', '1.3')],
-    ['Mass DOL 8+ 1.25–1.85', row('Mass, DOL 8+', '1.25', '1.85')],
+    ['Mass DOL 1–7 1–1.3 (Pp, Q7)', row('Mass, preterm DOL 1–7', '1', '1.3')],
+    ['Mass DOL 8+ 1.25–1.85', row('Mass, preterm DOL 8+', '1.25', '1.85')],
     ['Molar DOL 1–7 0.8–1, stable growth 1.3', row('Molar (PN), DOL 1–7', '0.8', '1', ':1 — stable growth: around 1.3:1')],
     ['Glycophos 1 mmol P + 2 mmol Na', '1 mL = 1 mmol P + 2 mmol Na'],
     ['<750 g fluid row (Fanaroff Table 96.1)', '<750g 100–200 120–200 120–180'],

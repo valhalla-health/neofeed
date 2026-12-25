@@ -5043,7 +5043,7 @@ function GuidelinesPanel() {
               {/* "First days" ends at DOL 7 (TPN team, 2026-10-25); it was DOL 1
                   for Ca and P and DOL 2 for Mg. The heads read the same constant
                   as the tiles. */}
-              <SectionHead>First days (DOL 1–{FD})</SectionHead>
+              <SectionHead>First days, preterm (DOL 1–{FD})</SectionHead>
               {/* mmol from ESPGHAN_TARGETS; the mg beside them are the tiles' own
                   bands, TPN_TARGETS, so this page can't drift from the tiles
                   again — it kept the pre-correction 1.5–2.0 mmol P range for two
@@ -5064,8 +5064,8 @@ function GuidelinesPanel() {
               {/* By mass, the tiles' own bands (TARGETS.caP, CR-TGT-CAP); molar
                   from Mihatsch R 8.12 and its stable-growth optimum (Q7). */}
               <RangeRow label={`Molar (PN), DOL 1–${FD}`} {...span(EL.caP_molar.firstDays)} unit={`:1 — stable growth: around ${n(EL.caP_molar.growingOptimum)}:1`} highlight />
-              <RangeRow label={`Mass, DOL 1–${FD}`} {...span(EL.caP_mass.firstDays)} unit=":1 (Ca g / P g)" highlight />
-              <RangeRow label={`Mass, DOL ${FD + 1}+`} {...span(EL.caP_mass.growing)} unit=":1 (Ca g / P g)" />
+              <RangeRow label={`Mass, preterm DOL 1–${FD}`} {...span(EL.caP_mass.firstDays)} unit=":1 (Ca g / P g)" highlight />
+              <RangeRow label={`Mass, preterm DOL ${FD + 1}+`} {...span(EL.caP_mass.growing)} unit=":1 (Ca g / P g)" />
               <RangeRow label="Mass, term" {...span(EL.caP_mass.term)} unit=":1 (Ca g / P g)" />
               {/* The strength the Calculator doses with, KCMH_STOCK.glycophos:
                   31 mg P a mL is 1 mmol (÷ EN_MG_PER_MMOL.p, 30.97). */}

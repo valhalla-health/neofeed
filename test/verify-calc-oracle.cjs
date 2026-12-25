@@ -346,9 +346,10 @@ function expectedAlerts(sc, e) {
   const tierG = (sc.bw > 0 && e.wG < sc.bw) ? sc.bw : e.wG;
   const vlbw = tierG > 0 && tierG <= 1500;   // 1,500 g on the lighter row since 2026-11-20 (Jochum, Avery, Fanaroff)
   // Jochum Table 3's term row from DOL 8 (Q5): PMA 37 weeks or more above 1,500 g
-  // (Q23). Every oracle patient is GA 30+0, so PMA is 30 weeks + DOL − 1 days.
-  const term = 30 * 7 + Math.max(0, d - 1) >= 37 * 7 && !(tierG > 0 && tierG <= 1500);   // above 1,500 g (Q26)
-  const bornTerm = false;   // Ca, P, Mg and Ca:P go by GA at birth, 30+0 for every oracle patient (Pp, 2026-12-25)
+  // (Q23). Oracle patients are GA 30+0 unless the scenario gives `ga`; PMA is that + DOL − 1 days.
+  const gaDays = (sc.ga || 30) * 7;
+  const term = gaDays + Math.max(0, d - 1) >= 37 * 7 && !(tierG > 0 && tierG <= 1500);   // above 1,500 g (Q26)
+  const bornTerm = gaDays >= 37 * 7 && !vlbw;   // Ca, P, Mg and Ca:P go by GA at birth (Pp, 2026-12-25)
   const T = {
     pro: en ? [3.5, 4.0] : (d <= 1 ? [1.5, 2.5] : [2.5, 3.5]),
     kcal: en ? [115, 140] : (d <= 2 ? [45, 55] : d <= 7 ? [70, 100] : [90, 120]),
@@ -521,6 +522,10 @@ const SCEN = [
   { name: 'K2 two feeds reach full EN only together: BM 24 mL × 4 and Enfalac Premature 24 at 6 mL × 4', bw: 1000, cur: 1000, dol: 14,
     fluid: 160, ioOut: 60, tpn: 0, feed: 'BM_20', enVol: 24, enFreq: 4, feed2: 'ENFALAC_PREM_24', enVol2: 6, enFreq2: 4,
     weights: [{ dol: 1, w: 1000 }] },
+  // Born at term: the term Ca, P, Mg and Ca:P bands on both sides of DOL 7 (Pp, 2026-12-25).
+  ...[5, 10].map((dol) => ({ name: `T born at GA 39, 3 kg, DOL ${dol}: Ca 45, P 31, Mg 4`, ga: 39, bw: 3000, cur: 3000, dol,
+    fluid: 150, ioOut: 200, tpn: 300, dead: 30, dex: 12, aa: 2.5, lip: 2, naCl: 1, glyNa: 2, kCl: 2, mg: 0.33, ca: 45, hep: 0.5,
+    weights: [{ dol: 1, w: 3000 }, { dol: dol - 1, w: 3000 }] })),
   // A prepared volume with a second decimal: 80.45 + 50 = 130.45 mL prints as
   // 130.5, and the WFI must be taken from that (NF-17; it printed 42.9, now 43).
   // Since 2026-11-16 a bag with dead space is prepared at a multiple of 10 mL,
@@ -692,7 +697,7 @@ async function run(scIn) {
   const sc = { ...BASE, ...scIn };
   const e = expected(sc);
   if (NEG && sc.name.startsWith('A')) e.gir += 0.4;      // negative control: must be caught
-  const patient = { sessionId: 'OR-' + sc.name.slice(0, 1), name: 'Oracle', initials: 'OR', bw: sc.bw, ga: 30, sex: 'boys',
+  const patient = { sessionId: 'OR-' + sc.name.slice(0, 1), name: 'Oracle', initials: 'OR', bw: sc.bw, ga: sc.ga || 30, sex: 'boys',
     admissionDate: '2026-09-01', currentBed: 'NICU 1', diagnosis: '-', weights: sc.weights, lengths: [], hcs: [] };
   let saved = null;
   act(() => { root.unmount(); });

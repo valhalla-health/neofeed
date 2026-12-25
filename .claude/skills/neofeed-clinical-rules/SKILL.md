@@ -1140,6 +1140,7 @@ figures, chips 2.5 / 5 / 7.5.
 {"case": "GA 39+0, 3 kg, DOL 3: term, 2.4–5", "side": "outside", "fn": "TARGETS.mg", "args": [3, 3000, 3000, 39], "want": [2.4, 5]}
 {"case": "GA 39+0, 3 kg, DOL 10: term, 2.4–5", "side": "outside", "fn": "TARGETS.mg", "args": [10, 3000, 3000, 39], "want": [2.4, 5]}
 {"case": "GA 34+0, born 2,600 g, DOL 10: preterm", "side": "inside", "fn": "TARGETS.mg", "args": [10, 2600, 2600, 34], "want": [5, 7.5]}
+{"case": "GA 39+0, 3 kg, DOL 10, MgSO₄ 4 mg/kg/d: in the term band on the tile and the sheet", "side": "outside", "infant": {"g": 3000, "ga": 39}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 2, "MgSO₄": 4}, "expect": {"hides": "MagnesiumLow", "prints": "Mg 2.4–5 mg/kg/day"}}
 ```
 
 ### CR-TGT-CAP · Ca:P mass ratio
@@ -1985,6 +1986,8 @@ An answered question keeps its evidence, so it can be reopened.
 - **Q34 · `CR-TGT-CA`, `CR-TGT-P`, `CR-TGT-MG`, `CR-TGT-CAP`:** answered, Pp 2026-12-25, the same reply: term by GA at birth of 37
   weeks or more, not PMA. By PMA, GA 28+0 at 1,600 g went from Ca 64–140 to 30–60 between DOL 63 and 64, with the risk
   of metabolic bone disease still there. Na and K stay on PMA (Q23).
+- **Q35 · the same four:** open. The 1,500 g line is read on the held weight, so a term infant born small, GA 38+0 at 1,400 g, goes
+  from the preterm rows to the term ones between 1,500 and 1,501 g (Ca 64–140 to 30–60). Keep that, or GA at birth alone?
 
 ## Sources
 
