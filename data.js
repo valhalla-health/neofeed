@@ -801,6 +801,15 @@ function _jochumTerm(dol, wtG, bwG, ga) {
   const w = (bwG && wtG < bwG) ? bwG : wtG;
   return w >= 2500;
 }
+// Term for Ca, P, Mg and Ca:P: born at 37 weeks or more, and more than 1,500 g
+// on the held weight. By GA at birth, not PMA as Na and K: an ex-preterm still
+// has the preterm mineral needs at PMA 37, and the risk of metabolic bone
+// disease (Pp, 2026-12-25, Q34). With no GA, birth weight 2,500 g or more, or
+// today's weight when no birth weight is recorded.
+function _bornTerm(wtG, bwG, ga) {
+  if (gaTotalDays(Number(ga)) > 0) return gaTotalDays(Number(ga)) >= PRETERM_GA_WK * 7 && !_jochumUnder1500(wtG, bwG);
+  return (bwG > 0 ? bwG : wtG) >= 2500;
+}
 
 // ── TPN_TARGETS — used below Full EN (fullEnReached, CR-U-SWITCH) ──
 // Source: ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Clin Nutr 2018)
@@ -872,10 +881,10 @@ const TPN_TARGETS = {
   // Growing (stable): 1.6–3.5 mmol/kg × 40 = 64–140 mg/kg
   // Mihatsch never says when "the first days of life" end. The TPN team set
   // DOL 7 (2026-10-25); until then Ca and P switched after DOL 1, Mg after DOL 2.
-  // Term (the Na/K term row, _jochumTerm): Mihatsch's birth-to-6-months row,
+  // Term (born at 37 weeks or more, _bornTerm): Mihatsch's birth-to-6-months row,
   // 0.8–1.5 mmol/kg = 30–60 mg/kg on every day (Pp, 2026-12-25).
   ca: (dol, wtG, bwG, ga) => {
-    if (_jochumTerm(dol, wtG, bwG, ga)) return [30, 60];
+    if (_bornTerm(wtG, bwG, ga)) return [30, 60];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [32, 80];   // 0.8–2.0 mmol×40 = 32–80 mg/kg
     return [64, 140];                          // Growing: 1.6–3.5 mmol×40 = 64–140 mg/kg
   },
@@ -885,7 +894,7 @@ const TPN_TARGETS = {
   // Growing premature: 1.6–3.5 mmol/kg × 31 = 50–108 mg/kg
   // Term: 0.7–1.3 mmol/kg = 20–40 mg/kg on every day (Pp, 2026-12-25).
   p: (dol, wtG, bwG, ga) => {
-    if (_jochumTerm(dol, wtG, bwG, ga)) return [20, 40];
+    if (_bornTerm(wtG, bwG, ga)) return [20, 40];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [31, 62];   // 1.0–2.0 mmol×31 = 31–62 mg/kg
     return [50, 108];                          // Growing: 1.6–3.5 mmol×31 = 50–108 mg/kg
   },
@@ -897,7 +906,7 @@ const TPN_TARGETS = {
   // Term: 0.1–0.2 mmol/kg = 2.4–5 mg/kg on every day, as the row prints it
   // (Pp, 2026-12-25).
   mg: (dol, wtG, bwG, ga) => {
-    if (_jochumTerm(dol, wtG, bwG, ga)) return [2.4, 5];
+    if (_bornTerm(wtG, bwG, ga)) return [2.4, 5];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [2.5, 5];
     return [5, 7.5];
   },
@@ -1066,17 +1075,18 @@ const TARGETS = {
   // Ca:P mass ratio (mass = molar × 40.08 / 30.97 = molar × 1.294).
   // DOL 1–7 (FIRST_DAYS_LAST_DOL): 1.0–1.3, Mihatsch 2018 R 8.12's molar
   // 0.8–1.0 in early PN (p2363; Pp, 2026-11-20, Q7: "แคบลงช่วง DOL 1–7").
-  // From DOL 8: 1.3–1.8, the unit's own around the guideline's 1.7 (Pp,
-  // 2026-12-25; 1.0–1.7 until then, TPN team 2026-10-25). Below 1.3 is the first
-  // days' ratio; 1.8 takes in most preterm formulas (Enfalac Premature is 1.82). Mihatsch gives
+  // From DOL 8: 1.25–1.85, the unit's own around the guideline's 1.7 (Pp,
+  // 2026-12-25; 1.0–1.7 until then, TPN team 2026-10-25). 1.25 takes in
+  // the PN bands' own ends paired (Ca 64 / P 50 is 1.28), 1.85 the preterm
+  // formulas (Enfalac Premature is 1.82) (Q33). Mihatsch gives
   // no range there: molar 1.3 (mass 1.7) is the stable-growth optimum, which
   // p2363 quotes from previous recommendations. Until 2026-11-20 this comment
   // said "ESPGHAN molar 0.8–1.3", which the guideline does not say.
-  // Term (_jochumTerm): 1.0–1.7 on every day. R 8.12's lower ratio is for
+  // Term (_bornTerm): 1.0–1.7 on every day. R 8.12's lower ratio is for
   // preterm infants on early PN (Pp, 2026-12-25).
   caP: (dol, wtG, bwG, ga) => {
-    if (_jochumTerm(dol, wtG, bwG, ga)) return [1.0, 1.7];
-    return (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.3, 1.8];
+    if (_bornTerm(wtG, bwG, ga)) return [1.0, 1.7];
+    return (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.25, 1.85];
   },
 
   // Non-protein energy per gram amino acid (classic NPC:N 150 ÷ 6.25 g AA/g N
@@ -1552,7 +1562,7 @@ const PROTEIN_HARD_HI = 4.5;
 const LIPID_IV_KCAL_PER_G = 10;
 // Ca:P is graded with float noise stripped: 52.7 / 31 is 1.7 on paper and
 // 1.7000000000000002 in JS, which graded High beside a printed "1.7:1" (Pp,
-// 2026-11-18, Q6). A real decimal stays: 1.81 is above 1.8.
+// 2026-11-18, Q6). A real decimal stays: 1.86 is above 1.85.
 function caPStatus(ratio, dol, wtG, bwG, ga) {
   return rangeStatus(isFinite(ratio) ? Number(ratio.toPrecision(12)) : ratio, TARGETS.caP(dol, wtG, bwG, ga));
 }
@@ -1775,7 +1785,7 @@ const ESPGHAN_TARGETS = {
       // Molar Ca:P: early PN 0.8–1.0 (Mihatsch R 8.12); 1.3 is the stable-growth
       // optimum (p2363, from previous recommendations), not the top of a range.
       caP_molar:  { firstDays: [0.8, 1.0], growingOptimum: 1.3 },
-      // The tile's bands (TARGETS.caP, CR-TGT-CAP), by mass: preterm DOL 1–7 1.0–1.3, then 1.3–1.8; term 1.0–1.7
+      // The tile's bands (TARGETS.caP, CR-TGT-CAP), by mass: preterm DOL 1–7 1.0–1.3, then 1.25–1.85; term 1.0–1.7
       caP_mass:   { firstDays: TARGETS.caP(1), growing: TARGETS.caP(FIRST_DAYS_LAST_DOL + 1), term: TARGETS.caP(1, 3000) },
     },
     micronutrients: {

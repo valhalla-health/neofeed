@@ -2363,10 +2363,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // weight; the enteral rows ignore it.
   const tNa    = T.na(dol, wtG, patient?.bw, patient?.ga); // mmol/kg/day, DOL-specific; term by GA (Q23)
   const tK     = T.k(dol, wtG, patient?.bw, patient?.ga);  // mmol/kg/day, DOL-specific; term by GA (Q23)
-  const tCa    = T.ca(dol, wtG, patient?.bw, patient?.ga);   // mg/kg/day; T is route-aware; term by PMA (Pp, 2026-12-25)
-  const tP     = T.p(dol, wtG, patient?.bw, patient?.ga);    // mg/kg/day; T is route-aware; term by PMA
+  const tCa    = T.ca(dol, wtG, patient?.bw, patient?.ga);   // mg/kg/day; T is route-aware; term by GA at birth (Pp, 2026-12-25)
+  const tP     = T.p(dol, wtG, patient?.bw, patient?.ga);    // mg/kg/day; T is route-aware; term by GA at birth
   // Ca:P mass ratio (TARGETS.caP, CR-TGT-CAP): DOL 1–7 1.0–1.3, Mihatsch 2018
-  // R 8.12's molar 0.8–1.0 × 1.294; from DOL 8 the unit's 1.3–1.8;
+  // R 8.12's molar 0.8–1.0 × 1.294; from DOL 8 the unit's 1.25–1.85;
   // term 1.0–1.7 on every day (Pp, 2026-12-25). This comment
   // said "ESPGHAN 2018 molar 0.8–1.3" until 2026-11-20 (Q7); the guideline does not.
   const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);

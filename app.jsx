@@ -5055,8 +5055,8 @@ function GuidelinesPanel() {
               <RangeRow label="Ca" {...span(EL.ca.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(FD + 1))} mg/kg`} highlight />
               <RangeRow label="P" {...span(EL.p.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(FD + 1))} mg/kg`} highlight />
               <RangeRow label="Mg" {...span(EL.mg.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(FD + 1))} mg elemental Mg/kg`} />
-              {/* The band of a term infant (data.js _jochumTerm); 3,000 g with no GA reads it. */}
-              <SectionHead>Term (PMA ≥37 wk, &gt;1,500 g)</SectionHead>
+              {/* The band of a term infant (data.js _bornTerm); 3,000 g with no GA reads it. */}
+              <SectionHead>Term (born ≥37 wk, &gt;1,500 g)</SectionHead>
               <RangeRow label="Ca" {...span(EL.ca.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1, 3000))} mg/kg`} />
               <RangeRow label="P" {...span(EL.p.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1, 3000))} mg/kg`} />
               <RangeRow label="Mg" {...span(EL.mg.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1, 3000))} mg elemental Mg/kg`} />
