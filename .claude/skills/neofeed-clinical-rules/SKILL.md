@@ -1159,7 +1159,8 @@ Source: Pp, 2026-11-20, Q7: of the options she chose "แคบลงช่ว�
 in early PN "a molar Ca:P ratio below 1 (0.8–1.0)", which is 1.0–1.3 by mass (molar × 40.08 ÷ 30.97 =
 × 1.294); Thai CPG PDF p. 61: early preterm PN 1–1.3 by mass, 1.7 later. From DOL 8 the band is the unit's
 own (TPN team, 2026-10-25, 1.0–1.7; Pp, 2026-12-25, Q31, 1.3–1.8, asked for a colour that follows the guideline: below 1.3 is
-the first days' ratio, and 1.8 takes in the preterm formulas' 1.7–1.8). Term 1.0–1.7: Q30, R 8.12 being for preterm infants: Mihatsch gives no range there, only molar "around 1.3 (mass ratio around 1.7)",
+the first days' ratio, and 1.8 takes in most preterm formulas; Enfalac Premature, 1.82, reads High, and the PN bands' own ends paired, Ca 64 / P 50
+and Ca 140 / P 108, are 1.28 and 1.30 to two decimals, just under: Q33). Term 1.0–1.7: Q30, R 8.12 being for preterm infants: Mihatsch gives no range there, only molar "around 1.3 (mass ratio around 1.7)",
 quoted from previous recommendations (p. 2363), and Avery ch 60 p. 6: 1.7:1 by weight likely optimal.
 Until 2026-11-20 the code's comment and the amber line cited "ESPGHAN molar 0.8–1.3", which the guideline
 does not say.
@@ -1975,6 +1976,11 @@ An answered question keeps its evidence, so it can be reopened.
 - **Q31 · `CR-TGT-CAP`:** answered, Pp 2026-12-25: the preterm Ca:P colour "อาจจะปรับให้เหมาะสมตามguideline"; of the
   options she chose 1.3–1.8 from DOL 8. No source prints a range: 1.7 is the optimum.
 - **Q32 · `CR-CAP-NO-P`:** answered, Pp 2026-12-25: no red line on DOL 1–3.
+- **Q33 · `CR-TGT-CAP`:** open. From DOL 8 a preterm Ca 64 / P 50 (1.28) and Ca 140 / P 108 (1.296), the two ends of the PN
+  bands paired, read Low, and Enfalac Premature alone (Ca 120 / P 66, 1.82) High. Keep 1.3–1.8, or widen both ends?
+- **Q34 · `CR-TGT-CA`, `CR-TGT-P`, `CR-TGT-MG`, `CR-TGT-CAP`:** open. The Na/K term row takes in an ex-preterm infant from PMA 37
+  weeks above 1,500 g: GA 28+0 at 1,600 g goes from Ca 64–140 to 30–60 between DOL 63 and 64, while the risk of metabolic
+  bone disease remains. Keep PMA, or use GA at birth of 37 weeks or more for the minerals? Coded: PMA, as accepted.
 
 ## Sources
 

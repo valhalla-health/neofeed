@@ -1068,7 +1068,7 @@ const TARGETS = {
   // 0.8–1.0 in early PN (p2363; Pp, 2026-11-20, Q7: "แคบลงช่วง DOL 1–7").
   // From DOL 8: 1.3–1.8, the unit's own around the guideline's 1.7 (Pp,
   // 2026-12-25; 1.0–1.7 until then, TPN team 2026-10-25). Below 1.3 is the first
-  // days' ratio; 1.8 takes in the preterm formulas (1.7–1.8). Mihatsch gives
+  // days' ratio; 1.8 takes in most preterm formulas (Enfalac Premature is 1.82). Mihatsch gives
   // no range there: molar 1.3 (mass 1.7) is the stable-growth optimum, which
   // p2363 quotes from previous recommendations. Until 2026-11-20 this comment
   // said "ESPGHAN molar 0.8–1.3", which the guideline does not say.
