@@ -5,7 +5,8 @@ function trendStatus(metricKey, y, [lo, hi]) {
   if (y >= lo && y <= hi) return "ok";
   if (y > hi && metricKey === "kcal") return "warn";
   if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
-  return y < lo * 0.7 || y > hi * 1.3 ? "crit" : "warn";
+  const redAbove = metricKey === "pro" ? Math.max(hi * 1.3, D_L.PROTEIN_HARD_HI) : hi * 1.3;
+  return y < lo * 0.7 || y > redAbove ? "crit" : "warn";
 }
 function pickTarget(metricKey, entry, patient) {
   const RT = D_L.ruleTablesFor(patient);
@@ -23,7 +24,7 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "ca") return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p") return RT.ENTERAL_TARGETS.p();
   } else {
-    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol);
+    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "gir") return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);

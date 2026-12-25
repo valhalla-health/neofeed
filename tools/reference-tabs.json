@@ -176,7 +176,7 @@
   "bands": {
     "TPN_TARGETS": {
       "protein": { "args": "dol,wtG,bwG", "unit": "g/kg/d", "within": { "backend": "pro" }, "hiAtMost": "PROTEIN_HARD_HI" },
-      "kcal": { "args": "dol", "unit": "kcal/kg/d", "within": { "backend": "kcal" } },
+      "kcal": { "args": "dol,wtG,bwG", "unit": "kcal/kg/d", "within": { "backend": "kcal" } },
       "lipid": { "args": "dol", "unit": "g/kg/d", "hiAtMost": "LIPID_IV_HARD_HI" },
       "na": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "na" } },
       "k": { "args": "dol,wtG,bwG", "unit": "mEq/kg/d", "within": { "backend": "k" }, "hiAtMost": "K_IV_HARD_HI" },
