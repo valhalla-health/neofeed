@@ -7,6 +7,24 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (9) — Day 1 reads the early acute bands of ESPGHAN 2021, and a term infant has its own energy band
+
+Branch `claude/term-energy-by-dol`. `data.js` (`EARLY_ACUTE`, `TPN_TARGETS.protein` and `.kcal`, `TARGETS.girTarget`), `calculator.jsx`,
+`log.jsx`, `app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN` and `CR-TGT-KCAL` (Q40). Bands on screen
+only: no dose, stop, red line or printed figure moves, so `CONSTANTS_VERSION` stays.
+
+- **Source.** Moltu 2021, ESPGHAN CoN, JPGN 2021;73:274–289, Table 2 (p. 283), the parenteral rows.
+- **DOL 1, early acute.** Preterm protein 1–2 g/kg/d (was 1.5–2.5), GIR target 3.5–5.5 mg/kg/min (was 4–8), energy 40–55 kcal/kg/d (was
+  45–55). Term protein 0–1 (was 1.5–3.5), GIR 3–5 (was 2.5–5), energy 15–40 (was 45–55). Energy keeps these on DOL 2, as its band
+  always joined the two days.
+- **Term energy after that.** 45–70 on DOL 3–7 (was 70–100) and 75–85 from DOL 8 (was 90–120). The patient page's "Energy below growth
+  target" names ESPGHAN 2021 for a term infant.
+- **Preterm energy on DOL 3–7 stays 70–100**, which the TPN team wrote on 2026-10-25 beside Moltu's 60–80. On the same sheet they left the
+  question of term rows blank.
+- By DOL and not by phase of illness (Pp): an infant who falls ill later keeps the later bands.
+- The Reference page's amino-acid card lists the DOL 1 bands.
+- Pp only; no second clinician.
+
 ## Session 2026-12-25 (8) — The GIR target follows the day and birth status, and a term infant's protein band is 1.5–3.5
 
 Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.protein`), `calculator.jsx`, `log.jsx`,

@@ -23,7 +23,7 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "ca") return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p") return RT.ENTERAL_TARGETS.p();
   } else {
-    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol);
+    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "gir") return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);

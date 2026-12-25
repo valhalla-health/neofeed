@@ -281,7 +281,9 @@ function computeAlerts(patient, allEntries) {
     const tPro  = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
     // A term infant's parenteral band joins the CPG's with the unit's 3.5, so it is not ESPGHAN's (Pp, 2026-12-25).
     const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
-    const tKcal = isEN ? T.kcal()    : T.kcal(lastDol);
+    const tKcal = isEN ? T.kcal()    : T.kcal(lastDol, lastWt, patient?.bw, patient?.ga);
+    // A term infant's parenteral energy rows are Moltu's (ESPGHAN 2021), not Joosten's (Pp, 2026-12-25).
+    const srcKcal = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "ESPGHAN 2021" : src;
     // ── GIR: graded by D_A.girStatus, the same call the Calculator makes ──
     // This page used to grade it here, with its own rule (`> tGir[1]`), so a
     // logged GIR of 12.5 was the Calculator's amber "off target" on the order
@@ -302,7 +304,7 @@ function computeAlerts(patient, allEntries) {
     // (D_A.girLowExemptByFeeds; Pp, 2026-12-04), as on TPN ทั้งหอ.
     if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
     if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
-    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${srcKcal}, ${route}).`, dol: lastDol, ref: srcKcal });
   }
 
   // ── Growth velocity (D_A.growthVelocity) ────────────────────────────────
@@ -5150,7 +5152,13 @@ function GuidelinesPanel() {
                 note="Needs non-protein energy ≥65 kcal/kg to utilise AA" highlight />
               <RangeRow label={`Above ${n(AA.day2plus.range[1])} g/kg`} min="—" max="—" unit="" note={AA.above35} />
               <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day"
-                note={`Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(1, 3000).join("–")}`} />
+                note={`Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(2, 3000).join("–")} from DOL 2`} />
+              <SectionHead>NeoFeed's DOL 1 bands · early acute, ESPGHAN 2021</SectionHead>
+              {[["Preterm", D_A.EARLY_ACUTE.preterm], ["Term", D_A.EARLY_ACUTE.term]].flatMap(([who, b]) => [
+                <RangeRow key={who + "p"} label={`${who}, protein`} {...span(b.protein)} unit="g/kg/day" />,
+                <RangeRow key={who + "g"} label={`${who}, GIR`} {...span(b.gir)} unit="mg/kg/min" />,
+                <RangeRow key={who + "k"} label={`${who}, energy (DOL 1–2)`} {...span(b.kcal)} unit="kcal/kg/day" />,
+              ])}
               <SectionHead>Specific AAs</SectionHead>
               {/* Cysteine's 50–75 is held only as AA.cysteine's text. */}
               <RangeRow label="Cysteine" min="50" max="75" unit="mg/kg/day" note="Conditionally essential — add to preterm PN" />
