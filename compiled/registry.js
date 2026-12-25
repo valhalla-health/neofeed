@@ -543,7 +543,7 @@ function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, s
   const yesterday = D_R.addDaysToDateStr(D_R.todayLocal(), -1);
   const given = reason.trim();
   return /* @__PURE__ */ React.createElement("div", { className: "entry-lock", role: "alert", style: { padding: 18, display: "flex", flexDirection: "column", gap: 12, fontSize: 14, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 16, color: "var(--crit)" } }, "ลง Need Entry ของเมื่อวานให้ครบก่อน"), /* @__PURE__ */ React.createElement("div", null, ward, " ยังมี ", gaps.length, " ราย ที่ยังไม่ได้ลงของวันที่ ", window.NEOFEED_FMT_DATE?.(yesterday) || yesterday, " ต้องลงครบก่อนถึงจะ", what, "ได้")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, [...gaps].sort(bedSort).map((p) => {
-    const label = `${p.currentBed || "รอเตียง"} · ${p.name || p.sessionId}`;
+    const label = `${p.currentBed || "รอเตียง"} · ${D_R.patientName(p) || p.sessionId}`;
     const draft = D_R.hasDraftOnDate(log[p.sessionId], yesterday);
     const text = /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", null, label), draft && /* @__PURE__ */ React.createElement("span", { className: "chip warn" }, "มีร่าง ยังไม่ Submit"));
     return onOpen ? /* @__PURE__ */ React.createElement(

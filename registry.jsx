@@ -970,7 +970,7 @@ function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, s
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {[...gaps].sort(bedSort).map(p => {
-          const label = `${p.currentBed || "รอเตียง"} · ${p.name || p.sessionId}`;
+          const label = `${p.currentBed || "รอเตียง"} · ${D_R.patientName(p) || p.sessionId}`;
           const draft = D_R.hasDraftOnDate(log[p.sessionId], yesterday);
           const text = <><span>{label}</span>{draft && <span className="chip warn">มีร่าง ยังไม่ Submit</span>}</>;
           return onOpen ? (
