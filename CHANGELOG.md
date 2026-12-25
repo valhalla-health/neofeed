@@ -10,21 +10,21 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 ## Session 2026-12-25 (1) — Eleven harnesses no longer go red when a run crosses midnight
 
 Branch `pulse/2026-12-25-midnight-session-harness`. `test/review-0917-boot.cjs`, `test/verify-boot-midnight-1225.cjs`
-(new), `test/README.md`, `BACKLOG.md`. Test tooling only: nothing either host serves changes, and
+(new), `tools/checks.json`, `test/README.md`, `BACKLOG.md`. Test tooling only: nothing either host serves changes, and
 `CONSTANTS_VERSION` stays.
 
 - **The defect.** `review-0917-boot.cjs` fixes `TODAY` when it loads, and the app it drives reads the live clock. A
   scenario that began just before 00:00 in Bangkok had fixtures dated yesterday. It is the class `BACKLOG.md` kept
   open after release #120's post-merge run went red on 2026-09-25, in a different harness.
 - **How it was seen.** Every harness was started 100, 300, 700 and 1200 ms before midnight, from the sources. Eleven
-  of the 31 harnesses on this boot failed at one offset or more: back-button, nursing-frontend, paed-floor, print-all,
+  of the 30 harnesses on this boot failed at one offset or more: back-button, nursing-frontend, paed-floor, print-all,
   registry-chip-taps, resubmit-tag, review-0917-session, review-0917-sync, single-source-weight-dol, ward-print and
-  weight-rules. All 31 passed at the normal time.
+  weight-rules. All 30 passed at the normal time.
 - **The fix.** The boot already moves a run off the growth day. It now also starts a process 10 minutes later when it
   begins in the last 5 minutes of the Bangkok day; a scenario is killed after 3 minutes. If that lands on the growth
   day, it goes on to the day after. No assertion in an existing harness changed.
-- **Checked.** The new harness is red on the old boot (3 of 4) and green on the new one. The 31 harnesses pass at 100,
-  700 and 2000 ms before midnight.
+- **Checked.** The new harness is red on the old boot (4 of 5 cases) and green on the new one, in the sources pass
+  only, because it mounts no `.jsx`. The 30 harnesses pass at 100, 700 and 2000 ms before midnight.
 - **Not fixed.** Eight harnesses that do not use this boot also failed in the sweep; `BACKLOG.md` § Next names them.
 
 ## Session 2026-12-24 (4) — QI: `QI_WeeklyTotals`, the unit's weekly totals, written once per finished week

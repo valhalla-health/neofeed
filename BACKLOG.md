@@ -889,9 +889,9 @@ clinical judgement. Everything else is engineering sequencing.
       640 on its sticker, whose figure is the right one. **Built 2026-11-15** (`CHANGELOG.md` 2026-11-15 (4)): every whole
       number goes through `displayNum`, the printed front's Ca gluconate mg and oral supplements included;
       `verify-calc-sum.cjs` § 4 and `tools/ci_bans.js` `raw-round-display` hold it.
-- [ ] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
+- [x] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
       app reads the real clock, so a run across 00:00 ICT gives a DOL off by one. Re-run it alone; it needs a pinned
-      jsdom clock.
+      jsdom clock. **Fixed 2026-12-25** in the shared boot (`CHANGELOG.md` 2026-12-25 (1)).
 - [ ] 💊 **product · An Addamel N field for the older-children ward** (Pp, 2026-10-30), its own PR. The form
       prints "☐ Addamel N" and never offers it. `stickerFigures` leaves both Addamel rows null when it is
       ticked, because the calc has no volume for it, so a field means a volume there too.

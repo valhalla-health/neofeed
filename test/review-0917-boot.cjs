@@ -29,10 +29,11 @@ const GAS_URL = 'https://example.test/macros/s/AKfycTEST/exec';
 // the first such Sunday after that commit, five of them failed at an unchanged
 // commit ("click target not found" on New log). On the real growth day this whole
 // process (fixtures, TODAY and the app) therefore runs on the day after, at the
-// same time of day. Forward, not back: a run started late cannot cross midnight
-// into another growth day. A harness that wants that day moves there on purpose
-// with clock.advance (verify-growth-weekly-print-1116.cjs). The day is data.js
-// GROWTH_WEEKDAY (Sunday until 2026-11-29, Monday since).
+// same time of day (10 minutes later when it is nearly midnight, below). Forward,
+// not back: a run started late cannot cross midnight into another growth day. A
+// harness that wants that day moves there on purpose with clock.advance
+// (verify-growth-weekly-print-1116.cjs). The day is data.js GROWTH_WEEKDAY
+// (Sunday until 2026-11-29, Monday since).
 //
 // Never across midnight either (2026-12-25): TODAY is fixed below while the app reads
 // the live clock, so a process started in the last 5 minutes of the Bangkok day (a
