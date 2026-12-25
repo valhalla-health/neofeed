@@ -790,10 +790,8 @@ clinical judgement. Everything else is engineering sequencing.
         which holds the new "= X mL/d"; the line under the chips still gives mL/kg/d and the bag mL. PR #87
         is reworking the phone layout.
 - [ ] 🩺 **safety · Decisions from the 2026-09-18 ward requests — Praew's** (`CHANGELOG.md` 2026-09-18 (2)).
-      - **Term infants.** The Ca / P / Mg tiles use the preterm rows for every infant. ESPGHAN 2018's
-        0–6 month row (the table the team sent) is lower: Ca 30–60, P 20–40 mg, Mg 0.1–0.2 mmol
-        (0.2–0.4 mEq). A term infant past DOL 7 reads "off target" low against the growing-preterm row.
-        Asked again on the 2026-10-19 sheet (§ 2.5 item 7); not answered on 2026-10-25.
+      - ~~**Term infants.** The Ca / P / Mg tiles use the preterm rows for every infant.~~ **Done 2026-12-25** (Pp):
+        the PN tiles use ESPGHAN 2018's birth-to-6-months row for a term infant (`CR-TGT-CA`, Q30).
       - **FYI for the team's table:** it prints growing-preterm Ca and P as 1.6–3.5 mmol **(100–140 /
         77–108 mg)**. Those mg figures are 2.5–3.5 mmol; 1.6 mmol is 64 mg Ca / 50 mg P. The published table
         disagrees with itself, and NeoFeed uses the mmol column (64–140 / 50–108 — `CONSTANTS_VERSION`

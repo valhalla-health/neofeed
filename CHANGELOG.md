@@ -7,6 +7,20 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 — Ca:P: term bands, the preterm band from DOL 8, and no red line on DOL 1–3
+
+Branch `claude/nice-euler-tjepmg`. `data.js`, `calculator.jsx`, `log.jsx`, `app.jsx` (Reference page),
+`neofeed-clinical-rules`, `docs/CLINICAL_CONSTANTS.md`. `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges
+move, no dose, volume or mL does, and an order saved before is held for a re-save before it reprints.
+
+- **Term** (PMA ≥ 37 weeks and > 1,500 g, the Na/K term row): PN Ca 30–60, P 20–40, Mg 2.4–5 mg/kg/d and Ca:P
+  1.0–1.7 on every day (Q30). A term infant at the guideline's own maximum read Low on both tiles from DOL 8, and
+  Ca 45 / P 30 read High on DOL 1–7. The Log's Ca and P bands follow. Enteral bands are unchanged.
+- **Preterm from DOL 8: Ca:P 1.3–1.8**, was 1.0–1.7 (Q31). 1.0, the first days' ratio, was still green there, and a
+  preterm formula at 1.71–1.8 was amber. DOL 1–7 stays 1.0–1.3, which is the guideline's molar 0.8–1.0.
+- **Ca with no P is not red on DOL 1–3** (Q32): the tile is amber, with no alert line, no reason and nothing in the
+  printed red box. Critical from DOL 4 as before.
+
 ## Session 2026-12-24 (4) — QI: `QI_WeeklyTotals`, the unit's weekly totals, written once per finished week
 
 Branch `claude/qi-weekly-totals`. `gas-backend.gs` (`qiWeeklyTotals`, `qiWeeklyTotalsRefresh`),

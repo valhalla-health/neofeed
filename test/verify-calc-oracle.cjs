@@ -354,9 +354,9 @@ function expectedAlerts(sc, e) {
     lip: en ? [4.8, 8.1] : (d <= 1 ? [1.0, 2.0] : [1.0, 4.0]),   // DOL 1 1–2 (Q15)
     na: en ? [3, 5] : (d <= 2 ? [0, 2] : d === 3 ? (vlbw ? [0, 5] : [0, 3]) : d <= 7 ? (term ? (d <= 5 ? [1, 3] : [2, 3]) : [2, 5]) : (term ? [2, 3] : [3, 5])),
     k: en ? [2.3, 4.6] : (d <= 3 ? [0, 3] : d <= 5 ? [2, 3] : d <= 7 ? [1, 3] : (vlbw ? [2, 5] : term ? [1.5, 3] : [1, 3])),
-    ca: en ? [120, 200] : (d <= 7 ? [32, 80] : [64, 140]),
-    p: en ? [70, 115] : (d <= 7 ? [31, 62] : [50, 108]),
-    mg: d <= 7 ? [2.5, 5] : [5, 7.5],   // elemental mg/kg/d since 2026-10-28 (was 0.2-0.4 / 0.4-0.6 mEq)
+    ca: en ? [120, 200] : term ? [30, 60] : (d <= 7 ? [32, 80] : [64, 140]),
+    p: en ? [70, 115] : term ? [20, 40] : (d <= 7 ? [31, 62] : [50, 108]),
+    mg: term ? [2.4, 5] : d <= 7 ? [2.5, 5] : [5, 7.5],   // elemental mg/kg/d since 2026-10-28 (was 0.2-0.4 / 0.4-0.6 mEq)
   };
   const st = (v, [lo, hi], hard = {}) => v === 0 ? 'empty' : !isFinite(v) ? (v > 0 ? 'crit' : 'empty')
     : ((hard.hi != null && v > hard.hi) || (hard.lo != null && v < hard.lo)) ? 'crit' : (v < lo || v > hi) ? 'warn' : 'ok';
@@ -401,11 +401,13 @@ function expectedAlerts(sc, e) {
     const early = sc.dol <= 7;
     const cp = early ? e.tpnCaP : oral ? e.totCaP : e.caP;
     const allP = e.pTpnMg + e.enPKg * e.W + (sc.oP || 0) * e.W;
-    let s = st(isFinite(cp) ? Number(cp.toPrecision(12)) : cp, early ? [1.0, 1.3] : [1.0, 1.7]);
+    let s = st(isFinite(cp) ? Number(cp.toPrecision(12)) : cp, term ? [1.0, 1.7] : early ? [1.0, 1.3] : [1.3, 1.8]);   // Pp, 2026-12-25
     if (early && s === 'crit' && allP > 0) s = 'warn';
     // No P from any source is critical on every day, oral Ca with an empty bag included (Vera on #296).
     const allCa = sc.ca * e.W + e.enCaKg * e.W + (sc.oCa || 0) * e.W;
-    if (early && allCa > 0 && allP === 0) s = 'crit';
+    // Not on DOL 1–3, when Na glycophosphate often cannot be given yet: amber, no line (Pp, 2026-12-25).
+    if (early && allCa > 0 && allP === 0) s = d <= 3 ? 'warn' : 'crit';
+    if (d <= 3 && s === 'crit') s = 'warn';
     const critScope = oral ? ' (รวม oral supp)' : '', warnScope = early ? ' (TPN)' : critScope;
     if (s === 'crit') add('crit', `Ca:P ratio${critScope} — ไม่มี P`); void warnScope; }
   // Red with a reason since 2026-12-18 (Pp).

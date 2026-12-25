@@ -33,7 +33,7 @@
 // Format YYYY-MM-DD or YYYY-MM-DD.N (N = that day's change sequence). Pinned
 // by test/verify-provenance-stamp.cjs, which also rejects a leading = + - @
 // because the sheet would read that as a formula.
-const CONSTANTS_VERSION = "2026-11-24.2";
+const CONSTANTS_VERSION = "2026-12-25.1";
 
 // APP_VERSION identifies the frontend that ran the arithmetic. It used to be
 // maintained by hand and was not bumped between 2026-08-27 and 2026-09-11,
@@ -766,6 +766,13 @@ const ADDITIVE_PRODUCTS = {
 // (TPN team, 2026-10-25: "7 วัน").
 const FIRST_DAYS_LAST_DOL = 7;
 
+// Calcium with no phosphate from any source is critical (CR-CAP-NO-P) only
+// after this DOL. On DOL 1-3 sodium glycophosphate often cannot be given yet
+// while calcium must be, so the red line fired on most first orders; the Ca:P
+// tile stays amber (Pp, 2026-12-25: "3 วันแรกไม่ควรขึ้นแดงดีไหม"). Alert
+// threshold: it moves no dose.
+const CAP_NO_P_GRACE_DOL = 3;
+
 // Jochum 2018's "preterm neonate < 1500 g", on the weight the fluid tier uses
 // (TARGETS.fluid): the dosing weight, held at birth weight until it is
 // regained. With no weight known, the ≥ 1500 g row.
@@ -865,7 +872,10 @@ const TPN_TARGETS = {
   // Growing (stable): 1.6–3.5 mmol/kg × 40 = 64–140 mg/kg
   // Mihatsch never says when "the first days of life" end. The TPN team set
   // DOL 7 (2026-10-25); until then Ca and P switched after DOL 1, Mg after DOL 2.
-  ca: (dol) => {
+  // Term (the Na/K term row, _jochumTerm): Mihatsch's birth-to-6-months row,
+  // 0.8–1.5 mmol/kg = 30–60 mg/kg on every day (Pp, 2026-12-25).
+  ca: (dol, wtG, bwG, ga) => {
+    if (_jochumTerm(dol, wtG, bwG, ga)) return [30, 60];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [32, 80];   // 0.8–2.0 mmol×40 = 32–80 mg/kg
     return [64, 140];                          // Growing: 1.6–3.5 mmol×40 = 64–140 mg/kg
   },
@@ -873,7 +883,9 @@ const TPN_TARGETS = {
   // Phosphorus mg/kg/day — Mihatsch 2018 (ESPGHAN 2018)
   // First days: 1.0–2.0 mmol/kg × 31 = 31–62 mg/kg
   // Growing premature: 1.6–3.5 mmol/kg × 31 = 50–108 mg/kg
-  p: (dol) => {
+  // Term: 0.7–1.3 mmol/kg = 20–40 mg/kg on every day (Pp, 2026-12-25).
+  p: (dol, wtG, bwG, ga) => {
+    if (_jochumTerm(dol, wtG, bwG, ga)) return [20, 40];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [31, 62];   // 1.0–2.0 mmol×31 = 31–62 mg/kg
     return [50, 108];                          // Growing: 1.6–3.5 mmol×31 = 50–108 mg/kg
   },
@@ -882,7 +894,10 @@ const TPN_TARGETS = {
   // first days 0.1–0.2 mmol/kg = 2.5–5 mg/kg · growing 0.2–0.3 mmol = 5–7.5 mg/kg.
   // In mg since 2026-10-28 (TPN team; Pp chose the guideline's round mg figures
   // over the exact 2.43 mg per 0.1 mmol). It was 0.2–0.4 / 0.4–0.6 mEq/kg.
-  mg: (dol) => {
+  // Term: 0.1–0.2 mmol/kg = 2.4–5 mg/kg on every day, as the row prints it
+  // (Pp, 2026-12-25).
+  mg: (dol, wtG, bwG, ga) => {
+    if (_jochumTerm(dol, wtG, bwG, ga)) return [2.4, 5];
     if (!dol || dol <= FIRST_DAYS_LAST_DOL) return [2.5, 5];
     return [5, 7.5];
   },
@@ -890,7 +905,7 @@ const TPN_TARGETS = {
   // Ca:P mass ratio: one copy, TARGETS.caP (CR-TGT-CAP; Q7, 2026-11-20). The
   // "ESPGHAN 2018 molar 0.8–1.3" this comment cited until then is not the
   // guideline's: early PN is molar 0.8–1.0 (Mihatsch R 8.12).
-  caP: (dol) => TARGETS.caP(dol),
+  caP: (dol, wtG, bwG, ga) => TARGETS.caP(dol, wtG, bwG, ga),
 };
 
 // ── Full EN on a saved row (Pp, 2026-11-10) ──────────────────
@@ -1029,31 +1044,40 @@ const TARGETS = {
   // Calcium mg/kg/day — Mihatsch 2018 (ESPGHAN 2018)
   // First days (DOL 1–7): 0.8–2.0 mmol/kg × 40 = 32–80 mg/kg
   // Growing (stable): 1.6–3.5 mmol/kg × 40 = 64–140 mg/kg
-  ca: (dol, isEnteral) => {
+  // Term: 30–60, TPN_TARGETS.ca.
+  ca: (dol, isEnteral, wtG, bwG, ga) => {
     if (isEnteral) return [120, 200];       // ESPGHAN 2022 EN: 3.0–5.0 mmol×40
-    return TPN_TARGETS.ca(dol);
+    return TPN_TARGETS.ca(dol, wtG, bwG, ga);
   },
 
   // Phosphorus mg/kg/day — Mihatsch 2018 (ESPGHAN 2018)
   // First days (DOL 1–7): 1.0–2.0 mmol/kg × 31 = 31–62 mg/kg
   // Growing premature: 1.6–3.5 mmol/kg × 31 = 50–108 mg/kg
-  p: (dol, isEnteral) => {
+  // Term: 20–40, TPN_TARGETS.p.
+  p: (dol, isEnteral, wtG, bwG, ga) => {
     if (isEnteral) return [70, 115];        // ESPGHAN 2022 EN: 2.2–3.7 mmol×31
-    return TPN_TARGETS.p(dol);
+    return TPN_TARGETS.p(dol, wtG, bwG, ga);
   },
 
   // Magnesium, elemental mg/kg/day — TPN_TARGETS.mg: DOL 1–7 2.5–5, then 5–7.5,
-  // the bounds the Mg chips sit on
-  mg: (dol) => TPN_TARGETS.mg(dol),
+  // the bounds the Mg chips sit on; term 2.4–5
+  mg: (dol, wtG, bwG, ga) => TPN_TARGETS.mg(dol, wtG, bwG, ga),
 
   // Ca:P mass ratio (mass = molar × 40.08 / 30.97 = molar × 1.294).
   // DOL 1–7 (FIRST_DAYS_LAST_DOL): 1.0–1.3, Mihatsch 2018 R 8.12's molar
   // 0.8–1.0 in early PN (p2363; Pp, 2026-11-20, Q7: "แคบลงช่วง DOL 1–7").
-  // From DOL 8: 1.0–1.7, the unit's own (TPN team, 2026-10-25). Mihatsch gives
+  // From DOL 8: 1.3–1.8, the unit's own around the guideline's 1.7 (Pp,
+  // 2026-12-25; 1.0–1.7 until then, TPN team 2026-10-25). Below 1.3 is the first
+  // days' ratio; 1.8 takes in the preterm formulas (1.7–1.8). Mihatsch gives
   // no range there: molar 1.3 (mass 1.7) is the stable-growth optimum, which
   // p2363 quotes from previous recommendations. Until 2026-11-20 this comment
   // said "ESPGHAN molar 0.8–1.3", which the guideline does not say.
-  caP: (dol) => (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.0, 1.7],
+  // Term (_jochumTerm): 1.0–1.7 on every day. R 8.12's lower ratio is for
+  // preterm infants on early PN (Pp, 2026-12-25).
+  caP: (dol, wtG, bwG, ga) => {
+    if (_jochumTerm(dol, wtG, bwG, ga)) return [1.0, 1.7];
+    return (!dol || dol <= FIRST_DAYS_LAST_DOL) ? [1.0, 1.3] : [1.3, 1.8];
+  },
 
   // Non-protein energy per gram amino acid (classic NPC:N 150 ÷ 6.25 g AA/g N
   // = 24 kcal/g AA). No upper end: ESPGHAN's 30–40 kcal/g is a minimum, not a
@@ -1528,9 +1552,9 @@ const PROTEIN_HARD_HI = 4.5;
 const LIPID_IV_KCAL_PER_G = 10;
 // Ca:P is graded with float noise stripped: 52.7 / 31 is 1.7 on paper and
 // 1.7000000000000002 in JS, which graded High beside a printed "1.7:1" (Pp,
-// 2026-11-18, Q6). A real decimal stays: 1.71 is above 1.7.
-function caPStatus(ratio, dol) {
-  return rangeStatus(isFinite(ratio) ? Number(ratio.toPrecision(12)) : ratio, TARGETS.caP(dol));
+// 2026-11-18, Q6). A real decimal stays: 1.81 is above 1.8.
+function caPStatus(ratio, dol, wtG, bwG, ga) {
+  return rangeStatus(isFinite(ratio) ? Number(ratio.toPrecision(12)) : ratio, TARGETS.caP(dol, wtG, bwG, ga));
 }
 const LIPID_IV_HARD_HI = 4.0;
 const K_IV_HARD_HI = 5.0;
@@ -1743,16 +1767,16 @@ const ESPGHAN_TARGETS = {
         unit: "mmol/kg/day",
       },
       // First days = DOL 1–7 (FIRST_DAYS_LAST_DOL; TPN team, 2026-10-25).
-      ca: { dol1:[0.8,2.0], growing:[1.6,3.5], unit:"mmol/kg/day" },  // × 40.08 = mg/kg
+      ca: { dol1:[0.8,2.0], growing:[1.6,3.5], term:[0.8,1.5], unit:"mmol/kg/day" },  // × 40.08 = mg/kg
       // growing was [1.5, 2.0] until 2026-09-11 — the 2026-09-05 correction of
       // TPN_TARGETS.p (1.6–3.5 mmol = 50–108 mg/kg) never reached this display copy.
-      p:  { dol1:[1.0,2.0], growing:[1.6,3.5], unit:"mmol/kg/day" },  // × 30.97 = mg/kg
-      mg: { dol1:[0.1,0.2], growing:[0.2,0.3], unit:"mmol/kg/day" },
+      p:  { dol1:[1.0,2.0], growing:[1.6,3.5], term:[0.7,1.3], unit:"mmol/kg/day" },  // × 30.97 = mg/kg
+      mg: { dol1:[0.1,0.2], growing:[0.2,0.3], term:[0.1,0.2], unit:"mmol/kg/day" },
       // Molar Ca:P: early PN 0.8–1.0 (Mihatsch R 8.12); 1.3 is the stable-growth
       // optimum (p2363, from previous recommendations), not the top of a range.
       caP_molar:  { firstDays: [0.8, 1.0], growingOptimum: 1.3 },
-      // The tile's bands (TARGETS.caP, CR-TGT-CAP), by mass: DOL 1–7 1.0–1.3, then 1.0–1.7
-      caP_mass:   { firstDays: TARGETS.caP(1), growing: TARGETS.caP(FIRST_DAYS_LAST_DOL + 1) },
+      // The tile's bands (TARGETS.caP, CR-TGT-CAP), by mass: preterm DOL 1–7 1.0–1.3, then 1.3–1.8; term 1.0–1.7
+      caP_mass:   { firstDays: TARGETS.caP(1), growing: TARGETS.caP(FIRST_DAYS_LAST_DOL + 1), term: TARGETS.caP(1, 3000) },
     },
     micronutrients: {
       zn: { preterm:[400,500], term:[250,250], unit:"µg/kg/day" },
@@ -4367,7 +4391,7 @@ window.NEOFEED_DATA = {
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
   KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
-  TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL,
+  TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL, CAP_NO_P_GRACE_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
   // Provenance — which constants and which frontend produced a printed number.

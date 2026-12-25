@@ -5055,12 +5055,18 @@ function GuidelinesPanel() {
               <RangeRow label="Ca" {...span(EL.ca.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(FD + 1))} mg/kg`} highlight />
               <RangeRow label="P" {...span(EL.p.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(FD + 1))} mg/kg`} highlight />
               <RangeRow label="Mg" {...span(EL.mg.growing)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(FD + 1))} mg elemental Mg/kg`} />
+              {/* The band of a term infant (data.js _jochumTerm); 3,000 g with no GA reads it. */}
+              <SectionHead>Term (PMA ≥37 wk, &gt;1,500 g)</SectionHead>
+              <RangeRow label="Ca" {...span(EL.ca.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1, 3000))} mg/kg`} />
+              <RangeRow label="P" {...span(EL.p.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1, 3000))} mg/kg`} />
+              <RangeRow label="Mg" {...span(EL.mg.term)} unit={`mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1, 3000))} mg elemental Mg/kg`} />
               <SectionHead>Ca:P ratio</SectionHead>
               {/* By mass, the tiles' own bands (TARGETS.caP, CR-TGT-CAP); molar
                   from Mihatsch R 8.12 and its stable-growth optimum (Q7). */}
               <RangeRow label={`Molar (PN), DOL 1–${FD}`} {...span(EL.caP_molar.firstDays)} unit={`:1 — stable growth: around ${n(EL.caP_molar.growingOptimum)}:1`} highlight />
               <RangeRow label={`Mass, DOL 1–${FD}`} {...span(EL.caP_mass.firstDays)} unit=":1 (Ca g / P g)" highlight />
               <RangeRow label={`Mass, DOL ${FD + 1}+`} {...span(EL.caP_mass.growing)} unit=":1 (Ca g / P g)" />
+              <RangeRow label="Mass, term" {...span(EL.caP_mass.term)} unit=":1 (Ca g / P g)" />
               {/* The strength the Calculator doses with, KCMH_STOCK.glycophos:
                   31 mg P a mL is 1 mmol (÷ EN_MG_PER_MMOL.p, 30.97). */}
               <div style={{ marginTop: 8, fontSize: 11, color: "var(--ink-3)" }}>
