@@ -1232,7 +1232,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   };
   const handleLogToGAS = (sent) => {
     const id = active.sessionId;
-    const entry = withEntrySkip(sent, D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) === D_A.todayLocal() ? entrySkipFor(id) : null);
+    const skip = entrySkips[id];
+    const entry = withEntrySkip(sent, skip?.day === D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) ? skip : null);
     const ts = entry.ts || D_A.todayLocal();
     const blocked = blockedByUnknownWrite();
     if (blocked) return Promise.resolve(blocked);

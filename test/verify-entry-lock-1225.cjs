@@ -138,6 +138,40 @@ runScenarios(__filename, 'verify-entry-lock-1225', {
     A.eq('…and a re-save keeps the reason', t.callsOf('updateDailyNutrition')[0]?.entry?.calcInput?.entryLockSkip?.reason, 'ต้องสั่ง TPN ก่อน 14:00');
   },
 
+  async 'reason-past-midnight'(A) {
+    const t = await setup();
+    await t.openCalc('NICU', /AA/);
+    await t.reason('ด่วนก่อนเที่ยงคืน');
+    await t.click(t.btn(/ทำต่อ/, t.notice()));
+    t.clock.advance(24 * 3600e3);
+    await t.click(t.btn(/Save draft/));
+    await t.flush(80);
+    const sent = t.callsOf('logDailyNutrition')[0]?.entry;
+    A.eq('opened before midnight, saved after: that day\'s order keeps its reason', [sent?.ts, sent?.calcInput?.entryLockSkip?.reason], [TODAY, 'ด่วนก่อนเที่ยงคืน']);
+  },
+
+  async 'new-session-first-order'(A) {
+    const t = await setup();
+    await t.pickWard('NICU');
+    await t.click(t.btn(/New session/));
+    await t.reason('admit ด่วน');
+    await t.click(t.btn(/ทำต่อ/, t.notice()));
+    const f = t.form(), inputs = [...f.querySelectorAll('input')];
+    await t.typeInto(inputs[0], 'กข'); await t.typeInto(inputs[1], 'คง');
+    await t.typeInto(t.fieldInput('Birth weight', f) || t.fieldInput('BW', f), 1000);
+    await t.selectVal([...f.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === 'boys')), 'boys');
+    const ga = [...f.querySelectorAll('.field')].find(d => /GA/.test(d.querySelector('label')?.textContent || '')).querySelector('input,select');
+    await (ga.tagName === 'SELECT' ? t.selectVal(ga, 28) : t.typeInto(ga, 28));
+    await t.click(t.btn(/Register/, f));
+    await t.flush(80);
+    A.eq('registered', t.callsOf('registerPatient').length, 1);
+    await t.rail(/Calculator/);
+    A.ok('the new infant\'s first order asks nothing more', t.calc() && !t.notice());
+    await t.click(t.btn(/Save draft/));
+    await t.flush(80);
+    A.eq('…and carries the reason', t.callsOf('logDailyNutrition')[0]?.entry?.calcInput?.entryLockSkip?.reason, 'admit ด่วน');
+  },
+
   async 'order-other-infant'(A) {
     const t = await setup({ patients: [A1, B2, S1, mkPatient({ sessionId: 'CC-BW700', name: 'CC', initials: 'CC', currentBed: 'NICU 3' })],
       log: { 'AA-BW900': [bag(YDAY)], 'CC-BW700': [bag(YDAY)] } });

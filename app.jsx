@@ -1956,7 +1956,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // (prevents the old "draft" + "submit" duplicate-row behavior).
   const handleLogToGAS = (sent) => {
     const id = active.sessionId;
-    const entry = withEntrySkip(sent, D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) === D_A.todayLocal() ? entrySkipFor(id) : null);
+    // By the order's own date: a form opened before midnight may be saved after it.
+    const skip = entrySkips[id];
+    const entry = withEntrySkip(sent, skip?.day === D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) ? skip : null);
     // todayLocal(), not toISOString() — the latter is the UTC date, so an entry
     // saved on night shift (before 07:00 ICT) was stamped with yesterday.
     const ts = entry.ts || D_A.todayLocal();
