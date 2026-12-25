@@ -7,6 +7,23 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (7) — A preterm infant's zinc shows its target, with one tap to reach it
+
+Branch `claude/zinc-target`. `data.js` (`znTargetFor`, `ZN_BAG_MAX_MG_L`, `znTopUp`), `calculator.jsx` (Step 5), rule
+`CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
+
+Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย". Peditrace 1 mL/kg gives 0.25 mg/kg/d,
+and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35) and says to add zinc for them (Q11, p. 96).
+
+- **The target** shows under the zinc total for an infant born before 37 weeks, by GA at birth alone. It turns amber
+  below 0.4 or above 0.5, and the folded Step 5 says when it is not reached. No alert line, as decided on 2026-12-18.
+- **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
+- **The bag** shows an amber line above 10 mg/L (p. 96, precipitation), and the button says so before it is pressed.
+- **Not on Center Point:** the target shows and the button does not, because its packet has no ZnSO₄ slot.
+- **Second clinician:** none yet. Pp asked for it in chat; the TPN team has not seen it.
+- **For the TPN team:** the CPG gives no age at which the preterm target ends, so it does not end here. Feeds are not counted; the target is
+  hidden once the enteral targets apply.
+
 ## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
 
 Branch `claude/sk-ward-list`. `data.js` (`WARDS` `trialOnly`, `trialWard`, `isTrialOrder`), `calculator.jsx`, `registry.jsx`,

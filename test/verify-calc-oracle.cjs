@@ -804,6 +804,12 @@ async function run(scIn) {
   near(sc, 'Glycophos P mmol/kg/d', num((container.querySelector('.glycophos-p')?.textContent || '').split('P ')[1]), (sc.glyNa || 0) / 2, 2);
   // zinc
   if (e.znTot > 0) near(sc, 'Zinc total mg/day', num(container.querySelector('.zn-total strong')?.textContent), e.znTot, 2);
+  { // the bag's zinc, shown above 10 mg/L only (Thai CPG 2565 p. 96; 2026-12-25)
+    const conc = sc.tpn > 0 ? Number((e.znTot / sc.tpn * 1000).toPrecision(12)) : 0;
+    const line = container.querySelector('.zn-conc .num');
+    if (conc > 10) near(sc, 'Zinc in the bag mg/L', num(line?.textContent), conc, 1);
+    else if (line) near(sc, 'Zinc in the bag: no line at 10 mg/L or less', 1, 0, 0);
+  }
   // heparin hint
   near(sc, 'Heparin U/day (hint)', grabT(/total ([\d.]+) U\/day/), e.hepU, 0);
   // intake/output
