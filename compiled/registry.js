@@ -538,6 +538,49 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
 function SearchMiss({ query, wardName, elsewhere, onWardChange }) {
   return /* @__PURE__ */ React.createElement("div", { className: "search-miss" }, /* @__PURE__ */ React.createElement("div", null, "ไม่พบ “", query, "” ใน ", wardName), elsewhere.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 12 } }, elsewhere.map((x) => /* @__PURE__ */ React.createElement("button", { key: x.ward, type: "button", className: "btn sm", onClick: () => onWardChange?.(x.ward) }, "พบใน ", wardTitle(x.ward), " ", x.n, " ราย · ไปดู →"))));
 }
+function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, syncing = false }) {
+  const [reason, setReason] = React.useState("");
+  const yesterday = D_R.addDaysToDateStr(D_R.todayLocal(), -1);
+  const given = reason.trim();
+  return /* @__PURE__ */ React.createElement("div", { className: "entry-lock", role: "alert", style: { padding: 18, display: "flex", flexDirection: "column", gap: 12, fontSize: 14, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 16, color: "var(--crit)" } }, "ลง Need Entry ของเมื่อวานให้ครบก่อน"), /* @__PURE__ */ React.createElement("div", null, ward, " ยังมี ", gaps.length, " ราย ที่ยังไม่ได้ลงของวันที่ ", window.NEOFEED_FMT_DATE?.(yesterday) || yesterday, " ต้องลงครบก่อนถึงจะ", what, "ได้")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, [...gaps].sort(bedSort).map((p) => {
+    const label = `${p.currentBed || "รอเตียง"} · ${D_R.patientName(p) || p.sessionId}`;
+    const draft = D_R.hasDraftOnDate(log[p.sessionId], yesterday);
+    const text = /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", null, label), draft && /* @__PURE__ */ React.createElement("span", { className: "chip warn" }, "มีร่าง ยังไม่ Submit"));
+    return onOpen ? /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        key: p.sessionId,
+        type: "button",
+        className: "btn",
+        onClick: () => onOpen(p.sessionId, yesterday),
+        style: { minHeight: 44, justifyContent: "space-between", width: "100%", gap: 8 }
+      },
+      /* @__PURE__ */ React.createElement("span", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, text),
+      /* @__PURE__ */ React.createElement("span", { style: { color: "var(--brand)", whiteSpace: "nowrap" } }, "ลงของเมื่อวาน")
+    ) : /* @__PURE__ */ React.createElement("div", { key: p.sessionId, style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, text);
+  })), !onOpen && /* @__PURE__ */ React.createElement("div", null, "แจ้งแพทย์ให้ลงของเมื่อวาน"), onSync && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44, alignSelf: "flex-start" }, disabled: syncing, onClick: onSync }, syncing ? "กำลัง Sync…" : "เพิ่งลงจากเครื่องอื่น กด Sync"), /* @__PURE__ */ React.createElement("div", { style: { borderTop: "1px solid var(--line-2)", paddingTop: 12 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "entry-lock-reason", style: { display: "block", fontWeight: 600, marginBottom: 4 } }, "ถ้าเป็นเคสด่วน ใส่เหตุผลแล้วทำต่อได้เลย", /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 400, fontSize: 12.5, color: "var(--ink-3)" } }, "เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง ห้ามใส่ชื่อหรือ HN")), /* @__PURE__ */ React.createElement(
+    "textarea",
+    {
+      id: "entry-lock-reason",
+      rows: 2,
+      maxLength: 200,
+      value: reason,
+      onChange: (e) => setReason(e.target.value),
+      placeholder: "เช่น เพิ่ง admit ต้องสั่ง TPN ให้ทันวันนี้",
+      style: { width: "100%", boxSizing: "border-box", fontSize: 16 }
+    }
+  ), /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "btn",
+      style: { minHeight: 44, marginTop: 8 },
+      disabled: !given,
+      onClick: () => onSkip({ reason: given, day: D_R.todayLocal(), at: (/* @__PURE__ */ new Date()).toISOString() })
+    },
+    "ทำต่อ"
+  )));
+}
 function PatientRegistry({
   patients,
   activeId,
@@ -555,11 +598,16 @@ function PatientRegistry({
   onPrintOrder,
   onPrintAll,
   onOpenWardTpn,
-  wards = null
+  wards = null,
+  onOpenEntryDay,
+  onSync,
+  syncing = false
 }) {
   const [filter, setFilter] = React.useState("");
   const [statFilter, setStatFilter] = React.useState(null);
   const [showAdd, setShowAdd] = React.useState(false);
+  const [showLock, setShowLock] = React.useState(false);
+  const [entrySkip, setEntrySkip] = React.useState(null);
   const [editPatient, setEditPatient] = React.useState(null);
   const [transferPatient, setTransferPatient] = React.useState(null);
   const [statusPatient, setStatusPatient] = React.useState(null);
@@ -614,6 +662,12 @@ function PatientRegistry({
   );
   const q = filter.trim();
   const wardName = wardTitle(ward);
+  const lockGaps = D_R.entryLockGaps(patients, log, ward, today);
+  const openAdd = (skip) => {
+    setShowLock(false);
+    setEntrySkip(skip);
+    setShowAdd(true);
+  };
   const wardPatients = patients.filter((p) => D_R.patientWard(p) === ward);
   const byBed = [...wardPatients].sort(bedSort);
   const search = q ? D_R.searchPatients(byBed, q) : null;
@@ -719,7 +773,7 @@ function PatientRegistry({
         }
       }
     }
-  ), filter && /* @__PURE__ */ React.createElement("button", { type: "button", className: "s-clear", "aria-label": "ล้างคำค้นหา", onClick: () => setFilter("") }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("button", { className: "btn primary", style: { whiteSpace: "nowrap" }, onClick: () => setShowAdd(true) }, /* @__PURE__ */ React.createElement(Icon, { name: "plus", size: 14, color: "#fff" }), " New session")), q && activeSorted.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "reg-search-note" }, "พบ ", activeSorted.length, " รายใน ", wardName, search.thai && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ค้นเป็น “", search.thai, "” (แป้นพิมพ์ภาษาไทย)")), statFilter && /* @__PURE__ */ React.createElement("div", { className: "reg-filter-note", role: "status" }, /* @__PURE__ */ React.createElement("span", { className: "reg-filter-text" }, "แสดงเฉพาะ ", /* @__PURE__ */ React.createElement("strong", null, STAT_FILTER_LABEL[statFilter]), " · ", /* @__PURE__ */ React.createElement("span", { className: "num" }, shownActive.length), " จาก ", /* @__PURE__ */ React.createElement("span", { className: "num" }, activeSorted.length), " ราย"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm reg-filter-all", onClick: () => setStatFilter(null) }, "แสดงทั้งหมด")), /* @__PURE__ */ React.createElement("div", { className: "patient-card-list" }, shownActive.map((p) => {
+  ), filter && /* @__PURE__ */ React.createElement("button", { type: "button", className: "s-clear", "aria-label": "ล้างคำค้นหา", onClick: () => setFilter("") }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("button", { className: "btn primary", style: { whiteSpace: "nowrap" }, onClick: () => lockGaps.length ? setShowLock(true) : openAdd(null) }, /* @__PURE__ */ React.createElement(Icon, { name: "plus", size: 14, color: "#fff" }), " New session")), q && activeSorted.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "reg-search-note" }, "พบ ", activeSorted.length, " รายใน ", wardName, search.thai && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ค้นเป็น “", search.thai, "” (แป้นพิมพ์ภาษาไทย)")), statFilter && /* @__PURE__ */ React.createElement("div", { className: "reg-filter-note", role: "status" }, /* @__PURE__ */ React.createElement("span", { className: "reg-filter-text" }, "แสดงเฉพาะ ", /* @__PURE__ */ React.createElement("strong", null, STAT_FILTER_LABEL[statFilter]), " · ", /* @__PURE__ */ React.createElement("span", { className: "num" }, shownActive.length), " จาก ", /* @__PURE__ */ React.createElement("span", { className: "num" }, activeSorted.length), " ราย"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm reg-filter-all", onClick: () => setStatFilter(null) }, "แสดงทั้งหมด")), /* @__PURE__ */ React.createElement("div", { className: "patient-card-list" }, shownActive.map((p) => {
     const last = D_R.currentWeight(p, log[p.sessionId]) || null;
     const dol = D_R.liveDol(p);
     const delta = last ? last.w - p.bw : 0;
@@ -922,7 +976,28 @@ function PatientRegistry({
       e.stopPropagation();
       setEditPatient(p);
     } }, "Edit"))
-  )))), (q ? activeSorted.length === 0 : sorted.length === 0) && /* @__PURE__ */ React.createElement("div", { style: { padding: "48px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 } }, q ? miss : ward === "other" && !D_R.TEST_AREA_OPEN ? "ยังไม่มีผู้ป่วยในกลุ่มนี้" : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`), activeSorted.length > 0 && shownActive.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { padding: "32px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 } }, "ไม่มีผู้ป่วย ", STAT_FILTER_LABEL[statFilter], q ? ` ที่ตรงกับ “${q}”` : "", " ใน ", wardName)), showAdd && /* @__PURE__ */ React.createElement(NewPatientModal, { patients, ward, wards, onClose: () => setShowAdd(false), onSubmit: (p, extra) => onAdd(p, extra) }), editPatient && /* @__PURE__ */ React.createElement(
+  )))), (q ? activeSorted.length === 0 : sorted.length === 0) && /* @__PURE__ */ React.createElement("div", { style: { padding: "48px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 } }, q ? miss : ward === "other" && !D_R.TEST_AREA_OPEN ? "ยังไม่มีผู้ป่วยในกลุ่มนี้" : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`), activeSorted.length > 0 && shownActive.length === 0 && /* @__PURE__ */ React.createElement("div", { style: { padding: "32px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 } }, "ไม่มีผู้ป่วย ", STAT_FILTER_LABEL[statFilter], q ? ` ที่ตรงกับ “${q}”` : "", " ใน ", wardName)), showAdd && /* @__PURE__ */ React.createElement(
+    NewPatientModal,
+    {
+      patients,
+      ward,
+      wards,
+      onClose: () => setShowAdd(false),
+      onSubmit: (p, extra) => onAdd(p, { ...extra, entryLockWard: ward, entryLockSkip: entrySkip })
+    }
+  ), showLock && lockGaps.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: () => setShowLock(false) }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 440 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "ยังเปิด New session ไม่ได้"), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", "aria-label": "ปิด", onClick: () => setShowLock(false) }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement(
+    EntryLockNotice,
+    {
+      gaps: lockGaps,
+      log,
+      ward: wardName,
+      what: "เปิด New session ",
+      onOpen: onOpenEntryDay,
+      onSkip: openAdd,
+      onSync,
+      syncing
+    }
+  ))), editPatient && /* @__PURE__ */ React.createElement(
     EditPatientModal,
     {
       patient: editPatient,

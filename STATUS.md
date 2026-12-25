@@ -13,6 +13,8 @@
 
 > ✅ **2026-12-24 — Release #360 is live on both hosts (`release-2026-12-24-pr360`, `2033918`), with #357, #358 and #359; the backend stays at `@83`.** `verify-release.mjs` had 0 failures. The ward sees two changes: a weight between two centile curves is read on the z scale, and the Peditrace cap reads "max 15 mL/day". Release #356 (`174e8b8`, 2026-12-23) went out before it with #355's "10% Amino acid" label. Backend rollback: `@82`. Still open: the `purgeSessionRecords` trigger (`BACKLOG.md`).
 
+> 📝 **2026-12-25 (3) — From 2026-12-26, a NICU or SCN infant with no Submitted entry for yesterday holds that ward's New session and new orders for today, with an alert that names who is missing and a reason box for an urgent case; branch `claude/need-entry-lock`, live with the release after it.** Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (3).
+
 > 📝 **2026-12-25 (2) — Term infants get their own PN Ca, P, Mg and Ca:P bands, the preterm Ca:P band from DOL 8 is 1.25–1.85, and calcium with no phosphate is no longer red on DOL 1–3; branch `claude/nice-euler-tjepmg`, not released.** `CONSTANTS_VERSION` 2026-12-25.1: printed target ranges move, no dose does; orders saved before the release need a re-save to reprint. `CHANGELOG.md` 2026-12-25 (2).
 
 > 📝 **2026-12-25 (1) — The shared test boot no longer lets a run cross midnight in Bangkok, which turned eleven harnesses red with no fault in the app; branch `pulse/2026-12-25-midnight-session-harness`.** Test tooling only: nothing to deploy, nothing either host serves changes, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (1).
