@@ -7,6 +7,67 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
+
+Branch `claude/sk-ward-list`. `data.js` (`WARDS` `trialOnly`, `trialWard`, `isTrialOrder`), `calculator.jsx`, `registry.jsx`,
+`gas-backend.gs` (`pharmacyOrders`), `tools/ward-table.cjs`, `test/verify-sk-wards-1225.cjs` § 8. Needs the same backend
+deploy as (5). No NICU or SCN figure moves; `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25: the TPN room does not serve สก. yet, "ตอนนี้แค่ให้ลองคำนวณ".
+- An order written on a `trialOnly` ward is saved as a trial (`calcInput.trialOrder`). It can be saved, Submitted and
+  copied to the next day. The TPN room's list and counts leave it out, and neither the Calculator nor the Print list prints it.
+  The Calculator, its Save card and the ward's tile say so.
+- **The mark is the order's, not the bed's.** An order Submitted on NICU before a move to PICU stays on the room's
+  list, through its revisions too: the bag may already be made. A trial opened on NICU or SCN after a move is not sent
+  by the move: it is tagged "ต้อง Submit ใหม่" and waits for a doctor's Submit there.
+- **The server checks the mark** against the ward in the registry (`_trialRefusal`): a tab that has not synced a move is asked
+  to reload (`TrialWard`), so PICU's order cannot reach the room as real. A nurse's I/O save is not asked.
+- Real means the TPN room holds it (`isRoomOrder`, the same test as `_isRoomOrder`): a bag, or No TPN in place of one. A
+  Submitted NICU order with no bag, reopened on PICU, is a trial from there. A trial of a day gone by stays a trial.
+- The first real Submit of a trial is version 1, the NICU sheet never compares with a trial or prints "TPN stopped" for
+  one, and the QI figures skip trials. The Daily log marks a trial.
+- The empty-ward line reads "สก 15A", not "SK15A".
+- To end the trial for a ward, drop `trialOnly` from its row. Its orders saved before that stay trials until Submitted again.
+
+## Session 2026-12-25 (5) — The first wards of สก.: สก 15A, สก 6 / IPCCU and PICU, newborn rules only
+
+Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine`, `olderChildStop`, `deadVolPending`),
+`gas-backend.gs` (`_pastNewbornLine`, `registerPatient`, `grantSkWards`), `registry.jsx` (`SkWards`), `calculator.jsx`,
+`app.jsx`, `log.jsx`, `fenton.jsx`, `tpn-room-core.js`, `tpn-room.jsx`, `tools/ward-table.cjs`,
+`test/verify-sk-wards-1225.cjs` (new). Needs a backend deploy. No NICU or SCN figure moves; `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25: open 15G1, PICU, สก 6 and IPCCU first, beds 1–10, by the phase 2 spec. สก 6 and
+  IPCCU are one ward (Pp, later that day), with IPCCU's beds 1–4 beside สก 6's 1–10.
+- **No older child.** The older-child values are unsigned and not in the code, so both sides refuse to register a child
+  past the newborn line on these wards. NICU and SCN take them as before.
+- **Nothing guessed for the TPN room.** Its sticker label and dead space are not in: the room's page says so in place of
+  the sticker, and a TPN order cannot be submitted until its dead space is typed. A copied order brings no dead
+  space along: after a transfer, NICU's 30 mL would have passed as this ward's. An
+  order or draft saved before the move asks for it again too: the order keeps the ward it was typed for
+  (`calcInput.deadVolFor`, on these wards only).
+- A bed is stored as "SK15A 1" and reads "สก 15A-1". A tap on สก. opens the wards the account holds; an admin also sees
+  the eight still to come. สก 17B was 19C2 (Pp's correction).
+- `applySkWardsGrant` gives every doctor in the Staff sheet these wards (Pp). Not run yet.
+- On the admin's dashboard a ward of สก. shows, and its beds count, only while an infant is on it.
+- **Pin a ward (Pp).** The push pin on each ward's top right corner puts it first on the ward page, in the order pinned, any number; a
+  pinned ward of สก. comes out of its tile. Kept per account in the browser (`neofeed_wardpins_<e-mail>`), so a phone
+  and a ward PC each keep their own.
+- The Need Entry lock stays on NICU and SCN, the wards Pp named for it.
+- The QI submit times and weekly totals stay on NICU and SCN (`QI_SUBMIT_WARDS`), so their figures do not move.
+
+## Session 2026-12-25 (4) — A tap on สก. lists its wards
+
+Branch `claude/sk-ward-list`. `registry.jsx` (`SOON_WARDS`, `SoonWards`), `test/verify-ward-scope-frontend.cjs` § 1b,
+`test/verify-test-ward-1114.cjs` 8.2. Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25, gave the building's wards and their former names, as options after a tap on สก. The tile was a
+  label; it is now a button that opens and closes the list, in her order.
+- **None is open.** The names are text on the screen, not rows of `WARDS`: no bed, no infant, no account can hold
+  one. Only the newborn rule set exists, and `REFERENCE.md` § Adding a ward keeps a real ward out until its own lands.
+- Still for admins only, as Pp decided on 2026-12-23.
+- 8.2 pinned "is no button"; it now pins the tile's words, and § 1b pins the list and that no row can be pressed.
+- `STATUS.md` catches up with releases #362 and #367.
+
 ## Session 2026-12-25 (3) — Yesterday's open Need Entry holds the ward's new work
 
 Branch `claude/need-entry-lock`. `data.js` (`ENTRY_LOCK`, `entryLockGaps`), `registry.jsx` (`EntryLockNotice`,

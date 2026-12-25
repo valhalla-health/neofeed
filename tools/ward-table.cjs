@@ -52,25 +52,40 @@ function validate(D) {
     if (RESERVED.includes(w.key.toLowerCase())) out.push(`${at}: "${w.key}" is taken (${RESERVED.join(', ')})`);
     if (keys.has(w.key.toLowerCase())) out.push(`${at}: a second ward with this key`);
     keys.add(w.key.toLowerCase());
-    for (const f of ['label', 'sub', 'stickerLabel']) {
+    // tpnPending: the TPN room has not answered. Both of its values are then blank, never half filled.
+    const pending = w.tpnPending === true;
+    if (pending && (w.stickerLabel !== '' || w.deadVolMl !== null)) {
+      out.push(`${at}: tpnPending needs stickerLabel "" and deadVolMl null; with the TPN room's values in, drop the flag`);
+    }
+    if (w.trialOnly !== undefined && w.trialOnly !== true) out.push(`${at}: trialOnly is true or left out`);
+    for (const f of ['group']) {
+      if (w[f] !== undefined && (typeof w[f] !== 'string' || !w[f].trim())) out.push(`${at}: ${f} is blank`);
+    }
+    for (const f of pending ? ['label', 'sub'] : ['label', 'sub', 'stickerLabel']) {
       if (typeof w[f] !== 'string' || !w[f].trim()) out.push(`${at}: ${f} is blank`);
     }
     // The dead space a new order starts with (defaultDeadVolFor): the ward's own
     // giving set, from the TPN room. 0 is a real value (no overfill); a missing one is not.
-    if (typeof w.deadVolMl !== 'number' || !Number.isFinite(w.deadVolMl) || w.deadVolMl < 0) {
+    if (!pending && (typeof w.deadVolMl !== 'number' || !Number.isFinite(w.deadVolMl) || w.deadVolMl < 0)) {
       out.push(`${at}: deadVolMl must be a number of mL, 0 or more (the TPN room's value for the ward's giving set)`);
     }
     if (!Array.isArray(w.beds) || !w.beds.length) { out.push(`${at}: no beds`); continue; }
     for (const r of w.beds) {
       const p = r && r.prefix;
-      if (typeof p !== 'string' || !/^[A-Za-z]+$/.test(p)) { out.push(`${at}: bed prefix ${JSON.stringify(p)} must be letters only`); continue; }
+      if (typeof p !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(p)) { out.push(`${at}: bed prefix ${JSON.stringify(p)} must be letters and digits, a letter first`); continue; }
       if (RESERVED.includes(p.toLowerCase())) out.push(`${at}: bed prefix "${p}" is taken`);
       if (prefixes.has(p.toLowerCase())) out.push(`${at}: bed prefix "${p}" is another run's, in some case`);
       prefixes.add(p.toLowerCase());
       const flat = Number.isInteger(r.count) && r.count > 0;
       const rooms = Array.isArray(r.rooms) && r.rooms.length > 0 && r.rooms.every(n => Number.isInteger(n) && n > 0);
+      if (r.bedLabel !== undefined && (rooms || typeof r.bedLabel !== 'string' || !r.bedLabel.trim())) out.push(`${at}: run "${p}" has a bedLabel that is blank or on rooms`);
       if (flat === rooms) out.push(`${at}: run "${p}" needs either count (a whole number above 0) or rooms (a list of them)`);
     }
+  }
+  // "SK1" beside "SK15" would read "SK15" as bed 5 of SK1.
+  const all = [...prefixes];
+  for (const a of all) for (const b of all) {
+    if (a !== b && b.startsWith(a) && /^\d+$/.test(b.slice(a.length))) out.push(`bed prefix "${b}" reads as a bed of "${a}"`);
   }
   return out;
 }
@@ -78,8 +93,9 @@ function validate(D) {
 // The copy: what gas-backend.gs and tpn-room-core.js read, nothing more.
 function tableCopy(D) {
   return {
-    wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel })),
-    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms })),
+    wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel,
+      ...(w.group ? { group: w.group } : {}), ...(w.trialOnly ? { trialOnly: true } : {}) })),
+    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) })),
   };
 }
 const digest = (copy) => crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex').slice(0, 12);

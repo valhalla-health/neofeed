@@ -370,7 +370,7 @@ function MappingDialog({ order, infants, onSave, onClose }) {
             had && had.lastSeen && <div><dt>เห็นใน order ล่าสุด</dt><dd>{Core.buddhistDate(had.lastSeen)}</dd></div>
           ) : (
             <>
-              <div><dt>เตียง</dt><dd>{order.bed || "ไม่มีเตียง"}</dd></div>
+              <div><dt>เตียง</dt><dd>{Core.bedText(order.bed) || "ไม่มีเตียง"}</dd></div>
               <div><dt>BW</dt><dd>{order.bw} g</dd></div>
               <div><dt>DOL</dt><dd>{order.dol}</dd></div>
               {pj && <div><dt>น้ำหนักที่ใช้คำนวณ</dt><dd>{pj.dosingWeightKg} kg</dd></div>}
@@ -474,7 +474,7 @@ function OrderRow({ order, date, file, onMap, onPrint, busy, served }) {
   return (
     <li className={"order" + (changed ? " order-changed" : "")} data-session={order.sessionId}>
       <div className="order-head">
-        <strong className="bed">{order.bed || "ไม่มีเตียง"}</strong>
+        <strong className="bed">{Core.bedText(order.bed) || "ไม่มีเตียง"}</strong>
         <span className="id">{order.sessionId}</span>
         {twin && <span className="twin">{twin}</span>}
         {order.revision > 1 && <span className="tag">ฉบับ {order.revision}</span>}

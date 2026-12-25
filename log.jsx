@@ -646,6 +646,8 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                               <span className="d" />{D_L.isDraftEntry(e) ? (Number(e.weight) > 0 ? "Draft · ยังไม่ submit" : "Draft · ยังไม่ใส่น้ำหนัก")
                                 : Number(e.calcInput?.orderRev || e.revisionNumber) > 1 ? "Submitted · ฉบับแก้ไข" : "Submitted"}
                             </span>}
+                        {!e.carried && D_L.isTrialOrder(e) && <span className="chip warn trial-chip" style={{ marginLeft: 6 }}>
+                          {!D_L.isDraftEntry(e) && !D_L.trialWard(patient) && D_L.normalizeDateStr(e.ts) >= D_L.todayLocal() ? "ลองคำนวณ · ต้อง Submit ใหม่" : "ลองคำนวณ"}</span>}
                       </td>
                       {onDeleteEntry && (
                         <td onClick={e2 => e2.stopPropagation()}>
@@ -879,7 +881,7 @@ function NursingEntryModal({ patient, record, entries, onClose, onSubmit }) {
         <div className="picker-h" style={{ justifyContent: "space-between" }}>
           <div style={{ fontWeight: 600, fontSize: 15 }}>
             {editing ? "แก้ไข I/O ประจำวัน" : "บันทึก I/O ประจำวัน"} · {D_L.patientName(patient) || "—"}
-            <span style={{ fontWeight: 400, color: "var(--ink-3)" }}> · {patient?.currentBed || "—"}</span>
+            <span style={{ fontWeight: 400, color: "var(--ink-3)" }}> · {window.NEOFEED_DATA.bedLabelOf(patient?.currentBed) || "—"}</span>
           </div>
           {/* Not while a save is in flight: the save answers into this form
               (its writes are quiet), so closing it would hide a refusal. */}

@@ -2497,7 +2497,8 @@ function orderCancelsTpn(entry) {
 // `previousEntry` is the order before it (previousFinalEntry).
 function orderPrints(entry, previousEntry) {
   if (!orderIsNoTpn(entry)) return true;
-  return orderHadTpn(previousEntry) || orderCancelsTpn(entry);
+  // A trial's bag (isTrialOrder) was never made, so a real order has none of it to stop.
+  return (orderHadTpn(previousEntry) && !(isTrialOrder(previousEntry) && !isTrialOrder(entry))) || orderCancelsTpn(entry);
 }
 // The last submitted order strictly before `targetDate`: the order a new one is
 // copied from and compared with. A draft is not yesterday's order. One rule for
@@ -3503,9 +3504,16 @@ function moveGrowthRows(rows, shift, admitDolBefore, admitDolAfter) {
 //                 QI_SubmitTimes ("other" is taken: no bed, or a bed in no row)
 //   label, sub    the tile's two lines ("TPN ทั้งหอ" and the census use label)
 //   stickerLabel  the ward on the TPN room's bag sticker
+//   group         (optional) the wards behind one tile, "สก". A new record on a ward with a
+//                 group must be under the newborn age line (olderChildStop)
+//   tpnPending    (optional) the TPN room has not given stickerLabel and deadVolMl yet
+//   trialOnly     (optional) the ward only tries the calculation (Pp, 2026-12-25): an order written there is a
+//                 trial (calcInput.trialOrder), never shown to the TPN room and never printed
 //   beds          runs of beds, each a prefix and either `count` (flat beds
 //                 "<prefix> 1" … "<prefix> <count>") or `rooms` (beds per room:
-//                 [2, 2, 4] is "<prefix> 1-1", "1-2", "2-1", "2-2", "3-1" … "3-4")
+//                 [2, 2, 4] is "<prefix> 1-1", "1-2", "2-1", "2-2", "3-1" … "3-4").
+//                 A flat run may carry `bedLabel`, how its beds read on screen and paper:
+//                 "SK15A 1" shows as "สก 15A-1" (bedLabelOf). Without it a bed shows as stored
 //   deadVolMl     the dead space (ปริมาตรคาสาย) a new TPN order on the ward
 //                 starts with, mL/day: the ward's giving set (defaultDeadVolFor).
 //                 It moves printed bag amounts, so a new ward's value comes from
@@ -3539,6 +3547,18 @@ const WARDS = freezeWards([
     beds: [{ prefix: "NICU", count: 12 }, { prefix: "iso", rooms: [2, 2, 4] }], deadVolMl: NEWBORN_DEAD_VOL_ML },
   { key: "SCN", label: "SCN", sub: "SCN 1–30", stickerLabel: "9B1(SCN)",
     beds: [{ prefix: "SCN", count: 30 }], deadVolMl: NEWBORN_DEAD_VOL_ML },
+  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). สก 6 and IPCCU are one ward, IPCCU's beds 1–4.
+  // `tpnPending`: the TPN room has not given
+  // the sticker label and dead space, so neither is guessed: the room cannot print the sticker, and a TPN order
+  // needs its dead space typed. Fill both and drop the flag when the room answers.
+  // `trialOnly`: "ห้อง TPN ยังไม่ได้ใช้ ในสก ตอนนี้แค่ให้ลองคำนวณ" (Pp, 2026-12-25). Drop it when the room starts taking the
+  // ward's orders; an order saved before that stays a trial until it is Submitted again.
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15A", count: 10, bedLabel: "สก 15A" }], deadVolMl: null },
+  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–10 · IPCCU เตียง 1–4", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
+  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({
@@ -3548,7 +3568,8 @@ function freezeWards(rows) {
 // Every run of beds, in table order: { prefix, ward, rooms }. `rooms` is true
 // for a two-part "<room>-<bed>" label. The transfer dialog offers one button
 // per run, and the ward list and the TPN room sort beds by run.
-const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms }))));
+const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms,
+  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) }))));
 function bedRunOf(prefix) {
   const p = String(prefix || "").toLowerCase();
   return WARD_BED_RUNS.find(r => r.prefix.toLowerCase() === p) || null;
@@ -3589,6 +3610,15 @@ function normalizeBed(bed) {
   // A flat bed is a single number; a trailing "-<n>" is the old default's
   // artifact rather than a real sub-bed, so it is dropped.
   return `${run.prefix} ${m[2]}`;
+}
+
+// A bed as people read it: "SK15A 1" is "สก 15A-1" (its ward's bedLabel); NICU, SCN, iso and a
+// free-text bed read as stored. For the screen and paper only: a record always holds normalizeBed's.
+function bedLabelOf(bed) {
+  const s = normalizeBed(bed);
+  const m = s.match(BED_LABEL_RE);
+  const run = m ? bedRunOf(m[1]) : null;
+  return run && run.bedLabel ? `${run.bedLabel}-${m[2]}` : String(bed ?? "");
 }
 
 // The canonical bed list, from the ward table. It lives here rather than in
@@ -3638,6 +3668,28 @@ function wardGroup(bed) {
 // (_ruleSetOf) and refuses an order whose set differs from it;
 // test/verify-rule-set.cjs compares the two.
 // ============================================================
+// The newborn age line (Pp, 2026-12-23): under 28 days, or born before 37 weeks and under 44+0 weeks PMA.
+// Older than that needs the older-child rules, which do not exist yet, so no such child may be registered on a
+// ward with a `group` (สก.). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs
+// keeps the same rule (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
+const NEWBORN_LINE = Object.freeze({ ageDays: 28, termWk: 37, pmaDays: 44 * 7 });
+// null when the dates do not say.
+function pastNewbornLine(dob, onDate, ga) {
+  const age = daysBetweenDateStr(normalizeDateStr(dob), normalizeDateStr(onDate));
+  if (age == null || age < 0) return null;
+  if (age < NEWBORN_LINE.ageDays) return false;
+  const g = Number(ga);
+  if (g > 0 && g < NEWBORN_LINE.termWk) {
+    const gaDays = Math.floor(g) * 7 + Math.round((g - Math.floor(g)) * 10);
+    if (gaDays + age < NEWBORN_LINE.pmaDays) return false;
+  }
+  return true;
+}
+const OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+function olderChildStop(p) {
+  const ward = wardByKey(patientWard(p));
+  return ward && ward.group && pastNewbornLine(p.dob, p.admissionDate, p.ga) === true ? OLDER_CHILD_MSG : "";
+}
 const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
   return "newborn";
@@ -3689,7 +3741,29 @@ function vitaminMlPerDay(stockKey, wtKg) {
 // as every order had before the ward table held it (Quick calc included).
 function defaultDeadVolFor(patient) {
   const ward = wardByKey(patientWard(patient));
+  if (ward && ward.tpnPending) return 0;   // not known: typed for each order (deadVolPending)
   return ward ? ward.deadVolMl : NEWBORN_DEAD_VOL_ML;
+}
+// Whether the TPN room still owes this patient's ward its dead space: an order with a bag then needs one typed.
+function deadVolPending(patient) {
+  const ward = wardByKey(patientWard(patient));
+  return !!(ward && ward.tpnPending);
+}
+// Whether this patient's ward only tries the calculation (WARDS trialOnly), and whether a saved order is such a trial.
+// The mark is the order's own, never read from the bed: an order Submitted on NICU stays real after a move to PICU,
+// with its bag already at the TPN room, and a trial stays one after a move to NICU until it is Submitted there.
+function trialWard(patient) {
+  const ward = wardByKey(patientWard(patient));
+  return !!(ward && ward.trialOnly);
+}
+function isTrialOrder(entry) {
+  return !!(entry && entry.calcInput && entry.calcInput.trialOrder === true);
+}
+// A Submitted order the TPN room holds: not a trial, and it has a bag (the room lists TPN routes) or replaced one.
+// The same test as gas-backend.gs _isRoomOrder, on the same two fields.
+function isRoomOrder(entry) {
+  return !!entry && !isDraftEntry(entry) && !isTrialOrder(entry)
+    && (/^TPN/.test(String(entry.route || "")) || !!(entry.calcInput && entry.calcInput.replacesTpn === true));
 }
 // The labels of the wards that start at `ml` of dead space, in table order.
 // The calculator's dead-space hint names them ("NICU/SCN starts at 30").
@@ -3912,7 +3986,7 @@ function bedBlocker(patients, record) {
 // same option again. The server words its own refusal (_bedConflict).
 function bedTakenMsg(bed, holder) {
   const who = patientName(holder) || holder.sessionId;
-  return `เตียง ${bed} มี ${who} อยู่แล้ว — ต้องย้าย ${who} ออกก่อน (Transfer) จึงจะบันทึกเตียงนี้ได้`;
+  return `เตียง ${bedLabelOf(bed)} มี ${who} อยู่แล้ว — ต้องย้าย ${who} ออกก่อน (Transfer) จึงจะบันทึกเตียงนี้ได้`;
 }
 
 // A patient "parked" mid-move (Praew, 2026-09-23: "ย้ายเตียงแปะไว้ก่อน"): they
@@ -4323,7 +4397,9 @@ function bedSearchRank(p, q) {
     return num === q ? 50 : num.startsWith(q) ? 30 : 0;
   }
   const flat = q.replace(/\s+/g, "");
-  return flat.length >= 2 && bed.replace(/\s+/g, "").includes(flat) ? 30 : 0;
+  // "สก 15A" as it reads on screen, or "SK15A" as stored.
+  const reads = [bed, bedLabelOf(bed).toLowerCase()].map(b => b.replace(/\s+/g, ""));
+  return flat.length >= 2 && reads.some(b => b.includes(flat)) ? 30 : 0;
 }
 
 // How well one patient answers the search box: 0 is not at all, and higher is
@@ -4453,7 +4529,7 @@ window.NEOFEED_DATA = {
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
-  WARDS, WARD_BED_RUNS, wardByKey,
+  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,
