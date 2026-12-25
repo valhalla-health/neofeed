@@ -57,6 +57,7 @@ function validate(D) {
     if (pending && (w.stickerLabel !== '' || w.deadVolMl !== null)) {
       out.push(`${at}: tpnPending needs stickerLabel "" and deadVolMl null; with the TPN room's values in, drop the flag`);
     }
+    if (w.trialOnly !== undefined && w.trialOnly !== true) out.push(`${at}: trialOnly is true or left out`);
     for (const f of ['group']) {
       if (w[f] !== undefined && (typeof w[f] !== 'string' || !w[f].trim())) out.push(`${at}: ${f} is blank`);
     }
@@ -93,7 +94,7 @@ function validate(D) {
 function tableCopy(D) {
   return {
     wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel,
-      ...(w.group ? { group: w.group } : {}) })),
+      ...(w.group ? { group: w.group } : {}), ...(w.trialOnly ? { trialOnly: true } : {}) })),
     runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) })),
   };
 }

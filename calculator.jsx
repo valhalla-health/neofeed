@@ -142,6 +142,8 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     deadVol_mL: src.deadVol_mL ?? 0,
     // Only on an order whose dead space was typed for a ward of สก. (deadVolFor); no other row gains a key.
     ...(src.deadVolFor ? { deadVolFor: String(src.deadVolFor) } : {}),
+    // Only on an order written on a ward that tries the calculation (trialOrder below; D.trialWard).
+    ...(src.trialOrder === true ? { trialOrder: true } : {}),
     dexPct: src.dexPct ?? 0,
     aaPerKg: src.aaPerKg ?? 0,
     // Which amino-acid stock (a KCMH_STOCK key). Absent from every entry saved
@@ -184,6 +186,8 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
   };
 }
 // Order-independent fingerprint of a flat input object.
+// What was typed, without the mark the ward sets: an infant's move is not typing.
+const typedKey = (inputs) => calcInputKey({ ...inputs, trialOrder: undefined });
 function calcInputKey(inputs) {
   return JSON.stringify(inputs, Object.keys(inputs || {}).sort());
 }
@@ -1369,6 +1373,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // and whether it already replaced a submitted order that did
   // (calcInput.replacesTpn). See replacesTpn below.
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  // Whether the saved order is a trial (D.isTrialOrder).
+  const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
+  // Whether the TPN room holds it (D.isRoomOrder).
+  const [savedAtRoom, setSavedAtRoom] = useState(() => D.isRoomOrder(editEntry));
   const [savedReplacesTpn, setSavedReplacesTpn] = useState(() => editEntry?.calcInput?.replacesTpn === true);
   const [saving, setSaving] = useState(false);
   // Publish-lock state — only meaningful behind D.ENABLE_PUBLISH_GATE. A row
@@ -1550,7 +1558,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     setSuppMTV(n.suppMTV);
     setSuppFerdek(n.suppFerdek);
     setSuppFeType(n.suppFeType);
-    setPrefillKey(calcInputKey({ ...n, ioInput: ioTouched ? n.ioInput : null }));
+    setPrefillKey(typedKey({ ...n, ioInput: ioTouched ? n.ioInput : null }));
     return n;
   };
 
@@ -1676,6 +1684,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     setSavedSaver(saverOf(editEntry));
     setSavedHadTpn(!!editEntry && D.orderHadTpn(editEntry));
     setSavedReplacesTpn(editEntry?.calcInput?.replacesTpn === true);
+    setSavedTrial(D.isTrialOrder(editEntry)); setSavedAtRoom(D.isRoomOrder(editEntry));
     setPublished(!!editEntry?.published);   // it now decides Submit's lock (Vera, 2026-10-28)
     setConflict(null);
     setCritOverride(editEntry?.calcInput?.critOverride || null);
@@ -1835,11 +1844,25 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const aaChoices = (centerPoint || scratch) ? ["aminoven10"] : D.aaProductsFor(patient);
   const aaStockKey = aaChoices.includes(aaProduct) ? aaProduct : aaChoices[0];
 
+  // A trial (Pp, 2026-12-25: "ตอนนี้แค่ให้ลองคำนวณ"): written on a ward of WARDS trialOnly, so the TPN room never gets it and
+  // it never prints. An order the room already holds (a bag Submitted on NICU before the move) stays real through every revision: the room
+  // has it, and a revision marked trial would take it off the room's list unseen. A trial opened on NICU or SCN
+  // reads as changed, so it waits for a Submit there. A trial of a day gone by stays one: its bag was
+  // never made. A nurse's save on another's order never changes the mark. gas-backend.gs _trialRefusal holds the same rule.
+  const onTrialWard = !centerPoint && !scratch && D.trialWard(patient);
+  const realSubmitted = !!savedEntryId && savedAtRoom;
+  const keepsMark = !!savedEntryId && ((savedTrial && orderDateKey < D.todayLocal())
+    || (nurseAccount && !(savedStatus === "draft" && savedSaver === draftOwner)));
+  const trialOrder = keepsMark ? savedTrial : onTrialWard && !realSubmitted;
+  const trialToSubmit = savedTrial && !!savedEntryId && orderDateKey >= D.todayLocal() && !onTrialWard && !centerPoint && !scratch;
+  const showsRealNote = onTrialWard && realSubmitted;
+  // The order before this one, for the printed sheet: a real order names no trial, which pharmacy never had.
+  const previousReal = D.isTrialOrder(previousEntry) && !trialOrder ? null : previousEntry;
   // The live inputs, in exactly the shape normalizeCalcInput produces.
   const currentInputs = () => normalizeCalcInput({
     curWtG, tpnWtOverrideG, fluidTargetPerKg, otherIV_mL, drug_mL,
     ioInput, ioOutput, drainContent, ioUseTpnWt, noDrain,
-    route, noTpn: noTpnOn, totalTPN_mL, deadVol_mL, deadVolFor, dexPct, aaPerKg, aaProduct: aaStockKey, lipidPerKg, lipidDripHours,
+    route, noTpn: noTpnOn, totalTPN_mL, deadVol_mL, deadVolFor, trialOrder, dexPct, aaPerKg, aaProduct: aaStockKey, lipidPerKg, lipidDripHours,
     naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
     enType, enVol, enFreq, enType2, enVol2, enFreq2, isMEN,
     inclSoluvit, inclPeditrace, znPerKg, inclAddamel, heparinUmL,
@@ -1858,7 +1881,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // A row still under its optimistic "tmp_" id is not saved (UP-C9).
   const pendingSave = isPendingEntryId(savedEntryId);
   // "The user has typed something" — ignores the auto-tracking Input figure.
-  const userKey = calcInputKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
+  const userKey = typedKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
   const userEdited = prefillKey !== null && userKey !== prefillKey && formKey !== savedKey;
 
   // Autosave unsaved work for this patient + date (F3). Only once the user has
@@ -2958,14 +2981,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // "No TPN today" sheet). The ward's Print order list
   // reads the same rule, D.orderPrints.
   const noTpnNoPrintText = "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์";
-  const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousEntry);
+  const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousReal);
   // Saving over a submitted order appends a revision of it (gas-backend.gs
   // updateDailyNutrition), so pharmacy may hold the order it replaces. Saved
   // over a submitted order with TPN, this order replaces a TPN order of its day;
   // a draft is saved over in place and keeps what it recorded. Saved as
   // calcInput.replacesTpn, on each later revision of the day too. With the tick
   // on, its short sheet says "TPN stopped today" too (D.orderCancelsTpn).
-  const replacesTpn = savedReplacesTpn || (savedStatus === "submitted" && !!savedEntryId && savedHadTpn);
+  const replacesTpn = savedReplacesTpn || (savedStatus === "submitted" && !!savedEntryId && savedHadTpn && !savedTrial);
   const tpnCancelledToday = noTpnOn && replacesTpn;
   // A save here would write a revision of a submitted order with TPN, for today or
   // tomorrow: the TPN room may already be working from it, so the doctor phones (Pp,
@@ -2978,7 +3001,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // same figures: the doctor phones the TPN room, as for any revision (Pp, 2026-11-22,
   // after Vera: "ฉบับใหม่ + บอกให้โทร").
   const revisingForRoom = (dirty || calcMoved || dosingWeightChanged || uncoveredCritical.length > 0 || growthStop)
-    && !scratch && !centerPoint && !ordersReadOnly && savedStatus === "submitted" && (savedHadTpn || bagOrdered)
+    && !scratch && !centerPoint && !ordersReadOnly && savedStatus === "submitted" && !savedTrial && !trialOrder && (savedHadTpn || bagOrdered)
     && (daysToOrder === 0 || daysToOrder === 1);
   const noTpnSheet = noTpnOn && (tpnStoppedToday || tpnCancelledToday);
   // orderSettled: saved, unchanged and held by nothing that needs a new save. It is
@@ -3018,8 +3041,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // A test patient's order never prints (Pp, 2026-11-14: "ห้าม Print"): it is
   // kept in this browser only, and paper that looks like a pharmacy order is
   // exactly what must not leave the test area. Save and Submit still work.
-  const testOrder = D.isTestSession(patient?.sessionId);
+  const testInfant = D.isTestSession(patient?.sessionId);
+  // A trial is a test order too: neither ever prints (printReady).
+  const testOrder = testInfant || trialOrder || trialToSubmit;
   const TEST_NO_PRINT_TEXT = "คนไข้ทดสอบพิมพ์ใบสั่งไม่ได้ ใช้ทดลองบันทึกเท่านั้น";
+  const TRIAL_SUBMIT_TEXT = "order นี้แค่ลองคำนวณไว้ ยังไม่ถึงห้อง TPN ตรวจแล้วกด Submit ใหม่";
+  const TRIAL_NO_PRINT_TEXT = trialToSubmit ? TRIAL_SUBMIT_TEXT
+    : !onTrialWard ? "order นี้ลองคำนวณไว้เมื่อวันก่อน ไม่ถึงห้อง TPN และพิมพ์ไม่ได้"
+    : "วอร์ดนี้ลองคำนวณได้อย่างเดียว order ไม่ถึงห้อง TPN และพิมพ์ไม่ได้";
   // A tab behind the served release prints nothing (code review, 2026-11-19, H2): a release that
   // moves the calculation holds orders saved before it for a re-Submit, and an old tab cannot know
   // that, since it compares with its own CONSTANTS_VERSION. The same read that refuses Submit; it
@@ -3057,7 +3086,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     : calcMoved ? `NeoFeed ปรับการคำนวณหลังคำสั่งนี้ถูกบันทึก — ตัวเลขบางรายการเปลี่ยน ตรวจสอบและบันทึกใหม่${before}`
     : uncoveredCritical.length > 0 ? `มีค่าวิกฤตที่ยังไม่ได้ระบุเหตุผล — บันทึกพร้อมเหตุผล${before}`
     : "";
-  const printBlockToast = testOrder ? TEST_NO_PRINT_TEXT
+  const printBlockToast = testInfant ? TEST_NO_PRINT_TEXT
+    : trialOrder ? TRIAL_NO_PRINT_TEXT
+    : trialToSubmit ? TRIAL_SUBMIT_TEXT
     : openOrderGone ? OPEN_ORDER_GONE_TEXT
     : releaseHoldsPrint ? RELEASE_PRINT_TEXT
     : !printable ? printBlockMessage("ก่อนพิมพ์") : growthHeldForPrint ? growthPrintText
@@ -3131,7 +3162,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         showToast("Calculator นี้ไม่ได้ผูกกับผู้ป่วย จึงพิมพ์ใบสั่ง TPN ไม่ได้ — เปิดจากผู้ป่วยเพื่อบันทึกและพิมพ์", "error");
         return;
       }
-      if (testOrder) { showToast(TEST_NO_PRINT_TEXT, "error"); return; }
+      if (testInfant) { showToast(TEST_NO_PRINT_TEXT, "error"); return; }
+      if (trialOrder) { showToast(TRIAL_NO_PRINT_TEXT, "error"); return; }
       if (noTpnOn && !noTpnSheet) { showToast(noTpnNoPrintText, "info"); return; }
       if (!savedEntryId) {
         showToast(ordersReadOnly ? "พิมพ์ได้เฉพาะคำสั่งที่แพทย์บันทึกแล้ว" : "กรุณาบันทึกคำสั่งให้สำเร็จก่อนพิมพ์", "error");
@@ -3169,7 +3201,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     };
     document.addEventListener('__neofeed_print', handler);
     return () => document.removeEventListener('__neofeed_print', handler);
-  }, [savedEntryId, printReady, printBlockToast, noTpnOn, noTpnSheet, testOrder]);
+  }, [savedEntryId, printReady, printBlockToast, noTpnOn, noTpnSheet, testOrder, trialOrder]);
 
   // Opened from the ward's Print order list (registry.jsx WardPrintList): ask
   // for the print preview once, exactly as the Print order button does, as
@@ -3523,7 +3555,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // orderRevNext): a submitted order is revised, a draft keeps its number. The
     // server's stamp is what is stored; this keeps the ward's copy right until the
     // next sync.
-    const nextOrderRev = !savedEntryId ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
+    const nextOrderRev = !savedEntryId || (savedTrial && !trialOrder) ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const dosingWtAtSave = wtG;   // what every dose on this save was computed from (UP-C2)
     // Center Point saves pass the same required-field gate and F1 stop above.
@@ -3682,6 +3714,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     setSavedSaver(prev => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
+    setSavedTrial(D.isTrialOrder(sent)); setSavedAtRoom(D.isRoomOrder(sent));
     // What was just saved is what may now be printed — the inputs as they
     // were when Save was pressed, not whatever was typed while it ran.
     setSavedKey(keyAtSave); setSavedOrderKey(orderKeyAtSave);
@@ -3700,7 +3733,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // not, and then the guess above stands. A number that moved is a new
     // version, whoever's save it was meant to be (Vera, 2026-11-15).
     const storedRev = Number(res.orderRev) > 0 ? Number(res.orderRev) : null;
-    const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId : (ioOnlyOnOthers || ioOnlyByDoctor);
+    const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId && !(savedTrial && !trialOrder) : (ioOnlyOnOthers || ioOnlyByDoctor);
     if (!keptRev) setSavedMeta({
       by: userLabel || "",
       at: res.lastModified || new Date().toISOString(),
@@ -3878,6 +3911,16 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
              display:"flex", alignItems:"center", gap:8 }}>
           <Icon name="info" size={13} color="var(--brand-2)" />
           <span>กำลังบันทึกย้อนหลังสำหรับวันที่ <strong>{window.NEOFEED_FMT_DATE?.(logDate) || logDate}</strong> (DOL <strong>{dol}</strong>)</span>
+        </div>
+      )}
+
+      {/* A ward that only tries the calculation (Pp, 2026-12-25), and an order that crossed into or out of one. */}
+      {(trialOrder || showsRealNote || trialToSubmit) && !conflict && (
+        <div role="note" className="calc-trial" style={{ padding:"10px 12px", background:"var(--warn-bg)", border:"1px solid var(--warn-line)",
+             borderRadius:8, marginBottom:10, fontSize:13, color:"var(--warn-ink)", lineHeight:1.5 }}>
+          {trialToSubmit ? <strong>{TRIAL_SUBMIT_TEXT}</strong>
+            : trialOrder ? <><strong>ลองคำนวณเท่านั้น order ไม่ถึงห้อง TPN</strong> {onTrialWard ? "บันทึกและ Submit ได้ แต่พิมพ์ไม่ได้ ถ้าจะสั่ง TPN จริง ใช้วิธีเดิมของวอร์ด" : "order ของวันก่อน แก้ได้ แต่พิมพ์ไม่ได้"}</>
+            : <><strong>order นี้สั่งจริงไว้ตั้งแต่ก่อนย้ายวอร์ด</strong> ห้อง TPN ยังเห็นอยู่ ถ้าแก้หรือหยุด TPN ให้โทรบอกห้อง TPN ด้วย</>}
         </div>
       )}
 
@@ -5147,7 +5190,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             )}
 
             {/* A test patient's order is never printed (Pp, 2026-11-14). */}
-            {testOrder && !centerPoint && !scratch && (
+            {trialOrder && !testInfant && (
+              <div className="trial-no-print" style={{ fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 }}>
+                ● {TRIAL_NO_PRINT_TEXT}
+              </div>
+            )}
+            {testInfant && !centerPoint && !scratch && (
               <div className="test-no-print" style={{ fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 }}>
                 ● {TEST_NO_PRINT_TEXT}
               </div>
@@ -5155,7 +5203,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             {/* Saved-state indicator — Print/Submit need a saved, unchanged form */}
             {savedEntryId && dirty && (
               <div style={{ fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 }}>
-                ● มีการแก้ไขที่ยังไม่ได้บันทึก — พิมพ์ได้หลังบันทึก
+                ● มีการแก้ไขที่ยังไม่ได้บันทึก{trialOrder ? "" : " — พิมพ์ได้หลังบันทึก"}
               </div>
             )}
             {/* Saved and unchanged, but still held back (see printable). The
@@ -5441,7 +5489,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             )}
             {isDraftSaved && !dirty && (
               <div className="draft-note" style={{ fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 }}>
-                ● บันทึกเป็นแบบร่าง — ยังพิมพ์ไม่ได้ จนกว่าจะกรอกครบและกด Submit
+                ● บันทึกเป็นแบบร่าง{trialOrder ? "" : " — ยังพิมพ์ไม่ได้ จนกว่าจะกรอกครบและกด Submit"}
               </div>
             )}
             {/* The critical-value reason, typed in the page (2026-11-28): Submit uses it
@@ -5490,7 +5538,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             {/* A tick per red alert before Print (printAcks). Shown once the order
                 is otherwise printable, so the ticks are on the numbers that print. A doctor
                 or a nurse may tick, as both may print (Pp, 2026-11-12). */}
-            {!centerPoint && !scratch && printable && redAlertTitles.length > 0 && (
+            {!centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && (
               <div className="print-ack" role="group" aria-label="ติ๊กรับทราบค่าวิกฤตก่อนพิมพ์"
                 style={{ border: "1px solid var(--crit-line)", borderRadius: 6, padding: "6px 8px", marginBottom: 8, fontSize: 12 }}>
                 <div style={{ fontWeight: 600, color: "var(--crit)", marginBottom: 4 }}>
@@ -5543,8 +5591,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       {printReady && !centerPoint && !scratch && <PrintOrderForm
         printAcks={redAlertTitles.map(t => ({ title: t, ticked: ackedNow.includes(t) }))}
         targets={{ na: tNa, k: tK, ca: tCa, p: tP, mg: tMg, source: tileRef }}
-        savedMeta={savedMeta} critOverride={critOverride} orderChanges={orderChanges}
-        previousDol={previousEntry ? D.entryDol(patient, previousEntry) : null}
+        savedMeta={savedMeta} critOverride={critOverride} orderChanges={previousReal ? orderChanges : null}
+        previousDol={previousReal ? D.entryDol(patient, previousReal) : null}
         noTpnSheet={noTpnSheet}
         patient={patient} dol={dol} wtG={wtG} wtKg={wtKg} curWtG={curWtG} usingBirthWeight={usingBirthWeight}
         tpnWtManual={tpnWtManual} autoWtG={autoWtG} route={route}

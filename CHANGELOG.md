@@ -7,6 +7,28 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
+
+Branch `claude/sk-ward-list`. `data.js` (`WARDS` `trialOnly`, `trialWard`, `isTrialOrder`), `calculator.jsx`, `registry.jsx`,
+`gas-backend.gs` (`pharmacyOrders`), `tools/ward-table.cjs`, `test/verify-sk-wards-1225.cjs` § 8. Needs the same backend
+deploy as (5). No NICU or SCN figure moves; `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25: the TPN room does not serve สก. yet, "ตอนนี้แค่ให้ลองคำนวณ".
+- An order written on a `trialOnly` ward is saved as a trial (`calcInput.trialOrder`). It can be saved, Submitted and
+  copied to the next day. The TPN room's list and counts leave it out, and neither the Calculator nor the Print list prints it.
+  The Calculator, its Save card and the ward's tile say so.
+- **The mark is the order's, not the bed's.** An order Submitted on NICU before a move to PICU stays on the room's
+  list, through its revisions too: the bag may already be made. A trial opened on NICU or SCN after a move is not sent
+  by the move: it is tagged "ต้อง Submit ใหม่" and waits for a doctor's Submit there.
+- **The server checks the mark** against the ward in the registry (`_trialRefusal`): a tab that has not synced a move is asked
+  to reload (`TrialWard`), so PICU's order cannot reach the room as real. A nurse's I/O save is not asked.
+- Real means the TPN room holds it (`isRoomOrder`, the same test as `_isRoomOrder`): a bag, or No TPN in place of one. A
+  Submitted NICU order with no bag, reopened on PICU, is a trial from there. A trial of a day gone by stays a trial.
+- The first real Submit of a trial is version 1, the NICU sheet never compares with a trial or prints "TPN stopped" for
+  one, and the QI figures skip trials. The Daily log marks a trial.
+- The empty-ward line reads "สก 15A", not "SK15A".
+- To end the trial for a ward, drop `trialOnly` from its row. Its orders saved before that stay trials until Submitted again.
+
 ## Session 2026-12-25 (5) — The first wards of สก.: สก 15A, สก 6 / IPCCU and PICU, newborn rules only
 
 Branch `claude/sk-ward-list`. `data.js` (`WARDS`, `bedLabelOf`, `pastNewbornLine`, `olderChildStop`, `deadVolPending`),

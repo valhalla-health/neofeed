@@ -82,6 +82,8 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     deadVol_mL: src.deadVol_mL ?? 0,
     // Only on an order whose dead space was typed for a ward of สก. (deadVolFor); no other row gains a key.
     ...src.deadVolFor ? { deadVolFor: String(src.deadVolFor) } : {},
+    // Only on an order written on a ward that tries the calculation (trialOrder below; D.trialWard).
+    ...src.trialOrder === true ? { trialOrder: true } : {},
     dexPct: src.dexPct ?? 0,
     aaPerKg: src.aaPerKg ?? 0,
     // Which amino-acid stock (a KCMH_STOCK key). Absent from every entry saved
@@ -123,6 +125,7 @@ function normalizeCalcInput(src, fallbackWeight, fallbackFluid) {
     suppFeType: src.suppFeType ?? "FE_FERDEK"
   };
 }
+const typedKey = (inputs) => calcInputKey({ ...inputs, trialOrder: void 0 });
 function calcInputKey(inputs) {
   return JSON.stringify(inputs, Object.keys(inputs || {}).sort());
 }
@@ -854,6 +857,8 @@ function Calculator({
   };
   const [savedSaver, setSavedSaver] = useState(() => saverOf(editEntry));
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
+  const [savedAtRoom, setSavedAtRoom] = useState(() => D.isRoomOrder(editEntry));
   const [savedReplacesTpn, setSavedReplacesTpn] = useState(() => editEntry?.calcInput?.replacesTpn === true);
   const [saving, setSaving] = useState(false);
   const [published, setPublished] = useState(!!editEntry?.published);
@@ -985,7 +990,7 @@ function Calculator({
     setSuppMTV(n.suppMTV);
     setSuppFerdek(n.suppFerdek);
     setSuppFeType(n.suppFeType);
-    setPrefillKey(calcInputKey({ ...n, ioInput: ioTouched ? n.ioInput : null }));
+    setPrefillKey(typedKey({ ...n, ioInput: ioTouched ? n.ioInput : null }));
     return n;
   };
   const withEntryIO = (entry) => {
@@ -1064,6 +1069,8 @@ function Calculator({
     setSavedSaver(saverOf(editEntry));
     setSavedHadTpn(!!editEntry && D.orderHadTpn(editEntry));
     setSavedReplacesTpn(editEntry?.calcInput?.replacesTpn === true);
+    setSavedTrial(D.isTrialOrder(editEntry));
+    setSavedAtRoom(D.isRoomOrder(editEntry));
     setPublished(!!editEntry?.published);
     setConflict(null);
     setCritOverride(editEntry?.calcInput?.critOverride || null);
@@ -1160,6 +1167,13 @@ function Calculator({
   }, [patient?.sessionId, editEntry]);
   const aaChoices = centerPoint || scratch ? ["aminoven10"] : D.aaProductsFor(patient);
   const aaStockKey = aaChoices.includes(aaProduct) ? aaProduct : aaChoices[0];
+  const onTrialWard = !centerPoint && !scratch && D.trialWard(patient);
+  const realSubmitted = !!savedEntryId && savedAtRoom;
+  const keepsMark = !!savedEntryId && (savedTrial && orderDateKey < D.todayLocal() || nurseAccount && !(savedStatus === "draft" && savedSaver === draftOwner));
+  const trialOrder = keepsMark ? savedTrial : onTrialWard && !realSubmitted;
+  const trialToSubmit = savedTrial && !!savedEntryId && orderDateKey >= D.todayLocal() && !onTrialWard && !centerPoint && !scratch;
+  const showsRealNote = onTrialWard && realSubmitted;
+  const previousReal = D.isTrialOrder(previousEntry) && !trialOrder ? null : previousEntry;
   const currentInputs = () => normalizeCalcInput({
     curWtG,
     tpnWtOverrideG,
@@ -1176,6 +1190,7 @@ function Calculator({
     totalTPN_mL,
     deadVol_mL,
     deadVolFor,
+    trialOrder,
     dexPct,
     aaPerKg,
     aaProduct: aaStockKey,
@@ -1216,7 +1231,7 @@ function Calculator({
   const formKey = calcInputKey(liveInputs);
   const dirty = savedKey === null || formKey !== savedKey;
   const pendingSave = isPendingEntryId(savedEntryId);
-  const userKey = calcInputKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
+  const userKey = typedKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
   const userEdited = prefillKey !== null && userKey !== prefillKey && formKey !== savedKey;
   const writeDraft = (inputs) => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
@@ -1971,11 +1986,11 @@ function Calculator({
   const daysSinceOrder = D.daysBetweenDateStr(orderDateKey, D.todayLocal());
   const figuresMissing = !centerPoint && !!savedEntryId && !isDraftSaved && calc.totalTPN_mL > 0 && savedFiguresV !== D.STICKER_SCHEMA_VERSION && daysSinceOrder !== null && daysSinceOrder >= -1 && daysSinceOrder <= 0;
   const noTpnNoPrintText = "No TPN — ไม่มีใบสั่ง TPN ให้พิมพ์";
-  const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousEntry);
-  const replacesTpn = savedReplacesTpn || savedStatus === "submitted" && !!savedEntryId && savedHadTpn;
+  const tpnStoppedToday = noTpnOn && D.orderHadTpn(previousReal);
+  const replacesTpn = savedReplacesTpn || savedStatus === "submitted" && !!savedEntryId && savedHadTpn && !savedTrial;
   const tpnCancelledToday = noTpnOn && replacesTpn;
   const daysToOrder = D.daysBetweenDateStr(D.todayLocal(), orderDateKey);
-  const revisingForRoom = (dirty || calcMoved || dosingWeightChanged || uncoveredCritical.length > 0 || growthStop) && !scratch && !centerPoint && !ordersReadOnly && savedStatus === "submitted" && (savedHadTpn || bagOrdered) && (daysToOrder === 0 || daysToOrder === 1);
+  const revisingForRoom = (dirty || calcMoved || dosingWeightChanged || uncoveredCritical.length > 0 || growthStop) && !scratch && !centerPoint && !ordersReadOnly && savedStatus === "submitted" && !savedTrial && !trialOrder && (savedHadTpn || bagOrdered) && (daysToOrder === 0 || daysToOrder === 1);
   const noTpnSheet = noTpnOn && (tpnStoppedToday || tpnCancelledToday);
   const orderSettled = !!savedEntryId && !dirty && !pendingSave && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && !dosingWeightChanged && !calcMoved && uncoveredCritical.length === 0 && !isDraftSaved;
   const printable = orderSettled && (!noTpnOn || noTpnSheet);
@@ -1988,8 +2003,11 @@ function Calculator({
     key: printAckKey,
     titles: ackedNow.includes(t) ? ackedNow.filter((x) => x !== t) : [...ackedNow, t]
   });
-  const testOrder = D.isTestSession(patient?.sessionId);
+  const testInfant = D.isTestSession(patient?.sessionId);
+  const testOrder = testInfant || trialOrder || trialToSubmit;
   const TEST_NO_PRINT_TEXT = "คนไข้ทดสอบพิมพ์ใบสั่งไม่ได้ ใช้ทดลองบันทึกเท่านั้น";
+  const TRIAL_SUBMIT_TEXT = "order นี้แค่ลองคำนวณไว้ ยังไม่ถึงห้อง TPN ตรวจแล้วกด Submit ใหม่";
+  const TRIAL_NO_PRINT_TEXT = trialToSubmit ? TRIAL_SUBMIT_TEXT : !onTrialWard ? "order นี้ลองคำนวณไว้เมื่อวันก่อน ไม่ถึงห้อง TPN และพิมพ์ไม่ได้" : "วอร์ดนี้ลองคำนวณได้อย่างเดียว order ไม่ถึงห้อง TPN และพิมพ์ไม่ได้";
   const releaseHoldsPrint = !!releaseBehind && !centerPoint && !scratch;
   const openOrderGone = !!savedEntryId && !centerPoint && !scratch && Array.isArray(entries) && !entries.some((e) => e && e.entryId === savedEntryId);
   const printReady = printable && unackedRed.length === 0 && !testOrder && !releaseHoldsPrint && !openOrderGone && !growthHeldForPrint;
@@ -1997,7 +2015,7 @@ function Calculator({
   const printAckText = `ติ๊กรับทราบค่าวิกฤตทุกข้อก่อนพิมพ์ (${unackedRed.length} ข้อ): ${unackedRed.join(" · ")}`;
   const zeroVolumeText = `ปริมาตร TPN = 0 แต่ยังมีส่วนประกอบในถุง: ${bagIngredientsWithoutVolume.join(", ")} — ลบส่วนประกอบ หรือ${noTpnOn ? 'เอาติ๊ก "No TPN" ออกแล้วใส่ปริมาตร' : centerPoint ? "ใส่ปริมาตร" : 'ใส่ปริมาตร หรือถ้าวันนี้ไม่มี TPN ติ๊ก "No TPN" ที่ Step 3'}`;
   const printBlockMessage = (before) => pendingSave ? `รายการนี้ยังบันทึกไม่เสร็จ (กำลังบันทึก…) — รอสักครู่แล้วเปิดใหม่${before}` : isDraftSaved && !dirty ? `เป็นแบบร่าง — กรอกให้ครบทุกช่องแล้วกด Submit${before}` : routeMissing ? `ยังไม่ได้เลือก route ของ TPN — เลือกที่ Step 3 แล้วบันทึก${before}` : noTpnUnticked ? `คำสั่งนี้ไม่มี TPN — ติ๊ก "No TPN" ที่ Step 3 แล้วบันทึก${before}` : zeroVolumeBag ? `${zeroVolumeText} แล้วบันทึก${before}` : kOverMax ? `${kOverMaxText} แล้วบันทึก${before}` : bagCannotBeMade ? `${bagCannotBeMadeText} แล้วบันทึก${before}` : stockAtZeroMl ? `${stockAtZeroMlText} แล้วบันทึก${before}` : feedsIrregular ? `${feedsIrregularText} แล้วบันทึก${before}` : feedsOverMax ? `${feedsOverMaxText} แล้วบันทึก${before}` : feedUnknown ? `${feedUnknownText} แล้วบันทึก${before}` : tpnWtOutOfRange ? `${tpnWtOutOfRangeText} แล้วบันทึก${before}` : dirty ? `มีการแก้ไขที่ยังไม่ได้บันทึก — กดบันทึก${before}` : dosingWeightChanged ? `น้ำหนักที่ใช้คำนวณเปลี่ยนไปหลังบันทึก (birth weight แก้ไข) — ตรวจสอบและบันทึกใหม่${before}` : calcMoved ? `NeoFeed ปรับการคำนวณหลังคำสั่งนี้ถูกบันทึก — ตัวเลขบางรายการเปลี่ยน ตรวจสอบและบันทึกใหม่${before}` : uncoveredCritical.length > 0 ? `มีค่าวิกฤตที่ยังไม่ได้ระบุเหตุผล — บันทึกพร้อมเหตุผล${before}` : "";
-  const printBlockToast = testOrder ? TEST_NO_PRINT_TEXT : openOrderGone ? OPEN_ORDER_GONE_TEXT : releaseHoldsPrint ? RELEASE_PRINT_TEXT : !printable ? printBlockMessage("ก่อนพิมพ์") : growthHeldForPrint ? growthPrintText : unackedRed.length > 0 ? printAckText : "";
+  const printBlockToast = testInfant ? TEST_NO_PRINT_TEXT : trialOrder ? TRIAL_NO_PRINT_TEXT : trialToSubmit ? TRIAL_SUBMIT_TEXT : openOrderGone ? OPEN_ORDER_GONE_TEXT : releaseHoldsPrint ? RELEASE_PRINT_TEXT : !printable ? printBlockMessage("ก่อนพิมพ์") : growthHeldForPrint ? growthPrintText : unackedRed.length > 0 ? printAckText : "";
   const nurseIoOnly = nurseAccount && !ordersReadOnly && !scratch && !centerPoint;
   const sameOrderByDoctorNow = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter((a) => a.level === "crit" && !a.noReason);
@@ -2039,8 +2057,12 @@ function Calculator({
         showToast("Calculator นี้ไม่ได้ผูกกับผู้ป่วย จึงพิมพ์ใบสั่ง TPN ไม่ได้ — เปิดจากผู้ป่วยเพื่อบันทึกและพิมพ์", "error");
         return;
       }
-      if (testOrder) {
+      if (testInfant) {
         showToast(TEST_NO_PRINT_TEXT, "error");
+        return;
+      }
+      if (trialOrder) {
+        showToast(TRIAL_NO_PRINT_TEXT, "error");
         return;
       }
       if (noTpnOn && !noTpnSheet) {
@@ -2080,7 +2102,7 @@ function Calculator({
     };
     document.addEventListener("__neofeed_print", handler);
     return () => document.removeEventListener("__neofeed_print", handler);
-  }, [savedEntryId, printReady, printBlockToast, noTpnOn, noTpnSheet, testOrder]);
+  }, [savedEntryId, printReady, printBlockToast, noTpnOn, noTpnSheet, testOrder, trialOrder]);
   const autoPrintDone = React.useRef(null);
   const printBlockRef = React.useRef("");
   printBlockRef.current = printBlockToast && heldChanges && heldChanges.changes.length > 0 ? `${printBlockToast} (${heldChanges.changes.map(heldChangeLine).join(" · ")})` : printBlockToast;
@@ -2315,7 +2337,7 @@ function Calculator({
     }
     const keyAtSave = formKey;
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
-    const nextOrderRev = !savedEntryId ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
+    const nextOrderRev = !savedEntryId || savedTrial && !trialOrder ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const dosingWtAtSave = wtG;
     if (centerPoint) {
@@ -2513,6 +2535,8 @@ function Calculator({
     setSavedSaver((prev) => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
+    setSavedTrial(D.isTrialOrder(sent));
+    setSavedAtRoom(D.isRoomOrder(sent));
     setSavedKey(keyAtSave);
     setSavedOrderKey(orderKeyAtSave);
     if (!ioOnlyOnOthers) {
@@ -2525,7 +2549,7 @@ function Calculator({
       setSavedFiguresV(figures ? figures.v : null);
     }
     const storedRev = Number(res.orderRev) > 0 ? Number(res.orderRev) : null;
-    const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId : ioOnlyOnOthers || ioOnlyByDoctor;
+    const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId && !(savedTrial && !trialOrder) : ioOnlyOnOthers || ioOnlyByDoctor;
     if (!keptRev) setSavedMeta({
       by: userLabel || "",
       at: res.lastModified || (/* @__PURE__ */ new Date()).toISOString(),
@@ -2663,7 +2687,16 @@ function Calculator({
     display: "flex",
     alignItems: "center",
     gap: 8
-  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, "กำลังบันทึกย้อนหลังสำหรับวันที่ ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(logDate) || logDate), " (DOL ", /* @__PURE__ */ React.createElement("strong", null, dol), ")")), !scratch && !(curWtG > 0) && !conflict && /* @__PURE__ */ React.createElement("div", { role: "status", className: "calc-no-weight", style: {
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--brand-2)" }), /* @__PURE__ */ React.createElement("span", null, "กำลังบันทึกย้อนหลังสำหรับวันที่ ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_FMT_DATE?.(logDate) || logDate), " (DOL ", /* @__PURE__ */ React.createElement("strong", null, dol), ")")), (trialOrder || showsRealNote || trialToSubmit) && !conflict && /* @__PURE__ */ React.createElement("div", { role: "note", className: "calc-trial", style: {
+    padding: "10px 12px",
+    background: "var(--warn-bg)",
+    border: "1px solid var(--warn-line)",
+    borderRadius: 8,
+    marginBottom: 10,
+    fontSize: 13,
+    color: "var(--warn-ink)",
+    lineHeight: 1.5
+  } }, trialToSubmit ? /* @__PURE__ */ React.createElement("strong", null, TRIAL_SUBMIT_TEXT) : trialOrder ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("strong", null, "ลองคำนวณเท่านั้น order ไม่ถึงห้อง TPN"), " ", onTrialWard ? "บันทึกและ Submit ได้ แต่พิมพ์ไม่ได้ ถ้าจะสั่ง TPN จริง ใช้วิธีเดิมของวอร์ด" : "order ของวันก่อน แก้ได้ แต่พิมพ์ไม่ได้") : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("strong", null, "order นี้สั่งจริงไว้ตั้งแต่ก่อนย้ายวอร์ด"), " ห้อง TPN ยังเห็นอยู่ ถ้าแก้หรือหยุด TPN ให้โทรบอกห้อง TPN ด้วย")), !scratch && !(curWtG > 0) && !conflict && /* @__PURE__ */ React.createElement("div", { role: "status", className: "calc-no-weight", style: {
     padding: "8px 12px",
     background: "var(--warn-bg)",
     border: "1px solid var(--warn-line)",
@@ -3485,7 +3518,7 @@ function Calculator({
     background: "var(--bg-2)",
     color: "var(--ink-2)",
     border: "1px solid var(--line)"
-  } }, /* @__PURE__ */ React.createElement("strong", { style: { fontWeight: 700 } }, "พยาบาล: ใช้ Calculator คำนวณได้ — บันทึกและ Submit ใบสั่งทำโดยแพทย์"), /* @__PURE__ */ React.createElement("div", null, "บันทึก I/O ประจำวันที่ Dashboard › I/O ประจำวัน · พิมพ์ได้เฉพาะคำสั่งที่แพทย์บันทึกแล้ว")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, /* @__PURE__ */ React.createElement("span", { className: "num" }, scratch ? "ไม่ผูกกับผู้ป่วย" : D.patientName(patient) || "—"), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dol), " · ", curWtG > 0 ? `${curWtG}g` : `ยังไม่ได้ใส่น้ำหนัก${standInWtG > 0 ? ` (คิดจาก ${wtG}g)` : ""}`, curWtG > 0 && usingBirthWeight && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. at birth weight ", wtG, "g)"), curWtG > 0 && tpnWtManual && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. weight ", tpnWtHeld ? "kept from the last order" : "set manually", ": ", wtG, "g)"), " · ", route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"), !centerPoint && !scratch && savedEntryId && savedMeta?.by && /* @__PURE__ */ React.createElement("div", { className: "saved-by", style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, "บันทึกโดย ", /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-2)", fontWeight: 600 } }, savedMeta.by), " · ", savedAtLabelOf(savedMeta.at)), testOrder && !centerPoint && !scratch && /* @__PURE__ */ React.createElement("div", { className: "test-no-print", style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● ", TEST_NO_PRINT_TEXT), savedEntryId && dirty && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● มีการแก้ไขที่ยังไม่ได้บันทึก — พิมพ์ได้หลังบันทึก"), !centerPoint && (!noTpnOn || noTpnSheet) && savedEntryId && !dirty && !printable && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "print-blocked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", printBlockMessage("ก่อนพิมพ์"), !pendingSave && dosingWeightChanged && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, "บันทึกไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(savedDosingWt.g, 0)), " g · ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g"), !pendingSave && !dosingWeightChanged && uncoveredCritical.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, uncoveredCritical.join(" · ")), heldChanges && /* @__PURE__ */ React.createElement("div", { className: "held-changes", style: { fontWeight: 400, color: "var(--ink)", marginTop: 4 } }, heldChanges.changes.length > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "ตัวเลขที่เปลี่ยน (เดิม → ใหม่) ตรวจก่อนบันทึกใหม่"), /* @__PURE__ */ React.createElement("ul", { style: { margin: "2px 0 0", paddingLeft: 18 } }, heldChanges.changes.map((c) => /* @__PURE__ */ React.createElement("li", { key: c.label + c.unit }, c.label, " ", /* @__PURE__ */ React.createElement("span", { className: "num" }, c.from), " → ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 700 } }, c.to), c.unit ? ` ${c.unit}` : "")))) : /* @__PURE__ */ React.createElement("div", null, heldChanges.basis === "printed" ? "ตัวเลข TPN บนใบสั่งนี้ไม่เปลี่ยน" : "ตัวเลขที่เทียบได้ไม่เปลี่ยน"))), printable && (releaseHoldsPrint || openOrderGone) && /* @__PURE__ */ React.createElement("div", { className: "print-blocked print-held-elsewhere", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", openOrderGone ? OPEN_ORDER_GONE_TEXT : RELEASE_PRINT_TEXT), previousEntry && /* @__PURE__ */ React.createElement("div", { className: "order-changes", style: { fontSize: 11.5, marginBottom: 10, padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 } }, "เปลี่ยนแปลงจากคำสั่งก่อนหน้า (DOL ", D.entryDol(patient, previousEntry), ")"), !orderChanges ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "คำสั่งก่อนหน้าไม่มีข้อมูลละเอียดให้เปรียบเทียบ") : orderChanges.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "ไม่มีการเปลี่ยนแปลง") : /* @__PURE__ */ React.createElement("table", { className: "order-changes-table", style: { borderCollapse: "collapse", maxWidth: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 10px 4px 0" } }, "รายการ"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "right", fontWeight: 600, padding: "2px 4px 4px" } }, "เดิม"), /* @__PURE__ */ React.createElement("th", { "aria-hidden": "true", style: { padding: 0 } }), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 4px 4px" } }, "ใหม่"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 0 4px 6px" } }, "หน่วย"))), /* @__PURE__ */ React.createElement("tbody", null, orderChanges.map((c) => /* @__PURE__ */ React.createElement("tr", { key: c.label, style: { borderTop: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 10px 4px 0", color: "var(--ink)" } }, c.label), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "right", color: "var(--ink-2)" } }, c.from), /* @__PURE__ */ React.createElement("td", { "aria-hidden": "true", style: { padding: "4px 10px", color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "left", color: "var(--ink)", fontWeight: 700 } }, c.to), /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 0 4px 6px", color: "var(--ink-3)", whiteSpace: "nowrap" } }, c.unit)))))), /* @__PURE__ */ React.createElement("div", { className: "calc-save-bar" }, scratch && /* @__PURE__ */ React.createElement("button", { className: "btn", style: { width: "100%", marginBottom: 8 }, onClick: () => {
+  } }, /* @__PURE__ */ React.createElement("strong", { style: { fontWeight: 700 } }, "พยาบาล: ใช้ Calculator คำนวณได้ — บันทึกและ Submit ใบสั่งทำโดยแพทย์"), /* @__PURE__ */ React.createElement("div", null, "บันทึก I/O ประจำวันที่ Dashboard › I/O ประจำวัน · พิมพ์ได้เฉพาะคำสั่งที่แพทย์บันทึกแล้ว")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, /* @__PURE__ */ React.createElement("span", { className: "num" }, scratch ? "ไม่ผูกกับผู้ป่วย" : D.patientName(patient) || "—"), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dol), " · ", curWtG > 0 ? `${curWtG}g` : `ยังไม่ได้ใส่น้ำหนัก${standInWtG > 0 ? ` (คิดจาก ${wtG}g)` : ""}`, curWtG > 0 && usingBirthWeight && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. at birth weight ", wtG, "g)"), curWtG > 0 && tpnWtManual && /* @__PURE__ */ React.createElement(React.Fragment, null, " (calc. weight ", tpnWtHeld ? "kept from the last order" : "set manually", ": ", wtG, "g)"), " · ", route === "central" ? "Central" : route === "peripheral" ? "Peripheral" : "no route"), !centerPoint && !scratch && savedEntryId && savedMeta?.by && /* @__PURE__ */ React.createElement("div", { className: "saved-by", style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 10 } }, "บันทึกโดย ", /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-2)", fontWeight: 600 } }, savedMeta.by), " · ", savedAtLabelOf(savedMeta.at)), trialOrder && !testInfant && /* @__PURE__ */ React.createElement("div", { className: "trial-no-print", style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● ", TRIAL_NO_PRINT_TEXT), testInfant && !centerPoint && !scratch && /* @__PURE__ */ React.createElement("div", { className: "test-no-print", style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● ", TEST_NO_PRINT_TEXT), savedEntryId && dirty && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--warn)", fontWeight: 600, marginBottom: 8 } }, "● มีการแก้ไขที่ยังไม่ได้บันทึก", trialOrder ? "" : " — พิมพ์ได้หลังบันทึก"), !centerPoint && (!noTpnOn || noTpnSheet) && savedEntryId && !dirty && !printable && !routeMissing && !noTpnUnticked && !zeroVolumeBag && !kOverMax && !bagOverBottle && !bagOverfull && !stockAtZeroMl && !feedsOverMax && !feedsIrregular && !feedUnknown && !tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "print-blocked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", printBlockMessage("ก่อนพิมพ์"), !pendingSave && dosingWeightChanged && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, "บันทึกไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(savedDosingWt.g, 0)), " g · ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g"), !pendingSave && !dosingWeightChanged && uncoveredCritical.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 400 } }, uncoveredCritical.join(" · ")), heldChanges && /* @__PURE__ */ React.createElement("div", { className: "held-changes", style: { fontWeight: 400, color: "var(--ink)", marginTop: 4 } }, heldChanges.changes.length > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "ตัวเลขที่เปลี่ยน (เดิม → ใหม่) ตรวจก่อนบันทึกใหม่"), /* @__PURE__ */ React.createElement("ul", { style: { margin: "2px 0 0", paddingLeft: 18 } }, heldChanges.changes.map((c) => /* @__PURE__ */ React.createElement("li", { key: c.label + c.unit }, c.label, " ", /* @__PURE__ */ React.createElement("span", { className: "num" }, c.from), " → ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 700 } }, c.to), c.unit ? ` ${c.unit}` : "")))) : /* @__PURE__ */ React.createElement("div", null, heldChanges.basis === "printed" ? "ตัวเลข TPN บนใบสั่งนี้ไม่เปลี่ยน" : "ตัวเลขที่เทียบได้ไม่เปลี่ยน"))), printable && (releaseHoldsPrint || openOrderGone) && /* @__PURE__ */ React.createElement("div", { className: "print-blocked print-held-elsewhere", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "● ", openOrderGone ? OPEN_ORDER_GONE_TEXT : RELEASE_PRINT_TEXT), previousEntry && /* @__PURE__ */ React.createElement("div", { className: "order-changes", style: { fontSize: 11.5, marginBottom: 10, padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, color: "var(--ink-2)", marginBottom: 4 } }, "เปลี่ยนแปลงจากคำสั่งก่อนหน้า (DOL ", D.entryDol(patient, previousEntry), ")"), !orderChanges ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "คำสั่งก่อนหน้าไม่มีข้อมูลละเอียดให้เปรียบเทียบ") : orderChanges.length === 0 ? /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)" } }, "ไม่มีการเปลี่ยนแปลง") : /* @__PURE__ */ React.createElement("table", { className: "order-changes-table", style: { borderCollapse: "collapse", maxWidth: "100%" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 10px 4px 0" } }, "รายการ"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "right", fontWeight: 600, padding: "2px 4px 4px" } }, "เดิม"), /* @__PURE__ */ React.createElement("th", { "aria-hidden": "true", style: { padding: 0 } }), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 4px 4px" } }, "ใหม่"), /* @__PURE__ */ React.createElement("th", { scope: "col", style: { textAlign: "left", fontWeight: 600, padding: "2px 0 4px 6px" } }, "หน่วย"))), /* @__PURE__ */ React.createElement("tbody", null, orderChanges.map((c) => /* @__PURE__ */ React.createElement("tr", { key: c.label, style: { borderTop: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 10px 4px 0", color: "var(--ink)" } }, c.label), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "right", color: "var(--ink-2)" } }, c.from), /* @__PURE__ */ React.createElement("td", { "aria-hidden": "true", style: { padding: "4px 10px", color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "4px", textAlign: "left", color: "var(--ink)", fontWeight: 700 } }, c.to), /* @__PURE__ */ React.createElement("td", { style: { padding: "4px 0 4px 6px", color: "var(--ink-3)", whiteSpace: "nowrap" } }, c.unit)))))), /* @__PURE__ */ React.createElement("div", { className: "calc-save-bar" }, scratch && /* @__PURE__ */ React.createElement("button", { className: "btn", style: { width: "100%", marginBottom: 8 }, onClick: () => {
     if (!(wtKg > 0)) {
       showToast("ใส่น้ำหนักก่อน จึงจะคัดลอกผลคำนวณได้", "error");
       return;
@@ -3592,7 +3625,7 @@ function Calculator({
       placeholder: "เช่น ไม่ stable, on HFOV, กำลังทำหัตถการ",
       style: { width: "100%", boxSizing: "border-box", fontSize: 16, fontWeight: 400, color: "var(--ink, #000)" }
     }
-  )), onOpenGrowth && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 36 }, onClick: onOpenGrowth }, "ไปกรอก Length / HC"))) : growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate-skip", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันนี้ไม่ได้วัด ", growthMissingText, ": ", growthSkipShown.reason, growthSkipShown !== savedGrowthSkip ? " (ยังไม่ได้บันทึก)" : "") : null), zeroVolumeBag && /* @__PURE__ */ React.createElement("div", { className: "zero-volume-bag", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, zeroVolumeText, " — บันทึก/พิมพ์ไม่ได้"), kOverMax && /* @__PURE__ */ React.createElement("div", { className: "k-over-max", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, kOverMaxText, " — บันทึก/พิมพ์ไม่ได้"), bagCannotBeMade && /* @__PURE__ */ React.createElement("div", { className: "bag-cannot-be-made", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, bagCannotBeMadeText, " — บันทึก/พิมพ์ไม่ได้"), stockAtZeroMl && /* @__PURE__ */ React.createElement("div", { className: "stock-at-zero-ml", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, stockAtZeroMlText, " — บันทึก/พิมพ์ไม่ได้"), feedsIrregular && /* @__PURE__ */ React.createElement("div", { className: "feeds-irregular", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedsIrregularText, " — บันทึก/พิมพ์ไม่ได้"), feedsOverMax && /* @__PURE__ */ React.createElement("div", { className: "feeds-over-max", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedsOverMaxText, " — บันทึก/พิมพ์ไม่ได้"), feedUnknown && /* @__PURE__ */ React.createElement("div", { className: "feed-unknown", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedUnknownText, " — บันทึก/พิมพ์ไม่ได้"), tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-out-of-range", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, tpnWtOutOfRangeText, " — บันทึก/พิมพ์ไม่ได้ (รวมแบบร่าง)"), isDraftSaved && !dirty && /* @__PURE__ */ React.createElement("div", { className: "draft-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "● บันทึกเป็นแบบร่าง — ยังพิมพ์ไม่ได้ จนกว่าจะกรอกครบและกด Submit"), !scratch && !ordersReadOnly && !nurseAccount && criticalToConfirm.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "crit-reason-box", style: { border: "1px solid var(--crit-line)", borderRadius: 6, padding: "6px 8px", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "crit-reason-input", style: { display: "block", fontSize: 12, fontWeight: 600, color: "var(--crit)", marginBottom: 4, lineHeight: 1.4 } }, "เหตุผลยืนยันค่าวิกฤต: ", critTitlesNow.join(" · "), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 400 } }, "พิมพ์ลงใบสั่ง TPN · ห้ามใส่ชื่อหรือ HN")), /* @__PURE__ */ React.createElement(
+  )), onOpenGrowth && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 36 }, onClick: onOpenGrowth }, "ไปกรอก Length / HC"))) : growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate-skip", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันนี้ไม่ได้วัด ", growthMissingText, ": ", growthSkipShown.reason, growthSkipShown !== savedGrowthSkip ? " (ยังไม่ได้บันทึก)" : "") : null), zeroVolumeBag && /* @__PURE__ */ React.createElement("div", { className: "zero-volume-bag", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, zeroVolumeText, " — บันทึก/พิมพ์ไม่ได้"), kOverMax && /* @__PURE__ */ React.createElement("div", { className: "k-over-max", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, kOverMaxText, " — บันทึก/พิมพ์ไม่ได้"), bagCannotBeMade && /* @__PURE__ */ React.createElement("div", { className: "bag-cannot-be-made", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, bagCannotBeMadeText, " — บันทึก/พิมพ์ไม่ได้"), stockAtZeroMl && /* @__PURE__ */ React.createElement("div", { className: "stock-at-zero-ml", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, stockAtZeroMlText, " — บันทึก/พิมพ์ไม่ได้"), feedsIrregular && /* @__PURE__ */ React.createElement("div", { className: "feeds-irregular", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedsIrregularText, " — บันทึก/พิมพ์ไม่ได้"), feedsOverMax && /* @__PURE__ */ React.createElement("div", { className: "feeds-over-max", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedsOverMaxText, " — บันทึก/พิมพ์ไม่ได้"), feedUnknown && /* @__PURE__ */ React.createElement("div", { className: "feed-unknown", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, feedUnknownText, " — บันทึก/พิมพ์ไม่ได้"), tpnWtOutOfRange && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-out-of-range", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, tpnWtOutOfRangeText, " — บันทึก/พิมพ์ไม่ได้ (รวมแบบร่าง)"), isDraftSaved && !dirty && /* @__PURE__ */ React.createElement("div", { className: "draft-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "● บันทึกเป็นแบบร่าง", trialOrder ? "" : " — ยังพิมพ์ไม่ได้ จนกว่าจะกรอกครบและกด Submit"), !scratch && !ordersReadOnly && !nurseAccount && criticalToConfirm.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "crit-reason-box", style: { border: "1px solid var(--crit-line)", borderRadius: 6, padding: "6px 8px", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "crit-reason-input", style: { display: "block", fontSize: 12, fontWeight: 600, color: "var(--crit)", marginBottom: 4, lineHeight: 1.4 } }, "เหตุผลยืนยันค่าวิกฤต: ", critTitlesNow.join(" · "), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontWeight: 400 } }, "พิมพ์ลงใบสั่ง TPN · ห้ามใส่ชื่อหรือ HN")), /* @__PURE__ */ React.createElement(
     "textarea",
     {
       id: "crit-reason-input",
@@ -3616,7 +3649,7 @@ function Calculator({
     /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14 }),
     " ",
     saving ? "กำลังบันทึก..." : "Save draft (บันทึกร่าง)"
-  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), revisingForRoom && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
+  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), revisingForRoom && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "print-ack",
@@ -3663,8 +3696,8 @@ function Calculator({
       targets: { na: tNa, k: tK, ca: tCa, p: tP, mg: tMg, source: tileRef },
       savedMeta,
       critOverride,
-      orderChanges,
-      previousDol: previousEntry ? D.entryDol(patient, previousEntry) : null,
+      orderChanges: previousReal ? orderChanges : null,
+      previousDol: previousReal ? D.entryDol(patient, previousReal) : null,
       noTpnSheet,
       patient,
       dol,

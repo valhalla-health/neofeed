@@ -191,7 +191,7 @@ function TestTag({ p }) {
     style={{ marginLeft: 6, fontSize: 10.5, verticalAlign: "middle" }}>TEST</span>;
 }
 
-function WardTile({ label, sub, list, log, today, onPick }) {
+function WardTile({ label, sub, list, log, today, onPick, trial = false }) {
   // D.needsEntryOn, as the ward's own Needs entry tile: a No TPN infant is
   // asked every 3 days (Pp, 2026-11-14), so this is not active − logged.
   const needs  = list.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length;
@@ -201,6 +201,7 @@ function WardTile({ label, sub, list, log, today, onPick }) {
         padding: "22px 24px", borderRadius: 12, cursor: "pointer", textAlign: "left", width: "100%" }}>
       <div style={{ fontSize: 22, fontWeight: 600, color: "var(--brand-2)", letterSpacing: "-0.02em" }}>{label}</div>
       <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{sub}</div>
+      {trial && <span className="chip warn ward-trial">ลองคำนวณ ไม่ส่งห้อง TPN</span>}
       <div style={{ display: "flex", gap: 14, marginTop: 8, fontSize: 12.5 }}>
         <span><span className="num" style={{ fontSize: 18, fontWeight: 600 }}>{list.length}</span>
           <span style={{ color: "var(--ink-3)" }}> active</span></span>
@@ -239,7 +240,7 @@ function WardGateCell({ ward, label, sub, list, log, today, onPick, onPrintList,
     <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
       {/* The pin sits on the tile's top right corner (Pp, 2026-12-25), beside the tile's <button>, not inside it. */}
       <div style={{ position: "relative" }}>
-        <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} />
+        <WardTile label={label} sub={sub} list={list} log={log} today={today} onPick={onPick} trial={!!(D_R.wardByKey(ward) || {}).trialOnly} />
         {onPin && (
           <button type="button" className={`ward-pin${pinned ? " is-on" : ""}`} aria-pressed={pinned} onClick={() => onPin(ward)}
             aria-label={`Pin ${label} ไว้บนสุด`} title={pinned ? "กดอีกครั้งเพื่อเลิก pin" : "Pin ไว้บนสุด"}>
@@ -597,13 +598,17 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
 // learned of the hold only when Print refused. The title names the day and what
 // to do: a revision of an order with TPN, or one that stops it, is phoned to the
 // TPN room (Pp, 2026-11-03: "โทรด้วย").
+const TRIAL_RESUBMIT = "order นี้แค่ลองคำนวณไว้ ยังไม่ถึงห้อง TPN เปิดตรวจแล้วกด Submit ใหม่";
 const RESUBMIT_HOW = "หมอเปิด order ดูตัวเลขที่เปลี่ยน กด Submit ใหม่";
 const resubmitHowFor = (entry) =>
-  RESUBMIT_HOW + (D_R.orderHadTpn(entry) || D_R.orderCancelsTpn(entry) ? " แล้วโทรบอกห้อง TPN" : "");
+  RESUBMIT_HOW + (D_R.isTrialOrder(entry) ? "" : D_R.orderHadTpn(entry) || D_R.orderCancelsTpn(entry) ? " แล้วโทรบอกห้อง TPN" : "");
 function ResubmitTag({ p, entries, today }) {
   if (!isActivePatient(p)) return null;
+  // A trial from a ward of สก., now on NICU or SCN: the TPN room has not got it (D.isTrialOrder).
+  const trial = !D_R.trialWard(p) && [today, D_R.addDaysToDateStr(today, 1)].some(d => todaysOrders(entries, d).some(D_R.isTrialOrder));
+  if (trial) return <span className="log-badge is-resubmit" title={TRIAL_RESUBMIT}>ต้อง Submit ใหม่</span>;
   const due = D_R.resubmitDue(entries, today);
-  if (!due) return null;
+  if (!due || D_R.isTrialOrder(due.entry)) return null;
   return <span className="log-badge is-resubmit"
     title={`order ${due.tomorrow ? "พรุ่งนี้" : "วันนี้"}บันทึกไว้ก่อน NeoFeed ปรับการคำนวณ ยังพิมพ์ไม่ได้ · ${resubmitHowFor(due.entry)}`}>ต้อง Submit ใหม่</span>;
 }
@@ -643,7 +648,7 @@ function wardPrintableOrder(p, entries, ward, today) {
   // order of the same day (Pp, 2026-11-01, 2026-12-19; D.orderPrints).
   // An order held for a new Submit is left out (Pp, 2026-11-17): the Print gate
   // would only hold it back mid-run, and its row says what to do instead.
-  return orders.length === 1 && !isPendingRow(orders[0])
+  return orders.length === 1 && !isPendingRow(orders[0]) && !D_R.isTrialOrder(orders[0])
     && D_R.orderPrints(orders[0], D_R.previousFinalEntry(entries, today))
     && !D_R.orderHeldForResubmit(orders[0]) ? orders[0] : null;
 }
@@ -967,9 +972,12 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
           // 2026-11-17): the row says so and why, its button opens the order, where
           // the Calculator lists the figures that moved, and Print ทั้งหมด leaves it
           // out (wardPrintableOrder).
-          const resub = !!one && !pending && !noTpn && D_R.orderHeldForResubmit(one);
-          const open = pending || noTpn ? null : one ? () => onPrint(p.sessionId, one.entryId) : () => onOpenPatient(p.sessionId);
-          const action = pending ? "กำลังบันทึก…" : noTpn ? "No TPN — ไม่ต้องพิมพ์" : resub ? "เปิด order เพื่อ Submit ใหม่" : one ? "Print order" : `${orders.length} ใบสั่งวันนี้ — เลือกใน Dashboard`;
+          // A trial never prints (D.isTrialOrder); on NICU or SCN it waits for a Submit there.
+          const trial = !!one && !pending && D_R.isTrialOrder(one) && D_R.trialWard(p);
+          const trialMoved = !!one && !pending && D_R.isTrialOrder(one) && !trial;
+          const resub = trialMoved || !!one && !pending && !noTpn && !trial && D_R.orderHeldForResubmit(one);
+          const open = pending || trial || (noTpn && !trialMoved) ? null : one ? () => onPrint(p.sessionId, one.entryId) : () => onOpenPatient(p.sessionId);
+          const action = pending ? "กำลังบันทึก…" : trial ? "ลองคำนวณ พิมพ์ไม่ได้" : noTpn && !trialMoved ? "No TPN — ไม่ต้องพิมพ์" : resub ? "เปิด order เพื่อ Submit ใหม่" : one ? "Print order" : `${orders.length} ใบสั่งวันนี้ — เลือกใน Dashboard`;
           const item = itemFor.get(p.sessionId);
           // The tick sits beside the card, not in it: the card is itself a
           // button (rowA11y), and a control inside a control is not reachable
@@ -994,12 +1002,13 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
                 {resub
                   ? <span className="log-badge is-resubmit">ต้อง Submit ใหม่</span>
                   : <span className="log-badge is-logged">✓ SUBMITTED</span>}
-                {resub && <span className="pr-resub-note">NeoFeed ปรับการคำนวณหลังบันทึก order นี้ ยังพิมพ์ไม่ได้ · {resubmitHowFor(one)}</span>}
+                {trialMoved && <span className="pr-resub-note">{TRIAL_RESUBMIT}</span>}
+                {resub && !trialMoved && <span className="pr-resub-note">NeoFeed ปรับการคำนวณหลังบันทึก order นี้ ยังพิมพ์ไม่ได้ · {resubmitHowFor(one)}</span>}
               </div>
-              <button type="button" className={"btn sm" + (one && !pending && !noTpn && !resub ? " primary" : "")} disabled={pending || noTpn}
+              <button type="button" className={"btn sm" + (one && !pending && !noTpn && !resub && !trial ? " primary" : "")} disabled={!open}
                 tabIndex={-1} onClick={e => { e.stopPropagation(); open?.(); }}>
-                {one && !pending && !noTpn && !resub && <Icon name="pdf" size={12} color="#fff" />} {action}
-                {!pending && !noTpn && <Icon name="arrow" size={11} color={one && !resub ? "#fff" : undefined} />}
+                {one && !pending && !noTpn && !resub && !trial && <Icon name="pdf" size={12} color="#fff" />} {action}
+                {open && <Icon name="arrow" size={11} color={one && !resub ? "#fff" : undefined} />}
               </button>
             </div>
             </div>
@@ -1489,7 +1498,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
 
         {activeSorted.length === 0 && (
           <div style={{ padding: "48px 16px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 }}>
-            {q ? miss : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward}`}
+            {q ? miss : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : wardTitle(ward)}`}
           </div>
         )}
         {activeSorted.length > 0 && shownActive.length === 0 && (
@@ -1709,7 +1718,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
         {(q ? activeSorted.length === 0 : sorted.length === 0) && (
           <div style={{ padding: "48px 24px", textAlign: "center", color: "var(--ink-3)", fontSize: 13 }}>
             {q ? miss : ward === "other" && !D_R.TEST_AREA_OPEN ? "ยังไม่มีผู้ป่วยในกลุ่มนี้"
-              : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : ward} — กด New session เพื่อเริ่มต้น`}
+              : `ยังไม่มีผู้ป่วยใน ${ward === "other" ? "กลุ่มนี้" : wardTitle(ward)} — กด New session เพื่อเริ่มต้น`}
           </div>
         )}
         {activeSorted.length > 0 && shownActive.length === 0 && (

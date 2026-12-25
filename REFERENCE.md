@@ -261,7 +261,10 @@ an infant born before 37 weeks, 44+0 weeks PMA. An infant already on NICU or SCN
 during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` on a run of beds (a bed
 reads "<bedLabel>-<n>" on screen and paper; the record keeps "<prefix> <n>"), `group` (the wards behind one tile), and
 `tpnPending: true`, with `stickerLabel: ""` and `deadVolMl: null`, while the TPN room has not given those two: its
-page then prints no sticker for the ward, and Submit asks for the dead space. To open another of them, add its row,
+page then prints no sticker for the ward, and Submit asks for the dead space. A fourth, `trialOnly: true`, is on while the
+ward only tries the calculation (Pp, 2026-12-25): its orders are saved with `calcInput.trialOrder`, `pharmacyOrders` leaves
+them out and nothing prints them. An order the TPN room already holds (`isRoomOrder`) stays real after a move there. Drop it when the TPN
+room starts taking the ward's orders; orders saved before that wait for a new Submit. To open another of them, add its row,
 take its name out of `SOON_WARDS` in `registry.jsx`, and run `applySkWardsGrant` again after the deploy.
 
 **Not for older children yet.** The rules an order follows come from the child's age (`ruleSetFor`, tasks.md group 3),

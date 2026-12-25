@@ -9,6 +9,8 @@
 //   § 5  the dead space the TPN room has not given: none is guessed, and its sticker says why it cannot print
 //   § 6  screens: สก. opens its wards, New session starts on the ward tapped, an older child cannot be registered
 //   § 7  the Calculator: the dead space is typed for each order there, never carried from a NICU order
+//   § 8  only a trial there ("ตอนนี้แค่ให้ลองคำนวณ"): the order never reaches the TPN room and never prints, and an
+//        order Submitted on NICU before the move stays the room's
 //
 // Made-up infants and accounts. § 6 needs the jsdom set in test/README.md.
 //
@@ -167,6 +169,57 @@ T.section('§ 5 what the TPN room has not given', () => {
     bad('{ key: "SK61", label: "X", sub: "x", stickerLabel: "x", beds: [{ prefix: "SK61", count: 1 }], deadVolMl: 30 },')], [true, true]);
 });
 
+T.section('§ 8 the TPN room never sees a trial', () => {
+  const g = boot({ src: path.join(TREE, 'gas-backend.gs') });
+  const as = (who, role, wards) => { g.addStaff(who + '@kcmh.test', role, PWD, { wards }); return g.session(who + '@kcmh.test', role); };
+  const admin = as('admin', 'admin', ''), doc = as('doc', 'doctor', ['NICU', 'SCN', ...SK].join(',')), rx = as('rx', 'pharmacy', '');
+  const save = (sid, bed) => g.post({ token: admin, action: 'registerPatient', isNew: true, patient: rec(sid, bed, 5) });
+  const room = () => g.post({ token: rx, action: 'pharmacyOrders', date: TODAY });
+  const log = (sid, trial, over) => g.post({ token: doc, action: 'logDailyNutrition', sessionId: sid, entry: { dol: 6, weight: 3000, fluid: 120, gir: 6, pro: 2, kcal: 60, na: 2, k: 2,
+    ca: 0, p: 0, enVolPerKg: 0, route: 'TPN central', status: 'submitted', ts: TODAY, ruleSet: 'newborn', constantsVersion: D.CONSTANTS_VERSION,
+    calcInput: { tpnWtG: 3000, stops: [], ...(trial ? { trialOrder: true } : {}) }, ...over } });
+  const made = [save('NF-810001', 'NICU 5'), save('NF-810002', 'SK15A 5'), save('NF-810003', 'PICU 5'), save('NF-810004', 'SCN 5')];
+  T.eq('8.1 the infants are registered', made.map(r => r.error || 'ok'), ['ok', 'ok', 'ok', 'ok']);
+  const saved = [log('NF-810001', false), log('NF-810002', true), log('NF-810003', true, { status: 'draft' }), log('NF-810004', false)];
+  T.eq('8.2 their orders are saved, trials too', saved.map(r => r.error || 'ok'), ['ok', 'ok', 'ok', 'ok']);
+  const r1 = room();
+  T.eq('8.3 the room lists NICU\'s and SCN\'s only, and counts only theirs', [(r1.orders || []).map(o => o.bed).sort(), r1.counts], [['NICU 5', 'SCN 5'], { submitted: 2, drafts: 0, active: 2 }]);
+  const mv = g.post({ token: admin, action: 'updatePatient', patient: rec('NF-810001', 'PICU 6', 5), base: rec('NF-810001', 'NICU 5', 5) });
+  T.eq('8.4 moved to PICU after its Submit, the NICU order is still on the room\'s list', [mv.error || 'ok', (room().orders || []).map(o => o.bed).sort()], ['ok', ['PICU 6', 'SCN 5']]);
+  // A tab that has not synced a move marks the order for the old ward.
+  const cell = (sid) => g.rows('Daily_Log').filter(x => x[1] === sid && !x[37]);
+  save('NF-810005', 'PICU 7'); save('NF-810006', 'NICU 7');
+  const stale = [log('NF-810005', false), log('NF-810006', true)];
+  T.eq('8.4b a stale tab: an unmarked order on PICU and a marked one on NICU are refused, nothing written',
+    [stale.map(r => r.code), cell('NF-810005').length + cell('NF-810006').length], [['TrialWard', 'TrialWard'], 0]);
+  const up = (sid, trial, over) => { const c = cell(sid)[0]; return g.post({ token: doc, action: 'updateDailyNutrition', sessionId: sid, entryId: String(c[25]), expectedLastModified: String(c[26]),
+    entry: { dol: 6, weight: 3000, fluid: 130, gir: 6, pro: 2, kcal: 60, na: 2, k: 2, ca: 0, p: 0, enVolPerKg: 0, route: 'TPN central', status: 'submitted', ts: TODAY, ruleSet: 'newborn',
+      constantsVersion: D.CONSTANTS_VERSION, calcInput: { tpnWtG: 3000, stops: [], ...(trial ? { trialOrder: true } : {}) }, ...over } }); };
+  T.eq('8.4c the NICU order on PICU cannot be turned into a trial, and is revised as real', [up('NF-810001', true).code, up('NF-810001', false).orderRev, (room().orders || []).some(o => o.bed === 'PICU 6')], ['TrialWard', 2, true]);
+  g.post({ token: admin, action: 'updatePatient', patient: rec('NF-810002', 'NICU 8', 5), base: rec('NF-810002', 'SK15A 5', 5) });
+  const before = (room().orders || []).some(o => o.bed === 'NICU 8');
+  const first = up('NF-810002', false);
+  T.eq('8.4d a trial after a move to NICU: not on the list until Submitted there, then as its first version', [before, first.orderRev, (room().orders || []).filter(o => o.bed === 'NICU 8').map(o => o.revision)], [false, 1, [1]]);
+  // A NICU order with no TPN: the room does not hold it, so a bag added on PICU is a trial.
+  const move = (sid, from, to) => g.post({ token: admin, action: 'updatePatient', patient: rec(sid, to, 5), base: rec(sid, from, 5) });
+  const noBag = { route: 'EN', calcInput: { tpnWtG: 3000, stops: [], noTpn: true } };
+  save('NF-810007', 'NICU 9'); log('NF-810007', false, noBag); move('NF-810007', 'NICU 9', 'PICU 9');
+  T.eq('8.4e No TPN on NICU, then a bag on PICU: refused unmarked, saved as a trial, never on the list',
+    [up('NF-810007', false).code, up('NF-810007', true).error || 'ok', (room().orders || []).some(o => o.bed === 'PICU 9')], ['TrialWard', 'ok', false]);
+  save('NF-810008', 'NICU 10'); log('NF-810008', false); up('NF-810008', false, { route: 'EN', calcInput: { tpnWtG: 3000, stops: [], noTpn: true, replacesTpn: true } }); move('NF-810008', 'NICU 10', 'PICU 10');
+  T.eq('8.4f No TPN that replaced a bag is the room\'s: a revision on PICU stays real', [up('NF-810008', true).code, up('NF-810008', false).error || 'ok'], ['TrialWard', 'ok']);
+  // Yesterday's trial, corrected after the move to NICU.
+  const Y = addDays(TODAY, -1);
+  save('NF-810009', 'PICU 8'); log('NF-810009', true, { ts: Y, dol: 5 }); move('NF-810009', 'PICU 8', 'NICU 11');
+  const old = [up('NF-810009', false, { ts: Y }).code, up('NF-810009', true, { ts: Y }).error || 'ok'];
+  T.eq('8.4g yesterday\'s trial stays a trial after the move', [old, (g.post({ token: rx, action: 'pharmacyOrders', date: Y }).orders || []).length], [['TrialWard', 'ok'], 0]);
+  const gbox = { console, Math, Date, JSON, Intl }; vm.createContext(gbox); vm.runInContext(read('gas-backend.gs'), gbox);
+  const roomRow = (r) => gbox._isRoomOrder(r);
+  T.eq('8.4h the app and the server agree on what the room holds', cell('NF-810001').concat(cell('NF-810003'), cell('NF-810007'), cell('NF-810008'), cell('NF-810009')).map(r =>
+    D.isRoomOrder({ route: r[13], status: r[14], calcInput: JSON.parse(r[24]) }) === roomRow(r)), [true, true, true, true, true]);
+  T.eq('8.5 the wards that are trials', D.WARDS.filter(w => w.trialOnly).map(w => w.key), SK);
+});
+
 (async () => {
   console.log('\n── § 6 screens ──');
   const m = W.mount({ root: TREE });
@@ -312,5 +365,77 @@ T.section('§ 5 what the TPN room has not given', () => {
   };
   T.eq('7.15 saved on สก 15A with its ward', await sent('SK15A 1', '25'), [25, 'SK15A']);
   T.eq('7.16 saved on NICU as before', await sent('NICU 1'), [30, null]);
+
+  console.log('\n── § 8 a trial on the Calculator and the Print list ──');
+  const ok = { ...todays(25), constantsVersion: m.D.CONSTANTS_VERSION };
+  const stored = (trial, ward, over) => ({ ...ok, ...over, calcInput: { ...ok.calcInput, tpnWtG: 3000, constantsVersion: m.D.CONSTANTS_VERSION, ...(ward ? { deadVolFor: ward } : {}), ...(trial ? { trialOrder: true } : {}) } });
+  const banner = () => { const e = probe().querySelector('.calc-trial'); return e ? W.norm(e) : ''; };
+  const mark = async (props) => {
+    let out = null;
+    const keep = async (...a) => { out = a[a.length - 1]; return { ok: true, entryId: 'e-1', lastModified: 'l' }; };
+    await calc({ onLog: keep, onUpdate: keep, ...props });
+    const text = banner();
+    if (props.type) await set(field('ปริมาตรคาสาย').querySelector('input'), props.type);
+    const b = probe().querySelector('button.save-draft');
+    if (b) await tap(b);
+    return [text.slice(0, 10), out ? out.calcInput.trialOrder === true : null];
+  };
+  T.eq('8.6 a new order on สก 15A says so and is saved as a trial', await mark({ patient: child('SK15A 1'), baselineEntry: order(30), type: '25' }), ['ลองคำนวณเท', true]);
+  T.eq('8.7 on NICU: no word of it, no key', await mark({ patient: child('NICU 1'), baselineEntry: order(30) }), ['', false]);
+  T.eq('8.8 a copy on NICU of a trial is a real order', await mark({ patient: child('NICU 1'), baselineEntry: { ...stored(true, 'SK15A'), ts: m.D.addDaysToDateStr(today, -1) } }), ['', false]);
+  const printed = async (props) => {
+    const toasts = []; global.showToast = window.showToast = (t) => toasts.push(t);
+    await calc({ patient: props.patient, editEntry: props.editEntry, entries: [props.editEntry] });
+    const form = !!document.querySelector('#print-form');
+    const out = [banner().slice(0, 10), form, /มีการแก้ไขที่ยังไม่ได้บันทึก/.test(probe().textContent)];
+    global.showToast = window.showToast = noop;
+    return out;
+  };
+  const document = window.document;
+  const acks = async () => { for (const c of [...probe().querySelectorAll('.print-ack input')]) await tap(c); return !!document.querySelector('#print-form'); };
+  const on = async (bed, e) => { const r = await printed({ patient: child(bed), editEntry: e }); return [r[0], await acks()]; };
+  const crit = { critOverride: { reason: 'x', alerts: [] } };
+  const settled = (trial, ward) => { const e = stored(trial, ward); return { ...e, calcInput: { ...e.calcInput, ...crit } }; };
+  T.eq('8.9 control: the same order on NICU, printed after its ticks', await on('NICU 1', settled(false, '')), ['', true]);
+  T.eq('8.10 a trial on สก 15A never prints', await on('SK15A 1', settled(true, 'SK15A')), ['ลองคำนวณเท', false]);
+  T.eq('8.11 a trial opened on NICU waits for a Submit there', await on('NICU 1', settled(true, '')), ['order นี้แ', false]);
+  const real = await printed({ patient: child('PICU 1'), editEntry: settled(false, '') });
+  T.eq('8.12 a NICU order opened on PICU after the move is still the real one', /^order นี้สั่งจริงไว้/.test(banner()) && real.length === 3, true);
+  // Submitted again: which orders leave the form as trials.
+  const resubmit = async (bed, e, type, props) => {
+    let out = null;
+    const asked = window.prompt; window.prompt = global.prompt = () => 'made up';
+    await calc({ patient: child(bed), editEntry: e, entries: [e], onUpdate: async (id, lm, x) => { out = x; return { ok: true, entryId: 'e-2', lastModified: 'l2', revised: true }; }, ...props });
+    if (type) await set(dead(), type);
+    const b = [...probe().querySelectorAll('.calc-save-bar button')].find(x => /^Submit/.test(W.norm(x)));
+    if (b && !b.disabled) await tap(b);
+    window.prompt = global.prompt = asked;
+    return out ? [out.status, out.calcInput.trialOrder === true, out.calcInput.replacesTpn === true] : null;
+  };
+  T.eq('8.16 a NICU order revised on PICU stays real, and names the bag it replaces', await resubmit('PICU 1', settled(false, ''), '26'), ['submitted', false, true]);
+  T.eq('8.17 a trial Submitted on NICU becomes real, and replaces no bag the room knew', await resubmit('NICU 1', settled(true, 'SK15A'), '30'), ['submitted', false, false]);
+  T.eq('8.18 a trial revised on its ward stays a trial', await resubmit('SK15A 1', settled(true, 'SK15A'), '26'), ['submitted', true, false]);
+  const y = (e) => ({ ...e, ts: m.D.addDaysToDateStr(today, -1), entryId: 'e-y' });
+  const sheet = async (prev) => { const e = settled(false, ''); await calc({ patient: child('NICU 1'), editEntry: e, previousEntry: { ...prev, calcInput: { ...prev.calcInput, dexPct: 12 } }, entries: [e, prev] });
+    await acks(); return /เปลี่ยนแปลงจากคำสั่ง/.test((document.querySelector('#print-form') || {}).textContent || ''); };
+  T.eq('8.20 the NICU sheet compares with yesterday\'s real order, never with a trial', [await sheet(y(settled(false, ''))), await sheet(y(settled(true, 'SK15A')))], [true, false]);
+  const none = { ...settled(false, ''), calcInput: { noTpn: true } };
+  T.eq('8.21 No TPN after a trial prints no stop sheet; after a real order it does', [m.D.orderPrints(none, y(settled(true, 'SK15A'))), m.D.orderPrints(none, y(settled(false, '')))], [false, true]);
+  const day = m.D.addDaysToDateStr(today, -1);
+  const seen = async (bed, e) => { const o = await mark({ patient: child(bed), editEntry: e, entries: [e] }); return banner().slice(0, 40); };
+  const noTpn = { ...stored(false, ''), ts: today, route: 'EN', calcInput: { ...stored(false, '').calcInput, noTpn: true, totalTPN_mL: 0, dexPct: 0, aaPerKg: 0, lipidPerKg: 0 } };
+  T.eq('8.22 a NICU order with no TPN opened on PICU is a trial from there', /^ลองคำนวณ/.test(await seen('PICU 1', noTpn)), true);
+  T.eq('8.23 yesterday\'s trial opened on NICU stays a trial, with no call to Submit it', /^ลองคำนวณ.*วันก่อน/.test(await seen('NICU 1', { ...stored(true, ''), ts: day }) && banner()), true);
+  const nurse = async (e, bed) => { await calc({ patient: child(bed), editEntry: e, entries: [e], nurseAccount: true }); await set(field('Urine output').querySelector('input'), '150'); const b = [...probe().querySelectorAll('.calc-save-bar button')].find(x => /^Submit/.test(W.norm(x))); return !!b && !b.disabled; };
+  T.eq('8.19 a nurse may still save I/O: on a real order (control), on a trial, and on one after a move', [await nurse(settled(false, ''), 'NICU 1'), await nurse(settled(true, 'SK15A'), 'SK15A 1'), await nurse(settled(true, 'SK15A'), 'NICU 1')], [true, true, true]);
+  const list = async (bed, trial) => {
+    const p = child(bed), e = stored(trial, trial ? 'SK15A' : '');
+    await render(h(G.WardPrintList, { key: bed + trial, patients: [p], log: { [p.sessionId]: [e] }, ward: m.D.patientWard(p), today, onBack: noop, onPrint: noop, onPrintAll: noop, onOpenPatient: noop, onShowNeeds: noop }));
+    const b = probe().querySelector('.print-row button');
+    return [W.norm(b), b.disabled, !!probe().querySelector('.print-pick input')];
+  };
+  T.eq('8.13 Print list: a trial has no Print', await list('SK15A 1', true), ['ลองคำนวณ พิมพ์ไม่ได้', true, false]);
+  T.eq('8.14 …on NICU it asks for a Submit', await list('NICU 1', true), ['เปิด order เพื่อ Submit ใหม่', false, false]);
+  T.eq('8.15 …and a real order prints as before', await list('NICU 1', false), ['Print order', false, true]);
   T.done();
 })().catch(e => { console.error(e); process.exit(1); });

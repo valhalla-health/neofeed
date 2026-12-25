@@ -36,15 +36,15 @@
   // The wards and beds: a copy of data.js WARDS (this page never loads data.js), written by
   // tools/ward-table.cjs; a blocking check fails when it differs (paediatric-wards, design D1).
   // The sticker's ward, the room's ward groups and the bed sort all read it.
-  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9f413e87a092). ──
+  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 22039e740daa). ──
   // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
   const WARD_TABLE = {
     "wards": [
       {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
       {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-      {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก"},
-      {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก"},
-      {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก"}
+      {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
     ],
     "runs": [
       {"prefix":"NICU","ward":"NICU","rooms":false},
