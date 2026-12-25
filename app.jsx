@@ -276,8 +276,11 @@ function computeAlerts(patient, allEntries) {
     // (protein 1.5–2.5, kcal 45–55) for an infant a week into its admission —
     // so a genuinely under-fed baby read as on target and never alerted.
     const lastDol = D_A.entryDol(patient, last);
+    const lastWt = last.weight || patient?.bw || 1000;
     const tGir  = RT.TARGETS.gir();
-    const tPro  = isEN ? T.protein() : T.protein(lastDol);
+    const tPro  = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
+    // A term infant's parenteral band joins the CPG's with the unit's 3.5, so it is not ESPGHAN's (Pp, 2026-12-25).
+    const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
     const tKcal = isEN ? T.kcal()    : T.kcal(lastDol);
     // ── GIR: graded by D_A.girStatus, the same call the Calculator makes ──
     // This page used to grade it here, with its own rule (`> tGir[1]`), so a
@@ -298,7 +301,7 @@ function computeAlerts(patient, allEntries) {
     // A low GIR is not raised while feeds are above half the day's fluid
     // (D_A.girLowExemptByFeeds; Pp, 2026-12-04), as on TPN ทั้งหอ.
     if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
     if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
   }
 
@@ -5146,7 +5149,8 @@ function GuidelinesPanel() {
               <RangeRow label="Day 2+ (preterm)" {...span(AA.day2plus.range)} unit="g/kg/day"
                 note="Needs non-protein energy ≥65 kcal/kg to utilise AA" highlight />
               <RangeRow label={`Above ${n(AA.day2plus.range[1])} g/kg`} min="—" max="—" unit="" note={AA.above35} />
-              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day" />
+              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day"
+                note={`Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(1, 3000).join("–")}`} />
               <SectionHead>Specific AAs</SectionHead>
               {/* Cysteine's 50–75 is held only as AA.cysteine's text. */}
               <RangeRow label="Cysteine" min="50" max="75" unit="mg/kg/day" note="Conditionally essential — add to preterm PN" />
@@ -5171,6 +5175,7 @@ function GuidelinesPanel() {
                   data.js does not hold as numbers, so they are typed. */}
               <RangeRow label="Advance" min="+1" max={`+${G.pn.gir.preterm.step}`} unit="mg/kg/min per day" />
               <RangeRow label="Term start" min={G.pn.gir.term.start[0]} max={G.pn.gir.term.start[1]} unit="mg/kg/min" />
+              <RangeRow label="Term target" min={G.pn.gir.term.target[0]} max={G.pn.gir.term.target[1]} unit="mg/kg/min" />
               <SectionHead>Hyperglycemia management</SectionHead>
               <Rule level="warn" title={`BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`} body="Reduce GIR first (step down 1–2 mg/kg/min)" />
               <Rule level="crit" title={`BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`} body={`Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised`} />
@@ -5256,7 +5261,7 @@ function GuidelinesPanel() {
             <div className="card-h">
               <Icon name="drop" size={14} color="var(--brand)" />
               Fluid targets (mL/kg/day) by DOL + birth weight
-              <Badge>Jochum 2018</Badge>
+              <Badge>Fanaroff · Thai CPG 2565</Badge>
             </div>
             <div className="card-b">
               {/* TARGETS.fluid: Fanaroff Table 96.1, by birth weight only (Pp,
@@ -5267,6 +5272,17 @@ function GuidelinesPanel() {
                   ["<750g", PN.fluid.under750], ["750–1000g", PN.fluid.from750to1000],
                   ["1001–1500g", PN.fluid.from1001to1500], [">1500g", PN.fluid.over1500],
                 ].map(([label, t]) => [label, ...["d1to2", "d3to7", "d8plus"].map((d) => rng(t[d]))])}
+              />
+              <div style={{ margin: "6px 0 14px", fontSize: 11, color: "var(--ink-3)" }}>
+                Fanaroff: the default plan in Step 1 starts at the lower end.
+              </div>
+              {/* The band the trend graph draws, read through TARGETS.fluidBand
+                  at one weight per row (Pp, 2026-12-25). */}
+              <PhaseTable
+                cols={["Trend graph band", "DOL 1", "DOL 2", "DOL 3", "DOL 4", "DOL 5", "DOL 6–7", "DOL 8+"]}
+                rows={[
+                  ["<750g", 700, 26], ["750–999g", 900, 27], ["1000g", 1000, 27], ["1001–1500g", 1200, 29], [">1500g preterm", 2000, 34], ["Term", 3000, 38],
+                ].map(([label, g, ga]) => [label, ...[1, 2, 3, 4, 5, 6, 8].map((d) => rng(D_A.TARGETS.fluidBand(d, g, g, ga)))])}
               />
               {/* Typed: IWL 30 and 120 are held only in PN.fluid.note's text, the
                   incubator's 80–90 % humidity and the UO target nowhere. */}

@@ -1978,30 +1978,15 @@ fail and 8 must pass. Over the `.jsx` sources of all 294 first-parent commits of
 
 ## What the numbers rest on, 2026-10-28 — one harness (NF-12)
 
-**`verify-show-working-1028.cjs`** (jsdom; it also runs against `compiled/`). § 1: Step 3 has four closed
-"ที่มาของตัวเลข" buttons and no panel text in the page until one is pressed; opening every panel changes
-no tile, readout or alert. § 2: with breast milk, BM + HMF, FBM ↔ Infatrini or a MEN feed of breast milk,
-Step 2 names protein and kcal per 100 mL from `EN_DB.BM_20` with its source, HMF's addition from
-`EN_HMF_PROTEIN_G_PER_DOSE` and the Chula p. 10 column, and that real milk varies; a formula or no feed
-shows none of it. § 3: change a value in `window.NEOFEED_DATA` (BM protein, the HMF dose, each panel's
-limit) and the screen follows, so there is no copy in the JSX. § 4: each panel's formula, inputs, unit
-conversion and limit; its result equals the tile, its inputs recompute to it, and three inputs are checked
-by hand arithmetic (Na 30 mEq/L, AA 3 %, dextrose 10 g). § 5: every `CR-` ID a panel names is a heading
-in the clinical-rules skill. § 6: the print form is identical with every panel open and carries none of the
-new text; a patient's order has no Copy since `main`'s `14caa41`, so the quick calc's copied text is checked
-the same way. § 7: no trailing zero or float tail in the new text. `NEGATIVE_CONTROL=1`
-(dextrose at 3.5 kcal/g in the memo, the panel still saying 3.4) and `=2` (BM protein typed into the JSX)
-must fail: 3 and 1 failures. § 8 (Vera): a result just past its hard limit reads as the alert reads it (GIR
-12.007 is 12.01), a feed's value per 100 mL times its mL gives the kcal shown, and a MEN feed names the
-mL given (24) and counts 0. 102 checks; on
-`326bcd9` 55 fail and 25 pass (a section stops at its first missing element). 108 once `main` was merged in
-(2026-10-28): Step 2's feed picker became a milk and its kcal/oz, so the harness picks both. § 9: two feeds
-(`main`'s #182). Hi-Q LBW 24 as feed 1 and breast milk as feed 2 shows the milk line, and the energy and
-protein panels give each feed its own line (8 mL × its row per 100 mL, its source; `CR-U-BREASTMILK` on
-the breast-milk line only) adding up to the total, with no "undefined"; formula as feed 2 alone, feed 1 at
-0 mL, shows no milk line; BM + HMF as feed 2 adds the HMF line; a day with no feed reads ไม่มีนม in both
-panels, not feed 1's default breast milk (Vera). 127 checks; on the merge commit `f643aac`, before the
-fix, 18 of § 9's 19 fail.
+**`verify-show-working-1028.cjs`** (jsdom; it also runs against `compiled/`). § 1: Step 3 has no
+"ที่มาของตัวเลข" row, toggle, panel or formula text (Pp, 2026-12-25; it had four collapsed panels from
+2026-10-28, whose sums `verify-calc-sum` and `verify-calc-oracle` still hold for the tiles). § 2: with breast
+milk, BM + HMF, FBM ↔ Infatrini or a MEN feed of breast milk, Step 2 names protein and kcal per 100 mL from
+`EN_DB.BM_20` with its source, HMF's addition from `EN_HMF_PROTEIN_G_PER_DOSE` and the Chula p. 10 column, and
+that real milk varies; a formula or no feed shows none of it. § 3: change a value in `window.NEOFEED_DATA` (BM
+protein, the HMF dose) and the screen follows. § 6: the print form and the quick calc's copied text carry none
+of it. § 7: no trailing zero or float tail. § 9: with two feeds (`main`'s #182) the line follows the feeds
+given. `NEGATIVE_CONTROL=1` (the line shown whatever is fed) and `=2` (BM protein typed into the JSX) must fail.
 
 ## The usage tab, 2026-10-28 — three harnesses (NF-02)
 
@@ -2101,14 +2086,14 @@ at least 14 px below the reason and the box has 8 px under it. §1c: the amino-a
 ticked product with its dose, then the other four choices and "Other"), no figure is set below 10 px. §1d: the
 same for an order saved with Aminoplasmal 15% (the ward gate is stubbed, as in `verify-ward-requests-0918.cjs`
 §9): the ticked line reads "☑ 15% Aminoplasmal", the others start with "☐ 10% Aminoven infant". §1e:
-calculator.jsx still has 23 `level: "crit"` alert lines (21 until the Glycophos unit guard, 2026-11-06); the fit test's `ALERTS_15` is every title among them
+calculator.jsx still has 23 `level: "crit"` alert lines (21 until the Glycophos unit guard, 2026-11-06); the fit test's `ALERTS_14` is every title among them
 that takes a reason and can print (the others are `noReason`, a No TPN order's, or stops), so a new critical
 alert fails here until it is added or excused. §1f: both shells carry the `break-inside: avoid` and 1.35
 line-height rules. §2 puts each order's form into a page with the shells' own CSS, in a wide fallback font
 (Verdana here, DejaVu Sans on CI, about 4 % taller than IBM Plex Sans), emulates print and counts the pages of
-`page.pdf`: one each, for no alert, one alert, and all 15 titles with a 300-character reason; it reads the computed
+`page.pdf`: one each, for no alert, one alert, and all 14 titles with a 300-character reason; it reads the computed
 `break-inside` and the line height, the room around the signature line, and that its three parts do not overlap
-even with a 36-character ID. §2b prints an order that does not fit (all 15 titles, a 300-character reason, a
+even with a 36-character ID. §2b prints an order that does not fit (all 14 titles, a 300-character reason, a
 600-character diagnosis) with a link around each part of the box: Chrome writes a link annotation on the page
 where the link falls, as plain text in the PDF, so the check reads which page holds what with no PDF library. It
 expects two pages and the whole box, its signature, and the ID and date on page 2; with `break-inside` switched off
@@ -2250,7 +2235,7 @@ RangeRow by its own label, the fluid and electrolyte tables, the feeding steps a
 then the real values read today's words and no figure on any tab ends in ".0". 70 of its 85 checks fail on `a360580`.
 `verify-one-source-thresholds-1110.cjs` gains §7 (lipid "Infuse over" and `PUMP_MAX_HOURS`), §8 (the MEN caution's
 MEF range) and §9 (`FULL_EN_ML_KG`: the banner, the P:E tile by its label cell and the alert, and P:E at exactly
-the switch (120 mL/kg/d since 2026-11-18), and the show-working line at a planted 90); 9 of them fail on `a360580`. Both need
+the switch (120 mL/kg/d since 2026-11-18); a show-working check went with those panels, 2026-12-25); 9 of them fail on `a360580`. Both need
 the jsdom set above.
 
 ## Limits written out read data.js, 2026-11-10 — one harness added

@@ -119,8 +119,8 @@ Since 2026-09-22 the order prints on **two sheets, meant to go double-sided** (P
   blank line the checking doctor writes and signs (Pp, 2026-11-06; it printed the saver's name before). Alerts are settled in the app, where a critical one needs a confirmation with a
   reason at Save; the only alert text on the front is that confirmation, since 2026-10-28, and since 2026-11-12
   the ticks made before Print ("รับทราบก่อนพิมพ์ ☑ n/m ข้อ"; the sheet does not render until all are ticked) in the
-  same red box. Since 2026-12-01 a red line with no reason (NPE:AA below 12) asks for no tick and prints nothing, and nine
-  that take a reason (GIR, Protein, Energy, Lipid and Potassium critically out of range, Magnesium below 1, Ca:P with no P,
+  same red box. Since 2026-12-01 a red line with no reason (NPE:AA below 12) asks for no tick and prints nothing, and eight
+  that take a reason (GIR, Protein, Lipid and Potassium critically out of range, Magnesium below 1, Ca:P with no P,
   No TPN feeds low, Zinc) print their reason but ask for no tick (Pp). The "Normal Requirement" column is NeoFeed's targets, not
   the paper's printed ranges, which disagree with the app (review F4). **A departure in words (2026-11-10):**
   the route line's "Peripheral (<900 mOsm/L)" prints `OSM_PERIPHERAL_MAX`, so it follows the app's limit if that

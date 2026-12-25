@@ -818,7 +818,11 @@ function _bornTerm(wtG, bwG, ga) {
 const TPN_TARGETS = {
   // Amino acids g/kg/day — van Goudoever et al. 2018
   // R3.1: Day 1 ≥1.5 g/kg (LOE 1++, RG A) | R3.2: Day 2+ 2.5–3.5 g/kg (LOE 1+, RG A)
-  protein: (dol) => {
+  // Term (_bornTerm): 1.5–3.5 on every day (Pp, 2026-12-25). The Thai CPG 2565
+  // Table 2.1 and R 3.4 give 1.5–3.0 for parenteral amino acid alone; the tile
+  // counts the feed too, so she joined it with the 3.5 the unit already used.
+  protein: (dol, wtG, bwG, ga) => {
+    if (_bornTerm(wtG, bwG, ga)) return [1.5, 3.5];
     if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5 (target 1.5–2.5 g/kg)
     return [2.5, 3.5];                  // Day 2+: 2.5–3.5 g/kg (>3.5 research only)
   },
@@ -971,14 +975,24 @@ const ENTERAL_TARGETS = {
 };
 
 // Fanaroff 12th ed. Table 96.1 (ch 96 p. 4), total water by birth weight and
-// age, mL/kg/day: the fluid band every tile, the No-TPN minimum and the Step 1
-// default read (TARGETS.fluid; Pp, 2026-11-20). One copy: the Reference page
+// age, mL/kg/day: the No-TPN minimum and the Step 1 default read its lower end
+// (TARGETS.fluid; Pp, 2026-11-20), and TARGETS.fluidBand joins it with the CPG. One copy: the Reference page
 // shows it through ESPGHAN_TARGETS.pn.fluid.
 const FLUID_BY_BW = {
   under750:       { d1to2: [100, 200], d3to7: [120, 200], d8plus: [120, 180] },
   from750to1000:  { d1to2: [80, 150],  d3to7: [100, 150], d8plus: [120, 180] },
   from1001to1500: { d1to2: [60, 100],  d3to7: [80, 150],  d8plus: [120, 180] },
   over1500:       { d1to2: [60, 80],   d3to7: [100, 150], d8plus: [120, 180] },
+};
+
+// Thai CPG 2565 Tables 5.1 (p. 26) and 5.2 (p. 27), mL/kg/day: DOL 1 to 5, then
+// the days 6-7 of its phase 2 and phase 3 after them. DOL 5 is in both tables;
+// 5.1's figure is used. 1,500 g itself is on the 1,000-1,500 g row (Q26).
+const FLUID_CPG = {
+  term:           [[40, 60],  [50, 70],   [60, 80],   [60, 100],  [100, 140], [140, 170], [140, 160]],
+  over1500:       [[60, 80],  [80, 100],  [100, 120], [120, 140], [140, 160], [140, 160], [140, 160]],
+  from1000to1500: [[70, 90],  [90, 110],  [110, 130], [130, 150], [160, 180], [140, 160], [140, 160]],
+  under1000:      [[80, 100], [100, 120], [120, 140], [140, 160], [160, 180], [140, 160], [140, 160]],
 };
 
 // ── TARGETS — general DOL + weight-aware lookup ───────────────
@@ -1011,6 +1025,18 @@ const TARGETS = {
       : w <= 1500 ? FLUID_BY_BW.from1001to1500 : FLUID_BY_BW.over1500;
     return (!dol || dol <= 2) ? row.d1to2 : dol <= 7 ? row.d3to7 : row.d8plus;
   },
+  // The fluid band the trend graph draws: `fluid` joined with the Thai CPG's row
+  // for the day, lowest end to highest (Pp, 2026-12-25). Step 1's default plan
+  // and the No-TPN minimum stay on `fluid`, so neither starts lower. Term is
+  // _bornTerm, as for Ca, P and protein.
+  fluidBand: (dol, wtG, bwG, ga) => {
+    const w = (bwG && wtG < bwG) ? bwG : wtG;
+    const rows = _bornTerm(wtG, bwG, ga) ? FLUID_CPG.term : w < 1000 ? FLUID_CPG.under1000
+      : w <= 1500 ? FLUID_CPG.from1000to1500 : FLUID_CPG.over1500;
+    const cpg = !dol || dol <= 1 ? rows[0] : dol <= 5 ? rows[dol - 1] : dol <= 7 ? rows[5] : rows[6];
+    const base = TARGETS.fluid(dol, wtG, bwG);
+    return [Math.min(base[0], cpg[0]), Math.max(base[1], cpg[1])];
+  },
 
   // GIR mg/kg/min — Joosten K et al. 2018 (ESPGHAN)
   // Preterm: start 4–8, target 8–10, max 12
@@ -1018,7 +1044,14 @@ const TARGETS = {
   // for every infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหมด");
   // it was 4, Mesotten R 5.4's preterm minimum, where the term minimum is 2.5.
   gir: () => [2.5, 12],
-  girTarget: () => [8, 10],    // optimal anabolic GIR
+  // The target by birth status and day (Pp, 2026-12-25; Thai CPG 2565 Table 4.1,
+  // the same figures as Mesotten R 5.4): the row's start on DOL 1, its target
+  // from DOL 2. No day known reads as day 1. Until then 8–10 for every infant.
+  // It grades nothing: the colours are gir's 2.5–12.
+  girTarget: (dol, wtG, bwG, ga) => {
+    const row = _bornTerm(wtG, bwG, ga) ? TARGETS.girTerm() : TARGETS.girPreterm();
+    return !dol || dol <= 1 ? row.start : row.target;
+  },
   girPreterm: () => ({ start: [4, 8], target: [8, 10], max: 12, step: 2 }),
   girTerm:    () => ({ start: [2.5, 5], target: [5, 10], max: 12 }),
 
@@ -1531,10 +1564,8 @@ function rangeStatus(value, [lo, hi], { hardHi = null, hardLo = null } = {}) {
 // source). From 2026-09-22 to 2026-10-27 it was 13, with 12–13 an amber
 // margin (Praew: "GIR bar turn red at >13").
 const GIR_HARD_HI = 12;
-// Energy ceiling — ESPGHAN 2022 EN: 140–160 kcal/kg/d only for suboptimal
-// growth, once protein and other nutrients are sufficient, and never above
-// 160 (CUPA 2023 lecture, slide 17). 140–160 grades amber, above 160 red.
-const KCAL_HARD_HI = 160;
+// Energy has no red: above its band it is amber at any figure, with no reason
+// asked (Pp, 2026-12-25). Until then above 160 kcal/kg/d was critical.
 // Hard limits that had no source from the first commit until the TPN team set
 // them (2026-10-25, provenance audit of 2026-10-17 § 3.8). Each is critical
 // above the figure, so it is ordered only with a reason; NPE:AA below 12 is a
@@ -4472,7 +4503,7 @@ window.NEOFEED_DATA = {
   // for by mistake alongside KCMH_STOCK; see the warning at its declaration.
   SALT_SOURCES_REFERENCE_ONLY: SALT_SOURCES,
   // Target systems (backward-compatible function API)
-  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
+  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, bornTerm: _bornTerm, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
   // mg per mmol (Na, K, Ca, P), for a page that converts between them
   EN_MG_PER_MMOL,
   // Comprehensive ESPGHAN reference object (for display panels)
@@ -4486,7 +4517,7 @@ window.NEOFEED_DATA = {
   rangeStatus, estimateOsmolarity, calcGIR, girToGPerKg, displayNum,
   // The ONE GIR grading — the Calculator and the Alerts page both call it, so
   // the same saved GIR can never be amber on one screen and red on the other.
-  girStatus, gradeNum, GIR_HARD_HI, KCAL_HARD_HI,
+  girStatus, gradeNum, GIR_HARD_HI,
   PROTEIN_HARD_HI, LIPID_IV_KCAL_PER_G, caPStatus, LIPID_IV_HARD_HI, K_IV_HARD_HI, NPE_IV_CRIT_LO, OSM_PERIPHERAL_MAX, DEX_PERIPHERAL_MAX_PCT,
   // Step 3's Lipid volume tap: the syringe to a whole mL, the dose from it;
   // both pumps' rates to 0.1 mL/hr and the hours they run; lipid g/kg/h on those

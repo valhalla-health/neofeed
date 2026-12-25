@@ -7,6 +7,35 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (8) — The GIR target follows the day and birth status, and a term infant's protein band is 1.5–3.5
+
+Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.protein`), `calculator.jsx`, `log.jsx`,
+`app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN`, `CR-TGT-KCAL` and `CR-TGT-FLUID` (Q36 to Q39). No dose, stop
+or printed figure moves; one red line, energy, goes, so `CONSTANTS_VERSION` stays.
+
+- **GIR.** The line under the meter said "target 8–10" for every infant on every day. It now reads preterm 4–8 on DOL 1
+  and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1, p. 22). The meter's green zone and the trend graph's
+  band follow. The colours stay on 2.5–12 and the ceiling on 12.
+- **Protein, term, parenteral targets.** 1.5–3.5 g/kg/d on every day, where a term infant had the preterm 1.5–2.5 and
+  2.5–3.5. The CPG's 1.5–3.0 (Table 2.1, p. 8) is for parenteral amino acid alone, and NeoFeed's figure adds the counted feed, so Pp joined
+  the two. The tile, the trend graph and the patient page's "Protein below DOL target" read it.
+- Term is by GA at birth, 37 weeks or more, as for Ca and P (Q34, Q35).
+- **Energy has no red on the high side.** Above 160 kcal/kg/d was critical, with a reason at Submit; it is now amber like any figure
+  outside the band (Pp, Q38). `KCAL_HARD_HI` and the rule `CR-KCAL-MAX` are gone.
+  The trend graph's latest figure turned red above 1.3 × the band; for energy it no longer does (Vera).
+- **GIR on the trend graph** is red only past 12, as in the Calculator: 1.3 × the new DOL 1 band would have made 6.6
+  red in a term infant. Below the band it is amber too (red under 0.7 × the low end until now): a DOL 2 infant still
+  stepping up at 5 is not an error (Vera).
+- **Fluid, trend graph.** The band joins Fanaroff Table 96.1 with Thai CPG 2565 Table 5.1 (p. 26) and Table 5.2 (p. 27):
+  term DOL 3 is 60–150, 1,200 g on DOL 5 is 80–180 (`TARGETS.fluidBand`, Q39). Step 1's default plan and the No-TPN
+  minimum still read Fanaroff's lower end. The Reference page shows both tables; its fluid badge said Jochum 2018,
+  which the table had not been since 2026-11-20.
+- **"ที่มาของตัวเลข" is gone from Step 3** (Pp: "ที่มาของตัวเลขอันนี้ไม่ต้องใส่ลงไป"): the row, its four buttons (GIR,
+  Osmolarity, Energy, Protein) and their panels, there since 2026-10-28 (NF-12). Step 2's breast-milk line stays.
+  `test/verify-show-working-1028.cjs` now checks that none of it shows, and keeps its milk-line checks.
+- The Reference page's GIR card gains "Term target", and its term amino-acid row says the 1.5–3.0 is amino acid alone.
+- Pp only; no second clinician.
+
 ## Session 2026-12-25 (7) — The Guidelines page has a tab on drugs with PN and on the filter
 
 Branch `claude/pn-drug-filter-guide`. `app.jsx` (`PN_DRUG_FILTER_GUIDE`, `PN_DRUG_FILTER_SOURCES`, `PnDrugFilterGuide`,
