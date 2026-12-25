@@ -730,7 +730,11 @@ clinical judgement. Everything else is engineering sequencing.
       tomorrow (`CHANGELOG.md` 2026-09-25 (1)). #121 fixes that one refusal with `withNow(Date.now(), …)`;
       this line is the class. Other harnesses also fix `TODAY` at load and were not swept. Start
       `Date.now()` just before midnight, run each of them at a few offsets, and pin any that fail the same
-      way.
+      way. **Swept 2026-12-25** (`CHANGELOG.md` 2026-12-25 (1)): the eleven that failed on
+      `review-0917-boot.cjs` are fixed there. Left, each seen red at one offset or more:
+      `verify-admin-census`, `verify-bed-transfer-0927`, `verify-calc-oracle`, `verify-mobile-bed-button`,
+      `verify-review-0917-backend-sync`, `verify-review-0917-backend-writes`, `verify-safety-fixes-0923`
+      and `verify-ward-requests-1204`.
 - [ ] 🧱 **infra · A hand-stubbed GAS harness can pass its "must reject" cases for the wrong reason.**
       `test/verify-input-validation.cjs:25` is `throws(name, fn)` — it asserts only that *something* was
       thrown, never what. It is the one harness left that stubs the GAS globals by hand (the other five
@@ -883,9 +887,9 @@ clinical judgement. Everything else is engineering sequencing.
       640 on its sticker, whose figure is the right one. **Built 2026-11-15** (`CHANGELOG.md` 2026-11-15 (4)): every whole
       number goes through `displayNum`, the printed front's Ca gluconate mg and oral supplements included;
       `verify-calc-sum.cjs` § 4 and `tools/ci_bans.js` `raw-round-display` hold it.
-- [ ] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
+- [x] 🧹 **chore · `verify-review-0917-session` §10 flakes across midnight.** It takes TODAY at module load while the
       app reads the real clock, so a run across 00:00 ICT gives a DOL off by one. Re-run it alone; it needs a pinned
-      jsdom clock.
+      jsdom clock. **Fixed 2026-12-25** in the shared boot (`CHANGELOG.md` 2026-12-25 (1)).
 - [ ] 💊 **product · An Addamel N field for the older-children ward** (Pp, 2026-10-30), its own PR. The form
       prints "☐ Addamel N" and never offers it. `stickerFigures` leaves both Addamel rows null when it is
       ticked, because the calc has no volume for it, so a field means a volume there too.
