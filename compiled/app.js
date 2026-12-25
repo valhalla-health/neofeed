@@ -1476,6 +1476,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (noBed && !D_A.TEST_AREA_OPEN) return Promise.resolve({ ok: false, refused: true, error: "เลือกเตียงก่อนลงทะเบียน" });
     const asTest = GAS_ON && noBed;
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
+    const older = D_A.olderChildStop(p0);
+    if (older) return Promise.resolve({ ok: false, refused: true, error: older });
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });
     const bedWard = D_A.wardGroup(p0.currentBed);
@@ -2352,7 +2354,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = f
   const deltaPct = delta / patient.bw * 100;
   const [wtLabel, wtColor] = patient.bw < 1e3 ? ["ELBW", "var(--crit)"] : patient.bw < 1500 ? ["VLBW", "var(--warn)"] : patient.bw < 2500 ? ["LBW", "var(--ink-3)"] : [null, null];
   const deltaColor = deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)";
-  const bedText = patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
   return /* @__PURE__ */ React.createElement("div", { className: `patient-head${open ? " open" : ""}` }, /* @__PURE__ */ React.createElement(
     "button",
     {
@@ -2366,7 +2368,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = f
     /* @__PURE__ */ React.createElement("span", { className: "psc-name" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")),
     /* @__PURE__ */ React.createElement("span", { className: "psc-meta" }, /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), "DOL ", /* @__PURE__ */ React.createElement("span", { className: "num psc-dol" }, displayDol), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-wt", style: deltaPct < -10 ? { color: "var(--crit)" } : void 0 }, currentW.toLocaleString(), " g"), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmtGA(D_A.pmaShort(patient.ga, displayDol)))),
     /* @__PURE__ */ React.createElement("span", { className: "psc-toggle", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(Icon, { name: open ? "chevronUp" : "chevronDown", size: 18, stroke: 2.2 }))
-  ), /* @__PURE__ */ React.createElement("div", { className: "patient-strip", id: "patient-strip-full" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—")), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--brand-2)", fontWeight: 700 } }, displayDol)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement("div", { className: "patient-strip", id: "patient-strip-full" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—", D_A.isTestSession(patient.sessionId) && /* @__PURE__ */ React.createElement("span", { className: "chip warn", style: { marginLeft: 6, fontSize: 10.5 } }, "TEST")), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—")), " · DOL ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { color: "var(--brand-2)", fontWeight: 700 } }, displayDol)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn sm",
@@ -2794,8 +2796,8 @@ function LoginScreen({ onLogin, notice = null }) {
   ))), error && /* @__PURE__ */ React.createElement("div", { className: "login-error", style: { maxWidth: 320, width: "100%" } }, /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", style: { display: "inline-flex", verticalAlign: "-2px", marginRight: 6 } }, /* @__PURE__ */ React.createElement(Icon, { name: "warn", size: 15, stroke: 2.2 })), error, /บัญชีเภสัช/.test(error) && /* @__PURE__ */ React.createElement(React.Fragment, null, " ", /* @__PURE__ */ React.createElement("a", { href: "tpn-room.html" }, "เปิดหน้าห้อง TPN"))), /* @__PURE__ */ React.createElement("div", { className: "login-contact" }, /* @__PURE__ */ React.createElement("div", { className: "login-endorse" }, /* @__PURE__ */ React.createElement("span", null, "by Valhalla Health · © 2026"))), /* @__PURE__ */ React.createElement("style", null, `@keyframes spin { to { transform: rotate(360deg); } }`));
 }
 const CENSUS_WARDS = [
-  ...D_A.WARDS.map((w) => ({ ward: w.key, label: w.label })),
-  { ward: "other", label: "อื่นๆ" }
+  ...D_A.WARDS.map((w) => ({ ward: w.key, label: w.label, onlyWhenUsed: !!w.group })),
+  { ward: "other", label: "อื่นๆ", onlyWhenUsed: true }
 ];
 const CENSUS_WINDOW_DAYS = 7;
 function buildCensus(patients, log, today) {
@@ -2855,13 +2857,13 @@ function buildCensus(patients, log, today) {
     w.beds.add(bed);
     holders.set(bed, (holders.get(bed) || 0) + 1);
   }
-  const wards = CENSUS_WARDS.filter(({ ward }) => ward !== "other" || by.other.active > 0).map(({ ward, label }) => {
+  const wards = CENSUS_WARDS.filter(({ ward, onlyWhenUsed }) => !onlyWhenUsed || by[ward].active > 0).map(({ ward, label }) => {
     const { beds, ...counts } = by[ward];
     const capacity = ward === "other" ? null : D_A.BED_OPTIONS.filter((b) => D_A.wardGroup(b) === ward).length;
     return { ward, label, capacity, occupied: beds.size, ...counts };
   });
   const sum = (k) => wards.reduce((s, w) => s + w[k], 0);
-  const total = { ward: "total", label: "ทั้ง unit", capacity: D_A.BED_OPTIONS.length };
+  const total = { ward: "total", label: "ทั้ง unit", capacity: wards.reduce((s, w) => s + (w.capacity || 0), 0) };
   ["occupied", "active", "logged", "needs", "draft", "parked", "crit", "warn"].forEach((k) => {
     total[k] = sum(k);
   });
@@ -2940,7 +2942,7 @@ function CensusList({ census, patients, open, onClose, onSelect }) {
       onClick: () => onSelect && onSelect(p.sessionId),
       disabled: !onSelect
     },
-    /* @__PURE__ */ React.createElement("div", { className: "census-row-top" }, /* @__PURE__ */ React.createElement("span", { className: "chip" }, D_A.isParked(p) ? `รอเตียง · จาก ${D_A.lastBed(p) || "—"}` : p.currentBed || "ไม่มีเตียง"), /* @__PURE__ */ React.createElement("span", { className: "census-row-name" }, D_A.patientName(p) || "—"), open.key === "all" && !D_A.isOnUnit(p) && /* @__PURE__ */ React.createElement("span", { className: "chip" }, p.status), open.key === "needs" && draft && /* @__PURE__ */ React.createElement("span", { className: "chip warn" }, "draft")),
+    /* @__PURE__ */ React.createElement("div", { className: "census-row-top" }, /* @__PURE__ */ React.createElement("span", { className: "chip" }, D_A.isParked(p) ? `รอเตียง · จาก ${D_A.bedLabelOf(D_A.lastBed(p)) || "—"}` : D_A.bedLabelOf(p.currentBed) || "ไม่มีเตียง"), /* @__PURE__ */ React.createElement("span", { className: "census-row-name" }, D_A.patientName(p) || "—"), open.key === "all" && !D_A.isOnUnit(p) && /* @__PURE__ */ React.createElement("span", { className: "chip" }, p.status), open.key === "needs" && draft && /* @__PURE__ */ React.createElement("span", { className: "chip warn" }, "draft")),
     showFindings && alerts.length > 0 && /* @__PURE__ */ React.createElement("ul", { className: "census-row-findings" }, alerts.map((a) => /* @__PURE__ */ React.createElement("li", { key: a.id, className: a.level }, /* @__PURE__ */ React.createElement("b", null, a.level === "crit" ? "Critical" : "Caution", " · ", a.title), a.body ? /* @__PURE__ */ React.createElement("span", null, " — ", a.body) : null)))
   )));
 }
@@ -2958,7 +2960,7 @@ function usageDay(weekStart) {
 function UsageChart({ weeks }) {
   const cellOf = (w, ward) => w && w.byWard && w.byWard[ward] || {};
   const n = (c, k) => Number(c[k]) || 0;
-  const wards = CENSUS_WARDS.filter(({ ward }) => ward !== "other" || weeks.some((w) => n(cellOf(w, "other"), "total") > 0));
+  const wards = CENSUS_WARDS.filter(({ ward, onlyWhenUsed }) => !onlyWhenUsed || weeks.some((w) => n(cellOf(w, ward), "total") > 0));
   const types = USAGE_TYPE_STYLE.filter((t) => t.type === "TPN" || weeks.some((w) => wards.some(({ ward }) => n(cellOf(w, ward), t.type) > 0)));
   const max = Math.max(1, ...weeks.flatMap((w) => wards.map(({ ward }) => n(cellOf(w, ward), "total"))));
   const last = weeks[weeks.length - 1];
@@ -3133,7 +3135,7 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
   const withAlerts = census.total.crit + census.total.warn;
   const m = census.movement;
   const flags = [
-    ...census.doubleBooked.map((d) => `เตียงซ้อน ${d.bed} (${d.n} ราย)`),
+    ...census.doubleBooked.map((d) => `เตียงซ้อน ${D_A.bedLabelOf(d.bed)} (${d.n} ราย)`),
     ...census.unbedded ? [`ยังไม่ระบุเตียง ${census.unbedded} ราย`] : [],
     ...census.offList ? [`เตียงนอกรายการ ${census.offList} ราย`] : []
   ];
@@ -3172,7 +3174,7 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
       /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 30, fontWeight: 500, color: c } }, v)
     );
   })), /* @__PURE__ */ React.createElement("div", { className: "card census-card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "dashboard", size: 14, color: "var(--brand)" }), " Census", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, fmtDate(today), " · เฉพาะผู้ป่วยที่ยังอยู่ใน unit")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("div", { className: "census-grid" }, census.wards.map((w) => /* @__PURE__ */ React.createElement(CensusWard, { key: w.ward, w, open, onOpen: setOpen })), /* @__PURE__ */ React.createElement(CensusWard, { w: census.total, open, onOpen: setOpen })), /* @__PURE__ */ React.createElement(CensusList, { census, patients, open, onClose: () => setOpen(null), onSelect }), /* @__PURE__ */ React.createElement("div", { className: "census-note census-movement" }, "ความเคลื่อนไหว ", census.windowDays, " วัน · รับใหม่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.admitted), " · ", "Discharged ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Discharged), " · ", "Transferred ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Transferred), " · ", "Expired ", /* @__PURE__ */ React.createElement("span", { className: "num" }, m.Expired)), flags.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "census-flags", role: "note" }, /* @__PURE__ */ React.createElement("strong", null, "ต้องตรวจสอบ"), " · ", flags.join(" · "), " — ค้นหาเลขเตียงในหน้า Patients เพื่อแก้"), /* @__PURE__ */ React.createElement("div", { className: "census-note" }, "Critical / Caution นับเป็นจำนวนทารก ตามระดับที่รุนแรงที่สุดของแต่ละราย และไม่หักการ Acknowledge ของเครื่องใด · กดตัวเลขเพื่อดูรายชื่อ กดชื่อเพื่อเปิดผู้ป่วย"))), loadUsage && /* @__PURE__ */ React.createElement(UsageCard, { load: loadUsage }), staffWards && /* @__PURE__ */ React.createElement(StaffWardsCard, { api: staffWards }), /* @__PURE__ */ React.createElement("div", { className: "card admin-recent-log", ref: recentRef }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "log", size: 14, color: "var(--brand)" }), " Recent log entries", /* @__PURE__ */ React.createElement("span", { className: "h-meta" }, allEntries.length, " total")), /* @__PURE__ */ React.createElement("div", { className: "card-b admin-recent", style: { padding: 0 } }, /* @__PURE__ */ React.createElement("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: 12.5 } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { style: { background: "var(--bg-2)", textAlign: "left" } }, /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Session"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Bed"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "DOL"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Wt (g)"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "kcal"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Protein"), /* @__PURE__ */ React.createElement("th", { style: { padding: "8px 12px", fontWeight: 500, color: "var(--ink-3)" } }, "Route"))), /* @__PURE__ */ React.createElement("tbody", null, allEntries.slice(-20).reverse().map(
-    (e, i) => /* @__PURE__ */ React.createElement("tr", { key: i, style: { borderTop: "1px solid var(--line-2)" } }, /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.sid), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.bed), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.showDol), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, Number(e.weight) > 0 ? D_A.displayNum(e.weight, 2) : "—"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.kcal, 2)), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.pro, 2)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--ink-2)" } }, e.route))
+    (e, i) => /* @__PURE__ */ React.createElement("tr", { key: i, style: { borderTop: "1px solid var(--line-2)" } }, /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.sid), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.bedLabelOf(e.bed)), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, e.showDol), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, Number(e.weight) > 0 ? D_A.displayNum(e.weight, 2) : "—"), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.kcal, 2)), /* @__PURE__ */ React.createElement("td", { className: "num", style: { padding: "8px 12px" } }, D_A.displayNum(e.pro, 2)), /* @__PURE__ */ React.createElement("td", { style: { padding: "8px 12px", color: "var(--ink-2)" } }, e.route))
   ))))));
 }
 function BottomNav({ view, setView, alertCount, alertLevel, logCount, role }) {

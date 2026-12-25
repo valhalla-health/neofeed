@@ -273,5 +273,5 @@ function backendView(gasSrc, beds) {
   };
 }
 
-module.exports = { ROOT, FIXED_NOW, BED_VARIANTS, addDays, norm, seedOf, patients, wardLog, usageReply, mount, screenViews,
+module.exports = { loadCore, ROOT, FIXED_NOW, BED_VARIANTS, addDays, norm, seedOf, patients, wardLog, usageReply, mount, screenViews,
   loadCore, roomView, backendView, wardKeys };

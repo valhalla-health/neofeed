@@ -4,7 +4,7 @@
 //
 //   § 1  the ward page: the tiles of the wards the account holds, then ทดสอบระบบ; no list (a backend
 //        from before) is every ward, as before; an empty list says the account has no ward
-//   § 1b สก.: a tap lists its wards, none of them open
+//   § 1b สก.: for an admin a tap lists the wards to come, none of which can be pressed
 //   § 2  "TPN ทั้งหอ": the same tabs
 //   § 3  the Admin page's "หอของแต่ละบัญชี" card: lists doctors and nurses with a box per ward, saves one
 //        account's wards through setStaffWards, shows a refusal in the server's words, says when the
@@ -55,31 +55,31 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
 
   // Doctor: the wards the admin gave, and nothing else (Pp, 2026-12-23).
   const bedded = P.filter(p => D.patientWard(p) !== 'other');
-  const soon = () => !!probe().querySelector('.ward-soon');
+  const soon = () => !!probe().querySelector('.ward-sk');
   for (const [role, wards, want, wantSoon] of [['doctor', ['SCN'], ['SCN'], false], ['nurse', ['NICU'], ['NICU'], false],
     ['doctor', [], [], false], ['admin', ['NICU', 'SCN'], ['NICU', 'SCN'], true]]) {
     await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: noop, onPrintList: noop, wards, role }));
     T.eq(`1.8 ${role} holding ${wards.join('+') || 'none'}: those tiles, สก. ${wantSoon ? 'named' : 'absent'}`, [tiles(), soon()], [want, wantSoon]);
   }
 
-  // ── § 1b สก.: a tap lists its wards (Pp, 2026-12-25). None is open: only the newborn rules exist, so
-  // no ward here may take an infant or be picked. ──
-  console.log('\n── § 1b the wards behind สก. ──');
+  // ── § 1b สก. for an admin: a tap also lists the wards to come (Pp, 2026-12-25). The open ones are
+  // verify-sk-wards-1225.cjs § 6. ──
+  console.log('\n── § 1b the wards of สก. to come ──');
   const picks = [];
   await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: (w) => picks.push(w), onPrintList: noop, wards: ['NICU', 'SCN'], role: 'admin' }));
-  const sk = () => probe().querySelector('button.ward-soon');
+  const sk = () => probe().querySelector('button.ward-sk');
   const soonRows = () => [...probe().querySelectorAll('.ward-soon-list li')];
   const tap = async (el) => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await flush(); };
   T.eq('1b.1 closed at first: a button, and no list', [!!sk(), sk() && sk().getAttribute('aria-expanded'), soonRows().length], [true, 'false', 0]);
   if (sk()) await tap(sk());
-  T.eq('1b.2 a tap lists the wards in Pp\'s order, each with its former name', soonRows().map(r => [...r.children].map(W.norm)), [
-    ['สก 18A', 'เดิม 21C'], ['สก 18B', 'เดิม 19C1'], ['สก 17A', 'เดิม 28B'], ['สก 17B', 'เดิม 19C1'], ['สก 16A', 'เดิม 18C'],
-    ['สก 16B', 'Transplant'], ['สก 15A', 'เดิม 15G1 เด็กเล็ก'], ['สก 15B', 'เดิม 15G2 เด็กโต'], ['สก 14B', 'PedSx'], ['สก 6 และ IPCCU'], ['ภส 18C', 'PICU']]);
-  T.ok('1b.3 …says they are not open yet', /ยังใช้ NeoFeed ไม่ได้/.test(W.norm(probe().querySelector('.ward-soon-list'))));
+  T.eq('1b.2 a tap lists them in Pp\'s order, each with its former name', soonRows().map(r => [...r.children].map(W.norm)), [
+    ['สก 18A', 'เดิม 21C'], ['สก 18B', 'เดิม 19C1'], ['สก 17A', 'เดิม 28B'], ['สก 17B', 'เดิม 19C2'], ['สก 16A', 'เดิม 18C'],
+    ['สก 16B', 'Transplant'], ['สก 15B', 'เดิม 15G2 เด็กโต'], ['สก 14B', 'PedSx']]);
+  T.ok('1b.3 …says they are not open yet', /ยังไม่เปิดใช้ 8 วอร์ด/.test(W.norm(probe().querySelector('.ward-soon-list'))));
   T.eq('1b.4 …and holds nothing to press', probe().querySelectorAll('.ward-soon-list button, .ward-soon-list a, .ward-soon-list input').length, 0);
   for (const r of soonRows()) await tap(r);
   T.eq('1b.5 a tap on a row picks no ward', picks, []);
-  T.eq('1b.6 the ward table still holds NICU and SCN only', D.WARDS.map(w => w.key), ['NICU', 'SCN']);
+  T.eq('1b.6 none of them is in the ward table', D.WARDS.map(w => w.label).filter(l => soonRows().some(r => W.norm(r.children[0]) === l)), []);
   if (sk()) await tap(sk());
   T.eq('1b.7 a second tap closes the list', [soonRows().length, sk() && sk().getAttribute('aria-expanded')], [0, 'false']);
 

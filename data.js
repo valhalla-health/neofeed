@@ -3503,6 +3503,11 @@ function moveGrowthRows(rows, shift, admitDolBefore, admitDolAfter) {
 //                 QI_SubmitTimes ("other" is taken: no bed, or a bed in no row)
 //   label, sub    the tile's two lines ("TPN ทั้งหอ" and the census use label)
 //   stickerLabel  the ward on the TPN room's bag sticker
+//   bedLabel      (optional) how a flat bed reads on screen and paper: "<bedLabel>-<n>", so
+//                 "SK15A 1" shows as "สก 15A-1" (bedLabelOf). Without it a bed shows as stored.
+//   group         (optional) the wards behind one tile, "สก". A new record on a ward with a
+//                 group must be under the newborn age line (olderChildStop)
+//   tpnPending    (optional) the TPN room has not given stickerLabel and deadVolMl yet
 //   beds          runs of beds, each a prefix and either `count` (flat beds
 //                 "<prefix> 1" … "<prefix> <count>") or `rooms` (beds per room:
 //                 [2, 2, 4] is "<prefix> 1-1", "1-2", "2-1", "2-2", "3-1" … "3-4")
@@ -3539,6 +3544,17 @@ const WARDS = freezeWards([
     beds: [{ prefix: "NICU", count: 12 }, { prefix: "iso", rooms: [2, 2, 4] }], deadVolMl: NEWBORN_DEAD_VOL_ML },
   { key: "SCN", label: "SCN", sub: "SCN 1–30", stickerLabel: "9B1(SCN)",
     beds: [{ prefix: "SCN", count: 30 }], deadVolMl: NEWBORN_DEAD_VOL_ML },
+  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). `tpnPending`: the TPN room has not given
+  // the sticker label and dead space, so neither is guessed: the room cannot print the sticker, and a TPN order
+  // needs its dead space typed. Fill both and drop the flag when the room answers.
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", bedLabel: "สก 15A", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "SK15A", count: 10 }], deadVolMl: null },
+  { key: "SK6", label: "สก 6", sub: "เตียง 1–10", bedLabel: "สก 6", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "SK6", count: 10 }], deadVolMl: null },
+  { key: "SK6IPCCU", label: "สก 6 IPCCU", sub: "เตียง 1–10", bedLabel: "สก 6 IPCCU", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "SK6IPCCU", count: 10 }], deadVolMl: null },
+  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", bedLabel: "PICU", group: "สก", tpnPending: true,
+    stickerLabel: "", beds: [{ prefix: "PICU", count: 10 }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({
@@ -3591,6 +3607,15 @@ function normalizeBed(bed) {
   return `${run.prefix} ${m[2]}`;
 }
 
+// A bed as people read it: "SK15A 1" is "สก 15A-1" (its ward's bedLabel); NICU, SCN, iso and a
+// free-text bed read as stored. For the screen and paper only: a record always holds normalizeBed's.
+function bedLabelOf(bed) {
+  const s = normalizeBed(bed);
+  const m = s.match(BED_LABEL_RE);
+  const ward = m ? wardByKey(bedRunOf(m[1]).ward) : null;
+  return ward && ward.bedLabel ? `${ward.bedLabel}-${m[2]}` : String(bed ?? "");
+}
+
 // The canonical bed list, from the ward table. It lives here rather than in
 // registry.jsx because three things need it and only one of them is a
 // dropdown: the picker, the one-patient-per-bed occupancy guard, and the
@@ -3638,6 +3663,28 @@ function wardGroup(bed) {
 // (_ruleSetOf) and refuses an order whose set differs from it;
 // test/verify-rule-set.cjs compares the two.
 // ============================================================
+// The newborn age line (Pp, 2026-12-23): under 28 days, or born before 37 weeks and under 44+0 weeks PMA.
+// Older than that needs the older-child rules, which do not exist yet, so no such child may be registered on a
+// ward with a `group` (สก.). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs
+// keeps the same rule (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
+const NEWBORN_LINE = Object.freeze({ ageDays: 28, termWk: 37, pmaDays: 44 * 7 });
+// null when the dates do not say.
+function pastNewbornLine(dob, onDate, ga) {
+  const age = daysBetweenDateStr(normalizeDateStr(dob), normalizeDateStr(onDate));
+  if (age == null || age < 0) return null;
+  if (age < NEWBORN_LINE.ageDays) return false;
+  const g = Number(ga);
+  if (g > 0 && g < NEWBORN_LINE.termWk) {
+    const gaDays = Math.floor(g) * 7 + Math.round((g - Math.floor(g)) * 10);
+    if (gaDays + age < NEWBORN_LINE.pmaDays) return false;
+  }
+  return true;
+}
+const OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+function olderChildStop(p) {
+  const ward = wardByKey(patientWard(p));
+  return ward && ward.group && pastNewbornLine(p.dob, p.admissionDate, p.ga) === true ? OLDER_CHILD_MSG : "";
+}
 const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
   return "newborn";
@@ -3689,7 +3736,13 @@ function vitaminMlPerDay(stockKey, wtKg) {
 // as every order had before the ward table held it (Quick calc included).
 function defaultDeadVolFor(patient) {
   const ward = wardByKey(patientWard(patient));
+  if (ward && ward.tpnPending) return 0;   // not known: typed for each order (deadVolPending)
   return ward ? ward.deadVolMl : NEWBORN_DEAD_VOL_ML;
+}
+// Whether the TPN room still owes this patient's ward its dead space: an order with a bag then needs one typed.
+function deadVolPending(patient) {
+  const ward = wardByKey(patientWard(patient));
+  return !!(ward && ward.tpnPending);
 }
 // The labels of the wards that start at `ml` of dead space, in table order.
 // The calculator's dead-space hint names them ("NICU/SCN starts at 30").
@@ -3912,7 +3965,7 @@ function bedBlocker(patients, record) {
 // same option again. The server words its own refusal (_bedConflict).
 function bedTakenMsg(bed, holder) {
   const who = patientName(holder) || holder.sessionId;
-  return `เตียง ${bed} มี ${who} อยู่แล้ว — ต้องย้าย ${who} ออกก่อน (Transfer) จึงจะบันทึกเตียงนี้ได้`;
+  return `เตียง ${bedLabelOf(bed)} มี ${who} อยู่แล้ว — ต้องย้าย ${who} ออกก่อน (Transfer) จึงจะบันทึกเตียงนี้ได้`;
 }
 
 // A patient "parked" mid-move (Praew, 2026-09-23: "ย้ายเตียงแปะไว้ก่อน"): they
@@ -4323,7 +4376,9 @@ function bedSearchRank(p, q) {
     return num === q ? 50 : num.startsWith(q) ? 30 : 0;
   }
   const flat = q.replace(/\s+/g, "");
-  return flat.length >= 2 && bed.replace(/\s+/g, "").includes(flat) ? 30 : 0;
+  // "สก 15A" as it reads on screen, or "SK15A" as stored.
+  const reads = [bed, bedLabelOf(bed).toLowerCase()].map(b => b.replace(/\s+/g, ""));
+  return flat.length >= 2 && reads.some(b => b.includes(flat)) ? 30 : 0;
 }
 
 // How well one patient answers the search box: 0 is not at all, and higher is
@@ -4453,7 +4508,7 @@ window.NEOFEED_DATA = {
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
-  WARDS, WARD_BED_RUNS, wardByKey,
+  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,

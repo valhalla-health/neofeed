@@ -116,7 +116,7 @@ if (argv[0] === '--part') {
       [r.wardList, r.newSessionBed, r.wardTpn].forEach(drop);
       Object.values(r.wardTpn).forEach(t => { t.tabs = t.tabs.filter(x => !labels.includes(x)); });
       r.picker = r.picker.filter(([v]) => !bedOf(v));
-      Object.keys(r.transfer).forEach(k => { r.transfer[k] = r.transfer[k].filter(t => !prefixes.some(p => t.startsWith(`${p} · `))); });
+      Object.keys(r.transfer).forEach(k => { r.transfer[k] = r.transfer[k].filter(t => ![...prefixes, ...labels].some(p => t.startsWith(`${p} · `))); });
       r.census.wards = r.census.wards.filter(w => !keys.has(w.ward));
       delete r.census.total;
       r.censusCards = r.censusCards.filter(t => !labels.some(l => t.startsWith(l)));

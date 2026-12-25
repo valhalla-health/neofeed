@@ -2272,6 +2272,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (noBed && !D_A.TEST_AREA_OPEN) return Promise.resolve({ ok: false, refused: true, error: "เลือกเตียงก่อนลงทะเบียน" });
     const asTest = GAS_ON && noBed;
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
+    const older = D_A.olderChildStop(p0);
+    if (older) return Promise.resolve({ ok: false, refused: true, error: older });
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });
     // The ward list asked about its own ward (EntryLockNotice). A bed picked in
@@ -3550,7 +3552,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = f
     : patient.bw < 2500 ? ["LBW", "var(--ink-3)"]
     : [null, null];
   const deltaColor = deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)";
-  const bedText = patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
   return (
     <div className={`patient-head${open ? " open" : ""}`}>
     {/* On a phone the card below starts collapsed to this one line (Pp,
@@ -3587,7 +3589,7 @@ function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = f
           <div>
             <div className="id">{D_A.patientName(patient) || "—"}{D_A.isTestSession(patient.sessionId) && <span className="chip warn" style={{ marginLeft: 6, fontSize: 10.5 }}>TEST</span>}</div>
             <div className="bed">
-              Bed <span className="num">{patient.currentBed || (D_A.isParked(patient) ? "รอเตียง" : "—")}</span>
+              Bed <span className="num">{D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—")}</span>
               {" · DOL "}
               <span className="num" style={{ color:"var(--brand-2)", fontWeight:700 }}>{displayDol}</span>
             </div>
@@ -4295,8 +4297,8 @@ function LoginScreen({ onLogin, notice = null }) {
 //                     unit an admin is looking at
 // One card per ward in the ward table (data.js WARDS), in its order, then อื่นๆ.
 const CENSUS_WARDS = [
-  ...D_A.WARDS.map(w => ({ ward: w.key, label: w.label })),
-  { ward: "other", label: "อื่นๆ" },
+  ...D_A.WARDS.map(w => ({ ward: w.key, label: w.label, onlyWhenUsed: !!w.group })),
+  { ward: "other", label: "อื่นๆ", onlyWhenUsed: true },
 ];
 const CENSUS_WINDOW_DAYS = 7;
 function buildCensus(patients, log, today) {
@@ -4330,15 +4332,15 @@ function buildCensus(patients, log, today) {
     holders.set(bed, (holders.get(bed) || 0) + 1);
   }
   const wards = CENSUS_WARDS
-    // "อื่นๆ" only when someone is in it — the same rule as the ward gate.
-    .filter(({ ward }) => ward !== "other" || by.other.active > 0)
+    // "อื่นๆ" and a ward of สก. only when someone is in it.
+    .filter(({ ward, onlyWhenUsed }) => !onlyWhenUsed || by[ward].active > 0)
     .map(({ ward, label }) => {
       const { beds, ...counts } = by[ward];
       const capacity = ward === "other" ? null : D_A.BED_OPTIONS.filter(b => D_A.wardGroup(b) === ward).length;
       return { ward, label, capacity, occupied: beds.size, ...counts };
     });
   const sum = (k) => wards.reduce((s, w) => s + w[k], 0);
-  const total = { ward: "total", label: "ทั้ง unit", capacity: D_A.BED_OPTIONS.length };
+  const total = { ward: "total", label: "ทั้ง unit", capacity: wards.reduce((s, w) => s + (w.capacity || 0), 0) };   // the wards shown
   ["occupied", "active", "logged", "needs", "draft", "parked", "crit", "warn"].forEach(k => { total[k] = sum(k); });
   total.who = Object.fromEntries(Object.keys(blank().who).map(k => [k, wards.flatMap(w => w.who[k])]));
 
@@ -4446,7 +4448,7 @@ function CensusList({ census, patients, open, onClose, onSelect }) {
         <button type="button" key={p.sessionId} className="census-row" data-sid={p.sessionId}
           onClick={() => onSelect && onSelect(p.sessionId)} disabled={!onSelect}>
           <div className="census-row-top">
-            <span className="chip">{D_A.isParked(p) ? `รอเตียง · จาก ${D_A.lastBed(p) || "—"}` : (p.currentBed || "ไม่มีเตียง")}</span>
+            <span className="chip">{D_A.isParked(p) ? `รอเตียง · จาก ${D_A.bedLabelOf(D_A.lastBed(p)) || "—"}` : (D_A.bedLabelOf(p.currentBed) || "ไม่มีเตียง")}</span>
             <span className="census-row-name">{D_A.patientName(p) || "—"}</span>
             {open.key === "all" && !D_A.isOnUnit(p) && <span className="chip">{p.status}</span>}
             {open.key === "needs" && draft && <span className="chip warn">draft</span>}
@@ -4490,9 +4492,9 @@ function usageDay(weekStart) {
 function UsageChart({ weeks }) {
   const cellOf = (w, ward) => (w && w.byWard && w.byWard[ward]) || {};
   const n = (c, k) => Number(c[k]) || 0;
-  // อื่นๆ only once it has an order, the census's rule; the legend lists the
+  // อื่นๆ and a ward of สก. only once it has an order, the census's rule; the legend lists the
   // types that occur (TPN always).
-  const wards = CENSUS_WARDS.filter(({ ward }) => ward !== "other" || weeks.some(w => n(cellOf(w, "other"), "total") > 0));
+  const wards = CENSUS_WARDS.filter(({ ward, onlyWhenUsed }) => !onlyWhenUsed || weeks.some(w => n(cellOf(w, ward), "total") > 0));
   const types = USAGE_TYPE_STYLE.filter(t => t.type === "TPN" ||
     weeks.some(w => wards.some(({ ward }) => n(cellOf(w, ward), t.type) > 0)));
   const max = Math.max(1, ...weeks.flatMap(w => wards.map(({ ward }) => n(cellOf(w, ward), "total"))));
@@ -4738,7 +4740,7 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
   const withAlerts = census.total.crit + census.total.warn;
   const m = census.movement;
   const flags = [
-    ...census.doubleBooked.map(d => `เตียงซ้อน ${d.bed} (${d.n} ราย)`),
+    ...census.doubleBooked.map(d => `เตียงซ้อน ${D_A.bedLabelOf(d.bed)} (${d.n} ราย)`),
     ...(census.unbedded ? [`ยังไม่ระบุเตียง ${census.unbedded} ราย`] : []),
     ...(census.offList ? [`เตียงนอกรายการ ${census.offList} ราย`] : []),
   ];
@@ -4857,7 +4859,7 @@ function AdminDashboard({ patients, log, lastSync, signInTiming = null, includeA
               {allEntries.slice(-20).reverse().map((e, i) =>
                 <tr key={i} style={{ borderTop: "1px solid var(--line-2)" }}>
                   <td className="num" style={{ padding: "8px 12px" }}>{e.sid}</td>
-                  <td className="num" style={{ padding: "8px 12px" }}>{e.bed}</td>
+                  <td className="num" style={{ padding: "8px 12px" }}>{D_A.bedLabelOf(e.bed)}</td>
                   <td className="num" style={{ padding: "8px 12px" }}>{e.showDol}</td>
                   {/* At most 2 decimals, no trailing zero; the Sheet keeps the
                       full figure (Praew, 2026-09-22 — it printed 60.80000000000001). */}

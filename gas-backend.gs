@@ -1076,17 +1076,25 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest f6fc6b17463b). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest d71e3b542837). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
     {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
-    {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"}
+    {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
+    {"key":"SK15A","label":"สก 15A","stickerLabel":"","bedLabel":"สก 15A","group":"สก"},
+    {"key":"SK6","label":"สก 6","stickerLabel":"","bedLabel":"สก 6","group":"สก"},
+    {"key":"SK6IPCCU","label":"สก 6 IPCCU","stickerLabel":"","bedLabel":"สก 6 IPCCU","group":"สก"},
+    {"key":"PICU","label":"PICU","stickerLabel":"","bedLabel":"PICU","group":"สก"}
   ],
   "runs": [
     {"prefix":"NICU","ward":"NICU","rooms":false},
     {"prefix":"iso","ward":"NICU","rooms":true},
-    {"prefix":"SCN","ward":"SCN","rooms":false}
+    {"prefix":"SCN","ward":"SCN","rooms":false},
+    {"prefix":"SK15A","ward":"SK15A","rooms":false},
+    {"prefix":"SK6","ward":"SK6","rooms":false},
+    {"prefix":"SK6IPCCU","ward":"SK6IPCCU","rooms":false},
+    {"prefix":"PICU","ward":"PICU","rooms":false}
   ]
 };
 // ── end of the generated ward table ──
@@ -1187,6 +1195,35 @@ function _patientWardOf(currentBed, bedHistory) {
     if (last) return _wardOfBed(last);
   }
   return "";
+}
+
+// A bed as people read it, in a message only: "SK15A 1" is "สก 15A-1". Mirrors data.js bedLabelOf.
+function _bedLabelOf(bed) {
+  var s = _normBed(bed);
+  var m = s.match(WARD_BED_LABEL_RE);
+  var run = m ? _wardBedRun(m[1]) : null;
+  var ward = run ? WARD_TABLE.wards.filter(function (w) { return w.key === run.ward; })[0] : null;
+  return ward && ward.bedLabel ? ward.bedLabel + "-" + m[2] : s;
+}
+
+// The newborn age line for the wards with a `group` (สก.; Pp, 2026-12-23 and 2026-12-25): under 28 days, or born
+// before 37 weeks and under 44+0 weeks PMA. An older child needs rules that do not exist yet, so registerPatient
+// refuses one on those wards, whatever PAED_ENABLED says. NICU and SCN are as before, and a record already on the
+// unit may be moved to สก. Mirrors data.js pastNewbornLine; test/verify-sk-wards-1225.cjs compares the two.
+var OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+// null when the dates do not say.
+function _pastNewbornLine(dob, onDate, ga) {
+  var a = Date.parse(String(_fmtDate(dob || "")).trim() + "T00:00:00Z");
+  var b = Date.parse(String(_fmtDate(onDate || "")).trim() + "T00:00:00Z");
+  if (isNaN(a) || isNaN(b) || b < a) return null;
+  var age = Math.floor((b - a) / 86400000);
+  if (age < 28) return false;
+  var g = Number(ga);
+  if (g > 0 && g < 37 && Math.floor(g) * 7 + Math.round((g - Math.floor(g)) * 10) + age < 44 * 7) return false;
+  return true;
+}
+function _wardHasGroup(key) {
+  return WARD_TABLE.wards.some(function (w) { return w.key === key && !!w.group; });
 }
 
 // ── Rule sets (openspec/changes/paediatric-wards, design D3; tasks group 3) ──
@@ -4600,6 +4637,48 @@ function applyStaffWardsMigration() {
   return migrateStaffWards(true);
 }
 
+// ── applySkWardsGrant — run once from the editor, after the deploy that adds the wards ──
+// Pp, 2026-12-25: every doctor named in the Staff sheet now may use all of สก.'s wards. Adds the wards of the
+// table that have a `group` to every doctor row, keeping the wards the row already holds. Nurse, admin and
+// pharmacy rows are left as they are, and so is an account made later: an admin gives it its wards.
+// grantSkWards() is the dry run and changes nothing. Safe to re-run; run it again when another ward of สก. joins
+// the table. Each account's audit row is written before its cell. The log carries counts and row numbers only.
+function grantSkWards(apply) {
+  apply = apply === true;
+  var give = WARD_TABLE.wards.filter(function (w) { return !!w.group; }).map(function (w) { return w.key; });
+  var out = { applied: apply, wards: give, doctors: 0, alreadyHeld: 0, staffRowsToChange: [], changed: 0 };
+  var lock = apply ? LockService.getScriptLock() : null;
+  if (lock) _waitLockOrBusy(lock, 30000);
+  try {
+    var sh = getSheetStaff();
+    var rows = sh.getDataRange().getValues();
+    var col = _staffWardsCol(rows[0]);
+    if (col < 0) throw new Error(STAFF_WARDS_NO_COLUMN_MSG);
+    for (var i = 1; i < rows.length; i++) {
+      var email = String(rows[i][0] || "").trim().toLowerCase();
+      if (!email || _staffRole(rows[i][1]) !== "doctor") continue;
+      out.doctors++;
+      var held = _wardsFromCell(rows[i][col]);
+      var next = WARD_KEYS.filter(function (k) { return held.indexOf(k) >= 0 || give.indexOf(k) >= 0; });
+      if (next.length === held.length) { out.alreadyHeld++; continue; }
+      out.staffRowsToChange.push(i + 1);
+      if (!apply) continue;
+      _logAuditStrict("setStaffWards " + next.join(","), "staff:" + email, "editor:applySkWardsGrant");
+      _assertRowStillHolds(sh, i + 1, 1, String(rows[i][0]));
+      sh.getRange(i + 1, col + 1).setValue(next.join(","));
+      _forgetStaffRow(email);
+      out.changed++;
+    }
+  } finally {
+    if (lock) { _bumpDataVersion(); lock.releaseLock(); }
+  }
+  Logger.log(JSON.stringify(out, null, 2));
+  return out;
+}
+function applySkWardsGrant() {
+  return grantSkWards(true);
+}
+
 // ── ensureLogHeaderColumns — run once from the editor or clasp ──
 // Same gap as ensureStaffHeaderColumns above, one tab over: getSheetLog()
 // writes the full A–AE header row, but ONLY when it has to create Daily_Log
@@ -5070,7 +5149,7 @@ function _possibleDuplicate(data, p, seesArchive, scope) {
     var bed = _normBed(r[10]);
     return { matchedId: String(r[0]), message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว: " +
       String(r[1] || r[2] || "—") + " (" + _readStatus(r[9]) + " " +
-      (bed ? "เตียง " + bed : "ยังไม่ระบุเตียง") + " ID " + String(r[0]) + ") " +
+      (bed ? "เตียง " + _bedLabelOf(bed) : "ยังไม่ระบุเตียง") + " ID " + String(r[0]) + ") " +
       "ถ้าเป็นคนเดียวกัน ให้เปิด record เดิมแทนการลงทะเบียนใหม่" };
   }
   if (otherWardId) {
@@ -5120,11 +5199,11 @@ function _bedConflict(data, p, scope) {
     if (!_onUnitStatus(data[i][9])) continue;  // "Active " and "active" hold their bed
     if (_normBed(data[i][10]) !== bed) continue;
     if (!_inScope(scope, _patientWardOfRow(data[i]))) {
-      return "เตียง " + bed + " มีผู้ป่วยอยู่แล้ว — ต้องให้หอนั้นย้ายผู้ป่วยออกก่อน " +
+      return "เตียง " + _bedLabelOf(bed) + " มีผู้ป่วยอยู่แล้ว — ต้องให้หอนั้นย้ายผู้ป่วยออกก่อน " +
              "จึงจะบันทึกเตียงนี้ได้ (หนึ่งเตียงต่อหนึ่งราย)";
     }
     var who = String(data[i][1] || data[i][0]);
-    return "เตียง " + bed + " มี " + who + " อยู่แล้ว — ต้องย้ายผู้ป่วยรายนั้นออกก่อน " +
+    return "เตียง " + _bedLabelOf(bed) + " มี " + who + " อยู่แล้ว — ต้องย้ายผู้ป่วยรายนั้นออกก่อน " +
            "จึงจะบันทึกเตียงนี้ได้ (หนึ่งเตียงต่อหนึ่งราย)";
   }
   return null;
@@ -5425,6 +5504,17 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     if (sameDates && !_ruleSetOpen(ruleSet)) ruleSet = storedSet;
     if (storedSet && storedSet !== ruleSet && scope !== null) throw _codedError(RULE_SET_EDIT_MSG, "RuleSet", false);
     if (ruleSet !== storedSet && !_ruleSetOpen(ruleSet)) throw _codedError(RULE_SET_CLOSED_MSG, "RuleSetClosed", false);
+    // สก. takes no child past the newborn line: not a new record, nor an edit of the dates or GA that would make
+    // the record one. A date that cannot be read is refused too. A bed move from NICU or SCN leaves all three as stored,
+    // and passes, and so does a corrected date or GA on a record already past the line. A record that was on no ward
+    // is asked as a new one.
+    var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
+    var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
+    var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;
+    var ageStands = fromAWard && (sameAge || (newLine === true && _pastNewbornLine(stored[6], stored[7], stored[4]) === true));
+    if (!ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
+      throw _codedError(OLDER_CHILD_MSG, "OlderChild", false);
+    }
     _checkPatientText(m, stored);
     // Two letters of each name part, as the client stores it (_shortPatientName),
     // after the length guard above, so an over-long name is still refused, not cut.
@@ -6682,7 +6772,8 @@ var QI_SUBMIT_FROM = "2026-10-30";
 // the TPN room makes them all. An order filed under "other" (no bed, or a
 // free-text bed) gets its own row on a day it has one, outside ALL, so nothing
 // is hidden and nothing test-like is added in.
-var QI_SUBMIT_WARDS = WARD_KEYS.slice();   // ["NICU", "SCN"] today
+// สก.'s wards (a `group`) are left out: the indicators and their "ALL" were set up for the newborn unit.
+var QI_SUBMIT_WARDS = WARD_TABLE.wards.filter(function (w) { return !w.group; }).map(function (w) { return w.key; });   // ["NICU", "SCN"] today
 var QI_SUBMIT_HEADERS = ["date", "weekday", "ward", "tpn_orders", "first_submit", "last_submit", "last_submit_min",
   "median_submit", "after_cutoff", "cutoff", "revised", "next_day", "drafts", "no_time", "updated_at",
   // Pp, 2026-12-12 (QI analysis plan, decisions 8.9 and 8.10): appended after

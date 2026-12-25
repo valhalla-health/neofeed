@@ -75,8 +75,9 @@ T.section('§ 1 data.js: every patient is on the newborn set', () => {
 });
 
 T.section('§ 2 dead space: the ward table, not the rule set', () => {
-  T.eq('2.1 each ward row carries 30 mL', D.WARDS.map(w => [w.key, w.deadVolMl]), [['NICU', 30], ['SCN', 30]]);
-  T.eq('2.2 every case starts at 30 mL, as before', CASES.filter(c => D.defaultDeadVolFor(c.p) !== 30).map(c => c.name), []);
+  // สก.'s wards (2026-12-25) have none yet: verify-sk-wards-1225.cjs § 5.
+  T.eq('2.1 NICU and SCN carry 30 mL', D.WARDS.filter(w => !w.tpnPending).map(w => [w.key, w.deadVolMl]), [['NICU', 30], ['SCN', 30]]);
+  T.eq('2.2 every other case starts at 30 mL, as before', CASES.filter(c => !(D.deadVolPending && D.deadVolPending(c.p)) && D.defaultDeadVolFor(c.p) !== 30).map(c => c.name), []);
   T.eq('2.3 the hint names NICU and SCN', fn('wardLabelsStartingAt')(30), ['NICU', 'SCN']);
   // A fixture ward with its own giving set, planted the way REFERENCE.md § Adding a ward plants one.
   const WT = require(path.join(TREE, 'tools', 'ward-table.cjs'));

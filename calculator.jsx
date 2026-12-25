@@ -191,8 +191,11 @@ function calcInputKey(inputs) {
 // from is kept. Yesterday's 0 was the old default, so it — like an order with
 // none — takes the ward's default (D.defaultDeadVolFor: 30 mL on the newborn
 // wards). A saved order being reopened never comes through here: its dead
-// space is part of the record, and so is an unsaved draft's.
+// space is part of the record, and so is an unsaved draft's. On a ward whose
+// dead space is not known yet nothing is carried: the order copied from may
+// have been made on NICU or SCN, and its 30 mL would pass as this ward's.
 function newOrderDeadVol(src, patient) {
+  if (window.NEOFEED_DATA.deadVolPending(patient)) return 0;
   const v = Number(src?.deadVol_mL);
   return v > 0 ? v : window.NEOFEED_DATA.defaultDeadVolFor(patient);
 }
@@ -1082,7 +1085,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     () => D.drainEverEntered([...(Array.isArray(entries) ? entries : []), editEntry, baselineEntry, previousEntry].filter(Boolean), orderDateKey),
     [entries, editEntry, baselineEntry, previousEntry, orderDateKey]);
   const drainRequired = drainHistory && !noDrain;
-  const missingFields = REQUIRED_FIELDS.filter(f => (blankFields.has(f.key) || (f.key === "curWtG" && !(curWtG > 0)))   // a typed 0 is no weight
+  const blankRequired = REQUIRED_FIELDS.filter(f => (blankFields.has(f.key) || (f.key === "curWtG" && !(curWtG > 0)))   // a typed 0 is no weight
     && !(f.key === "drainContent" && !drainRequired));
   // Which required fields the entry being edited actually RECORDED. A stored
   // 0 is a typed 0 — it renders as "0" (NumField `seedZero`) so fixing a typo
@@ -2615,6 +2618,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const stockAtZeroMl = stocksAtZeroMl.length > 0;
   const stockAtZeroMlText = `${stocksAtZeroMl.join(", ")} ปัดแล้วเหลือ 0 mL ห้อง TPN ตวงไม่ได้ — ปรับขนาดยา หรือเอาออกจากถุง`;
   const bagOrdered = calc.totalTPN_mL > 0 || zeroVolumeBag;
+  // A ward whose dead space the TPN room has not given yet (WARDS tpnPending): a bag needs one typed, never a 0
+  // taken for granted. Not asked of a nurse, who enters I/O and cannot change the order.
+  const deadVolMissing = !nurseAccount && bagOrdered && !(deadVol_mL > 0) && !centerPoint && !scratch && D.deadVolPending(patient);
+  const missingFields = deadVolMissing ? [...blankRequired, { key: "deadVol_mL", label: "ปริมาตรคาสาย (Step 3)" }] : blankRequired;
   // Stocks that add up to more than the bag as printed (WFI below 0): no
   // order, as for the bottle (Pp, 2026-10-28: "ถ้า WFI ติดลบ ให้ ไม่สามารถสั่งได้").
   // Until then it was a critical alert, so a typed reason sent pharmacy a form
@@ -3180,7 +3187,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const go = () => { autoPrintDone.current = autoPrint; requestPrint(printBlockRef.current); };
     if (printable && unackedRed.length > 0 && autoAckAsked.current !== autoPrint) {
       autoAckAsked.current = autoPrint;
-      const yes = window.confirm(`${patient?.currentBed ? `เตียง ${patient.currentBed} · ` : ""}คำสั่งนี้มีค่าวิกฤต ${redAlertTitles.length} ข้อ:\n`
+      const yes = window.confirm(`${patient?.currentBed ? `เตียง ${D.bedLabelOf(patient.currentBed)} · ` : ""}คำสั่งนี้มีค่าวิกฤต ${redAlertTitles.length} ข้อ:\n`
         + redAlertTitles.map(t => `• ${t}`).join("\n") + "\n\nรับทราบทุกข้อและพิมพ์?");
       if (yes) { setPrintAcks({ key: printAckKey, titles: redAlertTitles }); return; }
       // No, or a phone that opened no pop-up at all (iPhone Safari, LINE's browser: a confirm
@@ -3386,7 +3393,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       return;
     }
     if (!asDraft && missingFields.length > 0) {
-      setOpenSteps(prev => new Set(prev).add(1));
+      setOpenSteps(prev => new Set(prev).add(blankRequired.length > 0 ? 1 : 3));
       showToast(`ยังกรอกไม่ครบ — ต้องกรอก: ${missingFields.map(f => f.label).join(", ")}`, "error");
       return;
     }
@@ -3607,7 +3614,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         // growthSkip: why the weekly length or HC is not in (growthStop). Not an input.
         ...(growthSkipSent ? { growthSkip: growthSkipSent } : {}),
         // Which required boxes were blank — they reopen blank (seededZeros).
-        ...(asDraft ? { blankFields: [...new Set([...missingFields.map(f => f.key), ...(blankFields.has("drainContent") && !noDrain && REQUIRED_FIELDS.some(f => f.key === "drainContent") ? ["drainContent"] : [])])] } : {}) },
+        ...(asDraft ? { blankFields: [...new Set([...blankRequired.map(f => f.key), ...(blankFields.has("drainContent") && !noDrain && REQUIRED_FIELDS.some(f => f.key === "drainContent") ? ["drainContent"] : [])])] } : {}) },
       // The sticker figures — kept out of calcInput on purpose: the doctor's
       // order carries no copy of what the TPN room prints.
       printJson: figures,
@@ -4334,7 +4341,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                       named here (openspec/changes/paediatric-wards, task 3.2). */}
                   <NumField label="ปริมาตรคาสาย (dead space)" unit="mL/day"
                     value={deadVol_mL} onChange={setDeadVol_mL} step={1}
-                    hint={`${deadVol_mL > 0 ? "stays in the line" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`} />
+                    hint={`${deadVol_mL > 0 ? "stays in the line" : D.deadVolPending(patient) ? "วอร์ดนี้ยังไม่มีค่าตั้งต้น ต้องกรอกเอง" : "0 = no overfill"}${D.defaultDeadVolFor(patient) > 0 ? ` · ${D.wardLabelsStartingAt(D.defaultDeadVolFor(patient)).join("/")} starts at ${D.defaultDeadVolFor(patient)}` : ""}`} />
                   {/* The TPN room's line volumes (TPN team, 2026-09-28); 0 or any
                       other value is typed in the box above. */}
                   <PresetChips values={[30, 50, 100]} current={deadVol_mL} onSelect={setDeadVol_mL} />
@@ -5342,7 +5349,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
 
             {missingFields.length > 0 && (
               <div style={{ fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 }}>
-                ยังกรอกไม่ครบ ({missingFields.length}) — ต้องกรอกทุกช่องใน Step 1{centerPoint ? "" : " และ Intake / Output"} ก่อน{centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)"}:
+                ยังกรอกไม่ครบ ({missingFields.length}) — ต้องกรอก{deadVolMissing ? "ช่องเหล่านี้" : `ทุกช่องใน Step 1${centerPoint ? "" : " และ Intake / Output"}`} ก่อน{centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)"}:
                 <div style={{ fontWeight: 600 }}>{missingFields.map(f => f.label).join(" · ")}</div>
               </div>
             )}
@@ -6055,7 +6062,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
             </td>
             {/* Age, ward and the dosing weight on one line, beside the sticker box, so the
                 box adds as little height as it can to a sheet that must stay one A4 page. */}
-            <td colSpan={2}>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{patient?.currentBed || "—"}</strong>
+            <td colSpan={2}>อายุ: DOL <strong>{dol}</strong> &nbsp; ตึก: <strong>{D.bedLabelOf(patient?.currentBed) || "—"}</strong>
               &nbsp; Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
               {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
               {/* A dosing weight that is neither the scale reading nor the
@@ -6369,7 +6376,7 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
           <div style={{ fontWeight:700, fontSize:12 }}>สำหรับเภสัชกร — รายละเอียดการผสม (ด้านหลังใบสั่ง)</div>
           {/* Plain text, no figures: this sheet must name the infant if the two part. */}
           <div style={{ fontSize:10 }}>
-            {D.patientName(patient) || "—"}{patient?.twinSuffix ? ` (Twin ${patient.twinSuffix})` : ""} · NeoFeed ID {patient?.sessionId || "—"} · DOL {dol} · ตึก {patient?.currentBed || "—"} · วันที่ให้ TPN {orderDateLabel}
+            {D.patientName(patient) || "—"}{patient?.twinSuffix ? ` (Twin ${patient.twinSuffix})` : ""} · NeoFeed ID {patient?.sessionId || "—"} · DOL {dol} · ตึก {D.bedLabelOf(patient?.currentBed) || "—"} · วันที่ให้ TPN {orderDateLabel}
           </div>
         </div>
 

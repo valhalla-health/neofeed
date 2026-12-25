@@ -36,17 +36,25 @@
   // The wards and beds: a copy of data.js WARDS (this page never loads data.js), written by
   // tools/ward-table.cjs; a blocking check fails when it differs (paediatric-wards, design D1).
   // The sticker's ward, the room's ward groups and the bed sort all read it.
-  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest f6fc6b17463b). ──
+  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest d71e3b542837). ──
   // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
   const WARD_TABLE = {
     "wards": [
       {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
-      {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"}
+      {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
+      {"key":"SK15A","label":"สก 15A","stickerLabel":"","bedLabel":"สก 15A","group":"สก"},
+      {"key":"SK6","label":"สก 6","stickerLabel":"","bedLabel":"สก 6","group":"สก"},
+      {"key":"SK6IPCCU","label":"สก 6 IPCCU","stickerLabel":"","bedLabel":"สก 6 IPCCU","group":"สก"},
+      {"key":"PICU","label":"PICU","stickerLabel":"","bedLabel":"PICU","group":"สก"}
     ],
     "runs": [
       {"prefix":"NICU","ward":"NICU","rooms":false},
       {"prefix":"iso","ward":"NICU","rooms":true},
-      {"prefix":"SCN","ward":"SCN","rooms":false}
+      {"prefix":"SCN","ward":"SCN","rooms":false},
+      {"prefix":"SK15A","ward":"SK15A","rooms":false},
+      {"prefix":"SK6","ward":"SK6","rooms":false},
+      {"prefix":"SK6IPCCU","ward":"SK6IPCCU","rooms":false},
+      {"prefix":"PICU","ward":"PICU","rooms":false}
     ]
   };
   // ── end of the generated ward table ──
@@ -162,6 +170,12 @@
     return w ? w.stickerLabel : "";
   }
 
+  // A bed as the room reads it: "SK15A 1" is "สก 15A-1" (the ward's bedLabel); any other bed as sent.
+  function bedText(bed) {
+    const w = bedWardOf(bed);
+    return w && w.bedLabel ? `${w.bedLabel}-${String(bed).split(" ")[1]}` : String(bed || "");
+  }
+
   // A stock the bag does not get: printJson's string reads as zero ("0", "0.0"). The worksheet
   // leaves that row off (TPN unit through Pp, 2026-11-19: "ถ้าอันไหนไม่เติมก็ทำให้ไม่ขึ้นเลย").
   // A missing or null figure is not zero: missingFigures holds the print before it gets here.
@@ -190,7 +204,8 @@
         submitted: mine.filter((o) => o.status === "submitted"),
         drafts: mine.filter((o) => o.status !== "submitted"),
       };
-    }).filter((w) => w.key !== "none" || w.submitted.length + w.drafts.length > 0);
+      // A ward of สก. shows once it has an order: most days it has none.
+    }).filter((w) => (w.key !== "none" && !(wardOf(w.key) || {}).group) || w.submitted.length + w.drafts.length > 0);
   }
 
   // ── Twins share BW and DOL, so the mapping dialog says which one in large type.
@@ -343,7 +358,8 @@
       }
     }
     if (!order.entryId) why.push("order นี้ไม่มีเลขอ้างอิง (entryId)");
-    if (!wardLabel(order.bed)) why.push("ยังไม่มีเตียงใน NeoFeed ให้หมอหรือพยาบาลใส่เตียงก่อน");
+    if (!bedWardOf(order.bed)) why.push("ยังไม่มีเตียงใน NeoFeed ให้หมอหรือพยาบาลใส่เตียงก่อน");
+    else if (!wardLabel(order.bed)) why.push("NeoFeed ยังไม่มีชื่อวอร์ดนี้สำหรับพิมพ์บนสติกเกอร์ เขียนฉลากจาก order ไปก่อน แล้วแจ้งทีม NeoFeed ว่าบนสติกเกอร์ใช้ชื่อวอร์ดว่าอะไร");
     if (!ctx.nameFileOpen) why.push("ไฟล์ชื่อยังไม่เปิด");
     else if (!ctx.mapping || !ctx.mapping.name || !ctx.mapping.an) why.push("ยังไม่ได้ใส่ชื่อกับ AN");
     return why;
@@ -485,7 +501,7 @@
   const api = {
     PN_FIXED, PN_BLANK, PN_TRIAL, CONTACTS, STOCK_ROWS, SIDE_STOCK, AMINO_ROWS, DELIVERED_ROWS,
     wardToday, isRealDate, addDays, dateWindow, buddhistDate, wardTime,
-    wardLabel, zeroMl, wardGroup, ordersByWard, twinLabel, currentOrders, anProblem, anUsedBy, mappingSeenOn, namesList, wardDateTime,
+    wardLabel, bedText, zeroMl, wardGroup, ordersByWard, twinLabel, currentOrders, anProblem, anUsedBy, mappingSeenOn, namesList, wardDateTime,
     missingFigures, compareVersions, versionsOf, printReasons, fixedLinesReady, trialNote, trialReprintDue,
     lastPrint, lastPrintOf, editedAfterPrint, renamedBagDates, changedAfterPrint, goneAfterPrint, draftAfterPrint, needsPaperCheck, versionsMatch, preparedDateOk,
     recheck, stickerModel,

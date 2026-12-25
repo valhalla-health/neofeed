@@ -255,7 +255,16 @@ buttons, the census and usage cards, the backend's bed check and its usage and Q
 groups, bed sort and sticker label all read it. Until 2026-11-22 each wrote NICU and SCN out by hand. A ward added to
 the table is a data change: one row, two generated copies, and no other edit.
 
-**Not for a real ward yet.** The rules an order follows come from the child's age (`ruleSetFor`, tasks.md group 3),
+**สก.'s wards since 2026-12-25 (Pp): สก 15A, สก 6, สก 6 IPCCU and PICU, for children under the newborn line only.**
+A row with a `group` refuses a registration past that line (`olderChildStop`, `_pastNewbornLine`): 28 days, or for
+an infant born before 37 weeks, 44+0 weeks PMA. An infant already on NICU or SCN may be moved there, and one who passes the line
+during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` (a bed
+reads "<bedLabel>-<n>" on screen and paper; the record keeps "<prefix> <n>"), `group` (the wards behind one tile), and
+`tpnPending: true`, with `stickerLabel: ""` and `deadVolMl: null`, while the TPN room has not given those two: its
+page then prints no sticker for the ward, and Submit asks for the dead space. To open another of them, add its row,
+take its name out of `SOON_WARDS` in `registry.jsx`, and run `applySkWardsGrant` again after the deploy.
+
+**Not for older children yet.** The rules an order follows come from the child's age (`ruleSetFor`, tasks.md group 3),
 never the ward, and only the newborn set exists: a child on a new ward's bed is offered Aminoven only and graded on the
 newborn bands, like every infant on NICU and SCN. Access is limited by ward since
 group 2 (§ Thai PDPA compliance posture, "Access by ward"): no clinician account holds a new ward until an admin gives it
@@ -276,7 +285,7 @@ to try the steps, on dev local or in a harness, and take it out again.
      `tools/ward-table.cjs` refuses a row without one.
    - `beds` is a list of runs, each `{ prefix, count }` (`DEMO 1` … `DEMO 4`) or `{ prefix, rooms }`, beds per
      room (`{ prefix: "iso", rooms: [2, 2, 4] }` is `iso 1-1` … `iso 3-4`). A prefix is letters only and no other
-     run's, in any case. Before a real ward: a bed already in the sheet that the new prefix matches (a free-text
+     run's, in any case; digits may follow the first letter (`SK15A`). Before a real ward: a bed already in the sheet that the new prefix matches (a free-text
      `DEMO 9`) moves from ยังไม่ได้เลือกเตียง to the new ward; the census's off-list count shows it.
 2. **The copies.** `node tools/ward-table.cjs --write` rewrites the marked block in `gas-backend.gs` and
    `tpn-room-core.js`. Never edit either block by hand.
@@ -695,6 +704,12 @@ shows every ward, as before. **To roll back,** move the deployment to the previo
 and the older backend never reads it. A Staff row an admin adds later starts with no ward: give it one on the Admin
 page (`setStaffWards`), or type ward keys into its `wards` cell (comma separated, any case; seen within a minute).
 The sync cache key carries the ward set (`sync4_` since 2026-12-23), so no ward's cached reply reaches another.
+
+**The first wards of สก. (2026-12-25) go backend first, then frontend, then the grant.** An older backend does not know
+an `SK…` or `PICU` bed, so an admin could file an infant there into no ward. After both are live, run `grantSkWards` in
+the editor (dry run: `doctors`, `staffRowsToChange`), then `applySkWardsGrant`: every doctor row gets สก.'s wards on top of
+its own (Pp, 2026-12-25), each with an audit row; nurses get theirs on the Admin page. **To roll back,** first move
+or discharge every infant on those wards: an older version shows them to an admin only.
 
 **The rule set (2026-11-25, `paediatric-wards` group 3) needs no migration.** `registerPatient` writes the record's
 rule set into Patient_Registry V (`ruleSet`) on its next save, and an order is checked against the set the backend
