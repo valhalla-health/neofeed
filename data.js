@@ -1197,6 +1197,28 @@ const LIPID_GKGH = { max: 0.17, pumpMax: 0.2 };
 // Total elemental zinc reaching the infant per day — Peditrace plus ZnSO₄ —
 // above which an order is a critical alert (KCMH TPN team, 2026-09-22).
 const MAX_ZN_MG_DAY = 5;
+// Zinc in the bag, mg/L, above which it may precipitate (Thai CPG 2565 p. 96, PDF p. 116,
+// Q11: "ไม่เกิน 10 มก./ลิตร"). An amber line under the zinc total; it moves no dose.
+const ZN_BAG_MAX_MG_L = 10;
+// PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null.
+// Thai CPG 2565 Table 7.1 (p. 35, PDF p. 55): "ทารกเกิดก่อนกำหนด" 400–500 mcg/kg/d, no age
+// at which it ends; Q11 (p. 96): the trace-element products in Thailand fall
+// short of it, so zinc is added. Domellöf 2018 R 7.8 the same. By GA at birth
+// alone: a term infant of 1,500 g or less is the CPG's term row, unlike Ca, P and
+// Mg (_bornTerm). With no GA, birth weight (or today's) below 2,500 g. Shown beside
+// the zinc total; it moves no dose.
+function znTargetFor(wtG, bwG, ga) {
+  const days = gaTotalDays(Number(ga));
+  const preterm = days > 0 ? days < PRETERM_GA_WK * 7 : (bwG > 0 ? bwG : wtG) < 2500;
+  return !preterm ? null
+    : ESPGHAN_TARGETS.pn.micronutrients.zn.preterm.map(mcg => mcg / 1000);
+}
+// The ZnSO₄ (mg/kg/d) that brings the total to the middle of the target on top of
+// what Peditrace gives, to 0.05; 0 when the total has reached the target's floor.
+function znTopUp(band, peditracePerKg, totalPerKg) {
+  if (!band || !(gradeNum(totalPerKg) < band[0])) return 0;
+  return Number((Math.round(((band[0] + band[1]) / 2 - peditracePerKg) / 0.05) * 0.05).toFixed(2));
+}
 // The TPN calc. weight, which the attending may type over the automatic one
 // (calculator.jsx, since 2026-09-15); every dose and mL on the order follows
 // it. Pp, 2026-10-08, after an outside review saved a 900 g infant's order
@@ -4498,7 +4520,7 @@ window.NEOFEED_DATA = {
   // The printed order at up to 115 %, shrunk a step at a time to one A4 page
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
-  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
+  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, ZN_BAG_MAX_MG_L, znTargetFor, znTopUp, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL, CAP_NO_P_GRACE_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,

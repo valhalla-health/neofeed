@@ -550,7 +550,7 @@ one for PN, whose bands stop at 120 (`CR-TGT-KCAL`). Pp, 2026-11-20, Q13: "Q12-1
 Critical above 5 mg/day of elemental zinc reaching the infant: Peditrace at the mL delivered (1 mL/kg,
 capped at 15 mL, × 0.25 mg/mL) plus ZnSO₄ (mg/kg/d × kg).
 Source: KCMH TPN team, 2026-09-22: "กำหนด Maximum Zinc 5 mg/day". ESPGHAN 2018, Domellöf R 7.8: preterm
-400–500 µg/kg/d, "up to a maximum of 5 mg/d for routine supplementation"; Thai CPG PDF p. 68 the same.
+400–500 µg/kg/d, "up to a maximum of 5 mg/d for routine supplementation"; Thai CPG 2565 Table 7.1, p. 35 (PDF p. 55), the same.
 Peditrace SmPC §2: 250 µg Zn/mL.
 
 ```rule
@@ -558,6 +558,35 @@ Peditrace SmPC §2: 250 µg Zn/mL.
 {"case": "5 kg: Peditrace 1.25 + ZnSO₄ 3.75 = 5 mg/day, not over", "side": "inside", "infant": {"g": 5000}, "route": "Central", "fluid": 140, "order": {"Volume(mL/day)": 600, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 3, "ZnSO₄": 0.75}, "expect": {"no_alert": "Zinc total above 5 mg/day"}}
 {"case": "5 kg: 1.25 + 3.8 = 5.05 mg/day, critical", "side": "outside", "infant": {"g": 5000}, "route": "Central", "fluid": 140, "order": {"Volume(mL/day)": 600, "Dextrose final": 12, "10% Amino acid": 3, "20% lipid": 3, "ZnSO₄": 0.76}, "expect": {"alert": "Zinc total above 5 mg/day", "level": "crit", "submit": "asks_reason"}}
 {"case": "1.6 kg: Peditrace 0.4 + ZnSO₄ 2.875 × 1.6 = 5 mg/day on paper, not over (review, 2026-11-19)", "side": "inside", "infant": {"g": 1600}, "route": "Central", "fluid": 150, "order": {"Volume(mL/day)": 240, "Dextrose final": 10, "10% Amino acid": 3, "ZnSO₄": 2.875}, "expect": {"no_alert": "Zinc total above 5 mg/day"}}
+```
+
+### CR-TGT-ZN · zinc of an infant born preterm
+
+0.4–0.5 mg elemental Zn/kg/d by PN (Peditrace as delivered plus ZnSO₄), for an infant born preterm: GA at birth
+below 37 weeks, whatever the weight (unlike Ca, P and Mg, a term infant of 1,500 g or less is term here), and no GA reads birth weight below 2,500 g.
+The 37 weeks is NeoFeed's `PRETERM_GA_WK`; Table 7.1 says "ทารกเกิดก่อนกำหนด" with no number.
+The source gives no age at which it ends, and neither does the code. Feeds are not counted, and the target
+is hidden once the enteral targets apply (`CR-U-SWITCH`). Below 0.4 or above
+0.5 the line under the zinc total turns amber, with no alert line, and below 0.4 the folded Step 5 says so in a chip; a button offers the ZnSO₄ that
+brings the total to 0.45. Nothing is filled in until it is pressed, and it says first when the bag would pass 10 mg/L.
+The grade reads the dose ordered; the stock mL is rounded to 0.1, so at a few hundred grams the bag can hold slightly less. A term infant sees no target.
+Above 10 mg/L of zinc in the bag, any GA, an amber line says it may precipitate and to lower ZnSO₄ or raise the volume, and the folded Step 5 says so in a chip.
+Source: Thai CPG 2565 Table 7.1, p. 35 (PDF p. 55; "ทารกเกิดก่อนกำหนด" 400–500 mcg/kg/d) and Q11, p. 96 (PDF p. 116; add zinc for the
+preterm infant, as the trace-element products fall short; "ไม่เกิน 10 มก./ลิตร"). Q11 also says to consider more zinc for losses such as
+severe diarrhoea or large burns, at any age: the prescriber's call, not prompted. ESPGHAN 2018, Domellöf R 7.8,
+the same dose. The button's 0.45 is the middle of the band, NeoFeed's own.
+
+```rule
+{"rule": "CR-TGT-ZN", "kind": "target", "coded": {"ESPGHAN_TARGETS.pn.micronutrients.zn.preterm.0": 400, "ESPGHAN_TARGETS.pn.micronutrients.zn.preterm.1": 500, "ZN_BAG_MAX_MG_L": 10}, "where": [{"file": "data.js", "line": 1212, "has": "const preterm = days > 0 ? days < PRETERM_GA_WK * 7"}, {"file": "data.js", "line": 1218, "has": "function znTopUp(band, peditracePerKg, totalPerKg) {"}, {"file": "calculator.jsx", "line": 4856, "has": "{znMgPerL > D.ZN_BAG_MAX_MG_L && ("}]}
+{"case": "1 kg, 0.25 + 0.15 = 0.4: on target", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3, "ZnSO₄": 0.15}, "expect": {"hides": "ยังไม่ถึงเป้า"}}
+{"case": "1 kg, Peditrace alone 0.25: below target, offers 0.2, no alert", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": "ใส่ ZnSO₄ 0.2 mg Zn/kg/d", "no_alert": "Zinc total above 5 mg/day"}}
+{"case": "1 kg, 0.25 + 0.3 = 0.55: above target", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3, "ZnSO₄": 0.3}, "expect": {"shows": "เกินเป้า"}}
+{"case": "born at 36+6 wk, 2 kg: preterm", "side": "inside", "fn": "znTargetFor", "args": [2000, 2000, 36.6], "want": [0.4, 0.5]}
+{"case": "born at 37+0 wk: term", "side": "outside", "fn": "znTargetFor", "args": [2000, 2000, 37], "want": null}
+{"case": "born at 38 wk, 1,400 g: term by GA, whatever the weight", "side": "outside", "fn": "znTargetFor", "args": [1400, 1400, 38], "want": null}
+{"case": "3 kg, no GA: term, no target", "side": "inside", "infant": {"g": 3000}, "route": "Central", "order": {"Volume(mL/day)": 300, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"hides": "เป้า zinc ทาง PN"}}
+{"case": "1 kg, 0.5 mg in 50 mL = 10 mg/L: no line", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 10, "10% Amino acid": 3, "ZnSO₄": 0.25}, "expect": {"hides": "เสี่ยงตกตะกอน"}}
+{"case": "1 kg, 0.5 mg in 49 mL = 10.2 mg/L: the line shows", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 49, "Dextrose final": 10, "10% Amino acid": 3, "ZnSO₄": 0.25}, "expect": {"shows": "เสี่ยงตกตะกอน"}}
 ```
 
 ### CR-WT-MANUAL · a typed weight far from the automatic one
