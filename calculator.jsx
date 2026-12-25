@@ -2391,7 +2391,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const tGir   = RT.TARGETS.gir();                         // [2.5, 12] display range
   const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);   // by day and term or preterm; grades nothing
   const tPro   = T.protein(dol, wtG, patient?.bw, patient?.ga);   // term by GA at birth (Pp, 2026-12-25)
-  const tKcal  = T.kcal(dol);
+  const tKcal  = T.kcal(dol, wtG, patient?.bw, patient?.ga);   // term by GA at birth (Pp, 2026-12-25)
   const tLip   = T.lipid(dol);
   // Phase-aware electrolyte targets (updated ESPGHAN 2018 + 2022). The PN rows
   // also take the weight group (Jochum 2018 < 1500 g), on the fluid tier's

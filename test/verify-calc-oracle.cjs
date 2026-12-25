@@ -351,8 +351,9 @@ function expectedAlerts(sc, e) {
   const term = gaDays + Math.max(0, d - 1) >= 37 * 7 && !(tierG > 0 && tierG <= 1500);   // above 1,500 g (Q26)
   const bornTerm = gaDays >= 37 * 7 && !vlbw;   // Ca, P, Mg and Ca:P go by GA at birth (Pp, 2026-12-25)
   const T = {
-    pro: en ? [3.5, 4.0] : (d <= 1 ? [1.5, 2.5] : [2.5, 3.5]),
-    kcal: en ? [115, 140] : (d <= 2 ? [45, 55] : d <= 7 ? [70, 100] : [90, 120]),
+    // DOL 1: Moltu 2021 Table 2, early acute (Pp, 2026-12-25, Q40).
+    pro: en ? [3.5, 4.0] : d <= 1 ? (bornTerm ? [0, 1.0] : [1.0, 2.0]) : bornTerm ? [1.5, 3.5] : [2.5, 3.5],
+    kcal: en ? [115, 140] : bornTerm ? (d <= 2 ? [15, 40] : d <= 7 ? [45, 70] : [75, 85]) : (d <= 2 ? [40, 55] : d <= 7 ? [70, 100] : [90, 120]),
     lip: en ? [4.8, 8.1] : (d <= 1 ? [1.0, 2.0] : [1.0, 4.0]),   // DOL 1 1–2 (Q15)
     na: en ? [3, 5] : (d <= 2 ? [0, 2] : d === 3 ? (vlbw ? [0, 5] : [0, 3]) : d <= 7 ? (term ? (d <= 5 ? [1, 3] : [2, 3]) : [2, 5]) : (term ? [2, 3] : [3, 5])),
     k: en ? [2.3, 4.6] : (d <= 3 ? [0, 3] : d <= 5 ? [2, 3] : d <= 7 ? [1, 3] : (vlbw ? [2, 5] : term ? [1.5, 3] : [1, 3])),

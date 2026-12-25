@@ -43,11 +43,17 @@ eq('…and P 50–108', pickTarget('p', row(10, 2600), { bw: 2600, ga: 34 }), [5
 eq('GA 38+0, 3 kg, DOL 10: Ca on the term row 30–60', pickTarget('ca', row(10, 3000), { bw: 3000, ga: 38 }), [30, 60]);
 eq('…and P 20–40', pickTarget('p', row(10, 3000), { bw: 3000, ga: 38 }), [20, 40]);
 // GIR's band by day and birth status, and term protein on the PN targets (Pp, 2026-12-25, Q36, Q37).
-eq('GA 30, 1,200 g, DOL 1: GIR 4–8', pickTarget('gir', row(1, 1200), { bw: 1200, ga: 30 }), [4, 8]);
+eq('GA 30, 1,200 g, DOL 1: GIR 3.5–5.5 (early acute, Q40)', pickTarget('gir', row(1, 1200), { bw: 1200, ga: 30 }), [3.5, 5.5]);
 eq('…and DOL 2: 8–10', pickTarget('gir', row(2, 1200), { bw: 1200, ga: 30 }), [8, 10]);
-eq('GA 38, 3 kg, DOL 1: GIR 2.5–5', pickTarget('gir', row(1, 3000), { bw: 3000, ga: 38 }), [2.5, 5]);
+eq('GA 38, 3 kg, DOL 1: GIR 3–5 (early acute, Q40)', pickTarget('gir', row(1, 3000), { bw: 3000, ga: 38 }), [3, 5]);
 eq('…and DOL 2: 5–10', pickTarget('gir', row(2, 3000), { bw: 3000, ga: 38 }), [5, 10]);
 eq('GA 38, 3 kg, DOL 10: protein 1.5–3.5', pickTarget('pro', row(10, 3000), { bw: 3000, ga: 38 }), [1.5, 3.5]);
+eq('GA 38, 3 kg, DOL 1: protein 0–1 (early acute, Q40)', pickTarget('pro', row(1, 3000), { bw: 3000, ga: 38 }), [0, 1]);
+eq('GA 30, 1,200 g, DOL 1: protein 1–2', pickTarget('pro', row(1, 1200), { bw: 1200, ga: 30 }), [1, 2]);
+for (const [dol, band] of [[1, [15, 40]], [2, [15, 40]], [3, [45, 70]], [7, [45, 70]], [8, [75, 85]]])
+  eq(`GA 38, 3 kg, DOL ${dol}: energy ${band.join('–')}, the term row (Q40)`, pickTarget('kcal', row(dol, 3000), { bw: 3000, ga: 38 }), band);
+for (const [dol, band] of [[2, [40, 55]], [3, [70, 100]], [8, [90, 120]]])
+  eq(`GA 34, born 2,600 g, DOL ${dol}: energy ${band.join('–')}, the preterm row`, pickTarget('kcal', row(dol, 2600), { bw: 2600, ga: 34 }), band);
 eq('GA 34, born 2,600 g, DOL 10: protein 2.5–3.5', pickTarget('pro', row(10, 2600), { bw: 2600, ga: 34 }), [2.5, 3.5]);
 eq('GA 28+0, 1,600 g, DOL 64 (PMA 37+0): Ca stays on the preterm row, by GA at birth (Q34)', pickTarget('ca', row(64, 1600), { bw: 1000, ga: 28 }), [64, 140]);
 eq('…and P 50–108', pickTarget('p', row(64, 1600), { bw: 1000, ga: 28 }), [50, 108]);
@@ -65,6 +71,7 @@ for (const [k, y, band, want] of [
   ['kcal', 50, [90, 120], 'crit'], ['kcal', 80, [90, 120], 'warn'],
   ['gir', 5, [8, 10], 'warn'], ['gir', 2, [8, 10], 'warn'], ['gir', 7, [2.5, 5], 'warn'], ['gir', 12, [2.5, 5], 'warn'], ['gir', 12.5, [8, 10], 'crit'], ['gir', 9, [8, 10], 'ok'],
   ['pro', 5, [2.5, 3.5], 'crit'], ['fluid', 160, [80, 120], 'crit'],
+  ['pro', 1.5, [0, 1], 'warn'], ['pro', 3, [1, 2], 'warn'], ['pro', 4.6, [0, 1], 'crit'], ['pro', 4.5, [2.5, 3.5], 'warn'], ['pro', 5.1, [3.5, 4], 'warn'],
 ]) eq(`${k} ${y} on ${band.join('–')}`, trendStatus(k, y, band), want);
 
 console.log(`\n${fail === 0 ? 'LOG NA K GA 1120: ALL PASS' : `LOG NA K GA 1120: ${fail} FAILED`} (${pass} passed)`);

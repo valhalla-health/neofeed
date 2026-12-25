@@ -815,25 +815,43 @@ function _bornTerm(wtG, bwG, ga) {
 // Source: ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Clin Nutr 2018)
 // ESPGHAN 2021 JPGN update for critically ill term infants
 // Thai PN Guideline 2564
+// ── EARLY_ACUTE — the first day's bands (Pp, 2026-12-25, Q40) ──
+// Moltu 2021 (ESPGHAN CoN, JPGN 2021;73:274–289) Table 2, p. 283: parenteral
+// needs in the early acute phase of critical illness, preterm and term under 28
+// days. Pp: an infant on this unit is ill on the first day, so day 1 reads this
+// column for protein, GIR and energy. Energy keeps it on DOL 2 too, as its band
+// always grouped DOL 1–2 (Moltu Fig. 3: early acute, day 1–2). The figures in
+// brackets in the table, preterm GIR 7.0 and term GIR 10, are not the band. By
+// DOL and not by phase: an infant who falls ill later does not return to it.
+const EARLY_ACUTE = {
+  preterm: { protein: [1.0, 2.0], gir: [3.5, 5.5], kcal: [40, 55] },
+  term:    { protein: [0, 1.0],   gir: [3, 5],     kcal: [15, 40] },
+};
+const _earlyAcute = (wtG, bwG, ga) => (_bornTerm(wtG, bwG, ga) ? EARLY_ACUTE.term : EARLY_ACUTE.preterm);
+
 const TPN_TARGETS = {
   // Amino acids g/kg/day — van Goudoever et al. 2018
   // R3.1: Day 1 ≥1.5 g/kg (LOE 1++, RG A) | R3.2: Day 2+ 2.5–3.5 g/kg (LOE 1+, RG A)
-  // Term (_bornTerm): 1.5–3.5 on every day (Pp, 2026-12-25). The Thai CPG 2565
+  // Day 1 is EARLY_ACUTE's since 2026-12-25 (Q40); it was 1.5–2.5, term 1.5–3.5.
+  // Term (_bornTerm): 1.5–3.5 from day 2 (Pp, 2026-12-25). The Thai CPG 2565
   // Table 2.1 and R 3.4 give 1.5–3.0 for parenteral amino acid alone; the tile
   // counts the feed too, so she joined it with the 3.5 the unit already used.
   protein: (dol, wtG, bwG, ga) => {
+    if (dol <= 1) return _earlyAcute(wtG, bwG, ga).protein;
     if (_bornTerm(wtG, bwG, ga)) return [1.5, 3.5];
-    if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5 (target 1.5–2.5 g/kg)
     return [2.5, 3.5];                  // Day 2+: 2.5–3.5 g/kg (>3.5 research only)
   },
 
   // Total PN energy kcal/kg/day — Moltu SJ et al. JPGN 2021
-  // Early PN: non-protein energy goal 45–55 kcal/kg/day DOL 1–2
+  // DOL 1–2: EARLY_ACUTE (Q40); 45–55 for every infant until 2026-12-25.
+  // Term (_bornTerm): Moltu's parenteral late acute and recovery columns,
+  // 45–70 on DOL 3–7 and 75–85 from DOL 8 (Pp, 2026-12-25, Q40).
   // Advancing: 70–100 kcal/kg/day DOL 3–7. Not Moltu's figure (PN late acute,
   // preterm, is 60–80): the TPN team kept 70–100 as the unit's own range
   // (2026-10-25, targets audit of 2026-09-28 § 9).
-  kcal: (dol) => {
-    if (dol <= 2) return [45, 55];     // Transition: meet BMR + minimal synthesis
+  kcal: (dol, wtG, bwG, ga) => {
+    if (dol <= 2) return _earlyAcute(wtG, bwG, ga).kcal;
+    if (_bornTerm(wtG, bwG, ga)) return dol <= 7 ? [45, 70] : [75, 85];
     if (dol <= 7) return [70, 100];    // Intermediate: increasing substrate delivery
     return [90, 120];                   // Stable: approach full PN energy
   },
@@ -1044,13 +1062,14 @@ const TARGETS = {
   // for every infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหมด");
   // it was 4, Mesotten R 5.4's preterm minimum, where the term minimum is 2.5.
   gir: () => [2.5, 12],
-  // The target by birth status and day (Pp, 2026-12-25; Thai CPG 2565 Table 4.1,
-  // the same figures as Mesotten R 5.4): the row's start on DOL 1, its target
-  // from DOL 2. No day known reads as day 1. Until then 8–10 for every infant.
+  // The target by birth status and day (Pp, 2026-12-25): EARLY_ACUTE on DOL 1
+  // (Q40), and from DOL 2 the row's target (Thai CPG 2565 Table 4.1, the same
+  // figures as Mesotten R 5.4). No day known reads as day 1. The rows' "start"
+  // is the guideline's day 1, shown on the Reference page only.
   // It grades nothing: the colours are gir's 2.5–12.
   girTarget: (dol, wtG, bwG, ga) => {
-    const row = _bornTerm(wtG, bwG, ga) ? TARGETS.girTerm() : TARGETS.girPreterm();
-    return !dol || dol <= 1 ? row.start : row.target;
+    if (!dol || dol <= 1) return _earlyAcute(wtG, bwG, ga).gir;
+    return (_bornTerm(wtG, bwG, ga) ? TARGETS.girTerm() : TARGETS.girPreterm()).target;
   },
   girPreterm: () => ({ start: [4, 8], target: [8, 10], max: 12, step: 2 }),
   girTerm:    () => ({ start: [2.5, 5], target: [5, 10], max: 12 }),
@@ -4503,7 +4522,7 @@ window.NEOFEED_DATA = {
   // for by mistake alongside KCMH_STOCK; see the warning at its declaration.
   SALT_SOURCES_REFERENCE_ONLY: SALT_SOURCES,
   // Target systems (backward-compatible function API)
-  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, bornTerm: _bornTerm, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
+  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, EARLY_ACUTE, bornTerm: _bornTerm, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
   // mg per mmol (Na, K, Ca, P), for a page that converts between them
   EN_MG_PER_MMOL,
   // Comprehensive ESPGHAN reference object (for display panels)

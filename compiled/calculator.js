@@ -1685,7 +1685,7 @@ function Calculator({
   const tGir = RT.TARGETS.gir();
   const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);
   const tPro = T.protein(dol, wtG, patient?.bw, patient?.ga);
-  const tKcal = T.kcal(dol);
+  const tKcal = T.kcal(dol, wtG, patient?.bw, patient?.ga);
   const tLip = T.lipid(dol);
   const tNa = T.na(dol, wtG, patient?.bw, patient?.ga);
   const tK = T.k(dol, wtG, patient?.bw, patient?.ga);
