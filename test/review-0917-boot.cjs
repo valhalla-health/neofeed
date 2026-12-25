@@ -292,6 +292,9 @@ function boot(opts = {}) {
     dataSrc = open;
   }
   vm.runInThisContext(dataSrc);
+  // Yesterday's open Need Entry holds a ward (data.js ENTRY_LOCK, 2026-12-25). Most
+  // fixtures here have no order for yesterday, so it is off unless `entryLock` asks for it.
+  if (window.NEOFEED_DATA.ENTRY_LOCK) window.NEOFEED_DATA.ENTRY_LOCK.from = opts.entryLock ? '2000-01-01' : '9999-12-31';
   ['icons.jsx', 'calculator.jsx', 'fenton.jsx', 'registry.jsx', 'log.jsx'].forEach(load);
   const appSrc = babel.transformSync(fs.readFileSync(DIR + 'app.jsx', 'utf8'),
     { presets, filename: 'app.jsx', configFile: false, babelrc: false }).code;

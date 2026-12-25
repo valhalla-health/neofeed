@@ -957,6 +957,28 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // bottom bar, which sets the view without goTo — so coming back to the
   // calculator later never opens a print preview on its own.
   React.useEffect(() => { if (view !== "calculator") setAutoPrint(null); }, [view]);
+  // Yesterday's Need Entry holds the ward (data.js entryLockGaps; Pp, 2026-12-25).
+  // The reasons given today, by infant: { [sessionId]: { reason, day, at } }. One
+  // infant's reason opens that infant's order only, and is saved with it.
+  const [entrySkips, setEntrySkips] = React.useState({});
+  const entrySkipFor = (id) => entrySkips[id]?.day === D_A.todayLocal() ? entrySkips[id] : null;
+  // The infants holding a new order for `p` today: none for an order already begun
+  // today, or once a reason is given.
+  const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId)
+    || (log[p.sessionId] || []).some(e => D_A.normalizeDateStr(e.ts) === D_A.todayLocal())
+    ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  // A tap on a name in the notice: that infant's order for that day, or the draft
+  // already there. Declared after the [activeId] reset, as printJob above.
+  const [entryDayJob, setEntryDayJob] = React.useState(null);
+  const openEntryDay = (sessionId, date) => { setEntryDayJob({ sessionId, date }); setActiveId(sessionId); };
+  React.useEffect(() => {
+    if (!entryDayJob || entryDayJob.sessionId !== activeId) return;
+    setEntryDayJob(null);
+    const there = (log[activeId] || []).find(e => D_A.normalizeDateStr(e.ts) === entryDayJob.date
+      && e.entryId && !String(e.entryId).startsWith("tmp_"));
+    setEditEntry(there || null); setLogDate(there ? null : entryDayJob.date); setAutoPrint(null); setView("calculator");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryDayJob, activeId]);
   const openOrderToPrint = (sessionId, entryId) => {
     const token = `${Date.now()}-${++printTokenSeq.current}`;
     setPrintJob({ sessionId, entryId, token });
@@ -1932,8 +1954,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // { ok, entryId, lastModified } so the Calculator can remember the id and
   // switch to handleUpdateToGAS for any further save within the same visit
   // (prevents the old "draft" + "submit" duplicate-row behavior).
-  const handleLogToGAS = (entry) => {
+  const handleLogToGAS = (sent) => {
     const id = active.sessionId;
+    const entry = withEntrySkip(sent, D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) === D_A.todayLocal() ? entrySkipFor(id) : null);
     // todayLocal(), not toISOString() — the latter is the UTC date, so an entry
     // saved on night shift (before 07:00 ICT) was stamped with yesterday.
     const ts = entry.ts || D_A.todayLocal();
@@ -1980,8 +2003,11 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // Updates an existing Daily_Log row in place (optimistic-locked by entryId+lastModified).
   // On conflict, does NOT touch local state or the caller's form — the Calculator keeps
   // whatever the user typed and decides how to surface the conflict.
-  const handleUpdateToGAS = (entryId, expectedLastModified, entry) => {
+  const handleUpdateToGAS = (entryId, expectedLastModified, sent) => {
     const id = active.sessionId;
+    // The reason stays with its order: a calcInput key that goes missing reads as a
+    // changed order in gas-backend.gs (_orderWithoutIo).
+    const entry = withEntrySkip(sent, (log[id] || []).find(e => e.entryId === entryId)?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();   // local date, not UTC — see handleLogToGAS
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -2246,6 +2272,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });
+    // The ward list asked about its own ward (EntryLockNotice). A bed picked in
+    // another ward is asked about here, unless a reason was given.
+    const bedWard = D_A.wardGroup(p0.currentBed);
+    const entrySkip = (extra && extra.entryLockSkip) || null;
+    const gaps = entrySkip || (extra && extra.entryLockWard === bedWard) ? [] : D_A.entryLockGaps(patients, log, bedWard);
+    if (gaps.length) return Promise.resolve({ ok: false, refused: true,
+      error: `${bedWard} ยังไม่ได้ลง Need Entry ของเมื่อวาน ${gaps.length} ราย ลงให้ครบก่อน ถ้าเป็นเคสด่วน กด New session จากหน้า ${bedWard} แล้วใส่เหตุผล` });
     const blocked = blockedByUnknownWrite(true);
     if (blocked) return Promise.resolve(blocked);
     // The same baby registered twice (Pp, 2026-09-27)? The id is random now, so
@@ -2287,6 +2320,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const settle = (res) => {
       if (res.ok) {
         serverPatientsRef.current.set(p.sessionId, p);
+        // The reason covers the new infant's first order too, and is saved with it.
+        if (entrySkip) setEntrySkips(prev => ({ ...prev, [p.sessionId]: entrySkip }));
         showToast(`Session ${p.sessionId} registered → GAS`);
       } else if (!res.unknown) {
         // A definite failure rolls the optimistic insert back. The network
@@ -2847,7 +2882,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
           {view === "registry" && !(printBatch && printWard === printBatch.ward) && <PatientRegistry patients={patients} activeId={activeId} role={role} log={log} ward={ward} onWardChange={setWard} wards={myWards}
             printWard={printWard} onPrintWard={setPrintWard} onPrintOrder={openOrderToPrint} onPrintAll={startPrintAll}
             onSelect={(id) => {setEditEntry(null);setActiveId(id);setView(growthDueFor(id) ? "fenton" : "log");}} onAdd={handleAddPatient} onEdit={handleEditPatient} mergeBaseFor={mergeBaseFor} onDelete={canDeletePatient ? handleDeletePatient : undefined}
-            onOpenWardTpn={() => goTo("wardtpn")} />}
+            onOpenWardTpn={() => goTo("wardtpn")}
+            onOpenEntryDay={ordersReadOnly || role === "nurse" ? undefined : openEntryDay}
+            onSync={GAS_ON ? () => syncFromGAS() : undefined} syncing={syncState === "loading"} />}
           {/* "TPN ทั้งหอ" opens on the ward the list was on; a tap on an infant
               opens their Dashboard, as a ward-list row does (the Growth view
               first on the growth day (Monday) its length and head are due, growthDueFor). */}
@@ -2876,7 +2913,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             // One form per order: from a saved or back-filled order to a new one, the
             // form is built again, or the new one keeps the other's weight and
             // starts from the order before that day (2026-12-24).
-            <CalculatorView key={`${activeId}·${editEntry?.entryId || "new"}·${logDate || ""}`} active={active} dol={dol} editEntry={editEntry} logDate={logDate}
+            <EntryLockGate key={`${activeId}·${editEntry?.entryId || "new"}·${logDate || ""}`}
+              gaps={ordersReadOnly || editEntry || logDate ? [] : entryGapsFor(active)} log={log} ward={D_A.patientWard(active)}
+              onOpen={role === "nurse" ? undefined : openEntryDay}
+              onSkip={(skip) => setEntrySkips(prev => ({ ...prev, [activeId]: skip }))}
+              onSync={GAS_ON ? () => syncFromGAS() : undefined} syncing={syncState === "loading"}>
+            <CalculatorView active={active} dol={dol} editEntry={editEntry} logDate={logDate}
               log={log} activeId={activeId} token={user?.token} role={role}
               nursing={nursingLive ? (nursing[activeId] || []) : null} ordersReadOnly={ordersReadOnly}
               userLabel={user?.name ? `${user.name}${user.email ? ` (${user.email})` : ""}` : (user?.email || "")}
@@ -2888,6 +2930,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
               onBackToPrintList={autoPrint && printWard ? backToPrintList : null}
               printAll={printAllStep} onPrintAllResult={printAllResult}
               goTo={goTo} />
+            </EntryLockGate>
           )}
           {view === "fenton" && shown &&
           <>
@@ -3101,6 +3144,27 @@ function useDialogOpen() {
     return () => mo.disconnect();
   }, []);
   return open;
+}
+
+// The order with the reason given for going past yesterday's open Need Entry, kept
+// in calcInput and not printed. No reason: the order as it was.
+function withEntrySkip(entry, skip) {
+  return skip ? { ...entry, calcInput: { ...entry.calcInput, entryLockSkip: skip } } : entry;
+}
+
+// Before a new order dated today: the notice while yesterday's Need Entry is open
+// in the ward, else the form. Asked only on the way in. Once the form is open it
+// stays open, so a Sync or midnight never takes typed figures away.
+function EntryLockGate({ gaps, log, ward, onOpen, onSkip, onSync, syncing, children }) {
+  const [open, setOpen] = React.useState(gaps.length === 0);
+  React.useEffect(() => { if (gaps.length === 0) setOpen(true); }, [gaps.length]);
+  if (open || gaps.length === 0) return children;
+  return (
+    <div className="card" style={{ maxWidth: 520 }}>
+      <EntryLockNotice gaps={gaps} log={log} ward={ward} what="เขียนใบสั่งของวันนี้"
+        onOpen={onOpen} onSkip={onSkip} onSync={onSync} syncing={syncing} />
+    </div>
+  );
 }
 
 // ── Calculator view — wraps <Calculator> with the duplicate-edit lock notice

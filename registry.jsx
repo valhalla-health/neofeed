@@ -953,8 +953,59 @@ function SearchMiss({ query, wardName, elsewhere, onWardChange }) {
   );
 }
 
+// Yesterday's Need Entry is not complete (D.entryLockGaps; Pp, 2026-12-25): who is
+// missing, a tap to each one's order for yesterday, and a reason box for an urgent
+// case. `what` is the thing being held. In the page, not window.prompt, which
+// iPhone Safari on the ward does not open. A nurse who writes no orders gets the
+// names without the taps (no onOpen).
+function EntryLockNotice({ gaps, log = {}, ward, what, onOpen, onSkip, onSync, syncing = false }) {
+  const [reason, setReason] = React.useState("");
+  const yesterday = D_R.addDaysToDateStr(D_R.todayLocal(), -1);
+  const given = reason.trim();
+  return (
+    <div className="entry-lock" role="alert" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 12, fontSize: 14, lineHeight: 1.55 }}>
+      <div>
+        <div style={{ fontWeight: 700, fontSize: 16, color: "var(--crit)" }}>ลง Need Entry ของเมื่อวานให้ครบก่อน</div>
+        <div>{ward} ยังมี {gaps.length} ราย ที่ยังไม่ได้ลงของวันที่ {window.NEOFEED_FMT_DATE?.(yesterday) || yesterday} ต้องลงครบก่อนถึงจะ{what}ได้</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {[...gaps].sort(bedSort).map(p => {
+          const label = `${p.currentBed || "รอเตียง"} · ${p.name || p.sessionId}`;
+          const draft = D_R.hasDraftOnDate(log[p.sessionId], yesterday);
+          const text = <><span>{label}</span>{draft && <span className="chip warn">มีร่าง ยังไม่ Submit</span>}</>;
+          return onOpen ? (
+            <button key={p.sessionId} type="button" className="btn" onClick={() => onOpen(p.sessionId, yesterday)}
+              style={{ minHeight: 44, justifyContent: "space-between", width: "100%", gap: 8 }}>
+              <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{text}</span>
+              <span style={{ color: "var(--brand)", whiteSpace: "nowrap" }}>ลงของเมื่อวาน</span>
+            </button>
+          ) : <div key={p.sessionId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{text}</div>;
+        })}
+      </div>
+      {!onOpen && <div>แจ้งแพทย์ให้ลงของเมื่อวาน</div>}
+      {onSync && (
+        <button type="button" className="btn" style={{ minHeight: 44, alignSelf: "flex-start" }} disabled={syncing} onClick={onSync}>
+          {syncing ? "กำลัง Sync…" : "เพิ่งลงจากเครื่องอื่น กด Sync"}
+        </button>
+      )}
+      <div style={{ borderTop: "1px solid var(--line-2)", paddingTop: 12 }}>
+        <label htmlFor="entry-lock-reason" style={{ display: "block", fontWeight: 600, marginBottom: 4 }}>
+          ถ้าเป็นเคสด่วน ใส่เหตุผลแล้วทำต่อได้เลย
+          <span style={{ display: "block", fontWeight: 400, fontSize: 12.5, color: "var(--ink-3)" }}>เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง ห้ามใส่ชื่อหรือ HN</span>
+        </label>
+        <textarea id="entry-lock-reason" rows={2} maxLength={200} value={reason} onChange={e => setReason(e.target.value)}
+          placeholder="เช่น เพิ่ง admit ต้องสั่ง TPN ให้ทันวันนี้"
+          style={{ width: "100%", boxSizing: "border-box", fontSize: 16 }} />
+        <button type="button" className="btn" style={{ minHeight: 44, marginTop: 8 }} disabled={!given}
+          onClick={() => onSkip({ reason: given, day: D_R.todayLocal(), at: new Date().toISOString() })}>ทำต่อ</button>
+      </div>
+    </div>
+  );
+}
+
 function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChange, onSelect, onAdd, onEdit, onDelete, mergeBaseFor,
-  printWard, onPrintWard, onPrintOrder, onPrintAll, onOpenWardTpn, wards = null }) {
+  printWard, onPrintWard, onPrintOrder, onPrintAll, onOpenWardTpn, wards = null,
+  onOpenEntryDay, onSync, syncing = false }) {
   const [filter, setFilter]         = React.useState("");
   // Which stats tile the list is narrowed to: null (every active infant),
   // "logged" or "needs" (Pp, 2026-10-12: tap Active / Logged today / Needs
@@ -962,6 +1013,10 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
   // can be printed). Active is the "show all" tile.
   const [statFilter, setStatFilter] = React.useState(null);
   const [showAdd, setShowAdd]       = React.useState(false);
+  // New session while yesterday's Need Entry is open (EntryLockNotice): the notice,
+  // then the reason given in it, which goes with the registration.
+  const [showLock, setShowLock]     = React.useState(false);
+  const [entrySkip, setEntrySkip]   = React.useState(null);
   const [editPatient, setEditPatient]       = React.useState(null);
   const [transferPatient, setTransferPatient] = React.useState(null);
   const [statusPatient, setStatusPatient]     = React.useState(null);
@@ -996,7 +1051,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
   React.useEffect(() => { if (!ward) { setFilter(""); setStatFilter(null); } }, [ward]);
 
   // The ward print list, or (no ward chosen yet) the gate, IS this view.
-  // Every hook this component calls is above these lines (six useStates,
+  // Every hook this component calls is above these lines (the useStates,
   // useTodayLocal and the ward-reset effect), so the early returns can't
   // change the hook call order between renders. The print list is offered only when App can open an
   // order to print (onPrintOrder).
@@ -1014,6 +1069,8 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
 
   const q = filter.trim();
   const wardName = wardTitle(ward);
+  const lockGaps = D_R.entryLockGaps(patients, log, ward, today);
+  const openAdd = (skip) => { setShowLock(false); setEntrySkip(skip); setShowAdd(true); };
   // The ward this screen is about. Every count, badge and stat below is
   // scoped to it — except the bed-occupancy maps the modals build, which take
   // the full census (a bed is occupied by whoever is in it, ward gate or
@@ -1212,7 +1269,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
             </button>
           )}
         </div>
-        <button className="btn primary" style={{ whiteSpace: "nowrap" }} onClick={() => setShowAdd(true)}>
+        <button className="btn primary" style={{ whiteSpace: "nowrap" }} onClick={() => lockGaps.length ? setShowLock(true) : openAdd(null)}>
           <Icon name="plus" size={14} color="#fff" /> New session
         </button>
       </div>
@@ -1571,7 +1628,21 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
           occupied by whoever is in it, including a patient the ward gate is
           currently hiding from view. */}
       {/* Each modal closes itself once its request succeeds (useModalSubmit). */}
-      {showAdd          && <NewPatientModal patients={patients} ward={ward} wards={wards} onClose={() => setShowAdd(false)} onSubmit={(p, extra) => onAdd(p, extra)} />}
+      {showAdd          && <NewPatientModal patients={patients} ward={ward} wards={wards} onClose={() => setShowAdd(false)}
+        onSubmit={(p, extra) => onAdd(p, { ...extra, entryLockWard: ward, entryLockSkip: entrySkip })} />}
+      {/* The last gap filled while it is open (a Sync): it asks for nothing more. */}
+      {showLock && lockGaps.length > 0 && (
+        <div className="picker-backdrop" onClick={() => setShowLock(false)}>
+          <div className="picker" style={{ width: 440 }} onClick={e => e.stopPropagation()}>
+            <div className="picker-h" style={{ justifyContent: "space-between" }}>
+              <div style={{ fontWeight: 600, fontSize: 15 }}>ยังเปิด New session ไม่ได้</div>
+              <button className="icon-btn" aria-label="ปิด" onClick={() => setShowLock(false)}><Icon name="x" size={14} /></button>
+            </div>
+            <EntryLockNotice gaps={lockGaps} log={log} ward={wardName} what="เปิด New session "
+              onOpen={onOpenEntryDay} onSkip={openAdd} onSync={onSync} syncing={syncing} />
+          </div>
+        </div>
+      )}
       {editPatient      && <EditPatientModal patient={editPatient} patients={patients} onClose={() => setEditPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} onDelete={onDelete}
         canDeleteHop={role === "doctor" || role === "admin"} />}

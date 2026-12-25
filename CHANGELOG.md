@@ -7,6 +7,27 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-25 (3) — Yesterday's open Need Entry holds the ward's new work
+
+Branch `claude/need-entry-lock`. `data.js` (`ENTRY_LOCK`, `entryLockGaps`), `registry.jsx` (`EntryLockNotice`,
+New session), `app.jsx` (`EntryLockGate`, `handleAddPatient`, the order handlers), `test/verify-entry-lock-1225.cjs`
+(new), `test/review-0917-boot.cjs`. Frontend only; no figure or printed order moves, `CONSTANTS_VERSION` stays.
+
+Pp, 2026-12-25: in NICU and SCN, when the day before is not fully entered, nothing new can be started the next day,
+and an alert says to complete Need Entry first. Asked the same day: it starts on 2026-12-26, and an urgent case may go
+on with a reason. She did not pick what is held, so her first words ("เซสชันใดได้เลย") are read as both ways of starting.
+
+- **Held:** New session, and a new order dated today, for every infant of that ward. **Not held:** an order already
+  begun today, any edit, a back-dated order, printing, the growth page, a nurse's I/O.
+- **Who holds it:** an infant on the unit yesterday and now, whom `needsEntryOn` asked yesterday and who has nothing
+  Submitted for that day. A draft is not Submitted. A No TPN infant inside the 3 days, one admitted today and one
+  discharged do not hold it. Each ward answers for itself; only yesterday is asked about, not older days.
+- **The alert** names each infant with a tap to yesterday's order (or its draft), a Sync button for an entry made on
+  another device, and the reason box. A reason covers one infant's order, or one registration and that infant's first
+  order. It is saved as `calcInput.entryLockSkip` `{reason, day, at}` and not printed.
+- **An open form is never shut:** the question is asked on the way in, so a Sync or midnight takes no typed figures away.
+- It is a rule of the screen. `gas-backend.gs` does not check it, so a tab from before the release is not held.
+
 ## Session 2026-12-25 (2) — Ca:P: term bands, the preterm band from DOL 8, and no red line on DOL 1–3
 
 Branch `claude/nice-euler-tjepmg`. `data.js`, `calculator.jsx`, `log.jsx`, `app.jsx` (Reference page),

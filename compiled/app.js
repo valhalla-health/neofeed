@@ -594,6 +594,23 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   React.useEffect(() => {
     if (view !== "calculator") setAutoPrint(null);
   }, [view]);
+  const [entrySkips, setEntrySkips] = React.useState({});
+  const entrySkipFor = (id) => entrySkips[id]?.day === D_A.todayLocal() ? entrySkips[id] : null;
+  const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId) || (log[p.sessionId] || []).some((e) => D_A.normalizeDateStr(e.ts) === D_A.todayLocal()) ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  const [entryDayJob, setEntryDayJob] = React.useState(null);
+  const openEntryDay = (sessionId, date) => {
+    setEntryDayJob({ sessionId, date });
+    setActiveId(sessionId);
+  };
+  React.useEffect(() => {
+    if (!entryDayJob || entryDayJob.sessionId !== activeId) return;
+    setEntryDayJob(null);
+    const there = (log[activeId] || []).find((e) => D_A.normalizeDateStr(e.ts) === entryDayJob.date && e.entryId && !String(e.entryId).startsWith("tmp_"));
+    setEditEntry(there || null);
+    setLogDate(there ? null : entryDayJob.date);
+    setAutoPrint(null);
+    setView("calculator");
+  }, [entryDayJob, activeId]);
   const openOrderToPrint = (sessionId, entryId) => {
     const token = `${Date.now()}-${++printTokenSeq.current}`;
     setPrintJob({ sessionId, entryId, token });
@@ -1213,8 +1230,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (pendingWritesRef.current === 0 && !syncInFlight()) syncFromGAS();
     return { ok: false, blocked: true, error };
   };
-  const handleLogToGAS = (entry) => {
+  const handleLogToGAS = (sent) => {
     const id = active.sessionId;
+    const entry = withEntrySkip(sent, D_A.normalizeDateStr(sent.ts || D_A.todayLocal()) === D_A.todayLocal() ? entrySkipFor(id) : null);
     const ts = entry.ts || D_A.todayLocal();
     const blocked = blockedByUnknownWrite();
     if (blocked) return Promise.resolve(blocked);
@@ -1247,8 +1265,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (isLocalId(id)) return Promise.resolve(reconcile({ ok: true, entryId: localEntryId(tempId), lastModified: ts }));
     return writeGAS({ action: "logDailyNutrition", sessionId: id, entry: { ...entry, ts } }).then(reconcile);
   };
-  const handleUpdateToGAS = (entryId, expectedLastModified, entry) => {
+  const handleUpdateToGAS = (entryId, expectedLastModified, sent) => {
     const id = active.sessionId;
+    const entry = withEntrySkip(sent, (log[id] || []).find((e) => e.entryId === entryId)?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -1458,6 +1477,14 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const p0 = asTest ? { ...pIn, sessionId: D_A.testSessionId(), currentBed: "" } : pIn;
     const clash = bedConflict(p0);
     if (clash) return Promise.resolve({ ok: false, refused: true, error: clash });
+    const bedWard = D_A.wardGroup(p0.currentBed);
+    const entrySkip = extra && extra.entryLockSkip || null;
+    const gaps = entrySkip || extra && extra.entryLockWard === bedWard ? [] : D_A.entryLockGaps(patients, log, bedWard);
+    if (gaps.length) return Promise.resolve({
+      ok: false,
+      refused: true,
+      error: `${bedWard} ยังไม่ได้ลง Need Entry ของเมื่อวาน ${gaps.length} ราย ลงให้ครบก่อน ถ้าเป็นเคสด่วน กด New session จากหน้า ${bedWard} แล้วใส่เหตุผล`
+    });
     const blocked = blockedByUnknownWrite(true);
     if (blocked) return Promise.resolve(blocked);
     const cancelled = { ok: false, refused: true, error: "ยกเลิก — ยังไม่ได้ลงทะเบียน" };
@@ -1484,6 +1511,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const settle = (res) => {
       if (res.ok) {
         serverPatientsRef.current.set(p.sessionId, p);
+        if (entrySkip) setEntrySkips((prev) => ({ ...prev, [p.sessionId]: entrySkip }));
         showToast(`Session ${p.sessionId} registered → GAS`);
       } else if (!res.unknown) {
         rollback();
@@ -1852,7 +1880,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       onEdit: handleEditPatient,
       mergeBaseFor,
       onDelete: canDeletePatient ? handleDeletePatient : void 0,
-      onOpenWardTpn: () => goTo("wardtpn")
+      onOpenWardTpn: () => goTo("wardtpn"),
+      onOpenEntryDay: ordersReadOnly || role === "nurse" ? void 0 : openEntryDay,
+      onSync: GAS_ON ? () => syncFromGAS() : void 0,
+      syncing: syncState === "loading"
     }
   ), view === "wardtpn" && /* @__PURE__ */ React.createElement(
     WardTpnPage,
@@ -1892,31 +1923,43 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   // form is built again, or the new one keeps the other's weight and
   // starts from the order before that day (2026-12-24).
   /* @__PURE__ */ React.createElement(
-    CalculatorView,
+    EntryLockGate,
     {
       key: `${activeId}·${editEntry?.entryId || "new"}·${logDate || ""}`,
-      active,
-      dol,
-      editEntry,
-      logDate,
+      gaps: ordersReadOnly || editEntry || logDate ? [] : entryGapsFor(active),
       log,
-      activeId,
-      token: user?.token,
-      role,
-      nursing: nursingLive ? nursing[activeId] || [] : null,
-      ordersReadOnly,
-      userLabel: user?.name ? `${user.name}${user.email ? ` (${user.email})` : ""}` : user?.email || "",
-      userEmail: user?.email || "",
-      handleLogToGAS,
-      handleUpdateToGAS,
-      handlePublishToGAS,
-      handleDeleteEntry,
-      autoPrint,
-      onBackToPrintList: autoPrint && printWard ? backToPrintList : null,
-      printAll: printAllStep,
-      onPrintAllResult: printAllResult,
-      goTo
-    }
+      ward: D_A.patientWard(active),
+      onOpen: role === "nurse" ? void 0 : openEntryDay,
+      onSkip: (skip) => setEntrySkips((prev) => ({ ...prev, [activeId]: skip })),
+      onSync: GAS_ON ? () => syncFromGAS() : void 0,
+      syncing: syncState === "loading"
+    },
+    /* @__PURE__ */ React.createElement(
+      CalculatorView,
+      {
+        active,
+        dol,
+        editEntry,
+        logDate,
+        log,
+        activeId,
+        token: user?.token,
+        role,
+        nursing: nursingLive ? nursing[activeId] || [] : null,
+        ordersReadOnly,
+        userLabel: user?.name ? `${user.name}${user.email ? ` (${user.email})` : ""}` : user?.email || "",
+        userEmail: user?.email || "",
+        handleLogToGAS,
+        handleUpdateToGAS,
+        handlePublishToGAS,
+        handleDeleteEntry,
+        autoPrint,
+        onBackToPrintList: autoPrint && printWard ? backToPrintList : null,
+        printAll: printAllStep,
+        onPrintAllResult: printAllResult,
+        goTo
+      }
+    )
   ), view === "fenton" && shown && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Fenton 2025 growth chart"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "Plot weight, length, and HC by post-menstrual age · Fenton TR et al. 2025 (PMID 40534585)"))), D_A.weeklyGrowthDue(active, role) && (() => {
     const missing = (D_A.weeklyGrowthMissing(active)?.missing || []).join(" และ ");
     return /* @__PURE__ */ React.createElement("div", { className: "growth-due", role: "status", style: {
@@ -2050,6 +2093,29 @@ function useDialogOpen() {
     return () => mo.disconnect();
   }, []);
   return open;
+}
+function withEntrySkip(entry, skip) {
+  return skip ? { ...entry, calcInput: { ...entry.calcInput, entryLockSkip: skip } } : entry;
+}
+function EntryLockGate({ gaps, log, ward, onOpen, onSkip, onSync, syncing, children }) {
+  const [open, setOpen] = React.useState(gaps.length === 0);
+  React.useEffect(() => {
+    if (gaps.length === 0) setOpen(true);
+  }, [gaps.length]);
+  if (open || gaps.length === 0) return children;
+  return /* @__PURE__ */ React.createElement("div", { className: "card", style: { maxWidth: 520 } }, /* @__PURE__ */ React.createElement(
+    EntryLockNotice,
+    {
+      gaps,
+      log,
+      ward,
+      what: "เขียนใบสั่งของวันนี้",
+      onOpen,
+      onSkip,
+      onSync,
+      syncing
+    }
+  ));
 }
 function CalculatorView({
   active,

@@ -2564,6 +2564,28 @@ function needsEntryOn(entries, date) {
   const due = noTpnEntryDueOn(entries);
   return !(due && target < due);
 }
+// Yesterday's Need Entry holds the ward's new work (Pp, 2026-12-25: "ถ้าวันก่อนหน้า
+// ยังลง Need Entry ได้ไม่ครบวันถัดไปจะไม่สามารถเริ่มต้นเซสชันใดได้เลย"): while an infant
+// of the ward was asked for an entry yesterday and has none Submitted, nobody
+// registers a New session there or opens an order dated today. Her answers the
+// same day: it starts on 2026-12-26, and an urgent case goes on with a reason.
+// It moves no dose and prints nothing. `from` is the first day it can hold.
+const ENTRY_LOCK = { from: "2026-12-26", wards: ["NICU", "SCN"] };
+// Who is still missing: the ward's infants on the unit now and yesterday whom
+// needsEntryOn asked yesterday. Entries dated after yesterday are left out first,
+// or today's order would move the No TPN 3 days. An infant whose rule set this
+// release does not hold cannot be ordered for, so it never holds the ward.
+function entryLockGaps(patients, log, ward, date) {
+  const today = normalizeDateStr(date || todayLocal());
+  if (!ENTRY_LOCK.wards.includes(ward) || today < ENTRY_LOCK.from) return [];
+  const yesterday = addDaysToDateStr(today, -1);
+  return (patients || []).filter(p => {
+    if (!isOnUnit(p) || patientWard(p) !== ward || !ruleSetKnown(p)) return false;
+    if (normalizeDateStr(p.admissionDate) > yesterday) return false;
+    const upTo = ((log || {})[p.sessionId] || []).filter(e => normalizeDateStr(e.ts) <= yesterday);
+    return needsEntryOn(upTo, yesterday);
+  });
+}
 function isDraftEntry(e) {
   return !!e && String(e.status || "").toLowerCase() === "draft";
 }
@@ -4453,7 +4475,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, ENTRY_LOCK, entryLockGaps, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,
