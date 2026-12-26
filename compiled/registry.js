@@ -174,17 +174,7 @@ function readWardPins(email) {
     return [];
   }
 }
-const SOON_WARDS = [
-  ["สก 18A", "เดิม 21C"],
-  ["สก 18B", "เดิม 19C1"],
-  ["สก 17A", "เดิม 28B"],
-  ["สก 17B", "เดิม 19C2"],
-  ["สก 16A", "เดิม 18C"],
-  ["สก 16B", "Transplant"],
-  ["สก 15B", "เดิม 15G2 เด็กโต"],
-  ["สก 14B", "PedSx"]
-];
-function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
+function SkWards({ cells, active, needs, startOpen }) {
   const [open, setOpen] = React.useState(startOpen);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(
     "button",
@@ -210,11 +200,11 @@ function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
         width: "100%"
       }
     },
-    /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 22, fontWeight: 600, color: "var(--brand-2)" } }, "สก."), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, marginTop: 6 } }, cells.length ? `${cells.length} วอร์ด · ${active} active · ` : allPinned ? "Pin ไว้ข้างบนครบแล้ว" : "ยังไม่มีวอร์ดที่เปิดใช้", cells.length > 0 && /* @__PURE__ */ React.createElement("span", { style: { color: needs ? "var(--crit)" : "var(--ok)" } }, needs, " needs entry"))),
+    /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 22, fontWeight: 600, color: "var(--brand-2)" } }, "สก."), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, marginTop: 6 } }, `${cells.length} วอร์ด · ${active} active · `, /* @__PURE__ */ React.createElement("span", { style: { color: needs ? "var(--crit)" : "var(--ok)" } }, needs, " needs entry"))),
     /* @__PURE__ */ React.createElement(Icon, { name: open ? "chevronUp" : "chevronDown", size: 18 })
-  ), open && cells, open && soon && /* @__PURE__ */ React.createElement("div", { className: "card ward-soon-list", style: { gridColumn: "1 / -1", padding: "14px 18px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--ink-2)" } }, "ยังไม่เปิดใช้ ", SOON_WARDS.length, " วอร์ด"), /* @__PURE__ */ React.createElement("ul", { style: { listStyle: "none", margin: "8px 0 0", padding: 0 } }, SOON_WARDS.map(([name, was]) => /* @__PURE__ */ React.createElement("li", { key: name, style: { display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 600 } }, name), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)", textAlign: "right" } }, was))))));
+  ), open && cells);
 }
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null, userEmail = "" }) {
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, userEmail = "" }) {
   const [pins, setPins] = React.useState(() => readWardPins(userEmail));
   React.useEffect(() => {
     setPins(readWardPins(userEmail));
@@ -248,14 +238,12 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
       onPin: userEmail ? togglePin : void 0
     }
   );
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Ward"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, active.length, " active sessions · ", today))), mine.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card ward-none", role: "status", style: { padding: "14px 16px", marginBottom: 14, maxWidth: 760, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "บัญชีนี้ยังไม่มีหอ"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-2)", fontSize: 13 } }, "แจ้ง admin ให้กำหนดหอในหน้า Admin แล้วจะเห็นผู้ป่วยของหอนั้น")), /* @__PURE__ */ React.createElement("div", { className: "ward-gate", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 } }, pinned.map(cell), plain.map(cell), (sk.length > 0 || role === "admin") && /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 16 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Ward"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, active.length, " active sessions · ", today))), mine.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card ward-none", role: "status", style: { padding: "14px 16px", marginBottom: 14, maxWidth: 760, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, "บัญชีนี้ยังไม่มีหอ"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-2)", fontSize: 13 } }, "แจ้ง admin ให้กำหนดหอในหน้า Admin แล้วจะเห็นผู้ป่วยของหอนั้น")), /* @__PURE__ */ React.createElement("div", { className: "ward-gate", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14, maxWidth: 760 } }, pinned.map(cell), plain.map(cell), sk.length > 0 && /* @__PURE__ */ React.createElement(
     SkWards,
     {
       cells: sk.map(cell),
       active: skList.length,
-      soon: role === "admin",
-      startOpen: plain.length + pinned.length === 0 && sk.length > 0,
-      allPinned: pinned.some((w) => w.group),
+      startOpen: plain.length + pinned.length === 0,
       needs: skList.filter((p) => D_R.needsEntryOn(log[p.sessionId], today)).length
     }
   ), (D_R.TEST_AREA_OPEN || patients.some((p) => D_R.patientWard(p) === "other")) && /* @__PURE__ */ React.createElement(WardGateCell, { label: otherWardName(), sub: D_R.TEST_AREA_OPEN ? "ไม่มีเตียง · ไม่บันทึกเข้าระบบ" : "เลือกเตียงก่อนถึงจะสั่งได้", ...tile("other"), onPrintList: null })));
@@ -352,13 +340,20 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
   const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : held.includes(w));
   const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs.length ? tabs[0][0] : "");
   const wardName = wardTitle(ward);
+  const segRef = React.useRef(null);
+  React.useEffect(() => {
+    const seg = segRef.current, on = seg && seg.querySelector("button.on");
+    if (!on || seg.scrollWidth <= seg.clientWidth) return;
+    const a = on.getBoundingClientRect(), b = seg.getBoundingClientRect();
+    seg.scrollLeft += a.left - b.left - (seg.clientWidth - a.width) / 2;
+  }, [ward]);
   const rank = (r) => WARD_TPN_RANK[r.level] ?? (r.onTpn ? 2 : 3);
   const rows = D_R.wardTpnRows(patients, log, ward, today).sort((a, b) => rank(a) - rank(b) || bedSort(a.p, b.p));
   const onTpn = rows.filter((r) => r.onTpn).length;
   const toLook = rows.filter((r) => r.level === "crit" || r.level === "warn").length;
   const A = D_R.WARD_AA_FLAG, S = D_R.PN_STOP_EN_ML_KG;
   const open = (r) => onSelect && onSelect(r.sessionId);
-  return /* @__PURE__ */ React.createElement("div", { className: "wtpn" }, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "TPN ทั้งหอ", ward ? ` · ${wardName}` : ""), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "ทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน ", D_R.WARD_TPN_RECENT_DAYS, " วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน")), /* @__PURE__ */ React.createElement("div", { className: "seg", role: "group", "aria-label": "เลือก ward" }, tabs.map(([w, label]) => /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "wtpn" }, /* @__PURE__ */ React.createElement("div", { className: "page-head", style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "TPN ทั้งหอ", ward ? ` · ${wardName}` : ""), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "ทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน ", D_R.WARD_TPN_RECENT_DAYS, " วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน")), /* @__PURE__ */ React.createElement("div", { className: "seg", ref: segRef, role: "group", "aria-label": "เลือก ward" }, tabs.map(([w, label]) => /* @__PURE__ */ React.createElement(
     "button",
     {
       key: w,
@@ -761,7 +756,6 @@ function PatientRegistry({
       log,
       today,
       wards,
-      role,
       userEmail,
       onPick: (w) => {
         setStatFilter(null);

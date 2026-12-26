@@ -4,6 +4,12 @@ Entries and sections moved out of `STATUS.md`, word for word, newest first. Noth
 now: read `STATUS.md` for that. First moved on 2026-12-23, when `STATUS.md` had reached 201 KB. Where a line
 here says "the facts table below" or names "Release-branch deploy gate", that section stayed in `STATUS.md`.
 
+> ✅ **2026-12-25 — Release #372 is live on both hosts (`release-2026-12-25-pr372`, `44ed3ae`), with #368, #370 and #371; the backend is at `@85`.** `verify-release.mjs` had 0 failures. The backend went first, then the frontend, then `applySkWardsGrant`, which gave 94 doctors SK15A, SK6 and PICU. The ward sees the "ยา + Filter" tab, the GIR target line by day and term or preterm, and สก.'s first three wards, open for trial. Rollback: frontend `release-2026-12-25-pr367` (`9242658`); backend `@84`, after any infant on those three wards is moved or discharged. Not tried: a signed-in session on the live app.
+
+> 📝 **2026-12-26 — The GIR trend graph leaves out days on milk alone (no TPN, lipid or other IV). Branch `claude/gir-trend-full-feeds`; not released.**
+
+> 📝 **2026-12-25 (9) — On DOL 1 the protein, GIR and energy bands are the early acute column of ESPGHAN 2021 (Moltu Table 2), preterm and term, and a term infant has its own energy band after that (45–70, then 75–85 from DOL 8). Branch `claude/term-energy-by-dol`; goes live with a frontend release.** Screen bands only, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (9).
+
 > ✅ **2026-12-25 — Release #367 is live on both hosts (`release-2026-12-25-pr367`, `9242658`), with #363 to #366; the backend stays at `@84`.** `verify-release.mjs` had 0 failures. The ward sees the Need Entry lock in NICU and SCN from 2026-12-26, and the term and preterm Ca, P, Mg and Ca:P bands (`CONSTANTS_VERSION` 2026-12-25.1, so an older order is saved again before it reprints). Release #362 (`1c931cb`, 2026-12-24, with #361) went out before it, after backend `@84`. Not tried: a signed-in session on the live app. Rollback: the frontend to `release-2026-12-24-pr362`.
 
 > 📝 **2026-12-25 (8) — The GIR target line follows the day and term or preterm (4–8 then 8–10; term 2.5–5 then 5–10), a term infant's protein band on PN is 1.5–3.5, energy above 160 is amber instead of red, and the trend graph's fluid band joins Fanaroff with the Thai CPG. Step 3's "ที่มาของตัวเลข" buttons are gone. Branch `claude/gir-target-by-day`; goes live with a frontend release.** No dose or printed figure moves, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (8).
