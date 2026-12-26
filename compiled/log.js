@@ -51,6 +51,12 @@ const METRICS = [
   { key: "ca", label: "Calcium", unit: "mg/kg/d", color: "oklch(58% 0.12 95)", yMax: 220, ticks: [0, 50, 100, 150, 200] },
   { key: "p", label: "Phosphorus", unit: "mg/kg/d", color: "oklch(54% 0.13 340)", yMax: 130, ticks: [0, 25, 50, 75, 100, 125] }
 ];
+function isMilkOnly(e) {
+  const ci = e.calcInput || {};
+  if (!("noTpn" in ci) && !("totalTPN_mL" in ci)) return D_L.isFullEn(e);
+  const noTpn = D_L.orderIsNoTpn(e);
+  return !ci.isMEN && Number(e.enVolPerKg) > 0 && !(Number(ci.otherIV_mL) > 0) && (noTpn || !(Number(ci.totalTPN_mL) > 0 || Number(ci.lipidPerKg) > 0));
+}
 function TrendGraph({ entries, patient }) {
   const [metricKey, setMetricKey] = React.useState("kcal");
   const [xMode, setXMode] = React.useState("dayAdmit");
@@ -80,10 +86,10 @@ function TrendGraph({ entries, patient }) {
       // every TPN target steps with DOL (fluid, energy, protein, Na, K, Ca,
       // P), so one band cannot describe a history — see `bandPath` below.
       band: pickTarget(metricKey, e, patient),
-      // GIR counts IV glucose only, so a full-enteral day with none is not a
+      // GIR counts IV glucose only, so a day on milk alone is not a
       // low reading (Pp, 2026-12-26). It keeps its place on the x-axis and
       // is drawn as nothing: no dot, no line, no band.
-      milkOnly: metricKey === "gir" && parseFloat(e.gir) === 0 && D_L.isFullEn(e)
+      milkOnly: metricKey === "gir" && parseFloat(e.gir) === 0 && isMilkOnly(e)
     };
   }).sort((a, b) => a.x - b.x), [entries, metricKey, xMode, admitDol, patient]);
   if (entries.length === 0) {
@@ -153,15 +159,20 @@ function TrendGraph({ entries, patient }) {
       }
       if (!p.band) continue;
       const prev = gap ? null : out[out.length - 1];
+      const afterGap = gap && out.length > 0;
       gap = false;
       if (prev && prev.lo === p.band[0] && prev.hi === p.band[1]) {
         prev.x1 = p.x;
         continue;
       }
-      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1] });
+      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1], afterGap });
     }
     if (out.length && !points[0].milkOnly) out[0].x0 = xMin;
     if (out.length && !latest.milkOnly) out[out.length - 1].x1 = xMax;
+    for (const b of out) if (b.x1 <= b.x0) {
+      b.x0 = Math.max(xMin, b.x0 - 0.5);
+      b.x1 = Math.min(xMax, b.x1 + 0.5);
+    }
     return out;
   })();
   const xAxisLabel = xMode === "dayAdmit" ? "Day of admission" : "Day of life (DOL)";
@@ -201,7 +212,7 @@ function TrendGraph({ entries, patient }) {
       } }),
       m.label
     );
-  })), /* @__PURE__ */ React.createElement("div", { className: "trend-xaxis", style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "X-axis"), /* @__PURE__ */ React.createElement("div", { className: "seg trend-xaxis-seg" }, /* @__PURE__ */ React.createElement("button", { className: xMode === "dayAdmit" ? "on" : "", onClick: () => setXMode("dayAdmit") }, "Admit day"), /* @__PURE__ */ React.createElement("button", { className: xMode === "dol" ? "on" : "", onClick: () => setXMode("dol") }, "DOL")))), latest && /* @__PURE__ */ React.createElement("div", { className: "trend-latest", style: { display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Latest"), latest.milkOnly ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink-2)", marginTop: 4 } }, "นมล้วน ไม่มี IV glucose") : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 } }, n(latest.y, metric.key === "weight" ? 0 : 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" } }, "DOL ", latest.dol, " · Day ", latest.dayAdmit, " of admission · ", latest.ts ? window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts : "growth chart")), targetBand && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 } }, "Target", /* @__PURE__ */ React.createElement("span", { style: {
+  })), /* @__PURE__ */ React.createElement("div", { className: "trend-xaxis", style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "X-axis"), /* @__PURE__ */ React.createElement("div", { className: "seg trend-xaxis-seg" }, /* @__PURE__ */ React.createElement("button", { className: xMode === "dayAdmit" ? "on" : "", onClick: () => setXMode("dayAdmit") }, "Admit day"), /* @__PURE__ */ React.createElement("button", { className: xMode === "dol" ? "on" : "", onClick: () => setXMode("dol") }, "DOL")))), latest && /* @__PURE__ */ React.createElement("div", { className: "trend-latest", style: { display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Latest"), latest.milkOnly ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink-2)", marginTop: 4 } }, "นมล้วน ไม่มี IV/TPN") : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 } }, n(latest.y, metric.key === "weight" ? 0 : 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" } }, "DOL ", latest.dol, " · Day ", latest.dayAdmit, " of admission · ", latest.ts ? window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts : "growth chart")), targetBand && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 } }, "Target", /* @__PURE__ */ React.createElement("span", { style: {
     fontSize: 9.5,
     fontWeight: 700,
     padding: "1px 6px",
@@ -255,7 +266,7 @@ function TrendGraph({ entries, patient }) {
         strokeWidth: "1",
         strokeDasharray: "3 3"
       }
-    ), i > 0 && /* @__PURE__ */ React.createElement(
+    ), i > 0 && !b.afterGap && /* @__PURE__ */ React.createElement(
       "line",
       {
         x1: xScale(b.x0),
@@ -270,7 +281,7 @@ function TrendGraph({ entries, patient }) {
     bandSteps.length > 0 && /* @__PURE__ */ React.createElement(
       "text",
       {
-        x: xScale(bandSteps[bandSteps.length - 1].x1) - 4,
+        x: Math.max(pad.l + 44, xScale(bandSteps[bandSteps.length - 1].x1) - 4),
         y: yScale(bandSteps[bandSteps.length - 1].hi) - 4,
         fontSize: "9.5",
         textAnchor: "end",

@@ -1,8 +1,8 @@
 // verify-trend-gir-milk.cjs — Pp, 2026-12-26, with a Dashboard screenshot of the
 // GIR trend: "GIR ถ้าให้เป็นนมล้วน ไม่มี IV หรอื TPN ก็ไม่ต้องโชว์ ไม่งั้นเหมือนไม่ถึง
-// target". A full-enteral day with GIR 0 is not a reading of GIR: no dot, no
-// line, no target band, and "Latest" says the infant is on milk alone.
-// A GIR of 0 on a day that is not full enteral still shows.
+// target". A day on milk alone (no TPN bag, lipid or other IV) with GIR 0 is not
+// a reading of GIR: no dot, no line, no target band, and "Latest" says so.
+// A GIR of 0 with any IV, or with no counted feed, still shows.
 // Same dev-only dependencies as the other jsdom harnesses (test/README.md).
 const fs = require('fs');
 const vm = require('vm');
@@ -91,11 +91,28 @@ async function gir(entries) {
   ok('the line breaks over the milk day instead of joining across it', c.moves === 2, c.moves);
   ok('Latest is the GIR again, with its target', c.latest.includes('8') && c.latest.includes('Target'), c.latest);
 
-  console.log('\n── controls ──');
+  console.log('\n── read from the order, not from Full EN ──');
+  const saved = (day, en, ci) => ({ ...order(day, 0, en), calcInput: { noTpn: true, totalTPN_mL: 0, otherIV_mL: 0, ...ci } });
+  const hidden = async (e) => { const r = await gir([...TPN, e]); return r.dots === 3 && r.latest.includes('นมล้วน'); };
+  const shown = async (e) => { const r = await gir([...TPN, e]); return r.dots === 4 && !r.latest.includes('นมล้วน'); };
+  ok('milk alone at 108 mL/kg/d, under Full EN: hidden', await hidden(saved(3, 108)));
+  ok('milk alone at 60: hidden', await hidden(saved(3, 60)));
+  ok('no TPN tick, no bag and no lipid: hidden', await hidden(saved(3, 108, { noTpn: false })));
+  ok('full feeds with other IV 40 mL: shown', await shown(saved(3, 125, { otherIV_mL: 40 })));
+  ok('full feeds with lipid: shown', await shown(saved(3, 125, { noTpn: false, lipidPerKg: 1 })));
+  ok('full feeds with a dextrose-free bag: shown', await shown(saved(3, 125, { noTpn: false, totalTPN_mL: 30 })));
+  ok('MEN only: shown', await shown(saved(3, 20, { isMEN: true })));
+  ok('nothing by mouth: shown', await shown(saved(3, 0)));
+
+  console.log('\n── a single IV day before milk ──');
+  c = await gir([order(0, 5, 0), order(10, 0, 160)]);
+  ok('its band has a width', c.bands.length === 1 && c.bands[0] > 52, c.bands);
+
+  console.log('\n── controls, rows that never recorded their TPN ──');
   c = await gir([...TPN, order(3, 0, 0)]);
   ok('GIR 0 with no feed still shows', c.dots === 4 && !c.latest.includes('นมล้วน'), c);
   c = await gir([...TPN, order(3, 0, 60)]);
-  ok('GIR 0 on partial feeds still shows', c.dots === 4 && !c.latest.includes('นมล้วน'), c);
+  ok('GIR 0 under Full EN still shows', c.dots === 4 && !c.latest.includes('นมล้วน'), c);
   c = await gir([order(0, 0, 160), order(1, 0, 160)]);
   ok('milk alone from the start: no dot, no band, Latest says so', c.dots === 0 && c.bands.length === 0 && c.latest.includes('นมล้วน'), c);
   await click(button('.trend-chip', 'Energy'));

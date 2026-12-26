@@ -12,9 +12,10 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.
 
 - **Pp's report.** An infant off IV fluid plotted as GIR 0 for weeks, under the last target band, and read as not reaching target.
-- **Now.** An order that is full enteral (`D.isFullEn`) with GIR 0 draws no dot, line or band, and is not joined across. The axis
-  still runs to it. When it is the latest order, "Latest" reads นมล้วน ไม่มี IV glucose in place of 0.
-- GIR 0 on a day that is not full enteral still shows. Other metrics are unchanged.
+- **Now.** An order on milk alone (a counted feed; no TPN bag, lipid or other IV) with GIR 0 draws no dot, line or band, and is not
+  joined across. The axis still runs to it. When it is the latest order, "Latest" reads นมล้วน ไม่มี IV/TPN in place of 0. A row
+  that never recorded its TPN is read by `D.isFullEn` instead.
+- GIR 0 with any IV, on MEN only or nil by mouth still shows. Other metrics are unchanged.
 
 ## Session 2026-12-25 (9) — Day 1 reads the early acute bands of ESPGHAN 2021, and a term infant has its own energy band
 
