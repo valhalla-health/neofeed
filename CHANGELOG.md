@@ -16,6 +16,8 @@ Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-tren
   joined across. The axis still runs to it. When it is the latest order, "Latest" reads นมล้วน ไม่มี IV/TPN in place of 0. A row
   that never recorded its TPN is read by `D.isFullEn` instead.
 - GIR 0 with any IV, on MEN only or nil by mouth still shows. Other metrics are unchanged.
+- **Tests.** The Need Entry lock began on 2026-12-26 and held the phone sweep and iOS zoom walks on `main` too; both now switch
+  it off, since `verify-entry-lock-1225.cjs` tests it.
 
 ## Session 2026-12-25 (9) — Day 1 reads the early acute bands of ESPGHAN 2021, and a term infant has its own energy band
 
