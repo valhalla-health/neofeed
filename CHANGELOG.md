@@ -29,7 +29,9 @@ Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in 
   (`verify-nursing-backend.cjs` 079 went red on it). The bump now marks a version it could not move (`syncstale_<version>`, 10
   minutes), and `_syncCacheGet` reads the mark in the same call as the head and treats it as a miss.
 - **Going live:** backend `clasp deploy` first, then a frontend release, then `grantSkWards` (dry run) and `applySkWardsGrant`: the
-  grant gives every doctor row the eight new wards on top of its own. Nurses get theirs on the Admin page.
+  grant gives every doctor row all eleven wards of สก. on top of its own, not only the eight. So a doctor row an admin took
+  สก 15A, สก 6 or PICU from since 2026-12-25 gets it back, and a doctor account made since then gets all eleven. The dry run
+  lists row numbers, not the wards each row gains. Nurses get theirs on the Admin page.
 - **Tests.** `verify-sk-wards-1225.cjs` § 9 (rows, beds, the grant, the age line, trial orders, the stale mark, the screens, the
   tab strip);
   `verify-ward-scope-frontend.cjs` § 1b; the ward lists pinned in `verify-ward-scope.cjs`, `verify-usage-log.cjs` and

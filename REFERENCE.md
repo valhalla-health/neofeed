@@ -714,7 +714,8 @@ The sync cache key carries the ward set (`sync4_` since 2026-12-23), so no ward'
 **A ward of สก. (the first three on 2026-12-25, the other eight on 2026-12-26) goes backend first, then frontend, then the
 grant.** An older backend does not know the new `SK…` or `PICU` bed, so an admin could file an infant there into no ward. After both are live, run `grantSkWards` in
 the editor (dry run: `doctors`, `staffRowsToChange`), then `applySkWardsGrant`: every doctor row gets สก.'s wards on top of
-its own (Pp, 2026-12-25), each with an audit row; nurses get theirs on the Admin page. **To roll back,** first move
+its own (Pp, 2026-12-25), each with an audit row; a run after another ward joins gives all of them again, a ward an admin
+took from a doctor included. Nurses get theirs on the Admin page. **To roll back,** first move
 or discharge every infant on those wards: an older version shows them to an admin only.
 
 **The rule set (2026-11-25, `paediatric-wards` group 3) needs no migration.** `registerPatient` writes the record's

@@ -4727,9 +4727,11 @@ function applyStaffWardsMigration() {
 // ── applySkWardsGrant — run once from the editor, after the deploy that adds the wards ──
 // Pp, 2026-12-25: every doctor named in the Staff sheet now may use all of สก.'s wards. Adds the wards of the
 // table that have a `group` to every doctor row, keeping the wards the row already holds. Nurse, admin and
-// pharmacy rows are left as they are, and so is an account made later: an admin gives it its wards.
+// pharmacy rows are left as they are, and so is an account made after a run: an admin gives it its wards.
 // grantSkWards() is the dry run and changes nothing. Safe to re-run; run it again when another ward of สก. joins
-// the table. Each account's audit row is written before its cell. The log carries counts and row numbers only.
+// the table. A run gives every doctor row there is on that day every ward of สก., so it also gives back a ward
+// of สก. an admin took from a doctor. Each account's audit row is written before its cell. The log carries counts
+// and row numbers only.
 function grantSkWards(apply) {
   apply = apply === true;
   var give = WARD_TABLE.wards.filter(function (w) { return !!w.group; }).map(function (w) { return w.key; });
