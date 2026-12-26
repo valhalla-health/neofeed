@@ -1,19 +1,23 @@
 // verify-who-growth-1226.cjs — Pp, 2026-12-26: "หลัง 42 wk PMA อยากให้ใช้กราฟ
 // who ต่อ … แยกหญิงชาย". Past the Fenton rows (42 weeks PMA) the growth chart
-// reads the WHO Child Growth Standards 2006 at corrected age = PMA − 40 weeks
-// (CHANGELOG.md 2026-12-26).
+// reads the WHO Child Growth Standards 2006: at corrected age = PMA − 40 weeks
+// for an infant born before 37+0, at age since birth for one born at term
+// (CHANGELOG.md 2026-12-26 (2)).
 //
 //   §1  WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS are WHO's own rows:
-//       every cell equals the daily table at age = 7 × week
+//       every cell equals the daily table at the row's age in days
 //       (test/who-growth-standards-2006.json, from WHO's R package anthro).
-//   §2  Read by straight line between weeks, as fenton.jsx does, every day
-//       from 14 to 182 is within 0.015 z of the daily table.
+//   §2  Read by straight line between rows, as fenton.jsx does, every day
+//       from 0 to 182 is within 0.015 z of the daily table.
 //   §3  An infant not yet past 42 weeks sees the chart as it was.
 //   §4  Past 42 weeks the axis runs on, the WHO curves are drawn as their own
 //       piece, never joined to Fenton's, and the chart says which is which.
 //   §5  A measurement past 42 weeks reads the centile WHO's daily table gives,
 //       for each measure and sex, and is marked "WHO". At exactly 42+0 it is
-//       still Fenton's. A DOL-1 point past 42 weeks has no centile.
+//       still Fenton's.
+//   §5b An infant born at 37+0 or later is read at age since birth, one born
+//       at 36+6 at corrected age. A DOL-1 point past 42 weeks has no centile,
+//       and the readout says why.
 //   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
 //
 // NEGATIVE CONTROL: on f22bccc (the commit before) 36 checks go red: all of §1
@@ -137,12 +141,14 @@ const infant = (sex, points) => ({
   await section('§1 The WHO rows in data.js are WHO\'s own', async () => {
     for (const measure of ['weight', 'length', 'hc']) for (const sex of ['boys', 'girls']) {
       const rows = TABLE[measure]?.[sex] || [];
-      ok(`${measure} ${sex}: 27 rows, weeks 0 to 26`, rows.length === 27 && rows.every((r, i) => r[0] === i), rows.map(r => r[0]));
-      const off = rows.filter(([w, L, M, S]) => {
-        const [l, m, s] = WHO[measure][sex][w * 7];
+      const days = [];
+      for (let d = 0; d <= 182; d++) if (d % 7 === 0 || (measure === 'weight' && d < 7)) days.push(d);
+      ok(`${measure} ${sex}: a row every 7 days from 0 to 182${measure === 'weight' ? ', and days 1 to 6' : ''}`, rows.map(r => r[0]).join() === days.join(), rows.map(r => r[0]));
+      const off = rows.filter(([d, L, M, S]) => {
+        const [l, m, s] = WHO[measure][sex][d];
         return L !== l || S !== s || Math.abs(M - m * UNIT[measure]) > 1e-6;
       });
-      ok(`${measure} ${sex}: every L, M and S equals the daily table at day 7 × week`, rows.length > 0 && off.length === 0, off.slice(0, 3));
+      ok(`${measure} ${sex}: every L, M and S equals the daily table on that day`, rows.length > 0 && off.length === 0, off.slice(0, 3));
     }
     ok('boys and girls are different tables', ['weight', 'length', 'hc'].every(m => TABLE[m].boys[10][2] > TABLE[m].girls[10][2]), null);
     // WHO's published birth medians and its weight-for-age percentile table.
@@ -154,17 +160,18 @@ const infant = (sex, points) => ({
     ok('the unsourced 44 to 50 week rows are gone from FENTON_WEIGHT', ['boys', 'girls'].every(s => D.FENTON_WEIGHT[s].every(r => r[0] <= 42)), null);
   });
 
-  await section('§2 A straight line between weeks stays on the daily table', async () => {
+  await section('§2 A straight line between rows stays on the daily table', async () => {
     for (const measure of ['weight', 'length', 'hc']) for (const sex of ['boys', 'girls']) {
       const rows = TABLE[measure][sex];
       let worst = 0;
-      for (let day = 14; day <= 182; day++) {
-        const lo = rows[Math.floor(day / 7)], hi = rows[Math.min(26, Math.floor(day / 7) + 1)], f = day / 7 - lo[0];
+      for (let day = 0; day <= 182; day++) {
+        const i = Math.max(0, rows.findIndex(r => r[0] >= day) - 1);
+        const lo = rows[i], hi = rows[Math.min(i + 1, rows.length - 1)], f = hi[0] === lo[0] ? 0 : (day - lo[0]) / (hi[0] - lo[0]);
         const lin = [1, 2, 3].map(j => lo[j] + f * (hi[j] - lo[j]));
         for (const z of [-3, -1.88079, -1.28155, 0, 1.28155, 1.88079, 3])
           worst = Math.max(worst, Math.abs(lmsZ(lin, lmsValue(daily(measure, sex, day), z)) - z));
       }
-      ok(`${measure} ${sex}: days 14 to 182 within 0.015 z (worst ${worst.toFixed(4)})`, worst < 0.015, worst);
+      ok(`${measure} ${sex}: days 0 to 182 within 0.015 z (worst ${worst.toFixed(4)})`, worst < 0.015, worst);
     }
   });
 
@@ -229,9 +236,32 @@ const infant = (sex, points) => ({
     for (let w = 23; w <= 41; w++) for (let d = 0; d < 7; d++)
       if (D.gaToDecimalWeeks(w + d / 10) + (294 - (w * 7 + d)) / 7 !== 42) exact.push(`${w}+${d}`);
     ok('born at any age from 23+0 to 41+6, the day of 42+0 is PMA 42 exactly', exact.length === 0, exact);
-    // Born past 42 weeks: a newborn is not read at 2 weeks of corrected age.
+  });
+
+  await section('§5b Born at term: age since birth', async () => {
+    const born = (sex, ga, bw, weights) => ({ sessionId: 'T-TERM', name: 'ทด', initials: 'ทด', sex, bw, ga, weights: [{ dol: 1, w: bw }, ...weights] });
+    // Vera, 2026-12-26: at PMA − 40 this boy read about the 28th.
+    let want = words(lmsZ(daily('weight', 'boys', 36), 3500));
+    await chart(born('boys', 37.0, 2900, [{ dol: 37, w: 3500 }]));
+    ok(`boy born 37+0, 3500 g on DOL 37 (PMA 42+1, 36 days old): ${want} WHO`, want === '<3rd' && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), readoutRef()]);
+    ok('…and the note says age since birth, not corrected age', /ตามอายุหลังเกิด/.test(note()?.textContent || '') && !/corrected age/.test(note().textContent), note()?.textContent);
+    want = words(lmsZ(daily('weight', 'boys', 15), 3500));
+    await chart(born('boys', 36.6, 2900, [{ dol: 38, w: 3500 }]));
+    ok(`boy born 36+6, 3500 g at PMA 42+1: corrected age, 15 days, ${want} WHO`, /^~2\dth$/.test(want) && readout() === want && /corrected age \(PMA − 40 สัปดาห์\)/.test(note()?.textContent || ''), [readout(), want, note()?.textContent]);
+    // Born past 42 weeks: a newborn is not read as a 2-week-old.
+    want = words(lmsZ(daily('weight', 'girls', 1), 2700));
+    await chart(born('girls', 42.3, 2700, [{ dol: 2, w: 2700 }]));
+    ok(`girl born 42+3, 2700 g on DOL 2: 1 day old, ${want} WHO`, /^~1\dth$/.test(want) && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), want]);
+    ok('…her WHO curves start at birth, not at 42 weeks', (() => {
+      const w50 = pathPoints(whoCurves()[2]), joinX = Number(join().querySelector('line').getAttribute('x1'));
+      return whoCurves().length === 5 && w50[0] > joinX + 1;
+    })(), null);
     await chart({ sessionId: 'T-POST', name: 'ทด', initials: 'ทด', sex: 'girls', bw: 3600, ga: 42.3, weights: [{ dol: 1, w: 3600 }] });
     ok('a DOL-1 weight at 42+3 has no centile and no WHO curve', readout() === '—' && whoCurves().length === 0, [readout(), whoCurves().length]);
+    ok('…and the readout says there is no size-at-birth reference past 42 weeks', readoutRef() === 'ไม่มีเส้นอ้างอิงขนาดแรกเกิดหลัง PMA 42 สัปดาห์', readoutRef());
+    // A term infant's WHO rows end 26 weeks after birth.
+    await chart(born('boys', 38.0, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
+    ok('boy born 38+0: DOL 180 is plotted, DOL 190 (27 weeks old) is counted as not shown', line().length === 2 && /1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), [line().length]);
   });
 
   await section('§6 Past the WHO rows', async () => {

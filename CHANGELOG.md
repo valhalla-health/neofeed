@@ -15,29 +15,38 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
 
 - **Pp's request.** "หลัง 42 wk PMA อยากให้ใช้กราฟ who ต่อ ลองเอามาใช้ แยกหญิงชาย และจะเอามาเชื่อมกับ fenton ยังไง". Until now the
   chart stopped at 42 weeks and said how many measurements it was not showing.
-- **The rows.** WHO Child Growth Standards 2006 (head circumference 2007), L, M and S at each week of age 0–26, boys and girls, from
-  the daily tables of WHO's own R package `anthro` (commit `b776d8a`). The fixture holds the daily rows for days 0–182.
-- **The chart.** An infant with a measurement past 42+0 gets an axis that runs on in steps of 4 weeks, to PMA 66 at most (26 weeks
-  corrected). Past 42+0 a measurement is read on WHO at corrected age = PMA − 40 weeks, straight line between weeks. An infant not
-  yet past 42 weeks sees the chart as before. A DOL-1 point past 42 weeks has no centile, as before.
+- **The rows.** WHO Child Growth Standards 2006 (head circumference 2007), L, M and S at every 7th day of age, 0–182, boys and
+  girls, from the daily tables of WHO's own R package `anthro` (commit `b776d8a`); weight also has days 1–6, where a newborn loses
+  weight and a line from day 0 to day 7 was up to 0.14 z off. The fixture holds the daily rows for days 0–182.
+- **The chart.** An infant with a measurement past 42+0 gets an axis that runs on in steps of 4 weeks, as far as 26 weeks of age on
+  WHO (PMA 66 for an infant born preterm). Past 42+0 a measurement is read on WHO, straight line between rows. An infant not yet
+  past 42 weeks sees the chart as before. A DOL-1 point past 42 weeks has no centile, as before, and the readout now says why.
+- **Which age on WHO.** Born before 37+0: corrected age, PMA − 40 weeks. Born at 37+0 or later: age since birth, which is what the
+  standard is defined on. The first build read every infant at PMA − 40; Vera's example was a boy born at 37+0, 3500 g at 36 days,
+  who read about the 28th and is under the 3rd at his age. Pp has not confirmed either rule (`BACKLOG.md`).
 - **The two references do not meet at 42 weeks.** WHO's weight curves at 2 weeks are 196–309 g below Fenton's at 42.0 (50th: 229 g
   boys, 234 g girls), so a weight on Fenton's 3rd reads about WHO's 10th (boys 10.2, girls 8.7) and one on the 10th about the 22nd.
   Length differs by under 1 cm, head by 0.2–0.6 cm. The chart draws the two as separate pieces with a line at 42 marked
   Fenton | WHO, never joined; every label and readout past the line says "WHO"; and a note under the chart, on screen and on paper,
-  says a centile does not carry across the line.
+  says a centile does not carry across the line. These figures are for an infant born preterm; for one born at term the step
+  depends on the age at birth.
 - **Deleted.** `FENTON_WEIGHT`'s rows at 44, 46, 48 and 50 weeks, labelled "WHO Growth Standard 2026": no source, every value a
   multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
   kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
 - **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
-- **Tests.** `verify-who-growth-1226.cjs`, 57 checks: every cell against the daily table; days 14–182 within 0.015 z of it (worst
-  0.012); the chart under 42 weeks unchanged; the axis, the two pieces and the note; 11 readings over the three measures and both
-  sexes equal to the daily table's centile; 42+0 still Fenton; past PMA 66 counted as not shown. On `f22bccc` 36 of them fail. The
-  eight Fenton harnesses and the weekly-print harness pass unchanged.
+- **Tests.** `verify-who-growth-1226.cjs`, 64 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
+  chart under 42 weeks unchanged; the axis, the two pieces and the note; 11 readings over the three measures and both sexes equal
+  to the daily table's centile; 42+0 still Fenton; born at 37+0, 36+6 and 42+3; past the WHO rows counted as not shown. On
+  `f22bccc` every check of the WHO rows, the axis and a WHO reading fails. The eight Fenton harnesses and the weekly-print harness
+  pass unchanged.
 - **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 141 (PMA 46+0): weight, length
   and HC, and the three printed pages (one page each).
 - **For Pp to decide** (`BACKLOG.md`): where Fenton hands over (built at 42; Fenton's own chart runs to 50 and meets WHO there, which
-  needs one more round to fentongrowth.ca), and whether a term-born infant is read at PMA − 40 weeks (built) or at age since birth.
-- **Not done.** No person has read the rows against WHO's printed tables. Not printed on the ward's printer.
+  needs one more round to fentongrowth.ca), and the age rule above for an infant born at term.
+- **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
+  the `CONSTANTS_VERSION` exemption, all in this PR.
+- **Not done.** No second clinician has reviewed this; Pp reviews the PR. No person has read the rows against WHO's printed tables.
+  Not printed on the ward's printer.
 
 ## Session 2026-12-26 — The GIR trend leaves out days on milk alone
 

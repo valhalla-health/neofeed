@@ -500,13 +500,15 @@ clinical judgement. Everything else is engineering sequencing.
          so the kcal/oz can change with only the kcal/100 mL hint to say so.
 - [ ] 🩺 **safety · Growth chart past 42 weeks: two decisions for Pp** (2026-12-26, `CHANGELOG.md`).
       1. **Where Fenton hands over to WHO.** Built: at 42+0, where the app's Fenton rows end. The curves step
-         there (WHO's weight curves at 2 weeks are 196–309 g below Fenton's at 42.0), so a weight on Fenton's
-         3rd reads about WHO's 10th the next day. Fenton's own chart runs to 50 weeks and meets WHO there. To
+         there (for an infant born preterm, WHO's weight curves at 2 weeks are 196–309 g below Fenton's at
+         42.0), so a weight on Fenton's 3rd reads about WHO's 10th the next day. Fenton's own chart runs to 50 weeks and meets WHO there. To
          use it, solve the 42.5–50 week rows from fentongrowth.ca as 36.5–42 was (one round of made-up values,
          with Pp's approval), add them to `FENTON_*_GROWTH_LMS` and move `GA_MAX` to 50.
-      2. **A term infant's age on WHO.** Built: PMA − 40 weeks for every infant, the rule Fenton's chart
-         follows. WHO's own convention for an infant born at 37 weeks or later is age since birth, which
-         differs by up to 3 weeks.
+      2. **Which age on WHO.** Built: corrected age (PMA − 40 weeks) for an infant born before 37+0, age
+         since birth for one born at 37+0 or later, as the standard is defined. Pp to confirm. For a
+         term-born infant the step at 42 weeks then depends on the age at birth, because up to 42 weeks the
+         chart still reads them on Fenton by PMA: whether a term-born infant should be on Fenton at all
+         is the question behind it.
 - [ ] 🩺 **safety · Three growth questions from the 2026-10-17 provenance audit, for Pp.** The same audit
       found the Fenton rows drawn half a week early, fixed on 2026-10-17 (`CHANGELOG.md`). These three
       were left as they are until Pp decides:
