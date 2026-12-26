@@ -7,6 +7,35 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
+
+Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in `gas-backend.gs` and `tpn-room-core.js`,
+`gas-backend.gs` (`_bumpDataVersion`, `_syncCacheGet`, `_syncStaleKey`), `registry.jsx` (`WardGate`, `SkWards`, `WardTpnPage`), the
+`.wtpn .seg` rules in `index.html` and `NeoFeed.html`. No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays.
+
+- **Pp's request (2026-12-26):** "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย". The eight wards the ward page listed as ยังไม่เปิดใช้ are now rows:
+  สก 18A (เดิม 21C), 18B (เดิม 19C1), 17A (เดิม 28B), 17B (เดิม 19C2), 16A (เดิม 18C), 16B (Transplant), 15B (เดิม 15G2 เด็กโต) and
+  14B (PedSx), keys `SK18A` to `SK14B`, in the order she gave on 2026-12-25.
+- **Same terms as สก 15A, สก 6 and PICU.** `group: "สก"`, so a child past the newborn line is refused; `trialOnly`, so an order never
+  reaches the TPN room and never prints; `tpnPending`, so no sticker and the dead space is typed. Beds 1–10 each, the start the
+  first three had. Pp has not given the real bed counts: a count goes up by editing the row, and a bed in use is never taken out.
+- **The ward page.** `SOON_WARDS` and its list are gone, and with them the สก. tile an admin saw with no ward behind it. An account
+  that holds none of สก.'s wards sees no tile.
+- **TPN ทั้งหอ.** Thirteen ward tabs do not fit a phone: on dev local at 390 px the whole page slid sideways (660 px of page) and
+  the open ward's tab was off the screen. The strip now scrolls by itself, each tab on one line, and the page opens with the
+  ward's tab in the middle of it, by the strip's own `scrollLeft` so the page does not move. At 1280 px nothing changes.
+- **Sync cache.** A write drops every ward set's cached reply, but lists the sets only up to six wards (2^n of them). With thirteen,
+  a doctor's reply stayed cached when the `DATA_VERSION` bump failed after the save, for up to 5 minutes
+  (`verify-nursing-backend.cjs` 079 went red on it). The bump now marks a version it could not move (`syncstale_<version>`, 10
+  minutes), and `_syncCacheGet` reads the mark in the same call as the head and treats it as a miss.
+- **Going live:** backend `clasp deploy` first, then a frontend release, then `grantSkWards` (dry run) and `applySkWardsGrant`: the
+  grant gives every doctor row the eight new wards on top of its own. Nurses get theirs on the Admin page.
+- **Tests.** `verify-sk-wards-1225.cjs` § 9 (rows, beds, the grant, the age line, trial orders, the stale mark, the screens, the
+  tab strip);
+  `verify-ward-scope-frontend.cjs` § 1b; the ward lists pinned in `verify-ward-scope.cjs`, `verify-usage-log.cjs` and
+  `verify-test-ward-1114.cjs`.
+- **`STATUS.md`** also catches up with releases #374 and #376, as its rule asks of the next PR.
+
 ## Session 2026-12-26 — The GIR trend leaves out days on milk alone
 
 Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.

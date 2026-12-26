@@ -345,8 +345,9 @@ Object.assign(scenarios, {
     await t.start(); await t.settle();
     const gate = t.window.document.querySelector('.ward-gate');
     A.ok('8.1 no ทดสอบระบบ on the first page', !/ทดสอบระบบ/.test(t.text()));
-    // This made-up backend names no wards, so it knows none of สก. (verify-sk-wards-1225.cjs opens them).
-    A.eq('8.2 an admin sees สก., with no ward open', [...gate.querySelectorAll('.ward-sk')].map(x => x.textContent), ['สก.ยังไม่มีวอร์ดที่เปิดใช้']);
+    // This made-up backend names no wards, so it knows none of สก. (verify-sk-wards-1225.cjs opens them), and
+    // since 2026-12-26 สก. has no ward to come, so an account that holds none of them sees no สก. tile.
+    A.eq('8.2 an admin on a backend that names no ward sees no สก.', [...gate.querySelectorAll('.ward-sk')].map(x => x.textContent), []);
     const cell = t.gateCell(/ยังไม่ได้เลือกเตียง/);
     A.ok('8.3 the record with no bed keeps a tile, with no Print order', !!cell && !cell.querySelector('.ward-print'));
     await t.pickWard('ยังไม่ได้เลือกเตียง');

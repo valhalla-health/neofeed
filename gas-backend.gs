@@ -1076,7 +1076,7 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 22039e740daa). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 85365dde909d). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
@@ -1084,7 +1084,15 @@ var WARD_TABLE = {
     {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
     {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
+    {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18A","label":"สก 18A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18B","label":"สก 18B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK17A","label":"สก 17A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK17B","label":"สก 17B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK16A","label":"สก 16A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK16B","label":"สก 16B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK15B","label":"สก 15B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK14B","label":"สก 14B","stickerLabel":"","group":"สก","trialOnly":true}
   ],
   "runs": [
     {"prefix":"NICU","ward":"NICU","rooms":false},
@@ -1093,7 +1101,15 @@ var WARD_TABLE = {
     {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
     {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
     {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
-    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
+    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"},
+    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A"},
+    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B"},
+    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A"},
+    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B"},
+    {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A"},
+    {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B"},
+    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B"},
+    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14B"}
   ]
 };
 // ── end of the generated ward table ──
@@ -2520,10 +2536,19 @@ function _syncCacheKey(includeArchived, todayKey, version, nursingOn, scopeKey) 
   // the very next sync — no write has to bump DATA_VERSION first.
   return "sync4_" + (includeArchived ? "all" : "ward") + (nursingOn ? "+n" : "") + "@" + (scopeKey || "*") + "_" + todayKey + "_" + version;
 }
+// A DATA_VERSION that a write could not move: while this key is in the cache, no
+// reply cached under that version is served, whichever ward set it is for
+// (_syncCacheGet). It outlives every reply cached before it.
+var SYNC_STALE_TTL_SECONDS = 2 * SYNC_CACHE_TTL_SECONDS;
+function _syncStaleKey(version) {
+  return "syncstale_" + version;
+}
 // Every ward set a reply can be cached under: every ward, none, and each
 // non-empty set of the table's keys (2^n - 1 of them; 3 for NICU and SCN). Past
-// six wards only "*" and "-" are listed: the new DATA_VERSION already makes
-// every older key one no reader asks for, so the list only frees memory early.
+// six wards only "*" and "-" are listed, and the list only frees memory early:
+// the new DATA_VERSION makes every older key one no reader asks for, and a
+// version that could not be moved is marked stale (_syncStaleKey; thirteen
+// wards since 2026-12-26).
 function _scopeKeysToDrop() {
   var out = ["*", "-"];
   var n = WARD_KEYS.length;
@@ -2541,8 +2566,9 @@ function _dataVersion() {
 // Call inside the script lock, after (in practice: in the finally of) any
 // write to Patient_Registry or Daily_Log — and from any editor-run function
 // that writes either tab. Never throws: a failed bump must not fail a save that
-// has already landed. The current heads are dropped first, so even if
-// setProperty then fails, the next reader misses and rebuilds from the sheet.
+// has already landed. The current heads are dropped first, and if setProperty
+// then fails the old version is marked stale, so the next reader of any ward
+// set misses and rebuilds from the sheet.
 // Pinned by test/verify-review-0917-backend-sync.cjs, which fails if a
 // function that takes the script lock and touches either tab does not bump.
 function _bumpDataVersion() {
@@ -2561,13 +2587,24 @@ function _bumpDataVersion() {
       });
       CacheService.getScriptCache().removeAll(heads);
     } catch (e1) { /* cache unavailable: nothing to drop */ }
-    props.setProperty(DATA_VERSION_KEY, Utilities.getUuid());
+    try {
+      props.setProperty(DATA_VERSION_KEY, Utilities.getUuid());
+    } catch (e2) {
+      // The heads above cover every ward set only up to six wards. The version
+      // has not moved, so mark it: replies cached under it are not served.
+      CacheService.getScriptCache().put(_syncStaleKey(old), "1", SYNC_STALE_TTL_SECONDS);
+      throw e2;
+    }
   } catch (e) { Logger.log("_bumpDataVersion failed: " + e.message); }
 }
-function _syncCacheGet(key) {
+// `staleKey` (_syncStaleKey of the key's version) is read in the same call as
+// the head: a version marked stale is a miss.
+function _syncCacheGet(key, staleKey) {
   try {
     var cache = CacheService.getScriptCache();
-    var head = cache.get(key);
+    var got = cache.getAll(staleKey ? [key, staleKey] : [key]);
+    if (staleKey && got[staleKey] != null) return null;
+    var head = got[key];
     var n = head ? parseInt(head, 10) : 0;
     if (!(n > 0) || n > SYNC_CACHE_MAX_CHUNKS) return null;
     var keys = [];
@@ -2608,11 +2645,15 @@ function getActivePatientsJson(opts, stats) {
   // Script Properties hiccup between two reads would otherwise cache a payload
   // of one shape under the other shape's key, for SYNC_CACHE_TTL_SECONDS.
   var nursingOn = _nursingEnabled();
-  var key = null;
+  var key = null, staleKey = null;
   if (SYNC_CACHE_ENABLED) {
-    try { key = _syncCacheKey(includeArchived, _wardDateKey(), _dataVersion(), nursingOn, _scopeKey(scope)); } catch (e) { key = null; }
+    try {
+      var version = _dataVersion();
+      key = _syncCacheKey(includeArchived, _wardDateKey(), version, nursingOn, _scopeKey(scope));
+      staleKey = _syncStaleKey(version);
+    } catch (e) { key = null; }
   }
-  var body = key ? _syncCacheGet(key) : null;
+  var body = key ? _syncCacheGet(key, staleKey) : null;
   if (stats) stats.cache = !key ? "off" : body == null ? "miss" : "hit";
   if (body == null) {
     var payload = getActivePatients({ includeArchived: includeArchived, nursingOn: nursingOn, scope: scope });

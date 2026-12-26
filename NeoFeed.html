@@ -1511,6 +1511,11 @@
      A desktop table, phone cards under 768px. A flagged row carries its flag
      as a chip in words, coloured; the side stripe only repeats it. */
   .wtpn .page-head { flex-wrap: wrap; gap: 10px; }
+  /* A tab for each ward the account holds: thirteen do not fit a phone, so the strip scrolls by itself and the page
+     keeps its width (registry.jsx brings the open ward's tab into view). */
+  .wtpn .seg { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .wtpn .seg::-webkit-scrollbar { display: none; }
+  .wtpn .seg button { flex: 1 0 auto; white-space: nowrap; }
   .wtpn-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 520px; margin-bottom: 12px; }
   .wtpn-tile { background: var(--surface); border: 1.5px solid var(--frame); border-radius: var(--r); padding: 10px 12px; }
   .wtpn-tile .v { font-size: 22px; font-weight: 700; color: var(--ink); }
@@ -2319,11 +2324,11 @@
   <!-- App data and modules. The .jsx sources are precompiled to compiled/ by
        tools/build.mjs; no Babel runs in the browser. Each ?v= token is a
        content hash the build writes: never edit one by hand. -->
-  <script src="data.js?v=c46bbec2a4"></script>
+  <script src="data.js?v=d123779e55"></script>
   <script src="compiled/icons.js?v=ca5ba93ec4"></script>
   <script src="compiled/calculator.js?v=0b3e4e038d"></script>
   <script src="compiled/fenton.js?v=b31b19a019"></script>
-  <script src="compiled/registry.js?v=a45732e029"></script>
+  <script src="compiled/registry.js?v=fe68d6761b"></script>
   <script src="compiled/log.js?v=b3ce5ca90c"></script>
   <script src="compiled/app.js?v=a99e665dae"></script>
 
