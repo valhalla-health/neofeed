@@ -28,15 +28,21 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
   boys, 234 g girls), so a weight on Fenton's 3rd reads about WHO's 10th (boys 10.2, girls 8.7) and one on the 10th about the 22nd.
   Length differs by under 1 cm, head by 0.2–0.6 cm. The chart draws the two as separate pieces with a line at 42 marked
   Fenton | WHO, never joined; every label and readout past the line says "WHO"; and a note under the chart, on screen and on paper,
-  says a centile does not carry across the line. These figures are for an infant born preterm; for one born at term the step
-  depends on the age at birth.
+  says a centile does not carry across the line. These figures are for an infant born preterm. For one born at term the step
+  depends on the age at birth and can go either way: Fenton's 50th at 42+0 reads WHO's 12th for a boy born at 37+0 and the 82nd for
+  one born at 41+0. The note gives the infant's own figure.
+- **Age in whole days.** The age on WHO was rebuilt from PMA in weeks, and for a birth at 38+5 the last day came to
+  182.00000000000006, past the last row: head and length at 26 weeks old read off the first two rows (">97th", "<3rd") and the
+  weight chart lost its curves (Vera's second run). The age is now a whole number of days, the last row answers for anything at
+  or past it, and the "not shown" banner writes a PMA that is not a whole week as 64+5.
 - **Deleted.** `FENTON_WEIGHT`'s rows at 44, 46, 48 and 50 weeks, labelled "WHO Growth Standard 2026": no source, every value a
   multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
   kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
 - **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
-- **Tests.** `verify-who-growth-1226.cjs`, 64 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
+- **Tests.** `verify-who-growth-1226.cjs`, 72 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
   chart under 42 weeks unchanged; the axis, the two pieces and the note; 11 readings over the three measures and both sexes equal
-  to the daily table's centile; 42+0 still Fenton; born at 37+0, 36+6 and 42+3; past the WHO rows counted as not shown. On
+  to the daily table's centile; 42+0 still Fenton; born at 37+0, 36+6 and 42+3; every birth from 37+0 to 43+6 read at 26 weeks
+  old; past the WHO rows counted as not shown. On
   `f22bccc` every check of the WHO rows, the axis and a WHO reading fails. The eight Fenton harnesses and the weekly-print harness
   pass unchanged.
 - **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 141 (PMA 46+0): weight, length
@@ -44,7 +50,8 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
 - **For Pp to decide** (`BACKLOG.md`): where Fenton hands over (built at 42; Fenton's own chart runs to 50 and meets WHO there, which
   needs one more round to fentongrowth.ca), and the age rule above for an infant born at term.
 - **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
-  the `CONSTANTS_VERSION` exemption, all in this PR.
+  the `CONSTANTS_VERSION` exemption, all in this PR. Her second run, on that fix, was a BLOCK for the whole-days fault above; fixed
+  here with her three tests.
 - **Not done.** No second clinician has reviewed this; Pp reviews the PR. No person has read the rows against WHO's printed tables.
   Not printed on the ward's printer.
 

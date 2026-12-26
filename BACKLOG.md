@@ -507,8 +507,10 @@ clinical judgement. Everything else is engineering sequencing.
       2. **Which age on WHO.** Built: corrected age (PMA − 40 weeks) for an infant born before 37+0, age
          since birth for one born at 37+0 or later, as the standard is defined. Pp to confirm. For a
          term-born infant the step at 42 weeks then depends on the age at birth, because up to 42 weeks the
-         chart still reads them on Fenton by PMA: whether a term-born infant should be on Fenton at all
-         is the question behind it.
+         chart still reads them on Fenton by PMA: a weight on Fenton's 50th at 42+0 (boys 3982 g) reads WHO's
+         12th for a boy born at 37+0, the 25th at 38+0, the 44th at 39+0, the 66th at 40+0 and the 82nd at
+         41+0 (girls 17th to 82nd). The note under the chart gives the infant's own figure. Whether a
+         term-born infant should be on Fenton at all, or on WHO from birth, is the question behind it.
 - [ ] 🩺 **safety · Three growth questions from the 2026-10-17 provenance audit, for Pp.** The same audit
       found the Fenton rows drawn half a week early, fixed on 2026-10-17 (`CHANGELOG.md`). These three
       were left as they are until Pp decides:

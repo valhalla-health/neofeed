@@ -158,7 +158,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   ) || null;
   const lmsStart = growthLms ? growthLms[0][0] : Infinity;
   // L, M, S of `rows` ([x, L, M, S]) at x = t, straight line between rows.
+  // At or past the last row it is the last row, never a line run on from the
+  // first two (Vera, 2026-12-26).
   const lmsBetween = (rows, t) => {
+    if (t >= rows[rows.length - 1][0]) return rows[rows.length - 1].slice(1);
     const i = Math.max(0, rows.findIndex(r => r[0] >= t) - 1);
     const lo = rows[i], hi = rows[Math.min(i + 1, rows.length - 1)];
     const f = hi[0] === lo[0] ? 0 : (t - lo[0]) / (hi[0] - lo[0]);
@@ -178,9 +181,18 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   : metric === "length" ? D_F.WHO_LENGTH_LMS?.[sex]
   : D_F.WHO_HC_LMS?.[sex]
   ) || null;
-  const WHO_MAX = whoLms ? whoAgeZero + whoLms[whoLms.length - 1][0] / 7 : GA_MAX;
-  const whoLmsAt = (t) =>
-    !whoLms || t < GA_MAX || t < whoAgeZero || t > WHO_MAX ? null : lmsBetween(whoLms, (t - whoAgeZero) * 7);
+  const WHO_LAST_DAY = whoLms ? whoLms[whoLms.length - 1][0] : 0;
+  const WHO_MAX = whoLms ? whoAgeZero + WHO_LAST_DAY / 7 : GA_MAX;
+  // Age on WHO in whole days. Every PMA on this chart is a whole number of
+  // days, and the sum in weeks does not always come back to one: born at 38+5,
+  // (38+5/7 + 182/7 − (38+5/7)) × 7 is 182.00000000000006, which is past the
+  // last row.
+  const whoDay = (t) => Math.round((t - whoAgeZero) * 7);
+  const whoLmsAt = (t) => {
+    if (!whoLms || t < GA_MAX) return null;
+    const day = whoDay(t);
+    return day < 0 || day > WHO_LAST_DAY ? null : lmsBetween(whoLms, day);
+  };
   // A measurement at exactly GA_MAX is still Fenton's.
   const lmsAt = (t) => fentonLmsAt(t) || whoLmsAt(t);
   const lmsZ = ([L, M, S], v) => Math.abs(L) < 1e-6 ? Math.log(v / M) / S : (Math.pow(v / M, L) - 1) / (L * S);
@@ -262,8 +274,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // silently would leave a chart that looks complete while hiding the most
   // recent point — and the long-stay infants this affects are exactly the ones
   // being watched most closely. Count them so the UI can say so out loud.
-  const points = allPoints.filter(p => p.pma >= xMin && p.pma <= xMax);
-  const hiddenPastMax = allPoints.filter(p => p.pma > xMax).length;
+  // In whole days, for the same reason as whoDay.
+  const pastMax = (p) => Math.round((p.pma - xMax) * 7) > 0;
+  const points = allPoints.filter(p => p.pma >= xMin && !pastMax(p));
+  const hiddenPastMax = allPoints.filter(pastMax).length;
   // The newest measurement there IS, plotted or not. Only the chart is clamped
   // to the reference; the readouts beside it are not (see GrowthVelocity).
   const latestPoint = allPoints.length ? allPoints[allPoints.length - 1] : null;
@@ -444,6 +458,12 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return `~${ordinal(Math.round(p))}`;
   };
 
+  // For an infant born at term the step at GA_MAX depends on the age at birth:
+  // Fenton's 50th weight reads about WHO's 12th for a boy born at 37+0 and
+  // about the 82nd for a girl born at 41+0. The note gives this infant's.
+  const stepAtJoin = metric === "weight" && bornAtTerm && fentonLmsAt(GA_MAX) && whoLmsAt(GA_MAX)
+    ? centileOfZ(lmsZ(whoLmsAt(GA_MAX), Math.round(lmsValue(fentonLmsAt(GA_MAX), 0)))) : null;
+
   // The percentile of one plotted measurement: the newest one for the readout,
   // the tapped one for its label.
   const percentileOf = (last) => {
@@ -584,7 +604,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
             fontSize: 12.5, color: "var(--warn)", display: "flex", alignItems: "center", gap: 8 }}>
             <Icon name="info" size={13} color="var(--warn)" />
             <span>
-              มีค่าที่วัดหลัง PMA {xMax} สัปดาห์ <strong>{hiddenPastMax}</strong> ค่า ไม่ได้แสดงบนกราฟ —
+              มีค่าที่วัดหลัง PMA {Number.isInteger(xMax) ? xMax : D_F.fmtGA(D_F.daysToGA(Math.round(xMax * 7)))} สัปดาห์ <strong>{hiddenPastMax}</strong> ค่า ไม่ได้แสดงบนกราฟ —
               {xMax > GA_MAX
                 ? ` กราฟนี้มีเส้น WHO ถึงอายุ ${D_F.displayNum(xMax - whoAgeZero, 0)} สัปดาห์${bornAtTerm ? "" : " (corrected age)"} เท่านั้น`
                 : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${GA_MAX} สัปดาห์เท่านั้น`}
@@ -738,6 +758,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
                 {bornAtTerm ? " ตามอายุหลังเกิด (ทารกเกิดครบกำหนด)" : ` ตาม corrected age (PMA − ${WHO_TERM} สัปดาห์)`}
                 {" "}· เส้น WHO ไม่ต่อกับเส้น Fenton ที่ {GA_MAX} สัปดาห์ percentile ก่อนและหลังเส้นแบ่งจึงเทียบกันตรง ๆ ไม่ได้
                 {metric === "weight" && !bornAtTerm && " (น้ำหนักที่ 3rd ของ Fenton อ่านได้ราว 10th ของ WHO)"}
+                {stepAtJoin && ` (ทารกรายนี้ น้ำหนักที่ 50th ของ Fenton ที่ ${GA_MAX} สัปดาห์อ่านได้ ${stepAtJoin} ของ WHO)`}
               </div>
             )}
           </div>

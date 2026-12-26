@@ -17,7 +17,9 @@
 //       still Fenton's.
 //   §5b An infant born at 37+0 or later is read at age since birth, one born
 //       at 36+6 at corrected age. A DOL-1 point past 42 weeks has no centile,
-//       and the readout says why.
+//       and the readout says why. The last WHO day (26 weeks old) reads the
+//       last row for every birth from 37+0 to 43+6, and the note gives the
+//       step at 42 weeks for this infant.
 //   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
 //
 // NEGATIVE CONTROL: on f22bccc (the commit before) 36 checks go red: all of §1
@@ -262,6 +264,37 @@ const infant = (sex, points) => ({
     // A term infant's WHO rows end 26 weeks after birth.
     await chart(born('boys', 38.0, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
     ok('boy born 38+0: DOL 180 is plotted, DOL 190 (27 weeks old) is counted as not shown', line().length === 2 && /1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), [line().length]);
+    // Vera, 2026-12-26 (2): (38+5/7 + 182/7 − 38+5/7) × 7 is 182.00000000000006 in
+    // floating point, so the last WHO day was read off the first two rows.
+    const end = (sex, ga, measure, v) => ({ sessionId: 'T-END', name: 'ทด', initials: 'ทด', sex, bw: 3000, ga,
+      weights: [{ dol: 1, w: 3000 }, ...(measure === 'weight' ? [{ dol: 183, w: v }] : [])],
+      lengths: measure === 'length' ? [{ dol: 120, v: v - 5 }, { dol: 183, v }] : [], hcs: measure === 'hc' ? [{ dol: 120, v: v - 2 }, { dol: 183, v }] : [] });
+    want = words(lmsZ(daily('hc', 'boys', 182), 43.3));
+    await chart(end('boys', 38.5, 'hc', 43.3)); await tab('hc');
+    ok(`boy born 38+5, head 43.3 cm on DOL 183 (26 weeks old): ${want} WHO`, want === '~49th' && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), readoutRef()]);
+    await chart(end('boys', 38.5, 'length', 67.6)); await tab('length');
+    ok('…and length 67.6 cm the same day: ~50th WHO', readout() === '~50th' && readoutRef() === 'percentile band · WHO', [readout(), readoutRef()]);
+    for (const measure of ['weight', 'length', 'hc']) {
+      const bad = [];
+      for (let w = 37; w <= 43; w++) for (let d = 0; d <= 6; d++) for (const sex of ['boys', 'girls']) {
+        const median = daily(measure, sex, 182)[1];
+        await chart(end(sex, w + d / 10, measure, median)); await tab(measure);
+        const html = probe().innerHTML, w50 = pathPoints(whoCurves()[2] || svg()), dot = line().slice(-1)[0]?.match(/[\d.]+/g).map(Number);
+        const atMedian = dot && Math.abs(w50[w50.length - 1] - dot[1]) < 0.6 && Math.abs(w50[w50.length - 2] - dot[0]) < 0.6;
+        if (/NaN/.test(html) || readout() !== '~50th' || whoCurves().length !== 5 || !atMedian) bad.push(`${sex} ${w}+${d}: ${readout()}`);
+      }
+      ok(`${measure}: born 37+0 to 43+6, both sexes, the WHO 50th ends on the day-182 median and nothing reads NaN`, bad.length === 0, bad.slice(0, 6));
+    }
+    await chart(born('boys', 38.5, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
+    ok('boy born 38+5 with a weight past 26 weeks: the banner gives the PMA as 64+5', /หลัง PMA 64\+5 สัปดาห์ 1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), (probe().textContent.match(/มีค่าที่วัดหลัง[^—]*/) || [])[0]);
+    // The step at 42 weeks for a term-born infant depends on the age at birth; the note gives this infant's.
+    const fenton50 = Math.round(lmsValue(D.FENTON_WEIGHT_GROWTH_LMS.boys.find(r => r[0] === 42).slice(1), 0));
+    want = words(lmsZ(daily('weight', 'boys', 35), fenton50));
+    await chart(born('boys', 37.0, 2900, [{ dol: 37, w: 3500 }]));
+    ok(`boy born 37+0: the note says Fenton's 50th at 42 weeks reads ${want} on WHO`, /^~1\dth$/.test(want) && note()?.textContent.includes(`50th ของ Fenton ที่ 42 สัปดาห์อ่านได้ ${want} ของ WHO`), note()?.textContent);
+    want = words(lmsZ(daily('weight', 'girls', 7), Math.round(lmsValue(D.FENTON_WEIGHT_GROWTH_LMS.girls.find(r => r[0] === 42).slice(1), 0))));
+    await chart(born('girls', 41.0, 3300, [{ dol: 10, w: 3400 }]));
+    ok(`girl born 41+0: the same note says ${want}, the other way`, /^~8\d(st|nd|rd|th)$/.test(want) && note()?.textContent.includes(`อ่านได้ ${want} ของ WHO`), note()?.textContent);
   });
 
   await section('§6 Past the WHO rows', async () => {
