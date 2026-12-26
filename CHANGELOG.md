@@ -7,6 +7,18 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-26 — The GIR trend leaves out days on milk alone
+
+Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.
+
+- **Pp's report.** An infant off IV fluid plotted as GIR 0 for weeks, under the last target band, and read as not reaching target.
+- **Now.** An order on milk alone (a counted feed; no TPN bag, lipid or other IV) with GIR 0 draws no dot, line or band, and is not
+  joined across. The axis still runs to it. When it is the latest order, "Latest" reads นมล้วน ไม่มี IV/TPN in place of 0. A row
+  that never recorded its TPN is read by `D.isFullEn` instead.
+- GIR 0 with any IV, on MEN only or nil by mouth still shows. Other metrics are unchanged.
+- **Tests.** The Need Entry lock began on 2026-12-26 and held the phone sweep and iOS zoom walks on `main` too; both now switch
+  it off, since `verify-entry-lock-1225.cjs` tests it.
+
 ## Session 2026-12-25 (9) — Day 1 reads the early acute bands of ESPGHAN 2021, and a term infant has its own energy band
 
 Branch `claude/term-energy-by-dol`. `data.js` (`EARLY_ACUTE`, `TPN_TARGETS.protein` and `.kcal`, `TARGETS.girTarget`), `calculator.jsx`,

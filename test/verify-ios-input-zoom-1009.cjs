@@ -142,6 +142,9 @@ async function visit(browser, BASE, file, [name, W, H, touch], only) {
   const out = { errors, seen };
   try {
     await page.goto(BASE + '/' + file, { waitUntil: 'networkidle' });
+    // The Need Entry lock (data.js ENTRY_LOCK, from 2026-12-26) would hold this walk;
+    // verify-entry-lock-1225.cjs tests it.
+    await page.evaluate(() => { window.NEOFEED_DATA.ENTRY_LOCK.from = '9999-12-31'; });
     await page.locator('button', { hasText: 'email' }).first().click({ timeout: 5000 });
     await look('login');
     await page.locator('input[type="email"]').first().fill('doc@x');
