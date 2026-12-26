@@ -1,7 +1,8 @@
 // ============================================================
 // Fenton 2025 Growth Chart — third-generation preterm growth
 // Fenton TR, Elmrayed S, Alshaikh BN. PMID: 40534585
-// Past 42 weeks PMA: WHO Child Growth Standards 2006, at corrected age.
+// Past 42 weeks PMA: WHO Child Growth Standards 2006, at corrected age if born
+// before 37+0, at age since birth if born at term.
 // ============================================================
 const D_F = window.NEOFEED_DATA;
 
@@ -468,7 +469,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // the tapped one for its label.
   const percentileOf = (last) => {
     if (!last) return null;
-    // A DOL-1 point is a size at birth: never WHO, which here starts at 2 weeks of age.
+    // A DOL-1 point is a size at birth, read on Fenton's birth-size rows: never WHO.
     const lms = last.dol !== 1 ? lmsAt(last.pma)
       : metric === "weight" ? null
       : (birthLmsAt(last.pma) || fentonLmsAt(last.pma));
