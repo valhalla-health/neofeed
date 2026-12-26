@@ -241,7 +241,7 @@ function TrendGraph({ entries, patient }) {
   // Used for the status dot and the legend — i.e. for the LATEST value only,
   // which is the one question it answers correctly. The band drawn on the
   // chart is per-day (bandSteps below).
-  const targetBand = latest ? latest.band : null;
+  const targetBand = latest && !latest.milkOnly ? latest.band : null;
   const isENMode = latest && D_L.isFullEn(latest.raw);
   const status = latest && targetBand ? trendStatus(metric.key, latest.y, targetBand) : "empty";
   const statusColor = status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn)" : status === "crit" ? "var(--crit)" : "var(--ink-3)";
@@ -282,7 +282,11 @@ function TrendGraph({ entries, patient }) {
     if (out.length && !points[0].milkOnly) out[0].x0 = xMin;
     if (out.length && !latest.milkOnly) out[out.length - 1].x1 = xMax;
     // A single IV day between milk days still shows its band, one day wide.
-    for (const b of out) if (b.x1 <= b.x0) { b.x0 = Math.max(xMin, b.x0 - 0.5); b.x1 = Math.min(xMax, b.x1 + 0.5); }
+    out.forEach((b, i) => {
+      if (b.x1 > b.x0 || (out[i + 1] && !out[i + 1].afterGap)) return;   // a band joins it on the right
+      b.x0 = Math.max(xMin, b.x0 - 0.5);
+      b.x1 = Math.min(xMax, b.x1 + 0.5);
+    });
     return out;
   })();
 

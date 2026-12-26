@@ -93,7 +93,7 @@ async function gir(entries) {
 
   console.log('\n── read from the order, not from Full EN ──');
   const saved = (day, en, ci) => ({ ...order(day, 0, en), calcInput: { noTpn: true, totalTPN_mL: 0, otherIV_mL: 0, ...ci } });
-  const hidden = async (e) => { const r = await gir([...TPN, e]); return r.dots === 3 && r.latest.includes('นมล้วน'); };
+  const hidden = async (e) => { const r = await gir([...TPN, e]); return r.dots === 3 && r.latest.includes('นมล้วน') && !r.latest.includes('Target'); };
   const shown = async (e) => { const r = await gir([...TPN, e]); return r.dots === 4 && !r.latest.includes('นมล้วน'); };
   ok('milk alone at 108 mL/kg/d, under Full EN: hidden', await hidden(saved(3, 108)));
   ok('milk alone at 60: hidden', await hidden(saved(3, 60)));
@@ -107,6 +107,11 @@ async function gir(entries) {
   console.log('\n── a single IV day before milk ──');
   c = await gir([order(0, 5, 0), order(10, 0, 160)]);
   ok('its band has a width', c.bands.length === 1 && c.bands[0] > 52, c.bands);
+
+  console.log('\n── an ordinary TPN run ──');
+  c = await gir([order(0, 5, 0), order(1, 6, 20), order(2, 8, 20)]);
+  const spans = [...probe().querySelectorAll('svg rect')].slice(1).map(r => [+r.getAttribute('x'), +r.getAttribute('width')]);
+  ok('no band is drawn over its neighbour', spans.length > 1 && spans.every((s, i) => i === 0 || s[0] >= spans[i - 1][0] + spans[i - 1][1] - 0.01), spans);
 
   console.log('\n── controls, rows that never recorded their TPN ──');
   c = await gir([...TPN, order(3, 0, 0)]);
