@@ -134,6 +134,10 @@ function TrendGraph({ entries, patient }) {
         // every TPN target steps with DOL (fluid, energy, protein, Na, K, Ca,
         // P), so one band cannot describe a history — see `bandPath` below.
         band: pickTarget(metricKey, e, patient),
+        // GIR counts IV glucose only, so a full-enteral day with none is not a
+        // low reading (Pp, 2026-12-26). It keeps its place on the x-axis and
+        // is drawn as nothing: no dot, no line, no band.
+        milkOnly: metricKey === "gir" && parseFloat(e.gir) === 0 && D_L.isFullEn(e),
       };
     })
     .sort((a, b) => a.x - b.x), [entries, metricKey, xMode, admitDol, patient]);
@@ -145,6 +149,8 @@ function TrendGraph({ entries, patient }) {
       </div>
     );
   }
+
+  const drawn = points.filter(p => !p.milkOnly);
 
   // ── domain & geometry ─────────────────────────────────────
   const W = 760, H = 280, pad = { l: 52, r: 24, t: 16, b: 36 };
@@ -169,7 +175,7 @@ function TrendGraph({ entries, patient }) {
       yMax = hi + span * 0.15;
     }
   } else {
-    const dataMax = points.length ? Math.max(...points.map(p => p.y)) : 0;
+    const dataMax = drawn.length ? Math.max(...drawn.map(p => p.y)) : 0;
     yMax = Math.max(metric.yMax, dataMax * 1.1);
   }
 
@@ -196,18 +202,20 @@ function TrendGraph({ entries, patient }) {
   // dipped below both. A curve also draws values between orders that nobody
   // recorded. Straight lines, as a growth chart joins its measurements
   // (Pp, 2026-10-30: "ทําไมกราฟมันถึงโค้งไปโค้งมา").
+  // It breaks over a milk-only stretch rather than joining across it.
   const linePath = () => points
-    .map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`)
+    .map((p, i) => p.milkOnly ? "" : `${i === 0 || points[i - 1].milkOnly ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`)
+    .filter(Boolean)
     .join(" ");
 
   // ── hover handling ────────────────────────────────────────
   const handleMove = e => {
-    if (!points.length) return;
+    if (!drawn.length) return;
     const rect = svgRef.current.getBoundingClientRect();
     const sx = (e.clientX - rect.left) / rect.width * W;
     // find nearest point
-    let nearest = points[0], best = Infinity;
-    for (const p of points) {
+    let nearest = drawn[0], best = Infinity;
+    for (const p of drawn) {
       const d = Math.abs(xScale(p.x) - sx);
       if (d < best) { best = d; nearest = p; }
     }
@@ -241,12 +249,15 @@ function TrendGraph({ entries, patient }) {
   // A plain computation, not a useMemo: this sits below the early return for
   // an empty log, and a hook there would change the hook order between renders.
   const bandSteps = (() => {
-    const withBand = points.filter(p => p.band);
+    const withBand = points.filter(p => p.band && !p.milkOnly);
     if (withBand.length === 0) return [];
     const out = [];
-    for (let i = 0; i < withBand.length; i++) {
-      const p = withBand[i];
-      const prev = out[out.length - 1];
+    let gap = false;
+    for (const p of points) {
+      if (p.milkOnly) { gap = true; continue; }
+      if (!p.band) continue;
+      const prev = gap ? null : out[out.length - 1];
+      gap = false;
       // Merge consecutive days that share a band, so a long stretch on one
       // band is one rectangle rather than a row of abutting ones.
       if (prev && prev.lo === p.band[0] && prev.hi === p.band[1]) { prev.x1 = p.x; continue; }
@@ -254,7 +265,9 @@ function TrendGraph({ entries, patient }) {
     }
     // Extend the first and last steps to the chart edges, so the band does not
     // appear to start and stop inside the plot area.
-    if (out.length) { out[0].x0 = xMin; out[out.length - 1].x1 = xMax; }
+    // Not across milk-only days at either end.
+    if (out.length && !points[0].milkOnly) out[0].x0 = xMin;
+    if (out.length && !latest.milkOnly) out[out.length - 1].x1 = xMax;
     return out;
   })();
 
@@ -314,10 +327,16 @@ function TrendGraph({ entries, patient }) {
         <div className="trend-latest" style={{ display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" }}>
           <div>
             <div style={{ fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 }}>Latest</div>
-            <div style={{ fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 }}>
-              {n(latest.y, metric.key === "weight" ? 0 : 1)}
-              <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 }}>{metric.unit}</span>
-            </div>
+            {latest.milkOnly ? (
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-2)", marginTop: 4 }}>
+                นมล้วน ไม่มี IV glucose
+              </div>
+            ) : (
+              <div style={{ fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 }}>
+                {n(latest.y, metric.key === "weight" ? 0 : 1)}
+                <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 }}>{metric.unit}</span>
+              </div>
+            )}
             <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" }}>
               DOL {latest.dol} · Day {latest.dayAdmit} of admission · {latest.ts ? (window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts) : "growth chart"}
             </div>
@@ -352,7 +371,7 @@ function TrendGraph({ entries, patient }) {
             </div>
           )}
           {/* Route-change indicator when current is 0 but had value before (PN stopped, etc.) */}
-          {points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && (
+          {!latest.milkOnly && points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && (
             <div>
               <div style={{ fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 }}>Status</div>
               <div style={{ fontSize: 13, color: "var(--warn)", fontWeight: 600, marginTop: 6 }}>
@@ -401,7 +420,7 @@ function TrendGraph({ entries, patient }) {
             </g>
           ))}
           {bandSteps.length > 0 && (
-            <text x={W - pad.r - 4} y={yScale(bandSteps[bandSteps.length - 1].hi) - 4} fontSize="9.5" textAnchor="end"
+            <text x={xScale(bandSteps[bandSteps.length - 1].x1) - 4} y={yScale(bandSteps[bandSteps.length - 1].hi) - 4} fontSize="9.5" textAnchor="end"
                   fill="oklch(40% 0.12 155)" fontFamily="IBM Plex Mono, monospace" fontWeight="600"
                   style={{ letterSpacing: "0.04em" }}>
               TARGET
@@ -435,13 +454,13 @@ function TrendGraph({ entries, patient }) {
 
           {/* line only: the tinted area under it used to grey the white plot
               and muddy the target band (2026-09-23) */}
-          {points.length > 0 && (
+          {drawn.length > 0 && (
             <path d={linePath()} stroke={metric.color} strokeWidth="2" fill="none"
                   strokeLinecap="round" strokeLinejoin="round" />
           )}
 
           {/* data points */}
-          {points.map((p, i) => (
+          {drawn.map((p, i) => (
             <circle key={i} cx={xScale(p.x)} cy={yScale(p.y)} r={hover?.x === p.x ? 5 : 3.5}
                     fill="#fff" stroke={metric.color} strokeWidth="2"
                     style={{ transition: "r 0.15s" }} />
