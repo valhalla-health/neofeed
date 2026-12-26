@@ -1912,15 +1912,20 @@ const ESPGHAN_TARGETS = {
 //   (ucalgary.ca/fenton). Percentiles computed via Box-Cox
 //   normal distribution. Sources: iNeo International Consortium
 //   2025, Netherlands, Australia, US 2014-2022, Finland, Japan,
-//   China. Post-term (44-50 wk): WHO Growth Standard 2026.
+//   China. Past 42 weeks: WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS,
+//   further down.
 // Columns: [GA in completed weeks, 3rd, 10th, 50th, 90th, 97th]
 // A row covers GA+0 to GA+6, mean age GA + 0.5, which is where the
 // official chart and fenton.jsx draw it (2026-10-17). Column 0 is not
 // an exact PMA: reading a row at x = GA puts the curve half a week early.
 // ============================================================
 
-// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution), then
-// every 2 weeks 44–50. It used to be 2-weekly throughout, with odd weeks
+// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution). Until
+// 2026-12-26 four more rows followed at 44, 46, 48 and 50, labelled "WHO
+// Growth Standard 2026": no such standard exists, every value was a multiple
+// of 10, and the 50-week 50th (4230 g, boys) was 1.6 kg under WHO's at 10
+// weeks of age (5835 g). Nothing drew them since 2026-08-10, and they are gone
+// now that the real WHO rows are below. It used to be 2-weekly throughout, with odd weeks
 // linearly interpolated at render time in fenton.jsx; since the source
 // publishes all 21 weekly rows that interpolation was pure avoidable error
 // (worst case 56 g at girls GA 41, right where a borderline SGA call sits).
@@ -1967,17 +1972,6 @@ const FENTON_WEIGHT = {
     [40, 2801, 3040, 3585, 4178, 4471],
     [41, 2927, 3171, 3725, 4324, 4620],
     [42, 2973, 3215, 3763, 4352, 4643],
-    // ── Past the Fenton 2025 reference, which ends at 42 weeks ──
-    // Attributed to "WHO Growth Standard 2026" in the header above, but
-    // UNVERIFIED — and every value below is a multiple of 10, which is not
-    // what an LMS-derived table produces (contrast the rows above). Treat
-    // percentiles past 42 wk with suspicion until the source is confirmed;
-    // the chart still plots to 50 wk, which is exactly where long-stay BPD
-    // infants sit. See HANDOFF.md 2026-08-10 (3).
-    [44, 3090, 3340, 3900, 4520, 4830],
-    [46, 3200, 3450, 4020, 4660, 4980],
-    [48, 3300, 3550, 4130, 4790, 5120],
-    [50, 3400, 3650, 4230, 4900, 5240],
   ],
   girls: [
     [22,  359,  392,  470,  558,  603],
@@ -2001,11 +1995,6 @@ const FENTON_WEIGHT = {
     [40, 2736, 2953, 3449, 4002, 4276],
     [41, 2828, 3051, 3583, 4128, 4410],
     [42, 2859, 3087, 3610, 4184, 4470],
-    // ── Past the Fenton 2025 reference — see the note in `boys` above ──
-    [44, 2970, 3210, 3750, 4360, 4660],
-    [46, 3080, 3320, 3880, 4510, 4820],
-    [48, 3180, 3430, 4000, 4640, 4970],
-    [50, 3280, 3540, 4110, 4760, 5100],
   ],
 };
 
@@ -2242,6 +2231,211 @@ const FENTON_HC_BIRTH_LMS = {
     [40.0, +1.000, 34.350, 0.03699],
     [41.0, +1.000, 34.636, 0.03591],
     [41.5714, +1.000, 34.810, 0.03525],
+  ],
+};
+
+// ============================================================
+// WHO CHILD GROWTH STANDARDS (2006) — past the Fenton rows
+// Source: WHO Multicentre Growth Reference Study Group. WHO Child Growth
+//   Standards: methods and development. Geneva: WHO; 2006 (weight-for-age,
+//   length-for-age) and 2007 (head circumference-for-age).
+// Data: L, M and S at each whole week of age, 0 to 26 weeks, both sexes,
+//   copied from the daily tables of WHO's own R package anthro
+//   (github.com/WorldHealthOrganization/anthro, data-raw/growthstandards/
+//   weianthro.txt, lenanthro.txt, hcanthro.txt; commit b776d8a, read
+//   2026-12-26) at age in days = 7 × week. Weeks 0 to 13 are the rows of WHO's
+//   published weekly tables. test/who-growth-standards-2006.json holds the
+//   daily rows and test/verify-who-growth-1226.cjs fails on any difference.
+// Rows: [age in weeks, L, M, S]. Weight's M is in grams here (the source's
+//   kg × 1000); length and head circumference are in cm.
+// Pp asked on 2026-12-26 for WHO past 42 weeks PMA, by sex. fenton.jsx reads
+// these where the Fenton rows above end, at age = PMA − 40 weeks (corrected
+// age), straight line between weeks: over days 14 to 182 that reads within
+// 0.012 z and 3.2 g, 0.007 cm (length) and 0.014 cm (head) of the daily table.
+// The two references do not meet at 42 weeks: WHO's 50th at 2 weeks is 229 g
+// (boys) and 234 g (girls) below Fenton's at 42.0. Fenton's own chart runs on
+// to 50 weeks, where it meets WHO; those rows are not in this app yet.
+// ============================================================
+const WHO_WEIGHT_LMS = {
+  boys: [
+    [ 0, +0.3487, 3346.4, 0.14602],
+    [ 1, +0.2776, 3487.9, 0.14483],
+    [ 2, +0.2581, 3752.9, 0.14142],
+    [ 3, +0.2442, 4060.3, 0.13807],
+    [ 4, +0.2331, 4367.1, 0.13497],
+    [ 5, +0.2237, 4659.0, 0.13215],
+    [ 6, +0.2155, 4930.3, 0.12960],
+    [ 7, +0.2081, 5181.7, 0.12729],
+    [ 8, +0.2014, 5414.9, 0.12520],
+    [ 9, +0.1952, 5631.9, 0.12330],
+    [10, +0.1894, 5834.6, 0.12157],
+    [11, +0.1840, 6024.2, 0.12001],
+    [12, +0.1789, 6201.9, 0.11860],
+    [13, +0.1740, 6369.0, 0.11732],
+    [14, +0.1694, 6526.5, 0.11618],
+    [15, +0.1651, 6675.5, 0.11516],
+    [16, +0.1609, 6816.8, 0.11425],
+    [17, +0.1568, 6951.3, 0.11345],
+    [18, +0.1529, 7079.4, 0.11274],
+    [19, +0.1492, 7201.8, 0.11212],
+    [20, +0.1456, 7318.7, 0.11158],
+    [21, +0.1421, 7430.7, 0.11111],
+    [22, +0.1387, 7537.9, 0.11070],
+    [23, +0.1354, 7640.6, 0.11035],
+    [24, +0.1322, 7739.4, 0.11005],
+    [25, +0.1290, 7834.4, 0.10980],
+    [26, +0.1260, 7926.0, 0.10959],
+  ],
+  girls: [
+    [ 0, +0.3809, 3232.2, 0.14171],
+    [ 1, +0.2671, 3338.8, 0.14600],
+    [ 2, +0.2304, 3569.3, 0.14339],
+    [ 3, +0.2024, 3835.2, 0.14060],
+    [ 4, +0.1789, 4098.7, 0.13805],
+    [ 5, +0.1582, 4347.6, 0.13583],
+    [ 6, +0.1395, 4579.3, 0.13392],
+    [ 7, +0.1224, 4795.0, 0.13228],
+    [ 8, +0.1065, 4995.9, 0.13087],
+    [ 9, +0.0918, 5184.2, 0.12966],
+    [10, +0.0779, 5361.8, 0.12861],
+    [11, +0.0648, 5529.5, 0.12770],
+    [12, +0.0525, 5688.3, 0.12691],
+    [13, +0.0407, 5839.3, 0.12622],
+    [14, +0.0295, 5983.1, 0.12561],
+    [15, +0.0188, 6120.2, 0.12507],
+    [16, +0.0086, 6251.1, 0.12459],
+    [17, -0.0013, 6376.1, 0.12417],
+    [18, -0.0107, 6495.6, 0.12380],
+    [19, -0.0198, 6609.9, 0.12346],
+    [20, -0.0285, 6719.2, 0.12317],
+    [21, -0.0369, 6823.8, 0.12291],
+    [22, -0.0450, 6924.1, 0.12268],
+    [23, -0.0529, 7020.5, 0.12248],
+    [24, -0.0605, 7113.3, 0.12231],
+    [25, -0.0678, 7202.9, 0.12217],
+    [26, -0.0749, 7289.4, 0.12205],
+  ],
+};
+
+const WHO_LENGTH_LMS = {
+  boys: [
+    [ 0, +1.0000, 49.8842, 0.03795],
+    [ 1, +1.0000, 51.1152, 0.03723],
+    [ 2, +1.0000, 52.3461, 0.03652],
+    [ 3, +1.0000, 53.3905, 0.03609],
+    [ 4, +1.0000, 54.3881, 0.03570],
+    [ 5, +1.0000, 55.3374, 0.03534],
+    [ 6, +1.0000, 56.2357, 0.03501],
+    [ 7, +1.0000, 57.0851, 0.03470],
+    [ 8, +1.0000, 57.8889, 0.03442],
+    [ 9, +1.0000, 58.6536, 0.03416],
+    [10, +1.0000, 59.3872, 0.03392],
+    [11, +1.0000, 60.0894, 0.03369],
+    [12, +1.0000, 60.7605, 0.03348],
+    [13, +1.0000, 61.4013, 0.03329],
+    [14, +1.0000, 62.0130, 0.03311],
+    [15, +1.0000, 62.5966, 0.03294],
+    [16, +1.0000, 63.1533, 0.03278],
+    [17, +1.0000, 63.6842, 0.03263],
+    [18, +1.0000, 64.1906, 0.03249],
+    [19, +1.0000, 64.6744, 0.03236],
+    [20, +1.0000, 65.1380, 0.03223],
+    [21, +1.0000, 65.5834, 0.03212],
+    [22, +1.0000, 66.0121, 0.03201],
+    [23, +1.0000, 66.4256, 0.03191],
+    [24, +1.0000, 66.8254, 0.03182],
+    [25, +1.0000, 67.2132, 0.03174],
+    [26, +1.0000, 67.5904, 0.03166],
+  ],
+  girls: [
+    [ 0, +1.0000, 49.1477, 0.03790],
+    [ 1, +1.0000, 50.3298, 0.03742],
+    [ 2, +1.0000, 51.5120, 0.03694],
+    [ 3, +1.0000, 52.4695, 0.03669],
+    [ 4, +1.0000, 53.3809, 0.03647],
+    [ 5, +1.0000, 54.2454, 0.03627],
+    [ 6, +1.0000, 55.0642, 0.03609],
+    [ 7, +1.0000, 55.8406, 0.03593],
+    [ 8, +1.0000, 56.5767, 0.03578],
+    [ 9, +1.0000, 57.2761, 0.03564],
+    [10, +1.0000, 57.9436, 0.03552],
+    [11, +1.0000, 58.5816, 0.03540],
+    [12, +1.0000, 59.1922, 0.03530],
+    [13, +1.0000, 59.7773, 0.03520],
+    [14, +1.0000, 60.3393, 0.03511],
+    [15, +1.0000, 60.8795, 0.03503],
+    [16, +1.0000, 61.3991, 0.03495],
+    [17, +1.0000, 61.8988, 0.03488],
+    [18, +1.0000, 62.3795, 0.03482],
+    [19, +1.0000, 62.8423, 0.03476],
+    [20, +1.0000, 63.2884, 0.03471],
+    [21, +1.0000, 63.7196, 0.03466],
+    [22, +1.0000, 64.1370, 0.03461],
+    [23, +1.0000, 64.5422, 0.03457],
+    [24, +1.0000, 64.9366, 0.03454],
+    [25, +1.0000, 65.3214, 0.03451],
+    [26, +1.0000, 65.6978, 0.03448],
+  ],
+};
+
+const WHO_HC_LMS = {
+  boys: [
+    [ 0, +1.0000, 34.4618, 0.03686],
+    [ 1, +1.0000, 35.1634, 0.03472],
+    [ 2, +1.0000, 35.8649, 0.03258],
+    [ 3, +1.0000, 36.5216, 0.03197],
+    [ 4, +1.0000, 37.0926, 0.03148],
+    [ 5, +1.0000, 37.6010, 0.03107],
+    [ 6, +1.0000, 38.0609, 0.03072],
+    [ 7, +1.0000, 38.4824, 0.03041],
+    [ 8, +1.0000, 38.8724, 0.03014],
+    [ 9, +1.0000, 39.2368, 0.02990],
+    [10, +1.0000, 39.5797, 0.02969],
+    [11, +1.0000, 39.9033, 0.02950],
+    [12, +1.0000, 40.2096, 0.02933],
+    [13, +1.0000, 40.5008, 0.02918],
+    [14, +1.0000, 40.7785, 0.02905],
+    [15, +1.0000, 41.0436, 0.02893],
+    [16, +1.0000, 41.2970, 0.02882],
+    [17, +1.0000, 41.5394, 0.02872],
+    [18, +1.0000, 41.7715, 0.02863],
+    [19, +1.0000, 41.9939, 0.02855],
+    [20, +1.0000, 42.2071, 0.02848],
+    [21, +1.0000, 42.4115, 0.02841],
+    [22, +1.0000, 42.6076, 0.02835],
+    [23, +1.0000, 42.7957, 0.02830],
+    [24, +1.0000, 42.9762, 0.02825],
+    [25, +1.0000, 43.1495, 0.02821],
+    [26, +1.0000, 43.3160, 0.02817],
+  ],
+  girls: [
+    [ 0, +1.0000, 33.8787, 0.03496],
+    [ 1, +1.0000, 34.5529, 0.03374],
+    [ 2, +1.0000, 35.2272, 0.03251],
+    [ 3, +1.0000, 35.8430, 0.03231],
+    [ 4, +1.0000, 36.3761, 0.03215],
+    [ 5, +1.0000, 36.8472, 0.03202],
+    [ 6, +1.0000, 37.2711, 0.03191],
+    [ 7, +1.0000, 37.6584, 0.03182],
+    [ 8, +1.0000, 38.0167, 0.03173],
+    [ 9, +1.0000, 38.3516, 0.03166],
+    [10, +1.0000, 38.6673, 0.03158],
+    [11, +1.0000, 38.9661, 0.03152],
+    [12, +1.0000, 39.2501, 0.03146],
+    [13, +1.0000, 39.5210, 0.03140],
+    [14, +1.0000, 39.7802, 0.03135],
+    [15, +1.0000, 40.0284, 0.03130],
+    [16, +1.0000, 40.2664, 0.03125],
+    [17, +1.0000, 40.4946, 0.03121],
+    [18, +1.0000, 40.7136, 0.03117],
+    [19, +1.0000, 40.9239, 0.03112],
+    [20, +1.0000, 41.1259, 0.03108],
+    [21, +1.0000, 41.3200, 0.03105],
+    [22, +1.0000, 41.5066, 0.03101],
+    [23, +1.0000, 41.6861, 0.03098],
+    [24, +1.0000, 41.8589, 0.03094],
+    [25, +1.0000, 42.0253, 0.03091],
+    [26, +1.0000, 42.1855, 0.03088],
   ],
 };
 
@@ -3131,7 +3325,8 @@ function currentWeight(patient, entries, asOfDol) {
 //
 //   2. **No reference past term.** ≥15 g/kg/d is a PRETERM target (ESPGHAN
 //      2022, intrauterine growth). Past 42 weeks PMA the Fenton reference this
-//      app carries stops (fenton.jsx GA_MAX, and the chart hides those points),
+//      app carries stops (fenton.jsx GA_MAX; since 2026-12-26 the chart reads
+//      WHO from there, which gives a centile and no g/kg/d target),
 //      and a term infant growing a healthy ~20–30 g/day is well under 15 g/kg/d
 //      at 3 kg — so the same rule that false-alarmed in week one false-alarms
 //      again after term, from the opposite direction. Rather than grade against
@@ -4530,6 +4725,7 @@ window.NEOFEED_DATA = {
   // Growth charts
   FENTON_WEIGHT, FENTON_WEIGHT_GROWTH_LMS, FENTON_LENGTH_GROWTH_LMS, FENTON_HC_GROWTH_LMS,
   FENTON_LENGTH_BIRTH_LMS, FENTON_HC_BIRTH_LMS,
+  WHO_WEIGHT_LMS, WHO_LENGTH_LMS, WHO_HC_LMS,
   // Patient data (mock — replace with GAS fetch)
   MOCK_PATIENTS, MOCK_DAILY_LOG,
   // Utility functions

@@ -498,6 +498,15 @@ clinical judgement. Everything else is engineering sequencing.
       2. Vera's 🟡 on #223: an order saved on `FBM_INF_MIX` reopens with a feed Step 2 does not offer, and
          picking a milk then shows no "kcal/oz X → Y" notice (`calculator.jsx` `EnFeedPicker`, gated on `at`),
          so the kcal/oz can change with only the kcal/100 mL hint to say so.
+- [ ] 🩺 **safety · Growth chart past 42 weeks: two decisions for Pp** (2026-12-26, `CHANGELOG.md`).
+      1. **Where Fenton hands over to WHO.** Built: at 42+0, where the app's Fenton rows end. The curves step
+         there (WHO's weight curves at 2 weeks are 196–309 g below Fenton's at 42.0), so a weight on Fenton's
+         3rd reads about WHO's 10th the next day. Fenton's own chart runs to 50 weeks and meets WHO there. To
+         use it, solve the 42.5–50 week rows from fentongrowth.ca as 36.5–42 was (one round of made-up values,
+         with Pp's approval), add them to `FENTON_*_GROWTH_LMS` and move `GA_MAX` to 50.
+      2. **A term infant's age on WHO.** Built: PMA − 40 weeks for every infant, the rule Fenton's chart
+         follows. WHO's own convention for an infant born at 37 weeks or later is age since birth, which
+         differs by up to 3 weeks.
 - [ ] 🩺 **safety · Three growth questions from the 2026-10-17 provenance audit, for Pp.** The same audit
       found the Fenton rows drawn half a week early, fixed on 2026-10-17 (`CHANGELOG.md`). These three
       were left as they are until Pp decides:
@@ -959,9 +968,11 @@ redirects, and since the review it also says why; "`_buildLogRow`'s date fallbac
 These sat in the task list until 2026-08-21, where a future reader could have "completed" one. They
 are decisions to *keep*, not work to do.
 
-- **Do not widen the Fenton axis past 42 wk** to "fix" the hidden-measurement banner. The GA 44–50
-  rows in `data.js` are unverified. Source real post-term data first. `GA_MAX` in `fenton.jsx` is the
-  single switch for domain, ticks and dataset filter.
+- **Do not draw a growth curve no source gives.** Until 2026-12-26 this read "do not widen the Fenton axis
+  past 42 wk": the GA 44–50 rows in `data.js` were unverified. Pp asked for WHO past 42 weeks on 2026-12-26,
+  and the chart now reads WHO's own rows there (`WHO_*_LMS`; the unverified rows are deleted). What stays:
+  `GA_MAX` in `fenton.jsx` is where the Fenton rows end, and it moves only when sourced Fenton rows past 42
+  are in `data.js`. Fenton and WHO do not meet at 42 weeks; never join, blend or smooth the two pieces.
 - **Accepted residual risk:** a `sessionId` issued before 2026-09-27 = `initials+BW+twinSuffix` is a
   **pseudonym, not anonymous**. Erasure cannot scrub that pattern from an already-issued sessionId
   without breaking every `Daily_Log` join. Documented and accepted, not fixed. Ids issued since are

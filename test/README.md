@@ -2510,6 +2510,18 @@ node test/verify-fenton-readable-1224.cjs
 node test/verify-weight-rules-1224.cjs
 ```
 
+## The growth chart past 42 weeks, 2026-12-26 — one harness added
+
+**`verify-who-growth-1226.cjs`** (jsdom, the same dev-only dependencies) with **`who-growth-standards-2006.json`**: the WHO
+Child Growth Standards' daily L, M and S for weight, length and head circumference, days 0–182, both sexes, copied from WHO's
+R package `anthro` (the file names its commit). It holds `WHO_*_LMS` in `data.js` to those rows, the straight line between
+weeks to within 0.015 z of them, the chart under 42 weeks as it was, and past 42 weeks the longer axis, the WHO curves as
+their own piece, each reading equal to the daily table's centile and marked "WHO", and the count of measurements past PMA 66.
+
+```
+node test/verify-who-growth-1226.cjs
+```
+
 ## QI weekly totals, 2026-12-24 — one harness added
 
 `verify-qi-weekly-totals-1224.cjs`: the `QI_WeeklyTotals` tab. One week for the whole unit, equal to

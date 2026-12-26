@@ -13,6 +13,8 @@
 
 > ✅ **2026-12-25 — Release #372 is live on both hosts (`release-2026-12-25-pr372`, `44ed3ae`), with #368, #370 and #371; the backend is at `@85`.** `verify-release.mjs` had 0 failures. The backend went first, then the frontend, then `applySkWardsGrant`, which gave 94 doctors SK15A, SK6 and PICU. The ward sees the "ยา + Filter" tab, the GIR target line by day and term or preterm, and สก.'s first three wards, open for trial. Rollback: frontend `release-2026-12-25-pr367` (`9242658`); backend `@84`, after any infant on those three wards is moved or discharged. Not tried: a signed-in session on the live app.
 
+> 📝 **2026-12-26 (2) — Past 42 weeks PMA the Growth chart reads the WHO Child Growth Standards 2006 by sex, at corrected age (PMA − 40 weeks), to PMA 66; the WHO curves are a separate piece marked at 42 because they sit 196–309 g below Fenton's there. Branch `claude/blissful-franklin-xwdhng`; not released, and Pp has two decisions open (`BACKLOG.md`: hand over at 42 or at 50; term-born infants).** Growth page only, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-26 (2).
+
 > 📝 **2026-12-26 — The GIR trend graph leaves out days on milk alone (no TPN, lipid or other IV). Branch `claude/gir-trend-full-feeds`; not released.**
 
 > 📝 **2026-12-25 (9) — On DOL 1 the protein, GIR and energy bands are the early acute column of ESPGHAN 2021 (Moltu Table 2), preterm and term, and a term infant has its own energy band after that (45–70, then 75–85 from DOL 8). Branch `claude/term-energy-by-dol`; goes live with a frontend release.** Screen bands only, `CONSTANTS_VERSION` stays. `CHANGELOG.md` 2026-12-25 (9).

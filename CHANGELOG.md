@@ -7,6 +7,38 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-26 (2) — Past 42 weeks PMA the growth chart reads WHO, by sex
+
+Branch `claude/blissful-franklin-xwdhng`. `data.js` (`WHO_WEIGHT_LMS`, `WHO_LENGTH_LMS`, `WHO_HC_LMS`; `FENTON_WEIGHT` loses four
+rows), `fenton.jsx`, `test/verify-who-growth-1226.cjs`, `test/who-growth-standards-2006.json`. The Growth page only: nothing is
+dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step. Not released.
+
+- **Pp's request.** "หลัง 42 wk PMA อยากให้ใช้กราฟ who ต่อ ลองเอามาใช้ แยกหญิงชาย และจะเอามาเชื่อมกับ fenton ยังไง". Until now the
+  chart stopped at 42 weeks and said how many measurements it was not showing.
+- **The rows.** WHO Child Growth Standards 2006 (head circumference 2007), L, M and S at each week of age 0–26, boys and girls, from
+  the daily tables of WHO's own R package `anthro` (commit `b776d8a`). The fixture holds the daily rows for days 0–182.
+- **The chart.** An infant with a measurement past 42+0 gets an axis that runs on in steps of 4 weeks, to PMA 66 at most (26 weeks
+  corrected). Past 42+0 a measurement is read on WHO at corrected age = PMA − 40 weeks, straight line between weeks. An infant not
+  yet past 42 weeks sees the chart as before. A DOL-1 point past 42 weeks has no centile, as before.
+- **The two references do not meet at 42 weeks.** WHO's weight curves at 2 weeks are 196–309 g below Fenton's at 42.0 (50th: 229 g
+  boys, 234 g girls), so a weight on Fenton's 3rd reads about WHO's 10th (boys 10.2, girls 8.7) and one on the 10th about the 22nd.
+  Length differs by under 1 cm, head by 0.2–0.6 cm. The chart draws the two as separate pieces with a line at 42 marked
+  Fenton | WHO, never joined; every label and readout past the line says "WHO"; and a note under the chart, on screen and on paper,
+  says a centile does not carry across the line.
+- **Deleted.** `FENTON_WEIGHT`'s rows at 44, 46, 48 and 50 weeks, labelled "WHO Growth Standard 2026": no source, every value a
+  multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
+  kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
+- **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
+- **Tests.** `verify-who-growth-1226.cjs`, 57 checks: every cell against the daily table; days 14–182 within 0.015 z of it (worst
+  0.012); the chart under 42 weeks unchanged; the axis, the two pieces and the note; 11 readings over the three measures and both
+  sexes equal to the daily table's centile; 42+0 still Fenton; past PMA 66 counted as not shown. On `f22bccc` 36 of them fail. The
+  eight Fenton harnesses and the weekly-print harness pass unchanged.
+- **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 141 (PMA 46+0): weight, length
+  and HC, and the three printed pages (one page each).
+- **For Pp to decide** (`BACKLOG.md`): where Fenton hands over (built at 42; Fenton's own chart runs to 50 and meets WHO there, which
+  needs one more round to fentongrowth.ca), and whether a term-born infant is read at PMA − 40 weeks (built) or at age since birth.
+- **Not done.** No person has read the rows against WHO's printed tables. Not printed on the ward's printer.
+
 ## Session 2026-12-26 — The GIR trend leaves out days on milk alone
 
 Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.

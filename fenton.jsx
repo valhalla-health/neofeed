@@ -1,6 +1,7 @@
 // ============================================================
 // Fenton 2025 Growth Chart — third-generation preterm growth
 // Fenton TR, Elmrayed S, Alshaikh BN. PMID: 40534585
+// Past 42 weeks PMA: WHO Child Growth Standards 2006, at corrected age.
 // ============================================================
 const D_F = window.NEOFEED_DATA;
 
@@ -85,13 +86,20 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     );
   }
 
-  // The Fenton 2025 reference ends at 42 weeks. `data.js` carries rows past
-  // that attributed to "WHO Growth Standard 2026", but they are unverified and
-  // every value in them is a multiple of 10 — not what an LMS-derived table
-  // produces. Rather than plot infants against curves we cannot source, the
-  // chart stops at 42. Raising this back to 50 means sourcing those rows
-  // first. See HANDOFF.md 2026-08-10 (3)/(4).
+  // The Fenton rows this app holds end at 42 weeks: GA_MAX is where the Fenton
+  // curves stop. Past it the chart reads the WHO Child Growth Standards (2006)
+  // by sex, at corrected age = PMA − WHO_TERM weeks, as far as the WHO rows go
+  // (26 weeks of age, PMA 66). Pp, 2026-12-26: "หลัง 42 wk PMA อยากให้ใช้กราฟ
+  // who ต่อ … แยกหญิงชาย". Until then the chart stopped at 42 and said how
+  // many measurements it was not showing (2026-08-10 (4)).
+  //
+  // The two references do not meet at 42 weeks. WHO's weight curves at 2 weeks
+  // sit 196 to 309 g below Fenton's at 42.0, so the curves are drawn as two
+  // pieces with a line between them, never joined, and every reading past the
+  // line says "WHO". Fenton's own chart runs to 50 weeks, where it meets WHO;
+  // when those rows are in data.js, GA_MAX moves to 50 and the step goes.
   const GA_MAX = 42;
+  const WHO_TERM = 40;
 
   // The Fenton 2025 rows are COMPLETED weeks: the row for 25 holds infants of
   // 25+0 to 25+6, whose mean age is 25.5. The official chart is drawn by
@@ -142,13 +150,26 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   : D_F.FENTON_HC_GROWTH_LMS?.[sex]
   ) || null;
   const lmsStart = growthLms ? growthLms[0][0] : Infinity;
-  const lmsAt = (t) => {
-    if (!growthLms || t < lmsStart || t > growthLms[growthLms.length - 1][0]) return null;
-    const i = Math.max(0, growthLms.findIndex(r => r[0] >= t) - 1);
-    const lo = growthLms[i], hi = growthLms[Math.min(i + 1, growthLms.length - 1)];
+  // L, M, S of `rows` ([x, L, M, S]) at x = t, straight line between rows.
+  const lmsBetween = (rows, t) => {
+    const i = Math.max(0, rows.findIndex(r => r[0] >= t) - 1);
+    const lo = rows[i], hi = rows[Math.min(i + 1, rows.length - 1)];
     const f = hi[0] === lo[0] ? 0 : (t - lo[0]) / (hi[0] - lo[0]);
     return [1, 2, 3].map(j => lo[j] + f * (hi[j] - lo[j]));
   };
+  const fentonLmsAt = (t) =>
+    !growthLms || t < lmsStart || t > growthLms[growthLms.length - 1][0] ? null : lmsBetween(growthLms, t);
+  // WHO from GA_MAX on, at age = PMA − WHO_TERM weeks. Rows are [age, L, M, S].
+  const whoLms = (
+    metric === "weight" ? D_F.WHO_WEIGHT_LMS?.[sex]
+  : metric === "length" ? D_F.WHO_LENGTH_LMS?.[sex]
+  : D_F.WHO_HC_LMS?.[sex]
+  ) || null;
+  const WHO_MAX = whoLms ? WHO_TERM + whoLms[whoLms.length - 1][0] : GA_MAX;
+  const whoLmsAt = (t) =>
+    !whoLms || t < GA_MAX || t > WHO_MAX ? null : lmsBetween(whoLms, t - WHO_TERM);
+  // A measurement at exactly GA_MAX is still Fenton's.
+  const lmsAt = (t) => fentonLmsAt(t) || whoLmsAt(t);
   const lmsZ = ([L, M, S], v) => Math.abs(L) < 1e-6 ? Math.log(v / M) / S : (Math.pow(v / M, L) - 1) / (L * S);
   const lmsValue = ([L, M, S], z) => Math.abs(L) < 1e-6 ? M * Math.exp(S * z) : M * Math.pow(1 + L * S * z, 1 / L);
   const CENTILE_Z = [-1.88079, -1.28155, 0, 1.28155, 1.88079];   // 3rd, 10th, 50th, 90th, 97th
@@ -188,8 +209,6 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
                 ...(last[0] < GA_MAX ? [[GA_MAX, ...last.slice(1)]] : [])];
       })();
 
-  const xMin = 22, xMax = GA_MAX;
-
   // Patient plot
   // Weight uses patient.weights[].w
   // Length/HC: data lives in patient.lengths[]/patient.hcs[] (separate arrays),
@@ -218,11 +237,20 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
       .sort((a, b) => a.dol - b.dol);
   })().filter(p => p.value != null);
 
-  // Now that the axis stops at GA_MAX, an infant past 42 weeks PMA has
-  // measurements that cannot be plotted. Dropping them silently would leave a
-  // chart that looks complete while hiding the most recent point — and the
-  // long-stay infants this affects are exactly the ones being watched most
-  // closely. Count them so the UI can say so out loud.
+  // The axis ends at GA_MAX until the infant has a measurement past it. Then it
+  // runs on in steps of 4 weeks to the first tick at or after the newest
+  // measurement, and no further than the WHO rows (WHO_MAX). An infant not yet
+  // past 42 weeks sees the chart as it was.
+  const newestPma = Math.max(0, ...allPoints.map(p => p.pma));
+  const xMin = 22;
+  const xMax = whoLms && newestPma > GA_MAX
+    ? Math.min(WHO_MAX, GA_MAX + 4 * Math.ceil((newestPma - GA_MAX) / 4))
+    : GA_MAX;
+
+  // A measurement past the end of the axis cannot be plotted. Dropping it
+  // silently would leave a chart that looks complete while hiding the most
+  // recent point — and the long-stay infants this affects are exactly the ones
+  // being watched most closely. Count them so the UI can say so out loud.
   const points = allPoints.filter(p => p.pma >= xMin && p.pma <= xMax);
   const hiddenPastMax = allPoints.filter(p => p.pma > xMax).length;
   // The newest measurement there IS, plotted or not. Only the chart is clamped
@@ -235,6 +263,18 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // a boy born 41+4 at 4400 g read ~92nd under a drawn 90th of about 4577 g).
   const birthOnly = points.length > 0 && points[points.length - 1].dol === 1;
   const dataset = birthOnly ? birthDataset : monitorDataset;
+  // The WHO piece, from GA_MAX to the end of the axis: one row at each WHO week
+  // and one at each end. Not while the newest point is DOL 1: an infant born
+  // past 42 weeks is a newborn, not a 2-week-old, and has no reference here.
+  const whoRows = (() => {
+    if (!whoLms || xMax <= GA_MAX || birthOnly) return [];
+    const ts = [GA_MAX, ...whoLms.map(r => WHO_TERM + r[0]).filter(t => t > GA_MAX && t < xMax), xMax];
+    return ts.map(t => [t, ...CENTILE_Z.map(z => lmsValue(whoLmsAt(t), z))]);
+  })();
+  const mixed = whoRows.length > 0;
+  // Which reference a plotted measurement is read against, once there are two.
+  const refOf = (p) => !mixed || !p ? null
+    : p.dol !== 1 && !fentonLmsAt(p.pma) && whoLmsAt(p.pma) ? "WHO" : "Fenton";
 
   const yLabel =
     metric === "weight" ? "Weight (g)"
@@ -247,8 +287,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const drawn = points.filter(p => String(p.value).trim() !== "" && Number.isFinite(Number(p.value)));
 
   // domain
-  const yVals = [...dataset.flatMap(r => r.slice(1)), ...drawn.map(p => Number(p.value))];
-  const yStep = metric !== "weight" ? 5 : tall ? 500 : 1000;
+  const yVals = [...dataset.flatMap(r => r.slice(1)), ...whoRows.flatMap(r => r.slice(1)), ...drawn.map(p => Number(p.value))];
+  // Weight: 500 g lines on the tall phone chart, until the WHO piece takes the
+  // axis past 6 kg and they would crowd.
+  const yStep = metric !== "weight" ? 5 : tall && Math.max(...yVals) <= 6000 ? 500 : 1000;
   // Length and head circumference start at the 5 cm line under the lowest
   // curve or measurement. From 0 cm, half the plot was empty and the five
   // curves were squeezed together (Pp, 2026-12-24). Weight starts at 0.
@@ -280,8 +322,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   ];
 
   // Proper Catmull-Rom → cubic Bezier (tension 0.5) for smooth monotonic curves
-  const curvePath = (idx) => {
-    const pts = dataset.map(r => [xScale(r[0]), yScale(r[idx])]);
+  const curvePath = (rows, idx) => {
+    const pts = rows.map(r => [xScale(r[0]), yScale(r[idx])]);
     if (pts.length === 0) return "";
     if (pts.length === 1) return `M ${pts[0][0]} ${pts[0][1]}`;
     let d = `M ${pts[0][0]} ${pts[0][1]}`;
@@ -300,11 +342,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   };
 
   // band fill (between 10th and 90th)
-  const bandPath = () => {
+  const bandPath = (rows) => {
     // smooth top edge (90th) + smooth bottom edge (10th) joined
-    const top = curvePath(4);
+    const top = curvePath(rows, 4);
     // reverse path for 10th — build with reversed points
-    const pts = dataset.slice().reverse().map(r => [xScale(r[0]), yScale(r[2])]);
+    const pts = rows.slice().reverse().map(r => [xScale(r[0]), yScale(r[2])]);
     if (!pts.length || !top) return "";
     let bottom = `L ${pts[0][0]} ${pts[0][1]}`;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -321,9 +363,15 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return `${top} ${bottom} Z`;
   };
 
-  // X tick weeks — last tick must be GA_MAX so the axis reads as deliberately
-  // ending there rather than truncated mid-interval.
-  const xTicks = [22, 26, 30, 34, 38, 42].filter(t => t <= GA_MAX);
+  // The two pieces of the reference: Fenton to GA_MAX, then WHO. Each is its
+  // own path, so no curve is drawn across the step between them.
+  const curveSets = mixed ? [dataset, whoRows] : [dataset];
+
+  // X tick weeks, every 4 from 22 — the last tick is xMax (42, or a step of 4
+  // past it), so the axis reads as deliberately ending there rather than
+  // truncated mid-interval.
+  const xTicks = [];
+  for (let t = xMin; t <= xMax; t += 4) xTicks.push(t);
 
   // Y ticks - auto by data
   const yTicks = [];
@@ -387,9 +435,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // the tapped one for its label.
   const percentileOf = (last) => {
     if (!last) return null;
+    // A DOL-1 point is a size at birth: never WHO, which here starts at 2 weeks of age.
     const lms = last.dol !== 1 ? lmsAt(last.pma)
       : metric === "weight" ? null
-      : (birthLmsAt(last.pma) || lmsAt(last.pma));
+      : (birthLmsAt(last.pma) || fentonLmsAt(last.pma));
     if (lms) return centileOfZ(lmsZ(lms, last.value));
     // Length and head circumference have no rows to read between: outside the
     // curve there is no percentile (the "starts at" line below says where).
@@ -398,6 +447,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return vals ? centileAmong(vals, last.value) : null;
   };
   const currentPercentile = percentileOf(points[points.length - 1]);
+  const currentRef = currentPercentile ? refOf(points[points.length - 1]) : null;
   // The curves start after the axis does (weight at 22.5 weeks, head at 23.0,
   // length at 24.0), so a measurement in between has no reference to be read
   // against. Say where it begins, rather
@@ -411,7 +461,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // walk it once nudging each label up just enough to clear the one below it.
   const percentileLabelYs = (() => {
     const minGap = px(12);
-    const ys = PERCENTILES.map(p => yScale(dataset[dataset.length - 1][p.idx]) + px(4));
+    const endRows = curveSets[curveSets.length - 1];
+    const ys = PERCENTILES.map(p => yScale(endRows[endRows.length - 1][p.idx]) + px(4));
     for (let i = 1; i < ys.length; i++) {
       if (ys[i - 1] - ys[i] < minGap) ys[i] = ys[i - 1] - minGap;
     }
@@ -460,7 +511,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     const m = activeMark;
     if (!m || m.x < vb.x || m.x > vb.x + vb.w || m.y < vb.y || m.y > vb.y + vb.h) return null;
     const centile = percentileOf(m);
-    const text = `DOL ${m.dol} · ${m.value} ${metric === "weight" ? "g" : "cm"}${centile ? ` · ${centile}` : ""}`;
+    const ref = centile ? refOf(m) : null;
+    const text = `DOL ${m.dol} · ${m.value} ${metric === "weight" ? "g" : "cm"}${centile ? ` · ${centile}${ref ? ` ${ref}` : ""}` : ""}`;
     const w = markPx(text.length * 6.1 + 12), h = markPx(20), gap = markPx(9), edge = markPx(3);
     const left = Math.max(pad.l, vb.x) + edge, right = Math.min(W - pad.r, vb.x + vb.w) - edge - w;
     const top = Math.max(pad.t, vb.y) + edge, bottom = Math.min(H - pad.b, vb.y + vb.h) - edge - h;
@@ -497,6 +549,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
       <div className="card-h fenton-card-h">
         <Icon name="chart" size={14} color="var(--brand)" />
         Fenton 2025 growth chart · <span className="mono">{sex === "boys" ? "Male" : "Female"}</span>
+        {mixed && <span className="fenton-who-head"> · WHO 2006 หลัง {GA_MAX} wk</span>}
         {printMetric && <span> · {yLabel}</span>}
         <span className="h-meta fenton-ctrl" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Segmented value={metric} onChange={setMetric} options={[
@@ -515,8 +568,10 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
             fontSize: 12.5, color: "var(--warn)", display: "flex", alignItems: "center", gap: 8 }}>
             <Icon name="info" size={13} color="var(--warn)" />
             <span>
-              มีค่าที่วัดหลัง PMA {GA_MAX} สัปดาห์ <strong>{hiddenPastMax}</strong> ค่า ไม่ได้แสดงบนกราฟ —
-              Fenton 2025 มีข้อมูลอ้างอิงถึง {GA_MAX} สัปดาห์เท่านั้น
+              มีค่าที่วัดหลัง PMA {xMax} สัปดาห์ <strong>{hiddenPastMax}</strong> ค่า ไม่ได้แสดงบนกราฟ —
+              {xMax > GA_MAX
+                ? ` กราฟนี้มีเส้น WHO ถึง corrected age ${xMax - WHO_TERM} สัปดาห์ (PMA ${xMax}) เท่านั้น`
+                : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${GA_MAX} สัปดาห์เท่านั้น`}
             </span>
           </div>
         )}
@@ -583,16 +638,27 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
               {yTicks.map(t => (
                 <line key={`y${t}`} x1={pad.l} x2={W - pad.r} y1={yScale(t)} y2={yScale(t)} stroke="oklch(94% 0.008 198)" />
               ))}
-              {xTicks.flatMap(t => t + 2 < GA_MAX ? [t, t + 2] : [t]).map(t => (
+              {xTicks.flatMap(t => t + 2 < xMax ? [t, t + 2] : [t]).map(t => (
                 <line key={`x${t}`} y1={pad.t} y2={H - pad.b} x1={xScale(t)} x2={xScale(t)} stroke="oklch(94% 0.008 198)" />
               ))}
               {/* 10th-90th band */}
-              <path d={bandPath()} fill="oklch(55.7% 0.047 170 / .08)" />
+              {curveSets.map((rows, k) => (
+                <path key={`band${k}`} d={bandPath(rows)} fill="oklch(55.7% 0.047 170 / .08)" />
+              ))}
 
               {/* percentile curves */}
-              {PERCENTILES.map(p => (
-                <path key={p.label} d={curvePath(p.idx)} stroke={p.color} strokeWidth={markPx(p.w)} fill="none" strokeDasharray={p.dash && `${markPx(4)} ${markPx(3)}`} />
-              ))}
+              {curveSets.flatMap((rows, k) => PERCENTILES.map(p => (
+                <path key={`${p.label}-${k}`} className={k ? "fenton-curve-who" : "fenton-curve"} d={curvePath(rows, p.idx)} stroke={p.color} strokeWidth={markPx(p.w)} fill="none" strokeDasharray={p.dash && `${markPx(4)} ${markPx(3)}`} />
+              )))}
+
+              {/* Where Fenton ends and WHO begins: the curves step here. */}
+              {mixed && (
+                <g className="fenton-who-join">
+                  <line x1={xScale(GA_MAX)} x2={xScale(GA_MAX)} y1={pad.t} y2={H - pad.b} stroke="var(--ink-3)" strokeWidth={markPx(1)} strokeDasharray={`${markPx(2)} ${markPx(3)}`} />
+                  <text x={xScale(GA_MAX) - px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="end" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">Fenton</text>
+                  <text x={xScale(GA_MAX) + px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="start" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">WHO</text>
+                </g>
+              )}
 
               {/* axes */}
               <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--ink-3)" />
@@ -648,6 +714,15 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
                 </g>
               )}
             </svg>
+            {/* On screen and on paper: which reference is which, and that a
+                centile does not carry across the line between them. */}
+            {mixed && (
+              <div className="fenton-who-note" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5, marginTop: 6 }}>
+                หลัง PMA {GA_MAX} สัปดาห์ใช้ WHO Child Growth Standards 2006 แยกเพศ ตาม corrected age (PMA − {WHO_TERM} สัปดาห์)
+                · เส้น WHO ไม่ต่อกับเส้น Fenton ที่ {GA_MAX} สัปดาห์ percentile ก่อนและหลังเส้นแบ่งจึงเทียบกันตรง ๆ ไม่ได้
+                {metric === "weight" && " (น้ำหนักที่ 3rd ของ Fenton อ่านได้ราว 10th ของ WHO)"}
+              </div>
+            )}
           </div>
 
           {/* side panel */}
@@ -658,7 +733,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
                 {currentPercentile || "—"}
               </div>
               <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
-                {beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : "percentile band"}
+                {beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : currentRef ? `percentile band · ${currentRef}` : "percentile band"}
               </div>
             </div>
 
@@ -997,7 +1072,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
   );
   const foot = (
     <div style={{ fontSize: 9, color: "#555", marginTop: 4 }}>
-      NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca
+      NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · หลัง PMA 42 สัปดาห์: WHO Child Growth Standards 2006
     </div>
   );
   return (

@@ -1902,7 +1902,7 @@ she chose by group:
   above half the day's fluid (`D.girLowExemptByFeeds`, 2026-12-04), and adds growth and
   weighing alerts of its own (`GROWTH_VEL_TARGET`, `GROWTH_VEL_CRITICAL` in `data.js`); those are not
   calculator limits.
-- Fenton growth references (`FENTON_*`): display only, `docs/CLINICAL_CONSTANTS.md`.
+- Fenton and WHO growth references (`FENTON_*`, `WHO_*_LMS`): display only, `docs/CLINICAL_CONSTANTS.md`.
 - The backend's plausibility bounds on every saved field (`gas-backend.gs` `_checkRange`): input
   validation, `test/verify-input-validation.cjs`.
 

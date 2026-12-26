@@ -1,0 +1,246 @@
+// verify-who-growth-1226.cjs — Pp, 2026-12-26: "หลัง 42 wk PMA อยากให้ใช้กราฟ
+// who ต่อ … แยกหญิงชาย". Past the Fenton rows (42 weeks PMA) the growth chart
+// reads the WHO Child Growth Standards 2006 at corrected age = PMA − 40 weeks
+// (CHANGELOG.md 2026-12-26).
+//
+//   §1  WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS are WHO's own rows:
+//       every cell equals the daily table at age = 7 × week
+//       (test/who-growth-standards-2006.json, from WHO's R package anthro).
+//   §2  Read by straight line between weeks, as fenton.jsx does, every day
+//       from 14 to 182 is within 0.015 z of the daily table.
+//   §3  An infant not yet past 42 weeks sees the chart as it was.
+//   §4  Past 42 weeks the axis runs on, the WHO curves are drawn as their own
+//       piece, never joined to Fenton's, and the chart says which is which.
+//   §5  A measurement past 42 weeks reads the centile WHO's daily table gives,
+//       for each measure and sex, and is marked "WHO". At exactly 42+0 it is
+//       still Fenton's. A DOL-1 point past 42 weeks has no centile.
+//   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
+//
+// NEGATIVE CONTROL: on f22bccc (the commit before) 36 checks go red: all of §1
+// and §2, and in §4 to §6 every check of the axis, the WHO curves and a WHO
+// reading. §3 passes there but for its curve count (the class is new), which
+// is its point: under 42 weeks nothing moved.
+// Same dev-only dependencies as the other jsdom harnesses (test/README.md).
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const babel = require('@babel/core');
+const { JSDOM } = require('jsdom');
+
+const DIR = path.join(__dirname, '..') + '/';
+
+let pass = 0, fail = 0, n = 0;
+function ok(name, cond, detail) {
+  console.log(`  ${cond ? 'PASS' : 'FAIL'}  ${String(++n).padStart(3)}. ${name.padEnd(76)}${cond ? '' : '  ' + JSON.stringify(detail ?? '')}`);
+  cond ? pass++ : fail++;
+}
+async function section(title, fn) {
+  console.log(`\n── ${title} ──`);
+  try { await fn(); } catch (e) { ok(`(section ran to the end) ${e.message}`, false, e.stack.split('\n').slice(0, 4)); }
+}
+
+// ── jsdom + the real modules ──────────────────────────────────────────────
+const dom = new JSDOM('<!doctype html><html><body><div id="probe"></div></body></html>',
+  { url: 'https://localhost/', pretendToBeVisual: true });
+const { window } = dom;
+Object.assign(global, {
+  window, document: window.document, self: window,
+  HTMLElement: window.HTMLElement, Element: window.Element, Node: window.Node,
+  getComputedStyle: window.getComputedStyle,
+  sessionStorage: window.sessionStorage, localStorage: window.localStorage,
+  Event: window.Event, MouseEvent: window.MouseEvent,
+  requestAnimationFrame: (cb) => setTimeout(cb, 0), cancelAnimationFrame: clearTimeout,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+global.ResizeObserver = window.ResizeObserver = class {
+  constructor(cb) { this.cb = cb; }
+  observe() { this.cb([{ contentRect: { width: 340 } }]); }   // the chart on a phone
+  unobserve() {} disconnect() {}
+};
+const React = require('react');
+const ReactDOM = require('react-dom/client');
+const { act } = require('react');
+global.React = React; window.React = React;
+global.ReactDOM = ReactDOM; window.ReactDOM = ReactDOM;
+
+const load = (f) => vm.runInThisContext(babel.transformSync(fs.readFileSync(DIR + f, 'utf8'), {
+  presets: [[require('@babel/preset-react'), { runtime: 'classic' }]],
+  filename: f, configFile: false, babelrc: false,
+}).code);
+vm.runInThisContext(fs.readFileSync(DIR + 'data.js', 'utf8'));
+['icons.jsx', 'fenton.jsx'].forEach(load);
+const D = window.NEOFEED_DATA;
+const WHO = JSON.parse(fs.readFileSync(DIR + 'test/who-growth-standards-2006.json', 'utf8')).daily;
+
+const root = ReactDOM.createRoot(document.getElementById('probe'));
+const flush = async () => { await act(async () => { await new Promise(r => setTimeout(r, 10)); }); };
+const probe = () => document.getElementById('probe');
+const chart = async (patient, props = {}) => {
+  await act(async () => { root.render(null); });
+  await act(async () => { root.render(React.createElement(window.FentonChart, { patient, entries: [], currentDol: 200, ...props })); });
+  await flush();
+};
+const TAB = { weight: 'Weight', length: 'Length', hc: 'HC' };
+const tab = async (measure) => {
+  if (measure === 'weight') return;
+  const b = [...probe().querySelectorAll('.seg button')].find(x => x.textContent.trim() === TAB[measure]);
+  await act(async () => { b.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
+  await flush();
+};
+const trajectory = () => probe().querySelector('.fenton-trajectory');
+const readout = () => trajectory()?.children[1].textContent.trim();
+const readoutRef = () => trajectory()?.children[2].textContent.trim();
+const svg = () => probe().querySelector('path[stroke="oklch(38.5% 0.047 170)"]').ownerSVGElement;   // the chart, not an icon
+const xLabels = () => [...svg().querySelectorAll('text[text-anchor="middle"]')].map(t => t.textContent).filter(t => /^\d+$/.test(t)).map(Number);
+const whoCurves = () => [...svg().querySelectorAll('.fenton-curve-who')];
+const fentonCurves = () => [...svg().querySelectorAll('.fenton-curve')];
+const join = () => svg().querySelector('.fenton-who-join');
+const note = () => probe().querySelector('.fenton-who-note');
+const line = () => (svg().querySelector('.fenton-infant-line')?.getAttribute('d').match(/[ML] \S+ \S+/g) || []);
+const labelText = () => svg().querySelector('.fenton-mark-label')?.textContent;
+// A tap on the i-th point of the infant's line. jsdom does no layout, so the
+// rendered box is given here.
+const tap = async (i) => {
+  const s = svg(), [vx, vy, vw, vh] = s.getAttribute('viewBox').split(' ').map(Number), w = 340, h = 340 * vh / vw;
+  const [x, y] = line()[i].split(' ').slice(1).map(Number);
+  s.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h });
+  s.setPointerCapture = s.releasePointerCapture = () => {};
+  const at = { bubbles: true, clientX: (x - vx) / vw * w, clientY: (y - vy) / vh * h };
+  for (const type of ['pointerdown', 'pointerup']) await act(async () => { s.dispatchEvent(new window.MouseEvent(type, at)); });
+};
+const pathPoints = (p) => (p.getAttribute('d').match(/-?\d+(\.\d+)?(e-?\d+)?/g) || []).map(Number);
+
+// ── The same arithmetic as the chart, on WHO's daily rows ─────────────────
+const lmsZ = ([L, M, S], v) => Math.abs(L) < 1e-6 ? Math.log(v / M) / S : (Math.pow(v / M, L) - 1) / (L * S);
+const lmsValue = ([L, M, S], z) => Math.abs(L) < 1e-6 ? M * Math.exp(S * z) : M * Math.pow(1 + L * S * z, 1 / L);
+const phi = (z) => {
+  const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+  const e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2);
+  return z >= 0 ? (1 + e) / 2 : (1 - e) / 2;
+};
+const ordinal = (k) => { const o = k % 10, t = k % 100; return `${k}${t >= 11 && t <= 13 ? 'th' : o === 1 ? 'st' : o === 2 ? 'nd' : o === 3 ? 'rd' : 'th'}`; };
+const words = (z) => { const p = 100 * phi(z); return p < 3 ? '<3rd' : p >= 97 ? '>97th' : `~${ordinal(Math.round(p))}`; };
+const TABLE = { weight: D.WHO_WEIGHT_LMS, length: D.WHO_LENGTH_LMS, hc: D.WHO_HC_LMS };
+const UNIT = { weight: 1000, length: 1, hc: 1 };          // the source's weight is in kg
+const daily = (measure, sex, day) => { const [L, M, S] = WHO[measure][sex][day]; return [L, M * UNIT[measure], S]; };
+
+// ── Fixtures: made up, no real infant. Born at 30+0, so DOL d is PMA 30 + (d − 1)/7. ──
+const dolAt = (pma) => Math.round((pma - 30) * 7) + 1;
+const infant = (sex, points) => ({
+  sessionId: 'T-WHO', name: 'ทด', initials: 'ทด', sex, bw: 1300, ga: 30.0,
+  weights: [{ dol: 1, w: 1300 }, ...(points.weight || []).map(([pma, v]) => ({ dol: dolAt(pma), w: v }))],
+  lengths: (points.length || []).map(([pma, v]) => ({ dol: dolAt(pma), v })),
+  hcs: (points.hc || []).map(([pma, v]) => ({ dol: dolAt(pma), v })),
+});
+
+(async () => {
+  await section('§1 The WHO rows in data.js are WHO\'s own', async () => {
+    for (const measure of ['weight', 'length', 'hc']) for (const sex of ['boys', 'girls']) {
+      const rows = TABLE[measure]?.[sex] || [];
+      ok(`${measure} ${sex}: 27 rows, weeks 0 to 26`, rows.length === 27 && rows.every((r, i) => r[0] === i), rows.map(r => r[0]));
+      const off = rows.filter(([w, L, M, S]) => {
+        const [l, m, s] = WHO[measure][sex][w * 7];
+        return L !== l || S !== s || Math.abs(M - m * UNIT[measure]) > 1e-6;
+      });
+      ok(`${measure} ${sex}: every L, M and S equals the daily table at day 7 × week`, rows.length > 0 && off.length === 0, off.slice(0, 3));
+    }
+    ok('boys and girls are different tables', ['weight', 'length', 'hc'].every(m => TABLE[m].boys[10][2] > TABLE[m].girls[10][2]), null);
+    // WHO's published birth medians and its weight-for-age percentile table.
+    ok('birth medians: 3346.4 / 3232.2 g, 49.8842 / 49.1477 cm, 34.4618 / 33.8787 cm',
+      [TABLE.weight.boys[0][2], TABLE.weight.girls[0][2], TABLE.length.boys[0][2], TABLE.length.girls[0][2], TABLE.hc.boys[0][2], TABLE.hc.girls[0][2]].join()
+        === '3346.4,3232.2,49.8842,49.1477,34.4618,33.8787', null);
+    ok('boys at birth: the 3rd centile is 2.5 kg and the 50th 3.3 kg, as WHO prints them',
+      (lmsValue(TABLE.weight.boys[0].slice(1), -1.88079) / 1000).toFixed(1) === '2.5' && (TABLE.weight.boys[0][2] / 1000).toFixed(1) === '3.3', null);
+    ok('the unsourced 44 to 50 week rows are gone from FENTON_WEIGHT', ['boys', 'girls'].every(s => D.FENTON_WEIGHT[s].every(r => r[0] <= 42)), null);
+  });
+
+  await section('§2 A straight line between weeks stays on the daily table', async () => {
+    for (const measure of ['weight', 'length', 'hc']) for (const sex of ['boys', 'girls']) {
+      const rows = TABLE[measure][sex];
+      let worst = 0;
+      for (let day = 14; day <= 182; day++) {
+        const lo = rows[Math.floor(day / 7)], hi = rows[Math.min(26, Math.floor(day / 7) + 1)], f = day / 7 - lo[0];
+        const lin = [1, 2, 3].map(j => lo[j] + f * (hi[j] - lo[j]));
+        for (const z of [-3, -1.88079, -1.28155, 0, 1.28155, 1.88079, 3])
+          worst = Math.max(worst, Math.abs(lmsZ(lin, lmsValue(daily(measure, sex, day), z)) - z));
+      }
+      ok(`${measure} ${sex}: days 14 to 182 within 0.015 z (worst ${worst.toFixed(4)})`, worst < 0.015, worst);
+    }
+  });
+
+  await section('§3 Not yet past 42 weeks: the chart as it was', async () => {
+    await chart(infant('boys', { weight: [[36, 2400], [40, 3300], [42, 3982]] }));
+    ok('the axis ends at 42', xLabels().join() === '22,26,30,34,38,42', xLabels());
+    ok('no WHO curve, dividing line or note', whoCurves().length === 0 && !join() && !note(), null);
+    ok('five Fenton curves', fentonCurves().length === 5, fentonCurves().length);
+    ok('a weight at exactly 42+0 is read on Fenton: the 50th there (3982 g) reads ~50th', readout() === '~50th', readout());
+    ok('…and the readout names no reference', readoutRef() === 'percentile band', readoutRef());
+    ok('no measurement is reported as not shown', !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), null);
+  });
+
+  await section('§4 Past 42 weeks: the axis runs on and WHO is its own piece', async () => {
+    const who4 = daily('weight', 'boys', 28);
+    await chart(infant('boys', { weight: [[36, 2400], [40, 3300], [42, 3982], [44, Math.round(who4[1])]] }));
+    ok('a weight at 44+0 takes the axis to 46', xLabels().join() === '22,26,30,34,38,42,46', xLabels());
+    ok('all five weights are on the line, none reported as not shown', line().length === 5 && !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), line().length);
+    ok('five Fenton curves and five WHO curves', fentonCurves().length === 5 && whoCurves().length === 5, [fentonCurves().length, whoCurves().length]);
+    ok('a line at 42 weeks names the two sides', /Fenton/.test(join()?.textContent || '') && /WHO/.test(join()?.textContent || ''), join()?.textContent);
+    const joinX = Number(join().querySelector('line').getAttribute('x1'));
+    const f50 = pathPoints(fentonCurves()[2]), w50 = pathPoints(whoCurves()[2]);
+    ok('Fenton\'s 50th ends on that line and WHO\'s starts on it', Math.abs(f50[f50.length - 2] - joinX) < 0.01 && Math.abs(w50[0] - joinX) < 0.01, [f50.slice(-2), w50.slice(0, 2), joinX]);
+    ok('…and WHO\'s starts lower: the two are not joined', w50[1] > f50[f50.length - 1] + 1, [f50[f50.length - 1], w50[1]]);
+    ok('the heading says WHO 2006 after 42 wk', /Fenton 2025 growth chart · Male · WHO 2006 หลัง 42 wk/.test(probe().textContent), null);
+    ok('the note names the standard, corrected age and that the curves do not meet',
+      /WHO Child Growth Standards 2006/.test(note()?.textContent || '') && /PMA − 40 สัปดาห์/.test(note().textContent) && /ไม่ต่อกับเส้น Fenton/.test(note().textContent), note()?.textContent);
+    await chart(infant('boys', { weight: [[40, 3300], [50, 5800]] }));
+    ok('a weight at 50+0 takes the axis to 50', xLabels().slice(-1)[0] === 50, xLabels());
+    await chart(infant('boys', { weight: [[40, 3300], [50 + 1 / 7, 5800]] }));
+    ok('…and one at 50+1 takes it to 54', xLabels().slice(-1)[0] === 54, xLabels());
+    await chart(infant('boys', { weight: [[40, 3300], [44, 4300]] }), { printMetric: 'weight' });
+    ok('the printed chart carries the WHO curves, the line and the note', whoCurves().length === 5 && !!join() && !!note(), null);
+  });
+
+  await section('§5 A measurement past 42 weeks reads WHO\'s centile', async () => {
+    // [measure, sex, PMA, the z it is placed at]. Ages on a WHO week and between two.
+    const CASES = [
+      ['weight', 'boys', 44, 0], ['weight', 'boys', 44, -1.5], ['weight', 'girls', 46, -2.2], ['weight', 'girls', 50, 1.0],
+      ['weight', 'boys', 43 + 3 / 7, -1.0], ['weight', 'girls', 57 + 4 / 7, 0.4], ['weight', 'boys', 66, 2.1],
+      ['length', 'boys', 45, -0.8], ['length', 'girls', 52 + 2 / 7, 1.3], ['hc', 'boys', 48, 0.6], ['hc', 'girls', 60 + 5 / 7, -1.7],
+    ];
+    for (const [measure, sex, pma, z] of CASES) {
+      const day = Math.round((pma - 40) * 7);
+      const v = Number(lmsValue(daily(measure, sex, day), z).toFixed(measure === 'weight' ? 0 : 1));
+      const want = words(lmsZ(daily(measure, sex, day), v));
+      await chart(infant(sex, { [measure]: [[40, measure === 'weight' ? 3300 : measure === 'length' ? 50 : 35], [pma, v]] }));
+      await tab(measure);
+      ok(`${measure} ${sex} at PMA ${pma.toFixed(2)} (${day} days corrected), ${v}: ${want} WHO`,
+        readout() === want && readoutRef() === 'percentile band · WHO' && new RegExp(` · ${want.replace(/[<>~]/g, '\\$&')} WHO$`).test(labelText() || ''),
+        [readout(), readoutRef(), labelText()]);
+    }
+    // The step, in a reading: the same 3123 g is Fenton's 3rd at 42+0 and about WHO's 10th a day later.
+    const want = words(lmsZ(daily('weight', 'boys', 15), 3123));
+    await chart(infant('boys', { weight: [[42, 3123], [42 + 1 / 7, 3123]] }));
+    ok(`boy, 3123 g: Fenton's 3rd at 42+0 reads ${want} on WHO at 42+1`, readout() === want && /^~(9|10|11)th$/.test(want), [readout(), want]);
+    await chart(infant('boys', { weight: [[42, 3123], [44, 4300]] }));
+    await tap(1);
+    ok('once the chart has both, a tapped point at 42+0 says Fenton', / · <3rd Fenton$| · ~3rd Fenton$/.test(labelText() || ''), labelText());
+    // Which side of the line a 42+0 point falls on rests on its PMA being exactly 42.
+    const exact = [];
+    for (let w = 23; w <= 41; w++) for (let d = 0; d < 7; d++)
+      if (D.gaToDecimalWeeks(w + d / 10) + (294 - (w * 7 + d)) / 7 !== 42) exact.push(`${w}+${d}`);
+    ok('born at any age from 23+0 to 41+6, the day of 42+0 is PMA 42 exactly', exact.length === 0, exact);
+    // Born past 42 weeks: a newborn is not read at 2 weeks of corrected age.
+    await chart({ sessionId: 'T-POST', name: 'ทด', initials: 'ทด', sex: 'girls', bw: 3600, ga: 42.3, weights: [{ dol: 1, w: 3600 }] });
+    ok('a DOL-1 weight at 42+3 has no centile and no WHO curve', readout() === '—' && whoCurves().length === 0, [readout(), whoCurves().length]);
+  });
+
+  await section('§6 Past the WHO rows', async () => {
+    await chart(infant('girls', { weight: [[40, 3300], [60, 6500], [67, 7400]] }));
+    ok('the axis ends at 66, the last WHO week', xLabels().slice(-1)[0] === 66, xLabels());
+    ok('the one weight past it is reported as not shown', /หลัง PMA 66 สัปดาห์ 1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), probe().textContent.slice(0, 200));
+    ok('the readout is the last plotted weight\'s, on WHO', readoutRef() === 'percentile band · WHO', readoutRef());
+  });
+
+  console.log(`\nWHO GROWTH PAST 42 WEEKS 2026-12-26: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`);
+  process.exit(fail === 0 ? 0 : 1);
+})();
