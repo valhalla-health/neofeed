@@ -115,6 +115,9 @@ const tickNoTpn = () => {
   const tick = container.querySelector('label.no-tpn-chk input[type=checkbox]');
   if (!tick) throw new Error('no "No TPN" tick');
   act(() => { tick.click(); });
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27). A submitted order revised has none.
+  const milk = container.querySelector('label.milk-check input');
+  if (milk && !milk.checked) act(() => { milk.click(); });
 };
 
 (async () => {

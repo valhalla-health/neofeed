@@ -550,7 +550,11 @@ async function fill(sc, scratch = false) {
   if (sc.oralCa) setField('ปริมาณ elem Ca', sc.oralCa);
   // An order with no bag and no lipid is submitted with "No TPN" ticked
   // (CR-NO-TPN-TICK, Pp 2026-11-01). It holds nothing to clear here.
-  if (!['tpn', 'useRate', 'dex', 'aa', 'lip', 'naCl', 'naAc', 'glyNa', 'kCl', 'k2', 'mg', 'ca', 'zn'].some(k => sc[k] > 0)) setCheck('No TPN', true);
+  if (!['tpn', 'useRate', 'dex', 'aa', 'lip', 'naCl', 'naAc', 'glyNa', 'kCl', 'k2', 'mg', 'ca', 'zn'].some(k => sc[k] > 0)) {
+    setCheck('No TPN', true);
+    // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27). The quick calc has none.
+    if (container.querySelector('label.milk-check')) setCheck('เช็กนมแล้ว', true);
+  }
   if (scratch) return;
   setField('Urine output', sc.ioOut);
   setField('Drain content', sc.drain);

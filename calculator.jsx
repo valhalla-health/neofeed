@@ -1373,6 +1373,39 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // and whether it already replaced a submitted order that did
   // (calcInput.replacesTpn). See replacesTpn below.
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  // ── The milk is looked at before a feeds-only order is Submitted (Pp, 2026-12-27) ──
+  // A new order after a No TPN one opens with yesterday's feeds already in Step
+  // 2, which is folded: a junior typed the weight in Step 1, pressed Submit, and
+  // Needs entry closed on feeds nobody had looked at. So on an order with "No
+  // TPN" ticked, Step 2 opens by itself and Submit waits for its "เช็กนมแล้ว"
+  // tick (CR-NO-TPN-MILK-CHECK, a stop; a draft may be kept). It is asked of an
+  // order not yet Submitted, and of a Submitted order with TPN that is being
+  // revised to No TPN, the day milk becomes all the infant is given (Vera). A
+  // Submitted feeds-only order revised was ticked when it was ordered, and is
+  // not asked again. The tick is for the figures on screen: a new weight, which
+  // moves every mL/kg/d, a feed changed after it, or a restored draft takes it
+  // off. It is asked on this screen only and saved nowhere, so a draft reopened
+  // asks again. Not the quick calc, not Center Point (noTpnOn is never on
+  // there), not a nurse account, which cannot Submit.
+  const [milkChecked, setMilkChecked] = useState(false);
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
+  const milkUnchecked = milkCheckDue && !milkChecked;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — เช็กนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  // Step 2 open, and its tick on screen: from the red line beside Submit.
+  const showMilkCheck = () => {
+    setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      el.focus();
+    }, 0);
+  };
+  React.useEffect(() => { setMilkChecked(false); },
+    [curWtG, wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]);
+  React.useEffect(() => {
+    if (milkCheckDue) setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+  }, [milkCheckDue]);
   // Whether the saved order is a trial (D.isTrialOrder).
   const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
   // Whether the TPN room holds it (D.isRoomOrder).
@@ -1931,6 +1964,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
       : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
+    // The feeds on the form are now the draft's: the milk is ticked again (Vera).
+    setMilkChecked(false);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
     // it — the user saw the conflict, reloaded and chose to carry on — rather
@@ -2722,6 +2757,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // never hears of it (verify-clinical-rules.cjs checks the IDs).
   const submitStops = [
     [tpnWtOutOfRange, "CR-WT-RANGE"], [routeMissing, "CR-ROUTE-REQUIRED"], [noTpnUnticked, "CR-NO-TPN-TICK"],
+    [milkUnchecked, "CR-NO-TPN-MILK-CHECK"],
     [zeroVolumeBag, "CR-BAG-NO-VOLUME"], [kOverMax, "CR-K-BAG-MAX"],
     [bagOverBottle, "CR-BOTTLE-MAX"], [stockAtZeroMl, "CR-STOCK-ZERO"],
     [bagOverfull, "CR-BAG-OVERFULL"],
@@ -3455,6 +3491,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       showToast(noTpnUntickedText, "error");
       return;
     }
+    // ── A feeds-only order whose milk nobody ticked (Pp, 2026-12-27) — see milkCheckDue ──
+    if (!asDraft && milkUnchecked) {
+      showToast(milkCheckText, "error");
+      showMilkCheck();
+      return;
+    }
     // A row still under its optimistic tmp_ id does not exist on the server
     // yet — an update would target an id no row has (UP-C9).
     if (pendingSave) {
@@ -4126,6 +4168,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         <div className="card-h clickable" onClick={() => toggleStep(5)}>
           <Icon name="milk" size={14} color="var(--brand)" />
           Step 2 · Enteral feeding
+          {milkUnchecked && !openSteps.has(5) && <span className="step-summary-chip milk-unchecked-chip" style={{ color: "var(--warn)" }}>ยังไม่ได้เช็กนม</span>}
           {!openSteps.has(5) && calc.enVolPerKg > 0 && (
             <div className="step-summary">
               <span className="step-summary-chip">{fmt(calc.enVolPerKg, 0)} mL/kg/d</span>
@@ -4268,6 +4311,22 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               }
             </div>
           </TwoCol>
+          {/* A feeds-only order: Submit waits for this tick (milkCheckDue). */}
+          {milkCheckDue && (
+            <label className="chk-label milk-check" style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 12, padding: "12px 14px", minHeight: 44,
+              borderRadius: 8, cursor: "pointer", fontSize: 13, lineHeight: 1.5,
+              border: `1px solid ${milkChecked ? "var(--line)" : "var(--warn-line)"}`, background: milkChecked ? "var(--bg-2)" : "var(--warn-bg)" }}>
+              <input id="milk-check-input" type="checkbox" checked={milkChecked} onChange={(e) => setMilkChecked(e.target.checked)}
+                style={{ marginTop: 2, width: 20, height: 20, flexShrink: 0 }} />
+              <span>
+                <strong>เช็กนมแล้ว</strong>
+                <span style={{ display: "block", fontSize: 12, color: "var(--ink-2)" }}>
+                  ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้
+                  <span style={{ display: "block" }}>รวม {fmt(calc.enVolPerKg, 0)} mL/kg/d</span>
+                </span>
+              </span>
+            </label>
+          )}
         </div></StepBody>
       </div>
 
@@ -5417,6 +5476,13 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 {noTpnUntickedText}
               </div>
             )}
+            {milkUnchecked && (
+              <div className="milk-unchecked" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
+                {milkCheckText}
+                <button type="button" className="btn milk-unchecked-go" onClick={showMilkCheck}
+                  style={{ display: "block", marginTop: 6, minHeight: 44, width: "100%" }}>ไปเช็กนมที่ Step 2</button>
+              </div>
+            )}
             {/* the weekly length and HC (growthStop): held, or the reason given. */}
             {growthNeed && (growthHeldForPrint && !growthSkipShown ? (
               <div className="growth-gate" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
@@ -5555,7 +5621,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 yet (figuresMissing) is offered Submit too, and so is a Monday order held
                 for its length and HC (growthStop): Submit is how its reason is given. */}
             {!scratch && !ordersReadOnly && (
-              <button className="btn primary" style={{ width: "100%" }} disabled={saving || missingFields.length > 0 || routeMissing || noTpnUnticked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || (!centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop) || (nurseIoOnly && !dirty)}
+              <button className="btn primary" style={{ width: "100%" }} disabled={saving || missingFields.length > 0 || routeMissing || noTpnUnticked || milkUnchecked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || (!centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop) || (nurseIoOnly && !dirty)}
                 onClick={() => saveSafely(false)}>
                 <Icon name="check" size={14} color="#fff" /> {saving ? "กำลังบันทึก..." : centerPoint ? "บันทึก" : "Submit"}
               </button>
