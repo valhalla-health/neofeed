@@ -7,6 +7,28 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (5) — สก 15A and สก 15B have beds 1–20
+
+Branch `claude/sk15-former-names`, with entry (4). `data.js` (`WARDS`: the `count` and the `sub` of `SK15A` and of `SK15B`), the
+`data.js?v=` token in both shells, `test/verify-sk-wards-1225.cjs`, `REFERENCE.md`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's request (2026-12-27):** "ให้วอรด 15A/B มีได้ 20 เตียง". Each of the two wards has beds 1–20. The other nine wards of สก. keep
+  theirs: 1–10, and IPCCU's 1–4.
+- **What changes.** The bed picker offers `SK15A 11` to `SK15A 20` and `SK15B 11` to `SK15B 20`, read as "สก 15A-11" and so on. With
+  ten infants on the ward the next free bed is bed 11. The line under each ward's name reads "เตียง 1–20". The admin's dashboard
+  counts 20 beds for either ward once it holds an infant (NICU, SCN and สก 15A together: 70, from 60).
+- **The server does not change.** Its copy of the ward table holds each run's prefix, ward and label and no bed count, and it has
+  never checked a bed's number against one (`tools/ward-table.cjs --check`: both copies match `data.js`). Test 3.1b registers bed 20
+  of each ward on the sandbox backend, and it passes on the ward table before this entry too.
+- **Test.** `verify-sk-wards-1225.cjs`: 1.2b (beds 1 to 20 and no bed 21), 1.5b (bed 11 after ten infants, none after twenty, and
+  PICU still full at ten), 3.1b, and 1.1b, 1.2, 9.1, 9.2, 9.18 and 6.14 read 20 where they read 10. Eight of them fail on the ward
+  table of `123970d`. 142 pass.
+- **Seen on dev local** at 390 px as the made-up admin: the two tiles read "เตียง 1–20", the nine others as before, and New session
+  on สก 15B offers สก 15B-1 to สก 15B-20 (สก 15A twenty, PICU ten), with no sideways scroll.
+- **Not done.** No infant was saved on a bed past 10 in a browser, and nobody tried a ward phone. Whether twenty is each ward's real
+  bed count was not checked against the hospital's list: the number is Pp's.
+
 ## Session 2026-12-27 (4) — สก 15A is the former 15G2, and สก 15B the former 15G1
 
 Branch `claude/sk15-former-names`. `data.js` (`WARDS`: the `sub` of `SK15A` and of `SK15B`), the `data.js?v=` token in both shells,
