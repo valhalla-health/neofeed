@@ -3899,7 +3899,7 @@ const WARDS = freezeWards([
   { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
   // The rest of สก. (Pp, 2026-12-26: "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย"), in the order and with the former names she gave on
-  // 2026-12-25. Beds 1–10 each, as the first wards started; trial only and pending like them.
+  // 2026-12-25 (สก 15B's was corrected on 2026-12-27, above). Beds 1–10 each, as the first wards started; trial only and pending like them.
   { key: "SK18A", label: "สก 18A", sub: "เดิม 21C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK18A", count: 10, bedLabel: "สก 18A" }], deadVolMl: null },
   { key: "SK18B", label: "สก 18B", sub: "เดิม 19C1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,

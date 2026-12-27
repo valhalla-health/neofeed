@@ -21,11 +21,14 @@ Branch `claude/sk15-former-names`. `data.js` (`WARDS`: the `sub` of `SK15A` and 
 - **"เด็กโต" went with 15G2.** Pp's list of 2026-12-25 had the word beside 15G2, so it now sits under สก 15A. That is this session's
   reading of her list, not her word.
 - **The first ward she asked for on 2026-12-25 was 15G1,** which is สก 15B. All eleven wards of สก. are open on the same terms (trial
-  only, TPN room pending), so the two differ in this line alone.
+  only, TPN room pending), but access differs: after release #372 `applySkWardsGrant` gave 94 doctors `SK15A`, which is the
+  former 15G2, and when release #381 was recorded the grant had not run again, so no doctor held `SK15B`, the former 15G1.
 - **Test.** `verify-sk-wards-1225.cjs` 1.1b (new) reads both lines, and 9.1 and 9.18 read สก 15B's; the three fail on `ced1d3c`.
 - **`STATUS.md`** gains the entry for release #383 (#382 and #378, backend `@87`). The entry for release #381 and the two entries
   release #383 made live are at the top of `STATUS-HISTORY.md`, unchanged.
-- **Not done.** Nobody has checked the two names against the hospital's own ward list.
+- **Not done.** Nobody has checked the two names against the hospital's own ward list. Nobody has looked for an infant registered on
+  `SK15A` or `SK15B` since 2026-12-25 under the wrong former name: a 15G1 infant filed on สก 15A stays on สก 15A, which now reads
+  "เดิม 15G2 เด็กโต", until an admin moves it. Pp has not said whether "เด็กโต" belongs under สก 15A.
 
 ## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
 
