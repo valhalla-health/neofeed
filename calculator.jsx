@@ -3128,12 +3128,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // per-kg figure and every mL is as submitted: the infant is still below birth weight, or
   // the weight the order was dosed on stands in the TPN calc. weight box. Nothing else may
   // differ, and the red lines must be the ones the stored reason names, no more (uncoveredCritical)
-  // and no fewer. Any other change of weight re-doses the bag and is a new version, as before.
+  // and no fewer. Never with "TPN calc. weight far from automatic" on screen: its title stays while
+  // its gap moves with Current weight, so a reason given for 23 % would stand for 51 % (Vera,
+  // 2026-12-27). Any other change of weight re-doses the bag and is a new version, as before.
   // A nurse account changes I/O only (N1). gas-backend.gs _weightOnlyRevision asks the same.
   const reasonTitlesNow = alerts.filter(a => a.level === "crit" && !a.noReason).map(a => a.title);
   const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow
     && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey
-    && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact
+    && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar
     && (critOverride?.alerts || []).every(t => reasonTitlesNow.includes(t));
   const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter(a => a.level === "crit" && !a.noReason);

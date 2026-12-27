@@ -224,6 +224,17 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   await settle(submitBtn());
   eq('…sent as ฉบับ 2, without the old reason', [rev(s), s.sent?.calcInput.critOverride === undefined], [2, true]);
 
+  // Vera, 2026-12-27: the weight line stays, and its gap grows. The title is the one the stored reason names,
+  // but the reason was given for 23 %, not 51 %.
+  s = rec(); mount({ ...DOCTOR, editEntry: row(farTyped), ...s });
+  setField('Current weight', 3500);
+  eq('2,200 → 3,500 g under the typed 1,700 g: the weight line is still red', [calcWt(), hasAlert(FAR)], ['1700', true]);
+  eq('…its gap is another one: not the same order, and the phone line', [sameNote(), phoneNote()], ['', true]);
+  asked = 0; answer = 'dry weight, anasarca';
+  await settle(submitBtn());
+  eq('…Submit asks the reason again and sends ฉบับ 2 with it', [asked, rev(s), s.sent?.calcInput.critOverride?.reason], [1, 2, 'dry weight, anasarca']);
+  answer = null;
+
   s = rec(); mount({ ...NURSE, editEntry: row(below), ...s });
   setField('Current weight', 1550);
   eq('a nurse account: no same-order line, and the doctor-submits line', [sameNote(), nurseNote()], ['', NURSE_TEXT]);
@@ -358,6 +369,15 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('1,700 → 1,750 g with the dosed 1,700 g typed: the same order, the typed weight stored',
     [typed.ok, typed.orderRev, rowOf(typed.entryId)?.[3], ciOf(typed.entryId).tpnWtOverrideG, ciOf(typed.entryId).tpnWtG], [true, 1, 1750, 1700, 1700]);
   eq('…its figures the stored ones', figs(typed.entryId), figs(oP.entryId));
+
+  // Vera, 2026-12-27: the stored reason names the weight line, whose gap moves with Current weight.
+  register('NF-900444', 'SCN 4', 'WR');
+  const oR = order('NF-900444', farTyped);
+  const grown = { ...farTyped, weight: 3500, calcInput: { ...ciOf(oR.entryId), curWtG: 3500 } };
+  eq('the rule refuses a weight-only payload on an order whose reason names the weight line', sameOrder(rowOf(oR.entryId), grown), false);
+  const far = update(NOON + HOUR, dt, 'NF-900444', oR, grown);
+  eq('…and the backend stores it as a new version (ฉบับ 2)', [far.ok, far.orderRev], [true, 2]);
+  eq('the backend and the Calculator name that line alike', g.sb.WEIGHT_LINE_TITLE, FAR);
 
   section('§3 the signer walk · a weight-only revision from before this rule is still a signed version');
   // Two rows as an older backend left them: the second a signed ฉบับ 2 that changed only the weight.

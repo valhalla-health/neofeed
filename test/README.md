@@ -2534,7 +2534,8 @@ Four of its five cases are red on the old boot.
 `verify-weight-same-order-1227.cjs`: a doctor's Submit that corrects Current weight and leaves the TPN calc. weight the
 one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). The real
 `<Calculator>` in jsdom: the save-panel line, what is sent, and each case that stays a new version (a re-dosed bag, a dose
-changed beside it, a red line the stored reason does not name or names and no longer shows, other constants, a row with
+changed beside it, a red line the stored reason does not name or names and no longer shows, the weight line whose gap
+grew under the same title, other constants, a row with
 no recorded dosing weight, a nurse account). Then the same saves against the real `gas-backend.gs`: the stored order
 written back with the new weight, the TPN room reading the same order, ten modified-client payloads never stored as the
 same order, and a weight-only revision from before the rule still read as a signed version. Needs the jsdom, Babel and

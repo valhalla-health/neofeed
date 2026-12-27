@@ -391,7 +391,7 @@ Osmolarity tile shows and this rule grades it, so the sheet, the tile, the alert
 bag whose estimate is 0 (no dextrose, amino acid or electrolyte), prints no figure (Pp, 2026-11-15).
 
 ```rule
-{"rule": "CR-OSM-PERIPH", "kind": "critical", "coded": {"OSM_PERIPHERAL_MAX": 900, "DEX_PERIPHERAL_MAX_PCT": 12.5}, "where": [{"file": "calculator.jsx", "line": 4448, "has": "route!==\"central\" && dexPct > D.DEX_PERIPHERAL_MAX_PCT && ("}, {"file": "data.js", "line": 1624, "has": "const OSM_PERIPHERAL_MAX = 900;"}, {"file": "calculator.jsx", "line": 2525, "has": "? (Number(D.displayNum(v, 0)) >= D.OSM_PERIPHERAL_MAX ? \"crit\" : \"ok\")"}, {"file": "calculator.jsx", "line": 2874, "has": "if (bagOrdered && sOsm === \"crit\") alerts.push"}]}
+{"rule": "CR-OSM-PERIPH", "kind": "critical", "coded": {"OSM_PERIPHERAL_MAX": 900, "DEX_PERIPHERAL_MAX_PCT": 12.5}, "where": [{"file": "calculator.jsx", "line": 4450, "has": "route!==\"central\" && dexPct > D.DEX_PERIPHERAL_MAX_PCT && ("}, {"file": "data.js", "line": 1624, "has": "const OSM_PERIPHERAL_MAX = 900;"}, {"file": "calculator.jsx", "line": 2525, "has": "? (Number(D.displayNum(v, 0)) >= D.OSM_PERIPHERAL_MAX ? \"crit\" : \"ok\")"}, {"file": "calculator.jsx", "line": 2874, "has": "if (bagOrdered && sOsm === \"crit\") alerts.push"}]}
 {"case": "peripheral, prints 899: no alert", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 100, "Dextrose final": 15, "10% Amino acid": 1.49}, "expect": {"no_alert": "Osmolarity > peripheral limit", "shows": "Osm 899 mOsm/L"}}
 {"case": "peripheral, 899.6 prints 900: critical", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 100, "Dextrose final": 15, "10% Amino acid": 1.496}, "expect": {"alert": "Osmolarity > peripheral limit", "level": "crit", "submit": "asks_reason"}}
 {"case": "peripheral, 899.5 on paper (899.4999999999999 in JS, 80 mL of D9.04 with AA 3.58): critical, and its line and chip read 900", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 80, "Dextrose final": 9.04, "10% Amino acid": 3.58}, "expect": {"alert": "Osmolarity > peripheral limit", "level": "crit", "shows": ["900 mOsm/L — a peripheral line takes under 900 mOsm/L", "Osm 900 mOsm/L"], "hides": "899 mOsm/L"}}
@@ -419,7 +419,7 @@ Central amber 60 has no source. ESPGHAN 2018 sets no K⁺ concentration limit (H
 the supplier's stability data).
 
 ```rule
-{"rule": "CR-K-BAG-RED", "kind": "critical", "coded": {"K_BAG_MEQ_PER_L.peripheral.warn": 40, "K_BAG_MEQ_PER_L.peripheral.red": 60, "K_BAG_MEQ_PER_L.central.warn": 60, "K_BAG_MEQ_PER_L.central.red": 120}, "where": [{"file": "calculator.jsx", "line": 2902, "has": "else if (kMeqPerLGraded > kLim.red) alerts.push"}, {"file": "calculator.jsx", "line": 4777, "has": "<Tile label=\"K⁺ in bag\" value={calc.kMeqPerL} unit=\" mEq/L\" target={[0, kLim.warn]}"}]}
+{"rule": "CR-K-BAG-RED", "kind": "critical", "coded": {"K_BAG_MEQ_PER_L.peripheral.warn": 40, "K_BAG_MEQ_PER_L.peripheral.red": 60, "K_BAG_MEQ_PER_L.central.warn": 60, "K_BAG_MEQ_PER_L.central.red": 120}, "where": [{"file": "calculator.jsx", "line": 2902, "has": "else if (kMeqPerLGraded > kLim.red) alerts.push"}, {"file": "calculator.jsx", "line": 4779, "has": "<Tile label=\"K⁺ in bag\" value={calc.kMeqPerL} unit=\" mEq/L\" target={[0, kLim.warn]}"}]}
 {"case": "peripheral 40 mEq/L: no caution", "side": "inside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "10% Amino acid": 1, "KCl": 2}, "expect": {"no_alert": "K⁺ concentration high"}}
 {"case": "peripheral 41 mEq/L: the tile is amber, no line since 2026-12-18", "side": "outside", "infant": {"g": 1000}, "route": "Peripheral", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "10% Amino acid": 1, "KCl": 2.05}, "expect": {"no_alert": ["K⁺ concentration high", "K⁺ concentration too high"], "shows": "K⁺ in bagHigh41 mEq/L"}}
 {"case": "central 60 mEq/L: no caution", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 50, "Dextrose final": 5, "10% Amino acid": 1, "KCl": 3}, "expect": {"no_alert": "K⁺ concentration high"}}
@@ -660,7 +660,7 @@ The old > 32 ceiling is gone because 30–40 is a minimum. Q3, which Pp answered
 for now. The 20 was `NPE_IV_WARN_LO` from 2026-11-10 to 2026-12-18.
 
 ```rule
-{"rule": "CR-NPE-AA", "kind": "red", "coded": {"NPE_IV_CRIT_LO": 12}, "where": [{"file": "data.js", "line": 1621, "has": "const NPE_IV_CRIT_LO = 12;"}, {"file": "data.js", "line": 1149, "has": "npePerGAA: () => [24, Infinity],"}, {"file": "calculator.jsx", "line": 2561, "has": "const ivNpeN    = calc.aaG > 0 ? (calc.tpnKcal - calc.aaG * 4) / calc.aaG : null;"}, {"file": "calculator.jsx", "line": 2576, "has": "const critLowNPE = ivNpeN !== null && ivNpeN < D.NPE_IV_CRIT_LO;"}, {"file": "calculator.jsx", "line": 4628, "has": "<Tile label=\"NPC : Protein\" value={calc.npeN}"}]}
+{"rule": "CR-NPE-AA", "kind": "red", "coded": {"NPE_IV_CRIT_LO": 12}, "where": [{"file": "data.js", "line": 1621, "has": "const NPE_IV_CRIT_LO = 12;"}, {"file": "data.js", "line": 1149, "has": "npePerGAA: () => [24, Infinity],"}, {"file": "calculator.jsx", "line": 2561, "has": "const ivNpeN    = calc.aaG > 0 ? (calc.tpnKcal - calc.aaG * 4) / calc.aaG : null;"}, {"file": "calculator.jsx", "line": 2576, "has": "const critLowNPE = ivNpeN !== null && ivNpeN < D.NPE_IV_CRIT_LO;"}, {"file": "calculator.jsx", "line": 4630, "has": "<Tile label=\"NPC : Protein\" value={calc.npeN}"}]}
 {"case": "IV 11.7 (100 mL of D10, AA 2.9): red, saves with no reason", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 2.9}, "expect": {"alert": "NPE:AA critically low", "level": "crit", "submit": "no_reason"}}
 {"case": "IV 12.1 (AA 2.8): not red, and no amber line since 2026-12-18", "side": "inside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 2.8}, "expect": {"no_alert": ["NPE:AA critically low", "NPE:AA off target"], "hides": "kcal/g AA < 20"}}
 {"case": "23.9 (AA 1.42): the tile is amber, no line", "side": "outside", "infant": {"g": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 1.42}, "expect": {"no_alert": "NPE:AA off target", "shows": "NPC : ProteinLow24 kcal/g AA"}}
@@ -1269,7 +1269,7 @@ moved on 2026-11-18 (Q17).
 Source: ESPGHAN 2022, Embleton Table 1.
 
 ```rule
-{"rule": "CR-TGT-PE", "kind": "target", "where": [{"file": "calculator.jsx", "line": 4289, "has": "<Tile label=\"Protein : Energy\" value={calc.peRatio}"}, {"file": "calculator.jsx", "line": 2435, "has": "const tPE  = RT.TARGETS.peRatio();"}]}
+{"rule": "CR-TGT-PE", "kind": "target", "where": [{"file": "calculator.jsx", "line": 4291, "has": "<Tile label=\"Protein : Energy\" value={calc.peRatio}"}, {"file": "calculator.jsx", "line": 2435, "has": "const tPE  = RT.TARGETS.peRatio();"}]}
 {"case": "Hi-Q LBW 24 at 152 mL/kg/d (3.3 g/100 kcal): in range", "side": "inside", "infant": {"g": 1000}, "fluid": 160, "feed": "FBM_PF_24", "order": {"Volume(mL/feed)": 19, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target"}}
 {"case": "breast milk at 152 mL/kg/d (1.8 g/100 kcal): amber", "side": "outside", "infant": {"g": 1000}, "fluid": 160, "order": {"Volume(mL/feed)": 19, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target", "shows": "Protein : EnergyLow1.8 g/100kcal"}}
 {"case": "breast milk 15 mL × 8 = 120 mL/kg/d, the switch itself: amber", "side": "outside", "infant": {"g": 1000}, "order": {"Volume(mL/feed)": 15, "Frequency": 8}, "expect": {"no_alert": "Protein : Energy off target", "shows": "Protein : EnergyLow1.8 g/100kcal"}}
@@ -1290,9 +1290,13 @@ the one the order was dosed on (`calcInput.tpnWtG`) is the same order, not a new
 infant is still below birth weight, or the dosed weight stands in the TPN calc. weight box. Nothing else may
 differ, the printed figures are the stored ones text for text, and the red lines are the ones the stored reason
 names, no more and no fewer; the order keeps its "ฉบับที่", its author and its Submit time, and the save panel
-says "กด Submit แล้วยังเป็นฉบับเดิม". The front sheet's small note beside the weight ("current … g") reads the
-corrected weight. Any weight that moves the TPN calc. weight re-doses the bag and is a new version, as before;
-so is a row saved before `tpnWtG` or `printedFigures`. A nurse account still changes I/O only.
+says "กด Submit แล้วยังเป็นฉบับเดิม". The front sheet's small note beside the weight reads the corrected weight,
+and a whole note can appear or go under the same "ฉบับที่" ("กำหนดเอง — current … g, อัตโนมัติ … g" once the dosed
+weight is typed; for Pp to confirm, Vera, 2026-12-27); no printed figure moves. Any weight that moves the TPN
+calc. weight re-doses the bag and is a new version, as before; so is a row saved before `tpnWtG` or
+`printedFigures`, and any order with "TPN calc. weight far from automatic" on screen or in its stored reason
+(`CR-WT-MANUAL`: the title stays while the gap moves, so its reason is asked again). A nurse account still
+changes I/O only.
 `gas-backend.gs` asks the same (`_weightOnlyRevision`) and writes the stored order with the new weight,
 whatever else is sent (`test/verify-weight-same-order-1227.cjs`).
 Source: KCMH bedside convention (the code's comment); typed override since 2026-09-15. The same order on a
@@ -1300,7 +1304,7 @@ weight correction: Pp, 2026-12-27: "ถ้าให้แก้ current wt … �
 Not a clinical threshold.
 
 ```rule
-{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 970, "has": "const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;"}, {"file": "calculator.jsx", "line": 997, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;"}, {"file": "calculator.jsx", "line": 3134, "has": "const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow"}, {"file": "gas-backend.gs", "line": 3591, "has": "function _weightOnlyRevision(cur, entry) {"}]}
+{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 970, "has": "const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;"}, {"file": "calculator.jsx", "line": 997, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;"}, {"file": "calculator.jsx", "line": 3136, "has": "const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow"}, {"file": "gas-backend.gs", "line": 3597, "has": "function _weightOnlyRevision(cur, entry) {"}]}
 {"case": "900 g, born 1,000 g: doses on 1,000 g (GIR 6.9, not 7.7)", "infant": {"g": 900, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": ["= birth weight (not yet regained)", "GIR6.9mg/kg/min"]}}
 {"case": "1,100 g, born 1,000 g: doses on 1,100 g (GIR 6.3)", "infant": {"g": 1100, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": "GIR6.3mg/kg/min"}}
 ```
@@ -1663,7 +1667,7 @@ real milk varies. It reads these values when it renders, so they change here and
 printed, and not in the quick calc's copied text.
 
 ```rule
-{"rule": "CR-U-BREASTMILK", "kind": "unit", "coded": {"EN_DB.BM_20.kcal": 67, "EN_DB.BM_20.pro": 1.2, "EN_HMF_PROTEIN_G_PER_DOSE": 1.1, "EN_SRC_CHULA_ENFAMIL_HMF_PER_G_PROTEIN.kcal": 13}, "where": [{"file": "data.js", "line": 209, "has": "const EN_HMF_PROTEIN_G_PER_DOSE = 1.1;"}, {"file": "data.js", "line": 191, "has": "const EN_SRC_WHO_TERM_MILK_PER_L = { kcal: 640, pro: 12, fat: 34, cho: 67, naMmol: 9.0, kMmol: 13.9, caMmol: 6.5, pMmol: 4.8 };"}, {"file": "data.js", "line": 224, "has": "return { kcal: 67, pro: w.pro / 10, fat: w.fat / 10, cho: w.cho / 10,"}, {"file": "calculator.jsx", "line": 5788, "has": "function MilkAssumption({ keys }) {"}]}
+{"rule": "CR-U-BREASTMILK", "kind": "unit", "coded": {"EN_DB.BM_20.kcal": 67, "EN_DB.BM_20.pro": 1.2, "EN_HMF_PROTEIN_G_PER_DOSE": 1.1, "EN_SRC_CHULA_ENFAMIL_HMF_PER_G_PROTEIN.kcal": 13}, "where": [{"file": "data.js", "line": 209, "has": "const EN_HMF_PROTEIN_G_PER_DOSE = 1.1;"}, {"file": "data.js", "line": 191, "has": "const EN_SRC_WHO_TERM_MILK_PER_L = { kcal: 640, pro: 12, fat: 34, cho: 67, naMmol: 9.0, kMmol: 13.9, caMmol: 6.5, pMmol: 4.8 };"}, {"file": "data.js", "line": 224, "has": "return { kcal: 67, pro: w.pro / 10, fat: w.fat / 10, cho: w.cho / 10,"}, {"file": "calculator.jsx", "line": 5790, "has": "function MilkAssumption({ keys }) {"}]}
 {"case": "breast milk: 67 kcal/100 mL", "fn": "EN_DB.BM_20.kcal", "want": 67}
 {"case": "donor milk: 17.7 kcal/oz × 100 / 30 = 59 kcal/100 mL", "fn": "EN_DB.DONOR_BM.kcal", "want": 59, "within": 1e-9}
 {"case": "donor milk: true protein 0.8 g/100 mL", "fn": "EN_DB.DONOR_BM.pro", "want": 0.8, "within": 1e-9}

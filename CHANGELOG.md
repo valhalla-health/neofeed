@@ -26,17 +26,26 @@ Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWei
   a red line that appears or goes ("TPN calc. weight far from automatic" above all), an order computed on other constants, a row
   saved before `tpnWtG` or `printedFigures` existed, and Monday's length-and-HC reason. A nurse account still changes I/O only.
 - **On screen.** While the correction qualifies, the save panel reads "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN … g และตัวเลขทุกตัวเท่าเดิม
-  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. The front sheet's small note beside the weight ("current … g")
-  reads the corrected weight under the same ฉบับ; no figure on the sheet or the stickers moves.
+  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. No figure on the sheet or the stickers moves.
+- **Two sheets of one ฉบับ can differ in the small note beside the weight** (Vera, 2026-12-27; for Pp to confirm). The note reads
+  the corrected weight, and a whole note can appear or go: an order dosed on 1,700 g with nothing typed prints none, and after
+  Current weight 1,750 g with 1,700 g typed, the same ฉบับ prints "(กำหนดเอง — current 1750g, อัตโนมัติ 1750g)". The TPN room is
+  not told, as the bag is the one it has.
+- **The weight line is always asked again** (Vera, 2026-12-27). "TPN calc. weight far from automatic" keeps its title while its gap
+  moves with Current weight, so a reason given for 1,700 g typed over 2,200 g (23 %) would have stood for 3,500 g (51 %). With that
+  line on screen, or named by the stored reason, the save is a new version and its reason is asked, in the Calculator and in
+  `_weightOnlyRevision` (`WEIGHT_LINE_TITLE`).
 - **The backend decides.** `updateDailyNutrition` asks the same rule of what was sent and then writes the stored order back with
   the new weight in column D, `curWtG` and the typed weight: a modified client cannot change a figure through it. Without a typed
   weight the Current weight sent may not be above the dosing weight; with one it must equal it. `_orderSignerWalk` walks past
   such a row only when it kept the order's `orderRev`, so a weight-only revision saved before today, which was a signed ฉบับ 2,
   still reads as one in the TPN room and in `QI_SubmitTimes`.
-- **Order of deploy.** The backend first, or with the frontend. A new frontend on the old backend sends such a save expecting
-  ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server stored (ฉบับ 2), but the doctor was not
-  told to phone the TPN room.
-- **Tests.** `test/verify-weight-same-order-1227.cjs` (60 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
+- **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
+  backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
+  stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (66 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
+- **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
+  note that can appear or go. Her two tests fail on the commit before the fix.
 
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 

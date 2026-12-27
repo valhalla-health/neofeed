@@ -3586,8 +3586,14 @@ function _orderWithoutWeight(ci) {
 // and a Current weight no higher (the birth-weight floor, or the weight itself).
 // The figures the sheet prints (printedFigures) are the stored ones, text for text.
 // A row from before tpnWtG or printedFigures cannot show that and is revised, as
-// is any other change of weight: it re-doses the bag. The caller also asks
-// _sameStoredFigures (weight column aside) and, on a save, _sameStoredStops.
+// is any other change of weight: it re-doses the bag. So is an order whose stored
+// reason names the weight line (WEIGHT_LINE_TITLE): that line's gap moves with
+// Current weight under the same title, so its reason is asked again (Vera,
+// 2026-12-27). The caller also asks _sameStoredFigures (weight column aside)
+// and, on a save, _sameStoredStops.
+// The Calculator's title for a typed TPN calc. weight far from the automatic one
+// (calculator.jsx tpnWtFar), as a stored critOverride names it.
+var WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
 function _weightOnlyRevision(cur, entry) {
   entry = entry || {};
   if (entry.status === "draft") return false;
@@ -3600,6 +3606,11 @@ function _weightOnlyRevision(cur, entry) {
   if (!(curWt > 0) || !isFinite(typed) || typed < 0) return false;
   if (typed > 0 ? typed !== dosed : curWt > dosed) return false;
   if (_numSafe(entry.weight, 0) !== curWt) return false;
+  var reasons = [was.critOverride, now.critOverride];
+  for (var r = 0; r < reasons.length; r++) {
+    var named = reasons[r] && typeof reasons[r] === "object" ? reasons[r].alerts : null;
+    if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) return false;
+  }
   if (!was.printedFigures || typeof was.printedFigures !== "object"
     || _canonicalJson(was.printedFigures) !== _canonicalJson(now.printedFigures === undefined ? null : now.printedFigures)) return false;
   return _orderWithoutWeight(was) === _orderWithoutWeight(now);

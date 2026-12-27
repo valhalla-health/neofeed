@@ -2025,7 +2025,7 @@ function Calculator({
   const submittedAsDosed = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
   const ioOnlyByDoctorNow = submittedAsDosed && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey;
   const reasonTitlesNow = alerts.filter((a) => a.level === "crit" && !a.noReason).map((a) => a.title);
-  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && (critOverride?.alerts || []).every((t) => reasonTitlesNow.includes(t));
+  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar && (critOverride?.alerts || []).every((t) => reasonTitlesNow.includes(t));
   const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter((a) => a.level === "crit" && !a.noReason);
   const critTitlesSeen = React.useRef([]);
