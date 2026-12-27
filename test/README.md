@@ -2539,5 +2539,6 @@ grew under the same title, other constants, a row with
 no recorded dosing weight, a nurse account). Then the same saves against the real `gas-backend.gs`: the stored order
 written back with the new weight, the TPN room reading the same order, ten modified-client payloads never stored as the
 same order, a weight under a dosed weight that is not the birth weight, and a weight-only revision from before the rule
-still read as a signed version. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
+still read as a signed version; a DOL that moved since Submit, and the panel's line when the server stores another number
+than the save was sent as. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
 React dev dependencies. Red on `main` (`8c18f1e`).

@@ -235,6 +235,30 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('…Submit asks the reason again and sends ฉบับ 2 with it', [asked, rev(s), s.sent?.calcInput.critOverride?.reason], [1, 2, 'dry weight, anasarca']);
   answer = null;
 
+  // Vera, 2026-12-27 (third run): the DOL is worked out live and the backend compares it, so a date of
+  // birth corrected after Submit makes the save a new version, and the panel must say so.
+  s = rec(); mount({ ...DOCTOR, dol: 11, editEntry: row(below), ...s });
+  setField('Current weight', 1550);
+  eq('the order was saved on DOL 10 and the infant is now on DOL 11: not the same order, and the phone line', [sameNote(), phoneNote()], ['', true]);
+  await settle(submitBtn());
+  eq('…Submit sends ฉบับ 2 on DOL 11', [rev(s), s.sent?.dol, s.sent?.calcInput.dol], [2, 11, 11]);
+  const dolMoved = s.sent;
+
+  // …and the backstop: the server stored another number than the panel said.
+  const newNote = () => (container.querySelector('.stored-new-version-note')?.textContent || '').replace(/\s+/g, ' ').trim();
+  s = rec(); s.onUpdate = (id, lm, e) => { s.all.push(['update', id, lm, e]); return Promise.resolve({ ok: true, revised: true, entryId: 'e-rev', lastModified: 'lm-u', revisionNumber: 2, orderRev: 2 }); };
+  mount({ ...DOCTOR, editEntry: row(below), ...s });
+  setField('Current weight', 1550);
+  eq('the panel says the same order, no note of a new version yet', [!!sameNote(), newNote()], [true, '']);
+  await settle(submitBtn());
+  eq('the server answers ฉบับ 2 to a save sent as ฉบับ 1: the doctor is told to phone the TPN room',
+    [rev(s), /ฉบับที่ 2/.test(newNote()), /โทรแจ้งห้อง TPN/.test(newNote())], [1, true, true]);
+  s = rec(); s.onUpdate = (id, lm, e) => { s.all.push(['update', id, lm, e]); return Promise.resolve({ ok: true, revised: true, entryId: 'e-rev', lastModified: 'lm-u', revisionNumber: 2, orderRev: 1 }); };
+  mount({ ...DOCTOR, editEntry: row(below), ...s });
+  setField('Current weight', 1550);
+  await settle(submitBtn());
+  eq('the server answers ฉบับ 1: no such note', [rev(s), newNote()], [1, '']);
+
   s = rec(); mount({ ...NURSE, editEntry: row(below), ...s });
   setField('Current weight', 1550);
   eq('a nurse account: no same-order line, and the doctor-submits line', [sameNote(), nurseNote()], ['', NURSE_TEXT]);
@@ -381,6 +405,12 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   const far = update(NOON + HOUR, dt, 'NF-900444', oR, grown);
   eq('…and the backend stores it as a new version (ฉบับ 2)', [far.ok, far.orderRev], [true, 2]);
   eq('the backend and the Calculator name that line alike', g.sb.WEIGHT_LINE_TITLE, FAR);
+
+  // Vera, 2026-12-27 (third run): the Calculator's save after the DOL moved, against the real backend.
+  register('NF-900446', 'SCN 6', 'WD');
+  const oD = order('NF-900446', below);
+  const dm = update(NOON + HOUR, dt, 'NF-900446', oD, { ...dolMoved, calcInput: { ...dolMoved.calcInput } });
+  eq('the save the Calculator sent as ฉบับ 2 after the DOL moved is stored as ฉบับ 2', [dm.ok, dm.orderRev], [true, 2]);
 
   // Vera's question, 2026-12-27 (second run): nothing typed and a Current weight under the dosed weight is
   // the same TPN only when the dosed weight is the birth weight (Patient_Registry D). Born 1,600 g, dosed

@@ -43,7 +43,7 @@ Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWei
 - **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
   backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
   stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
-- **Tests.** `test/verify-weight-same-order-1227.cjs` (74 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (80 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
 - **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
   note that can appear or go. Her two tests fail on the commit before the fix.
 - **Vera, second run**: no block, four findings. The note beside the weight stays Pp's to confirm before the frontend is
@@ -57,6 +57,16 @@ Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWei
   - Her question, taken too: with nothing typed, a Current weight under the dosed weight is the same TPN only when the dosed
     weight is the birth weight. The backend now reads it from `Patient_Registry` (`_weightOnlyAtFloor`), one column and one
     cell, on such a save only; a payload weighing under any other dosed weight is a new version.
+- **Vera, third run**: no block, three findings, taken; her fixes' own diff was not reviewed again.
+  - The DOL is worked out live and the backend compares it, so after a date of birth or admission corrected since Submit a
+    weight correction is a new version: the Calculator now compares the DOL the row was saved on (`savedDol`) and shows the
+    phone-the-room line. As a backstop, when the server stores another number than the save was sent as, the panel says
+    "บันทึกแล้วเป็นฉบับที่ N (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย" (`storedAsNew`). That line also shows if the frontend
+    is ever released before the backend.
+  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in, and that Pp has not confirmed it yet.
+  - `savedSameOrder` no longer sits between `growthSkipCovers` and its comment.
+  - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
+    Submit, reached by opening the order from the log. Put to Pp.
 
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 

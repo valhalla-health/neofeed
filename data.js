@@ -3964,6 +3964,12 @@ function growthDayHolds(p, orderDate, skip, now) {
 // A reason counts for the DOL it was given on, or for the day it was given on
 // (`day`, YYYY-MM-DD in Bangkok), so a DOB corrected later that day, which
 // moves the DOL, does not undo it (Vera, 2026-11-22). A blank reason never counts.
+function growthSkipCovers(skip, dol, day) {
+  if (!skip || typeof skip !== "object" || String(skip.reason == null ? "" : skip.reason).trim() === "") return false;
+  if (Number(skip.dol) === Number(dol)) return true;
+  const at = Date.parse(skip.at);
+  return !!day && isFinite(at) && _BKK_DATE_FMT.format(new Date(at)) === day;
+}
 // True when a save the server wrote as a row of its own (res.revised) kept the
 // order's number: an I/O-only save, or Current weight corrected with the TPN as it
 // was (gas-backend.gs _ioOnlyRevision, _weightOnlyRevision). The ward is then told
@@ -3974,12 +3980,6 @@ function savedSameOrder(replaced, res) {
   const stored = Number(res && res.orderRev);
   if (!(stored > 0) || !replaced) return false;
   return stored === (Number(replaced.calcInput && replaced.calcInput.orderRev) || Number(replaced.revisionNumber) || 1);
-}
-function growthSkipCovers(skip, dol, day) {
-  if (!skip || typeof skip !== "object" || String(skip.reason == null ? "" : skip.reason).trim() === "") return false;
-  if (Number(skip.dol) === Number(dol)) return true;
-  const at = Date.parse(skip.at);
-  return !!day && isFinite(at) && _BKK_DATE_FMT.format(new Date(at)) === day;
 }
 
 // What a patient's status reads as, on every screen. A blank status is Active,
