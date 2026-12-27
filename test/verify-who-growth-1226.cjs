@@ -2,7 +2,7 @@
 // who ต่อ … แยกหญิงชาย". Past the Fenton rows the growth chart reads the WHO
 // Child Growth Standards 2006: at corrected age = PMA − 40 weeks for an infant
 // born before 37+0, at age since birth for one born at term (CHANGELOG.md
-// 2026-12-26 (2)). Since 2026-12-27 the Fenton rows run to 50 weeks ("เรื่อง
+// 2026-12-26 (3)). Since 2026-12-27 the Fenton rows run to 50 weeks ("เรื่อง
 // fenton to who ลองทำถึง 50 wk"; test/verify-fenton-to-50-1227.cjs reads them
 // against Fenton's calculator), so the line between the two is at 50.
 //

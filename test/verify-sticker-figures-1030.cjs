@@ -249,6 +249,9 @@ const tryFig = (o) => { try { return D.stickerFigures(o); } catch (e) { return '
     const tick = container.querySelector('label.no-tpn-chk input[type=checkbox]');
     if (!tick) throw new Error('no "No TPN" tick');
     act(() => { tick.click(); });
+    // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27). A submitted order revised has none.
+    const milk = container.querySelector('label.milk-check input');
+    if (milk && !milk.checked) act(() => { milk.click(); });
   };
   const WANT_STOCK = { d50w: '40', aminoven10: '40', amiparen10: '0', aminoplasmal15: '0', nacl20: '1.2', glycophos: '0',
     k2hpo4: '0', naAcetate: '0', kcl: '2.5', mgso4_10: '1', caGluconate: '0', soluvit: '2', peditrace: '2',

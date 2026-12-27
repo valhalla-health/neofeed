@@ -126,7 +126,9 @@ const routeNotice = () => container.querySelector('.route-missing');
 const routeSaveNote = () => container.querySelector('.route-missing-save');
 // Step 3's "No TPN" tick (Pp, 2026-11-01): an order with no TPN carries it.
 const noTpnTick = () => container.querySelector('label.no-tpn-chk input');
-const setNoTpn = (want) => { if (noTpnTick().checked !== want) act(() => { noTpnTick().click(); }); };
+// …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+const tickMilk = () => { const b = container.querySelector('label.milk-check input'); if (b && !b.checked) act(() => { b.click(); }); };
+const setNoTpn = (want) => { if (noTpnTick().checked !== want) act(() => { noTpnTick().click(); }); if (want) tickMilk(); };
 
 const AA0 = 'Amino acid not ordered';
 const MG0 = 'MgSO₄ not ordered';
