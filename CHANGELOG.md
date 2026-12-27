@@ -7,6 +7,56 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (5) — สก 15A and สก 15B have beds 1–20
+
+Branch `claude/sk15-former-names`, with entry (4). `data.js` (`WARDS`: the `count` and the `sub` of `SK15A` and of `SK15B`), the
+`data.js?v=` token in both shells, `test/verify-sk-wards-1225.cjs`, `REFERENCE.md`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's request (2026-12-27):** "ให้วอรด 15A/B มีได้ 20 เตียง". Each of the two wards has beds 1–20. The other nine wards of สก. keep
+  theirs: 1–10, and IPCCU's 1–4.
+- **What changes.** The bed picker offers `SK15A 11` to `SK15A 20` and `SK15B 11` to `SK15B 20`, read as "สก 15A-11" and so on. With
+  ten infants on the ward the next free bed is bed 11. The line under each ward's name reads "เตียง 1–20". The admin's dashboard
+  counts 20 beds for either ward once it holds an infant (NICU, SCN and สก 15A together: 70, from 60).
+- **The server does not change.** Its copy of the ward table holds each run's prefix, ward and label and no bed count, and it has
+  never checked a bed's number against one (`tools/ward-table.cjs --check`: both copies match `data.js`). Test 3.1b registers bed 20
+  of each ward on the sandbox backend, and it passes on the ward table before this entry too.
+- **Test.** `verify-sk-wards-1225.cjs`: 1.2b (beds 1 to 20 and no bed 21), 1.5b (bed 11 after ten infants, none after twenty, and
+  PICU still full at ten), 3.1b, and 1.1b, 1.2, 9.1, 9.2, 9.18 and 6.14 read 20 where they read 10. Eight of them fail on the ward
+  table of `123970d`. 142 pass.
+- **Seen on dev local** at 390 px as the made-up admin: the two tiles read "เตียง 1–20", the nine others as before, and New session
+  on สก 15B offers สก 15B-1 to สก 15B-20 (สก 15A twenty, PICU ten), with no sideways scroll.
+- **Not done.** No infant was saved on a bed past 10 in a browser, and nobody tried a ward phone. Whether twenty is each ward's real
+  bed count was not checked against the hospital's list: the number is Pp's.
+- **Left as it was.** A search that names the ward matches any bed whose label holds the text (`bedSearchRank` in `data.js`), so
+  "สก 15A-1" also finds beds 10 to 19 of the ward, where it found bed 10 before. A bare number still ranks the exact bed first, and
+  SCN's thirty beds already read this way.
+- **Rollback.** On a frontend that goes back to ten beds, an infant on bed 11 to 20 stays on the ward, the bed picker shows the bed
+  as "ไม่อยู่ในรายการเตียง", and the dashboard counts it off the list. No record is lost.
+
+## Session 2026-12-27 (4) — สก 15A is the former 15G2, and สก 15B the former 15G1
+
+Branch `claude/sk15-former-names`. `data.js` (`WARDS`: the `sub` of `SK15A` and of `SK15B`), the `data.js?v=` token in both shells,
+`test/verify-sk-wards-1225.cjs`. No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's correction (2026-12-27):** "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม". The ward page said "เดิม 15G1" under สก 15A since
+  2026-12-25 and "เดิม 15G2 เด็กโต" under สก 15B since release #380. This entry corrects the entries of 2026-12-25 and 2026-12-26 (2),
+  which give the two names that way round.
+- **What changes.** The line under the ward's name on the ward page: สก 15A reads "เดิม 15G2 เด็กโต · เตียง 1–10" and สก 15B
+  "เดิม 15G1 · เตียง 1–10". The keys `SK15A` and `SK15B`, the labels, the beds, the order of the wards and every record stay as they
+  are: an infant filed on สก 15A is still on สก 15A. The backend's ward table holds no former name, so it does not change.
+- **"เด็กโต" went with 15G2.** Pp's list of 2026-12-25 had the word beside 15G2, so it now sits under สก 15A. That was this session's
+  reading of her list; asked whether "เด็กโต" belongs under สก 15A, the former 15G2, Pp answered "ถูกแล้ว" (2026-12-27).
+- **The first ward she asked for on 2026-12-25 was 15G1,** which is สก 15B. All eleven wards of สก. are open on the same terms (trial
+  only, TPN room pending), but access differs: after release #372 `applySkWardsGrant` gave 94 doctors `SK15A`, which is the
+  former 15G2, and when release #381 was recorded the grant had not run again, so no doctor held `SK15B`, the former 15G1.
+- **Test.** `verify-sk-wards-1225.cjs` 1.1b (new) reads both lines, and 9.1 and 9.18 read สก 15B's; the three fail on `ced1d3c`.
+- **`STATUS.md`** gains the entry for release #383 (#382 and #378, backend `@87`). The entry for release #381 and the two entries
+  release #383 made live are at the top of `STATUS-HISTORY.md`, unchanged.
+- **Not done.** Nobody has checked the two names against the hospital's own ward list. Nobody has looked for an infant registered on
+  `SK15A` or `SK15B` since 2026-12-25 under the wrong former name: a 15G1 infant filed on สก 15A stays on สก 15A, which now reads
+  "เดิม 15G2 เด็กโต", until an admin moves it.
+
 ## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
 
 Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's

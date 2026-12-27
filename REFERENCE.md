@@ -262,7 +262,7 @@ groups, bed sort and sticker label all read it. Until 2026-11-22 each wrote NICU
 the table is a data change: one row, two generated copies, and no other edit.
 
 **สก.'s wards, for children under the newborn line only (Pp): สก 15A, สก 6 with IPCCU and PICU since 2026-12-25, and since
-2026-12-26 the other eight (สก 18A, 18B, 17A, 17B, 16A, 16B, 15B and 14B), beds 1–10 each.**
+2026-12-26 the other eight (สก 18A, 18B, 17A, 17B, 16A, 16B, 15B and 14B), beds 1–10 each, but 1–20 on สก 15A and สก 15B since 2026-12-27.**
 A row with a `group` refuses a registration past that line (`olderChildStop`, `_pastNewbornLine`): 28 days, or for
 an infant born before 37 weeks, 44+0 weeks PMA. An infant already on NICU or SCN may be moved there, and one who passes the line
 during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` on a run of beds (a bed
