@@ -132,12 +132,14 @@ const tab = async (label) => {
 // An infant measured on DOL 15, so the point sits at exact PMA GA + 2 weeks
 // (pma0 + (DOL − 1)/7). Born two weeks before the PMA under test, so it is a
 // growth-monitoring reading, not a size-at-birth one.
-const atPma = (sex, pmaWeeks, pmaDays, m) => ({
+// From PMA 39+0 the infant is born eight weeks earlier and measured on DOL 57:
+// born two weeks earlier it would be term-born, and on WHO from birth (2026-12-27).
+const atPma = (sex, pmaWeeks, pmaDays, m, dol = pmaWeeks >= 39 ? 57 : 15) => ({
   sessionId: `T-${sex}-${pmaWeeks}${pmaDays}`, name: 'ทด', initials: 'ทด', sex, bw: 900,
-  ga: (pmaWeeks - 2) + pmaDays / 10,          // WW.D shorthand: 28.4 = 28+4
-  weights: m.w != null ? [{ dol: 15, w: m.w }] : [],
-  lengths: m.l != null ? [{ dol: 15, v: m.l }] : [],
-  hcs: m.hc != null ? [{ dol: 15, v: m.hc }] : [],
+  ga: (pmaWeeks - (dol - 1) / 7) + pmaDays / 10,          // WW.D shorthand: 28.4 = 28+4
+  weights: m.w != null ? [{ dol, w: m.w }] : [],
+  lengths: m.l != null ? [{ dol, v: m.l }] : [],
+  hcs: m.hc != null ? [{ dol, v: m.hc }] : [],
 });
 
 // The side panel's "Current trajectory" value, e.g. "~10th".
@@ -221,7 +223,8 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
     const [xe, ye] = pts[pts.length - 1];
     // From 36.5 wk weight follows the growth-monitoring curve
     // (FENTON_WEIGHT_GROWTH_LMS, 2026-10-19), whose median at 42.0 is M.
-    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys, end = G[G.length - 1][2];
+    // (The table runs on to 50 since 2026-12-27; this infant's axis ends at 42.)
+    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys.filter(r => r[0] <= 42), end = G[G.length - 1][2];
     ok('the 50th ends at the 42-week axis edge', near(xe, s.x(42)), { xe, want: s.x(42) });
     ok(`…at the monitoring curve's median there (${end} g)`, near(ye, s.y(end)), { ye, want: s.y(end) });
     ok('no curve point lies past the 42-week edge', pts.every(p => p[0] <= s.x(42) + 0.01), null);
@@ -237,7 +240,7 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
     await chart(atPma('girls', 22, 4, { w: 430 }));
     ok('at PMA 22+4 the same girl is read', centile(readout()) != null, readout());
 
-    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys, m42 = G[G.length - 1][2];
+    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys.filter(r => r[0] <= 42), m42 = G[G.length - 1][2];
     await chart(atPma('boys', 42, 0, { w: m42 }));
     eq(`a boy at PMA 42+0 on the monitoring curve's median (${m42} g) reads ~50th`, readout(), '~50th');
   });

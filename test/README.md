@@ -2510,6 +2510,27 @@ node test/verify-fenton-readable-1224.cjs
 node test/verify-weight-rules-1224.cjs
 ```
 
+## The growth chart past the Fenton rows, 2026-12-26 — two harnesses added
+
+**`verify-who-growth-1226.cjs`** (jsdom, the same dev-only dependencies) with **`who-growth-standards-2006.json`**: the WHO
+Child Growth Standards' daily L, M and S for weight, length and head circumference, days 0–182, both sexes, copied from WHO's
+R package `anthro` (the file names its commit). It holds `WHO_*_LMS` in `data.js` to those rows, the straight line between
+rows to within 0.015 z of them, the chart under 42 weeks as it was, from 42 to 50 weeks Fenton alone on a longer axis, and past
+50 weeks the WHO curves as their own piece, each reading equal to the daily table's centile and marked "WHO", and the count of
+measurements past PMA 66. An infant born at term is WHO alone from birth, on an axis of age since birth, with the DOL-1 point
+still read on Fenton.
+
+**`verify-fenton-to-50-1227.cjs`** with **`fenton-official-1227.json`**: Fenton's calculator's z-scores for made-up weights,
+lengths and head circumferences at 42 1/2 to 50 weeks (one round, 2026-12-27, approved by Pp). It holds the rows past 42 in
+`FENTON_*_GROWTH_LMS` to the solver's answer on that fixture, every knot and every held-out point to the official z, the
+chart's reading of each held-out point to the official centile, and the fact the chart's note rests on: Fenton's median at
+50.0 is WHO's at 9.5 weeks of age. Three older Fenton harnesses now read only the rows of their own fixtures (to 42).
+
+```
+node test/verify-fenton-to-50-1227.cjs
+node test/verify-who-growth-1226.cjs
+```
+
 ## QI weekly totals, 2026-12-24 — one harness added
 
 `verify-qi-weekly-totals-1224.cjs`: the `QI_WeeklyTotals` tab. One week for the whole unit, equal to

@@ -16,7 +16,16 @@
 const fs = require('fs');
 
 function solveKnot(pts) {
-  // pts: three { value, z }, distinct z.
+  // pts: three { value, z }, distinct z. Solved on value / middle value: L and S
+  // do not depend on the unit, and M scales with it. On grams as typed, x^L at
+  // L = −6 is 1e-21 beside the 1 it is subtracted from, every L there looks
+  // collinear, and the walk below stops at −6 (found on the 42 1/2–50 week
+  // weights, 2026-12-27). Lengths in cm were small enough not to meet it.
+  const unit = pts.slice().sort((p, q) => p.z - q.z)[1].value;
+  const fit = solveScaled(pts.map(p => ({ value: p.value / unit, z: p.z })));
+  return { L: fit.L, M: fit.M * unit, S: fit.S };
+}
+function solveScaled(pts) {
   const [a, b, c] = pts.slice().sort((p, q) => p.z - q.z);
   // Box-Cox form, (x^L − 1)/L, which tends to ln x at L = 0. With plain x^L
   // every L near 0 looks collinear (x^L ≈ 1 + L·ln x), a root that is not one.
@@ -85,11 +94,14 @@ if (require.main === module) {
   const fx = JSON.parse(fs.readFileSync(file, 'utf8'));
   const sgn = (v, d) => (v >= 0 ? '+' : '') + v.toFixed(d);
   for (const [title, fit] of [['free L', solveKnot], ['L = 1 (the rows in data.js)', normalKnot]]) {
-    for (const measure of ['length', 'head']) {
+    for (const measure of ['weight', 'length', 'head']) {
+      // Weight: free L only (its rows in data.js carry the solved L), and only
+      // where the fixture marks its weights (test/fenton-official-1227.json).
+      if (measure === 'weight' && (fit !== solveKnot || !fx.points.some(p => p.measure === 'weight'))) continue;
       for (const sex of ['boys', 'girls']) {
         const rows = solveTable(fx.points, sex, measure, fit);
         console.log(`\n// ${measure} · ${sex} · ${title}`);
-        for (const r of rows) console.log(`    [${r.age.toFixed(1)}, ${sgn(r.L, 3)}, ${r.M.toFixed(3).padStart(6)}, ${r.S.toFixed(5)}],`);
+        for (const r of rows) console.log(`    [${r.age.toFixed(1)}, ${sgn(r.L, 3)}, ${r.M.toFixed(measure === 'weight' ? 1 : 3).padStart(6)}, ${r.S.toFixed(5)}],`);
         let worstKnot = 0, worstHeld = 0, n = 0;
         for (const r of rows) for (const p of r.pts) worstKnot = Math.max(worstKnot, Math.abs(zOf(r, p.value) - p.z));
         for (const p of fx.points) {
