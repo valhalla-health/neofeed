@@ -7,6 +7,30 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 — A feeds-only order waits for the milk to be looked at, and a weight saved alone says the order is still owed
+
+Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submitStops`), `app.jsx` (`weightNudge`, `orderOwedDay`,
+`handleNursingSave`), the rule `CR-NO-TPN-MILK-CHECK`, `test/verify-milk-check-1227.cjs`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays; the backend is unchanged (it already refuses a submitted row that carries any stop ID).
+
+- **Pp's report.** With Needs entry showing, a junior entered only the weight. That does not clear it (only a Submitted order
+  does), and on an infant on milk alone the next order arrives with yesterday's feeds already in Step 2, folded, so it could be
+  submitted without anyone looking at them. Of the two ways offered she chose both ("ทำตามแบบ 1+2").
+- **1 · The weight-only notice.** After a measurement is saved on the Growth page of an infant whose order is still owed, a notice
+  above the chart says the order is not entered and that a weight alone does not clear Needs entry, with a button to the order:
+  today's new order, today's draft, or yesterday's where the ward's lock asks for yesterday. A nurse account gets the notice with
+  no button ("แจ้งแพทย์…"). A weight saved with the nurses' I/O says the same in its toast, as a warning. Nothing shows where no
+  order is owed (today's is Submitted, or a feeds-only infant inside its 3 days).
+- **2 · The milk tick.** On an order ticked "No TPN" that is not yet Submitted, Step 2 opens by itself and Submit is disabled until
+  "เช็กนมแล้ว" at its foot is ticked; the red line beside Submit has a button that opens Step 2 at the tick. A new weight takes the
+  tick off. It is a stop (`CR-NO-TPN-MILK-CHECK`, in `calcInput.stops` on a draft), asked on screen and saved nowhere: a draft
+  reopened asks again, a Submitted order revised does not. Not asked on an order with a bag or lipid, of a nurse account, on the
+  quick calc or Center Point.
+- **Tests.** `verify-milk-check-1227.cjs`, 71 checks, red on `main` (15 fail). `verify-clinical-rules.cjs` runs the new rule's four
+  cases and ticks the milk for every other feeds-only case unless the case names it. Thirteen harnesses that submit a feeds-only
+  order now tick it too, with no expectation changed.
+- **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
+
 ## Session 2026-12-26 — The GIR trend leaves out days on milk alone
 
 Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.

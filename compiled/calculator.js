@@ -849,6 +849,25 @@ function Calculator({
   const [savedEntryId, setSavedEntryId] = useState(editEntry?.entryId || null);
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
   const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
+  const [milkChecked, setMilkChecked] = useState(false);
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && savedStatus !== "submitted";
+  const milkUnchecked = milkCheckDue && !milkChecked;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  const showMilkCheck = () => {
+    setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      el.focus();
+    }, 0);
+  };
+  React.useEffect(() => {
+    setMilkChecked(false);
+  }, [wtG, patient?.sessionId]);
+  React.useEffect(() => {
+    if (milkCheckDue) setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
+  }, [milkCheckDue]);
   const saverOf = (e) => {
     const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
     if (by) return by;
@@ -1824,6 +1843,7 @@ function Calculator({
     [tpnWtOutOfRange, "CR-WT-RANGE"],
     [routeMissing, "CR-ROUTE-REQUIRED"],
     [noTpnUnticked, "CR-NO-TPN-TICK"],
+    [milkUnchecked, "CR-NO-TPN-MILK-CHECK"],
     [zeroVolumeBag, "CR-BAG-NO-VOLUME"],
     [kOverMax, "CR-K-BAG-MAX"],
     [bagOverBottle, "CR-BOTTLE-MAX"],
@@ -2265,6 +2285,11 @@ function Calculator({
     if (!asDraft && noTpnUnticked) {
       setOpenSteps((prev) => new Set(prev).add(2));
       showToast(noTpnUntickedText, "error");
+      return;
+    }
+    if (!asDraft && milkUnchecked) {
+      showToast(milkCheckText, "error");
+      showMilkCheck();
       return;
     }
     if (pendingSave) {
@@ -2947,7 +2972,7 @@ function Calculator({
     "ใช้ยอด I/O จากบันทึกพยาบาล (ปิดยอดเช้า ",
     window.NEOFEED_FMT_DATE?.(orderDateKey) || orderDateKey,
     ")"
-  ))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(5) }, /* @__PURE__ */ React.createElement(Icon, { name: "milk", size: 14, color: "var(--brand)" }), "Step 2 · Enteral feeding", !openSteps.has(5) && calc.enVolPerKg > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(calc.enVolPerKg, 0), " mL/kg/d"), enFeeds.filter((f) => f.mlPerDay > 0).map((f, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "step-summary-chip" }, D.EN_DB[f.key]?.label?.split(" — ")[0])), calc.en?.lf && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "LF ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 })), calc.useEnteralTargets && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "Full EN ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 }))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[5]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(5) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(5) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "en-feed en-feed-1", style: showFeed2Ui ? EN_FEED_BOX : void 0 }, showFeed2Ui && /* @__PURE__ */ React.createElement("div", { className: "en-feed-title", style: EN_FEED_TITLE }, "Feed 1"), /* @__PURE__ */ React.createElement(EnFeedPicker, { value: enType, onChange: setEnType }), /* @__PURE__ */ React.createElement("div", { className: "en-fields-row", style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement(NumField, { label: "Volume", unit: "mL/feed", value: enVol, onChange: setEnVol, step: 0.5 }), /* @__PURE__ */ React.createElement(
+  ))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(5) }, /* @__PURE__ */ React.createElement(Icon, { name: "milk", size: 14, color: "var(--brand)" }), "Step 2 · Enteral feeding", milkUnchecked && !openSteps.has(5) && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip milk-unchecked-chip", style: { color: "var(--warn)" } }, "ยังไม่ได้เช็กนม"), !openSteps.has(5) && calc.enVolPerKg > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(calc.enVolPerKg, 0), " mL/kg/d"), enFeeds.filter((f) => f.mlPerDay > 0).map((f, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "step-summary-chip" }, D.EN_DB[f.key]?.label?.split(" — ")[0])), calc.en?.lf && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "LF ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 })), calc.useEnteralTargets && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "Full EN ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 }))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[5]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(5) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(5) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "en-feed en-feed-1", style: showFeed2Ui ? EN_FEED_BOX : void 0 }, showFeed2Ui && /* @__PURE__ */ React.createElement("div", { className: "en-feed-title", style: EN_FEED_TITLE }, "Feed 1"), /* @__PURE__ */ React.createElement(EnFeedPicker, { value: enType, onChange: setEnType }), /* @__PURE__ */ React.createElement("div", { className: "en-fields-row", style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement(NumField, { label: "Volume", unit: "mL/feed", value: enVol, onChange: setEnVol, step: 0.5 }), /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Frequency",
@@ -3044,7 +3069,29 @@ function Calculator({
       lineHeight: 1.1,
       color: over ? "var(--crit)" : "var(--brand-2)"
     } }, over ? "0" : fmt(avail, 0), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mL/day")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2 } }, over ? /* @__PURE__ */ React.createElement("span", { style: { color: "var(--crit)", fontWeight: 600 } }, "IV เกินแผนสารน้ำ ", fmt(Math.abs(avail), 0), " mL") : /* @__PURE__ */ React.createElement("span", null, "= ", fmt(availKg, 0), " mL/kg/d")));
-  })(), calc.useEnteralTargets && /* @__PURE__ */ React.createElement(Tile, { label: "Protein : Energy", value: calc.peRatio, unit: " g/100kcal", target: tPE, status: sPE, decimals: 1, max: 5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable step2-card-h", onClick: () => toggleStep(2) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 3 · TPN macronutrients", !noTpnOn && /* @__PURE__ */ React.createElement("span", { className: "step2-ctrl", style: { display: "flex", alignItems: "center", gap: 8, marginLeft: 10 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "seg", style: { padding: 1 } }, /* @__PURE__ */ React.createElement("button", { className: route === "peripheral" ? "on" : "", onClick: () => setRoute("peripheral") }, "Peripheral"), /* @__PURE__ */ React.createElement("button", { className: route === "central" ? "on" : "", onClick: () => setRoute("central") }, "Central")), route == null && /* @__PURE__ */ React.createElement("span", { className: "route-missing", style: { fontSize: 11, fontWeight: 700, color: "var(--crit)" } }, "ยังไม่ได้เลือก route"), /* @__PURE__ */ React.createElement("span", { style: {
+  })(), calc.useEnteralTargets && /* @__PURE__ */ React.createElement(Tile, { label: "Protein : Energy", value: calc.peRatio, unit: " g/100kcal", target: tPE, status: sPE, decimals: 1, max: 5 }))), milkCheckDue && /* @__PURE__ */ React.createElement("label", { className: "chk-label milk-check", style: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 10,
+    marginTop: 12,
+    padding: "12px 14px",
+    minHeight: 44,
+    borderRadius: 8,
+    cursor: "pointer",
+    fontSize: 13,
+    lineHeight: 1.5,
+    border: `1px solid ${milkChecked ? "var(--line)" : "var(--warn-line)"}`,
+    background: milkChecked ? "var(--bg-2)" : "var(--warn-bg)"
+  } }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      id: "milk-check-input",
+      type: "checkbox",
+      checked: milkChecked,
+      onChange: (e) => setMilkChecked(e.target.checked),
+      style: { marginTop: 2, width: 20, height: 20, flexShrink: 0 }
+    }
+  ), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, "เช็กนมแล้ว"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, color: "var(--ink-2)" } }, "ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้ · รวม ", fmt(calc.enVolPerKg, 0), " mL/kg/d")))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable step2-card-h", onClick: () => toggleStep(2) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 3 · TPN macronutrients", !noTpnOn && /* @__PURE__ */ React.createElement("span", { className: "step2-ctrl", style: { display: "flex", alignItems: "center", gap: 8, marginLeft: 10 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "seg", style: { padding: 1 } }, /* @__PURE__ */ React.createElement("button", { className: route === "peripheral" ? "on" : "", onClick: () => setRoute("peripheral") }, "Peripheral"), /* @__PURE__ */ React.createElement("button", { className: route === "central" ? "on" : "", onClick: () => setRoute("central") }, "Central")), route == null && /* @__PURE__ */ React.createElement("span", { className: "route-missing", style: { fontSize: 11, fontWeight: 700, color: "var(--crit)" } }, "ยังไม่ได้เลือก route"), /* @__PURE__ */ React.createElement("span", { style: {
     padding: "2px 10px",
     borderRadius: 999,
     fontFamily: "IBM Plex Mono,monospace",
@@ -3597,7 +3644,16 @@ function Calculator({
     if (incomplete.length > 0) window.NEOFEED_ASK.askThen(`${incomplete.join(", ")} ยังไม่ได้กรอก
 คัดลอกผลคำนวณต่อไปหรือไม่?`, copy);
     else copy();
-  } }, "คัดลอกผลคำนวณ"), missingFields.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 } }, "ยังกรอกไม่ครบ (", missingFields.length, ") — ต้องกรอก", deadVolMissing ? "ช่องเหล่านี้" : `ทุกช่องใน Step 1${centerPoint ? "" : " และ Intake / Output"}`, " ก่อน", centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)", ":", /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, missingFields.map((f) => f.label).join(" · "))), routeMissing && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "route-missing-save", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, routeMissingText), noTpnUnticked && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "no-tpn-unticked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, noTpnUntickedText), growthNeed && (growthHeldForPrint && !growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันจันทร์ยังไม่มี ", growthMissingText, " — ", nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart" : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit", !nurseAccount && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "growth-reason-input", style: { display: "block", fontWeight: 600, marginBottom: 2 } }, "เหตุผลที่วันนี้วัดไม่ได้ (เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN)"), /* @__PURE__ */ React.createElement(
+  } }, "คัดลอกผลคำนวณ"), missingFields.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 } }, "ยังกรอกไม่ครบ (", missingFields.length, ") — ต้องกรอก", deadVolMissing ? "ช่องเหล่านี้" : `ทุกช่องใน Step 1${centerPoint ? "" : " และ Intake / Output"}`, " ก่อน", centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)", ":", /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, missingFields.map((f) => f.label).join(" · "))), routeMissing && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "route-missing-save", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, routeMissingText), noTpnUnticked && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "no-tpn-unticked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, noTpnUntickedText), milkUnchecked && /* @__PURE__ */ React.createElement("div", { className: "milk-unchecked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, milkCheckText, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "btn milk-unchecked-go",
+      onClick: showMilkCheck,
+      style: { display: "block", marginTop: 6, minHeight: 44, width: "100%" }
+    },
+    "ไปที่ Step 2 · เช็กนม"
+  )), growthNeed && (growthHeldForPrint && !growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันจันทร์ยังไม่มี ", growthMissingText, " — ", nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart" : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit", !nurseAccount && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "growth-reason-input", style: { display: "block", fontWeight: 600, marginBottom: 2 } }, "เหตุผลที่วันนี้วัดไม่ได้ (เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN)"), /* @__PURE__ */ React.createElement(
     "textarea",
     {
       id: "growth-reason-input",
@@ -3648,7 +3704,7 @@ function Calculator({
     {
       className: "btn primary",
       style: { width: "100%" },
-      disabled: saving || missingFields.length > 0 || routeMissing || noTpnUnticked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || !centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop || nurseIoOnly && !dirty,
+      disabled: saving || missingFields.length > 0 || routeMissing || noTpnUnticked || milkUnchecked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || !centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop || nurseIoOnly && !dirty,
       onClick: () => saveSafely(false)
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 14, color: "#fff" }),

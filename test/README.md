@@ -2528,3 +2528,17 @@ No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 plante
 time, and checks that the boot's `TODAY` is still the live day 1.5 s later: at midday, 1 s and 4 minutes before midnight,
 1 s before the growth day, and late on the growth day. No npm dependencies. Sources pass only, as it mounts no `.jsx`.
 Four of its five cases are red on the old boot.
+
+## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
+
+`verify-milk-check-1227.cjs` (71 checks). `calculator` mounts the real `<Calculator>`: a feeds-only order saved one day, the
+next day's order opened from it with only Step 1 and Step 2 open, yesterday's feeds in it, Submit disabled for the milk alone,
+a draft that carries `CR-NO-TPN-MILK-CHECK`, the red line's button back to the tick, a new weight taking the tick off, and who
+is not asked (a bag, a Submitted order revised, a nurse account, the quick calc, Center Point). The other scenarios boot the
+whole app on `review-0917-boot.cjs`: the notice after a weight is saved on the Growth page (today, a draft, yesterday under the
+ward's lock, a nurse), no notice where no order is owed, and the nurses' I/O toast. Red on `main` (15 fail).
+`verify-clinical-rules.cjs` ticks "เช็กนมแล้ว" for a feeds-only case unless the case names it. Thirteen harnesses that submit a
+feeds-only order tick it after "No TPN": `verify-calc-oracle`, `verify-calc-sum`, `verify-incident-gaps-1021`,
+`verify-no-tpn-1101`, `verify-required-log-fields`, `verify-review-0917-calc`, `-drafts` and `-sync`,
+`verify-revise-phone-1103`, `verify-sticker-figures-1030`, `verify-tpn-answers-1027`, `verify-tpn-calc-weight` and
+`verify-ward-requests-0918`. No expectation in them changed.

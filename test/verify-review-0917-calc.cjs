@@ -123,7 +123,9 @@ const tileRange = (label) => [...container.querySelectorAll('.metric')]
   .find(x => x.querySelector('.lbl')?.textContent === label)?.querySelector('.range')?.textContent;
 const printForm = () => __printFormTicked(container);
 // An order with no TPN is submitted with Step 3's "No TPN" ticked (CR-NO-TPN-TICK, Pp 2026-11-01).
-const tickNoTpn = () => { const b = container.querySelector('label.no-tpn-chk input'); if (b && !b.checked) act(() => { b.click(); }); };
+// …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+const tickMilk = () => { const b = container.querySelector('label.milk-check input'); if (b && !b.checked) act(() => { b.click(); }); };
+const tickNoTpn = () => { const b = container.querySelector('label.no-tpn-chk input'); if (b && !b.checked) act(() => { b.click(); }); tickMilk(); };
 // The on-screen change list is a table since 2026-11-01: each row's name, old,
 // new and unit cells, read back as "name: old → new unit".
 const changeLines = () => [...container.querySelectorAll('.order-changes tbody tr')].map(tr => {

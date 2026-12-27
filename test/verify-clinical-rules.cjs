@@ -19,8 +19,8 @@
 //       infant {g, bw?, dol?, bed?, ga?} · route "Central" | "Peripheral" (none if
 //       left out) · fluid (target, default 150; null keeps the form's own default plan) · feed (an EN_DB key) ·
 //       order {on-screen field label: value, typed in that order} ·
-//       tick {checkbox label: true | false} · then {field label: value, typed
-//       after the ticks} · hours (lipid infused over)
+//       tick {checkbox label: true | false; "เช็กนมแล้ว" is ticked unless named} ·
+//       then {field label: value, typed after the ticks} · hours (lipid infused over)
 //     expect   alert / no_alert: an alert title (or a list) on the Calculator,
 //              with `level` crit | warn | info for `alert`;
 //              submit: "blocked" (Submit disabled), "asks_reason" (Submit asks
@@ -153,6 +153,7 @@ function setField(label, value, scope = container) {
 const click = (el) => act(() => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 const clickAsync = (el) => act(async () => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); });
 const buttonNamed = (sel, name) => [...container.querySelectorAll(sel)].find(b => b.textContent.trim() === name) || null;
+const MILK_TICK = 'เช็กนมแล้ว';
 function tick(label, want) {
   const lab = [...container.querySelectorAll('label.chk-label')].find(l => l.textContent.includes(label));
   if (!lab) throw new Error('no checkbox labelled ' + JSON.stringify(label));
@@ -215,6 +216,12 @@ function mount(c, log) {
   // `then`: fields typed after the ticks, as a person types into a step a tick
   // has just changed ("ไม่มี TPN" clears the bag; a salt typed after it).
   for (const [label, v] of Object.entries(c.then || {})) setField(label, v);
+  // Step 2's "เช็กนมแล้ว" (CR-NO-TPN-MILK-CHECK): a feeds-only order waits for it,
+  // so it is ticked, as the person ordering does, unless the case names it.
+  if (!Object.keys(c.tick || {}).some(l => l.includes(MILK_TICK))) {
+    const box = container.querySelector('label.milk-check input[type=checkbox]');
+    if (box && !box.checked) act(() => { box.click(); });
+  }
   if (c.hours) {
     const b = buttonNamed('button', `${c.hours}h`);
     if (!b) throw new Error(`no ${c.hours}h button`);

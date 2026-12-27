@@ -136,6 +136,9 @@ function fillRequired(values = {}) {
   setField('Volume(mL/feed)', 30); setField('Frequency', 8);
   const box = container.querySelector('label.no-tpn-chk input');
   if (box && !box.checked) act(() => { box.click(); });
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+  const milk = container.querySelector('label.milk-check input');
+  if (milk && !milk.checked) act(() => { milk.click(); });
 }
 function saveButton() {
   return [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'Submit');
