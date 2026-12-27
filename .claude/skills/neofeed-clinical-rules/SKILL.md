@@ -1321,7 +1321,7 @@ differ, the printed figures are the stored ones text for text, and the red lines
 names, no more and no fewer; the order keeps its "ฉบับที่", its author and its Submit time, and the save panel
 says "กด Submit แล้วยังเป็นฉบับเดิม". The front sheet's small note beside the weight reads the corrected weight,
 and a whole note can appear or go under the same "ฉบับที่" ("กำหนดเอง — current … g, อัตโนมัติ … g" once the dosed
-weight is typed; for Pp to confirm, Vera, 2026-12-27); no printed figure moves. Any weight that moves the TPN
+weight is typed; Pp, 2026-12-27: "หมายเหตุต่างกันได้"); no printed figure moves. Any weight that moves the TPN
 calc. weight re-doses the bag and is a new version, as before; so is a row saved before `tpnWtG` or
 `printedFigures`, and any order with "TPN calc. weight far from automatic" on screen or in its stored reason
 (`CR-WT-MANUAL`: the title stays while the gap moves, so its reason is asked again). A nurse account still
@@ -1342,7 +1342,8 @@ Submit in the Calculator, which asks the reason and makes a new version. Refused
 a new version: a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose stored reason names the
 weight line, an order whose stored weights no longer give the weight it was dosed on (a birth weight corrected
 since Submit: the Calculator holds it for a new Submit, and so does this; Vera, 2026-12-27), and a weight that
-is not a whole number of grams in 200–8,000. `D.weightFixCheck` is the dialog's
+is not a whole number of grams in 200–8,000. An earlier day's order is corrected the same way and stays on its
+day (Pp, 2026-12-27: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"). `D.weightFixCheck` is the dialog's
 reading of the same rule (`_weightFixEntry` decides).
 Source: KCMH bedside convention (the code's comment); typed override since 2026-09-15. The same order on a
 weight correction: Pp, 2026-12-27: "ถ้าให้แก้ current wt … ถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision".

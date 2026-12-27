@@ -68,9 +68,10 @@ backend half needs a `clasp deploy`.
     it was dosed on (a birth weight corrected since Submit, which the Calculator holds for a new Submit) is refused here too,
     not released by keeping its old weight as a typed one (her two tests fail before the fix); the register row for the 20 %
     line names its new use and the backend's copy (`docs/CLINICAL_CONSTANTS.md`); a comment in `app.jsx` put back over its own
-    function. For Pp: the note beside the weight, as above, which this path makes more common; and whether a past day's
-    weight is meant to be correctable (the button shows on every submitted row, and the backend sets no date limit).
-- **Tests.** `test/verify-weight-same-order-1227.cjs` (128 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
+    function. Her two questions went to Pp, who answered the same day: "หมายเหตุต่างกันได้ ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย". Two
+    sheets of one ฉบับ may differ in the note beside the weight, so the frontend release no longer waits for that; and
+    the button stays on every submitted row, an earlier day's too (a check for a correction three days on).
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (129 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
   log page's button and dialog); the rule's text and four cases at the 20 % line are in `CR-U-DOSING-WEIGHT`.
 - **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
   note that can appear or go. Her two tests fail on the commit before the fix.
@@ -91,7 +92,7 @@ backend half needs a `clasp deploy`.
     phone-the-room line. As a backstop, when the server stores another number than the save was sent as, the panel says
     "บันทึกแล้วเป็นฉบับที่ N (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย" (`storedAsNew`). That line also shows if the frontend
     is ever released before the backend.
-  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in, and that Pp has not confirmed it yet.
+  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in; Pp confirmed it later the same day ("หมายเหตุต่างกันได้").
   - `savedSameOrder` no longer sits between `growthSkipCovers` and its comment.
   - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
     Submit, reached by opening the order from the log. Put to Pp.

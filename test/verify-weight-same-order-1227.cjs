@@ -597,6 +597,14 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
       [onMoved.code, /birth weight.*Calculator.*Submit ใหม่/.test(onMoved.error || ''), rowsOf('NF-900458'), live(bwMoved.entryId)], [FIX, true, 1, true]);
     { const r = D.weightFixCheck({ ...PT, bw: 1800 }, { ...below, entryId: 'x', lastModified: 'lm', ts: TODAY }, 1550);
       eq('…and data.js closes the dialog on it', [r.ok, !!r.closed], [false, true]); }
+    // A past day's weight (Pp, 2026-12-27: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"): three days on, the order of that day is
+    // corrected the same way and stays on its own day.
+    register('NF-900459', 'SCN 14', 'XJ');
+    const old = order('NF-900459', below);
+    const oldDay = String(rowOf(old.entryId)[0]);
+    const later = fix(NOON + 72 * HOUR, dt, 'NF-900459', old, 1550);
+    eq('three days later, that day\'s weight corrected to 1,550 g: the same ฉบับ, on the day it was written for',
+      [later.ok, later.orderRev, rowOf(later.entryId)?.[3], String(rowOf(later.entryId)?.[0]), live(old.entryId)], [true, 1, 1550, oldDay, false]);
     eq('the backend and data.js draw the 20 % line at one figure', g.sb.WEIGHT_FIX_MAX_DIFF, D.TPN_WT_MANUAL_MAX_DIFF);
     const missing = at(NOON + HOUR, dt, { action: 'correctCurrentWeight', sessionId: 'NF-900457', expectedLastModified: fr.lastModified, curWtG: 2100 });
     eq('a request that names no row is refused', missing.ok === true, false);
