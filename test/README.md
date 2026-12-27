@@ -2531,7 +2531,7 @@ Four of its five cases are red on the old boot.
 
 ## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
 
-`verify-milk-check-1227.cjs` (93 checks). `calculator` mounts the real `<Calculator>`: a feeds-only order saved one day, the
+`verify-milk-check-1227.cjs` (94 checks). `calculator` mounts the real `<Calculator>`: a feeds-only order saved one day, the
 next day's order opened from it with only Step 1 and Step 2 open, yesterday's feeds in it, Submit disabled for the milk alone,
 a draft that carries `CR-NO-TPN-MILK-CHECK`, the red line's button back to the tick, a new weight, a changed feed and a restored draft taking the tick off, a Submitted TPN order revised to No TPN, and who
 is not asked (a bag, a Submitted order revised, a nurse account, the quick calc, Center Point). The other scenarios boot the

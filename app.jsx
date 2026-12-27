@@ -3002,7 +3002,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                     <span style={{ flex: "1 1 220px" }}>
                       <strong>บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ{yesterday ? "เมื่อวาน" : "วันนี้"}</strong>
                       <span style={{ display: "block", fontSize: 12.5 }}>
-                        ลงแค่ค่าที่วัด เลยยังค้างใน Needs entry {ordersReadOnly || role === "nurse"
+                        ยังค้างใน Needs entry {ordersReadOnly || role === "nurse"
                           ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit"
                           : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit"}
                       </span>

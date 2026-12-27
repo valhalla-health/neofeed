@@ -20,10 +20,11 @@ Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculat
   of this day did not do that. The editor read the 12 new strings and marked 9.
 - **One word for one act.** The red line and the two notices said "ตรวจนม"; the tick, its chip and its button say "เช็กนม",
   as `registry.jsx` and `log.jsx` already do. All say "เช็กนม" now ("ตรวจนม" can also be read as a breast examination).
-- **The notice under a saved measurement** reads "ลงแค่ค่าที่วัด เลยยังค้างใน Needs entry", then what to do. The editor's
-  first line was "บันทึกแค่น้ำหนัก …"; a cold read of the commit found it untrue after a length or a head circumference
-  saved alone (`fenton.jsx` saves either without a weight, and Mondays ask for both), so it names no measurement, and
-  the editor read the new line again. The nurse's line ends "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit": the
+- **The notice under a saved measurement** reads "ยังค้างใน Needs entry", then what to do. It no longer says what was
+  entered: two cold reads each found such a clause untrue somewhere. "บันทึกแค่น้ำหนัก" (the editor's first line) is
+  wrong after a length or a head circumference saved alone (`fenton.jsx` saves either without a weight, and Mondays
+  ask for both); "ลงแค่ค่าที่วัด" is wrong over a saved draft that already holds the feeds. The heading gives the
+  reason, that the order is not entered. The nurse's line ends "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit": the
   earlier "…สารน้ำแล้ว Submit ใบสั่ง" read as fluids already checked, and as a Submit the nurse presses, which she cannot.
 - **The toast after the nurses' I/O** is shorter, for its 4.2 seconds. A nurse or read-only account:
   "… แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้". A doctor: "… แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry".
@@ -34,8 +35,9 @@ Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculat
   also saves a length or a head circumference alone, so "บันทึกน้ำหนักแล้ว" would be untrue there. The red line keeps its
   "—" after "คำสั่งนี้ไม่มี TPN": the line above it on the same panel (`noTpnUntickedText`) and the calculator's other red
   lines are written that way, and changing them all is its own piece of work.
-- **Tests.** `verify-milk-check-1227.cjs` 93 pass; its new scenario 8b (a length saved alone) fails on the commit before
-  the notice named no measurement, and 13b and 13c read the toast a doctor gets and the toast that names yesterday.
+- **Tests.** `verify-milk-check-1227.cjs` 94 pass; its new scenario 8b (a length saved alone) fails on the commit before
+  the notice named no measurement, 10.1b (a draft for today) on the commit before the clause was dropped, and 13b and
+  13c read the toast a doctor gets and the toast that names yesterday.
   `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
   `verify-no-tpn-1101.cjs` 87 pass, on the rebuilt `compiled/`. Seen on dev local at phone size with made-up infants: the
   notice after a weight-only save and its button, the tick, the red line and its button, the tick coming off on a changed feed.

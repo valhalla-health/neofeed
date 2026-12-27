@@ -280,7 +280,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('8.3 the weight was sent', t.callsOf('updateWeights').length, 1);
     A.ok('8.4 …and no order was', t.callsOf('logDailyNutrition').length + t.callsOf('updateDailyNutrition').length === 0);
     A.ok('8.5 the notice says the order is still owed', /บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('8.6 …and that a measurement alone does not clear Needs entry', /ลงแค่ค่าที่วัด เลยยังค้างใน Needs entry/.test(t.nudgeText()), t.nudgeText());
+    A.ok('8.6 …that the infant is still in Needs entry, and what to do', /วันนี้ ?ยังค้างใน Needs entry เช็กนมและสารน้ำที่ Calculator แล้วกด Submit/.test(t.nudgeText()), t.nudgeText());
     const go = t.btn(/^ไปลงใบสั่ง$/, t.nudge());
     A.ok('8.7 …with a button to the order', !!go);
     await t.click(go); await t.flush();
@@ -332,6 +332,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     const t = await app({ log: { 'AA-BW900': [row(TODAY, { status: 'draft', calcInput: { curWtG: 900 } })] } });
     await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
     A.ok('10.1 the notice shows', /ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
+    A.ok('10.1b …and does not say that only a measurement was entered: the draft may hold the feeds', !/ลงแค่|บันทึกแค่/.test(t.nudgeText()), t.nudgeText());
     await t.click(t.btn(/^ไปลงใบสั่ง$/, t.nudge())); await t.flush();
     A.ok('10.2 the button opens the Calculator', t.onCalc());
     A.eq('10.3 …and no second row for today is begun', t.callsOf('logDailyNutrition').length, 0);
@@ -378,7 +379,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     const t = await app({ session: NURSE, log: {} });
     await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
     A.ok('12.1 the notice shows', /ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('12.2 …asking her to tell the doctor', /แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit/.test(t.nudgeText()), t.nudgeText());
+    A.ok('12.2 …asking her to tell the doctor', /ยังค้างใน Needs entry แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit/.test(t.nudgeText()), t.nudgeText());
     A.ok('12.3 …with no button', !t.nudge().querySelector('button'));
   },
 
