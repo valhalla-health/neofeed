@@ -811,9 +811,11 @@ function WeightFixModal({ patient, entry, onClose, onConfirm }) {
                   หน้า Growth ลงน้ำหนัก DOL {eDol} ไว้ <span className="num">{measured.w}</span> g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย
                 </div>
               )}
-              <div className="weight-fix-other" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 }}>
-                ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)
-              </div>
+              {!check.far && (
+                <div className="weight-fix-other" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 }}>
+                  ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)
+                </div>
+              )}
             </>
           )}
           {error && <div className="weight-fix-error" role="alert" style={{ ...small, color: "var(--crit)" }}>{error}</div>}

@@ -657,8 +657,8 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
     eq('the order dosed on 1,700 g, 1750 typed: it says the 1,700 g is kept and what the automatic weight would be',
       text('.weight-fix-same'), 'TPN calc. weight คงไว้ที่ 1700 g (น้ำหนักอัตโนมัติของ 1750 g คือ 1750 g) ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่');
     type('2126');
-    eq('2126, more than 20 % away: it says to Submit in the Calculator, Save waits',
-      [/เกิน 20%.*Calculator.*ฉบับใหม่/.test(text('.weight-fix-why')), saveBtn()?.disabled], [true, true]);
+    eq('2126, more than 20 % away: it says to Submit in the Calculator, once, and Save waits',
+      [/เกิน 20%.*Calculator.*ฉบับใหม่/.test(text('.weight-fix-why')), saveBtn()?.disabled, !!dialog().querySelector('.weight-fix-other')], [true, true, false]);
     const n2 = calls.length;
     await act(async () => { dialog().querySelector('#weight-fix-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     eq('…and Enter sends nothing', calls.length, n2);
