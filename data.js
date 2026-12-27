@@ -3890,7 +3890,9 @@ const WARDS = freezeWards([
   // needs its dead space typed. Fill both and drop the flag when the room answers.
   // `trialOnly`: "ห้อง TPN ยังไม่ได้ใช้ ในสก ตอนนี้แค่ให้ลองคำนวณ" (Pp, 2026-12-25). Drop it when the room starts taking the
   // ward's orders; an order saved before that stays a trial until it is Submitted again.
-  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+  // สก 15A is the former 15G2 and สก 15B the former 15G1 (Pp, 2026-12-27: "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม").
+  // Until then the two former names were the other way round. Only the line under the ward's name changes.
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G2 เด็กโต · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK15A", count: 10, bedLabel: "สก 15A" }], deadVolMl: null },
   { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–10 · IPCCU เตียง 1–4", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
@@ -3910,7 +3912,7 @@ const WARDS = freezeWards([
     stickerLabel: "", beds: [{ prefix: "SK16A", count: 10, bedLabel: "สก 16A" }], deadVolMl: null },
   { key: "SK16B", label: "สก 16B", sub: "Transplant · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK16B", count: 10, bedLabel: "สก 16B" }], deadVolMl: null },
-  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G2 เด็กโต · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK15B", count: 10, bedLabel: "สก 15B" }], deadVolMl: null },
   { key: "SK14B", label: "สก 14B", sub: "PedSx · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK14B", count: 10, bedLabel: "สก 14B" }], deadVolMl: null },

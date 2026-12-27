@@ -36,7 +36,7 @@ const D = box.NEOFEED_DATA;
 const SK = ['SK15A', 'SK6', 'PICU'];
 // The eight of 2026-12-26, in Pp's order: [key, label, former name].
 const REST_ROWS = [['SK18A', 'สก 18A', 'เดิม 21C'], ['SK18B', 'สก 18B', 'เดิม 19C1'], ['SK17A', 'สก 17A', 'เดิม 28B'], ['SK17B', 'สก 17B', 'เดิม 19C2'],
-  ['SK16A', 'สก 16A', 'เดิม 18C'], ['SK16B', 'สก 16B', 'Transplant'], ['SK15B', 'สก 15B', 'เดิม 15G2 เด็กโต'], ['SK14B', 'สก 14B', 'PedSx']];
+  ['SK16A', 'สก 16A', 'เดิม 18C'], ['SK16B', 'สก 16B', 'Transplant'], ['SK15B', 'สก 15B', 'เดิม 15G1'], ['SK14B', 'สก 14B', 'PedSx']];
 const REST = REST_ROWS.map(r => r[0]);
 const ALL_SK = [...SK, ...REST];
 const TODAY = wardToday();
@@ -46,6 +46,9 @@ if (typeof D.bedLabelOf !== 'function') { T.ok('0 data.js holds the wards of ส
 
 T.section('§ 1 the rows and the bed labels', () => {
   T.eq('1.1 NICU, SCN, the first three, then the eight', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...SK, ...REST]);
+  // Pp, 2026-12-27: "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม". The two former names were the other way round.
+  T.eq('1.1b สก 15A is the former 15G2 and สก 15B the former 15G1', ['SK15A', 'SK15B'].map(k => (D.WARDS.find(w => w.key === k) || {}).sub),
+    ['เดิม 15G2 เด็กโต · เตียง 1–10', 'เดิม 15G1 · เตียง 1–10']);
   T.eq('1.2 ten beds each, and IPCCU\'s four on สก 6', SK.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [10, 14, 10]);
   T.eq('1.3 beds as people read them', ['SK15A 1', 'SK6 10', 'IPCCU 2', 'PICU 3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', ''].map(D.bedLabelOf),
     ['สก 15A-1', 'สก 6-10', 'IPCCU-2', 'PICU-3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', '']);

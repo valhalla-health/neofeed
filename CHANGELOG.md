@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (4) — สก 15A is the former 15G2, and สก 15B the former 15G1
+
+Branch `claude/sk15-former-names`. `data.js` (`WARDS`: the `sub` of `SK15A` and of `SK15B`), the `data.js?v=` token in both shells,
+`test/verify-sk-wards-1225.cjs`. No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's correction (2026-12-27):** "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม". The ward page said "เดิม 15G1" under สก 15A since
+  2026-12-25 and "เดิม 15G2 เด็กโต" under สก 15B since release #380. This entry corrects the entries of 2026-12-25 and 2026-12-26 (2),
+  which give the two names that way round.
+- **What changes.** The line under the ward's name on the ward page: สก 15A reads "เดิม 15G2 เด็กโต · เตียง 1–10" and สก 15B
+  "เดิม 15G1 · เตียง 1–10". The keys `SK15A` and `SK15B`, the labels, the beds, the order of the wards and every record stay as they
+  are: an infant filed on สก 15A is still on สก 15A. The backend's ward table holds no former name, so it does not change.
+- **"เด็กโต" went with 15G2.** Pp's list of 2026-12-25 had the word beside 15G2, so it now sits under สก 15A. That is this session's
+  reading of her list, not her word.
+- **The first ward she asked for on 2026-12-25 was 15G1,** which is สก 15B. All eleven wards of สก. are open on the same terms (trial
+  only, TPN room pending), so the two differ in this line alone.
+- **Test.** `verify-sk-wards-1225.cjs` 1.1b (new) reads both lines, and 9.1 and 9.18 read สก 15B's; the three fail on `ced1d3c`.
+- **`STATUS.md`** gains the entry for release #383 (#382 and #378, backend `@87`). The entry for release #381 and the two entries
+  release #383 made live are at the top of `STATUS-HISTORY.md`, unchanged.
+- **Not done.** Nobody has checked the two names against the hospital's own ward list.
+
 ## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
 
 Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
