@@ -7,6 +7,31 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
+
+Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculator.jsx`, the five cases of `CR-NO-TPN-MILK-CHECK`,
+`test/verify-milk-check-1227.cjs`. Wording and one line break only: no rule, condition or figure moves.
+
+- **Why.** Pp's rule is that Thai on a screen is read by the Thai checker and a Thai editor before it ships. The first entry
+  of this day did not do that. The editor read the 12 new strings and marked 9.
+- **One word for one act.** The red line and the two notices said "ตรวจนม"; the tick, its chip and its button say "เช็กนม",
+  as `registry.jsx` and `log.jsx` already do. All say "เช็กนม" now ("ตรวจนม" can also be read as a breast examination).
+- **The notice under a saved weight** reads "บันทึกแค่น้ำหนัก ยังค้างใน Needs entry", then what to do. The nurse's line has a
+  space before "แล้ว Submit ใบสั่ง": without it "สารน้ำแล้ว" read as fluids already checked.
+- **The toast after the nurses' I/O** is shorter, for its 4.2 seconds. A nurse or read-only account:
+  "… แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้". A doctor: "… แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry".
+  The opening ("บันทึกน้ำหนักแล้ว", "บันทึก I/O ประจำวันแล้ว") and the day (วันนี้, เมื่อวาน) are built as before.
+- **The button on the red line** reads "ไปเช็กนมที่ Step 2", one verb phrase like "ไปลงใบสั่ง". **Under the tick**, the total
+  ("รวม … mL/kg/d") is on its own line.
+- **Two of the editor's rows were not taken.** The notice's heading stays "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ…": the Growth page
+  also saves a length or a head circumference alone, so "บันทึกน้ำหนักแล้ว" would be untrue there. The red line keeps its
+  "—" after "คำสั่งนี้ไม่มี TPN": the line above it on the same panel (`noTpnUntickedText`) and the calculator's other red
+  lines are written that way, and changing them all is its own piece of work.
+- **Tests.** `verify-milk-check-1227.cjs` 86 pass, `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
+  `verify-no-tpn-1101.cjs` 87 pass, on the rebuilt `compiled/`. Seen on dev local at phone size with made-up infants: the
+  notice after a weight-only save and its button, the tick, the red line and its button, the tick coming off on a changed feed.
+- **Not done.** The nurses' I/O toast was not reached on dev local (the harness reads it). Not seen on a ward phone.
+
 ## Session 2026-12-27 — A feeds-only order waits for the milk to be looked at, and a weight saved alone says the order is still owed
 
 Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submitStops`), `app.jsx` (`weightNudge`, `orderOwedDay`,

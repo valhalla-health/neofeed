@@ -1390,7 +1390,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [milkChecked, setMilkChecked] = useState(false);
   const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
   const milkUnchecked = milkCheckDue && !milkChecked;
-  const milkCheckText = `คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — เช็กนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
   // Step 2 open, and its tick on screen: from the red line beside Submit.
   const showMilkCheck = () => {
     setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
@@ -4321,7 +4321,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               <span>
                 <strong>เช็กนมแล้ว</strong>
                 <span style={{ display: "block", fontSize: 12, color: "var(--ink-2)" }}>
-                  ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้ · รวม {fmt(calc.enVolPerKg, 0)} mL/kg/d
+                  ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้
+                  <span style={{ display: "block" }}>รวม {fmt(calc.enVolPerKg, 0)} mL/kg/d</span>
                 </span>
               </span>
             </label>
@@ -5479,7 +5480,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               <div className="milk-unchecked" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
                 {milkCheckText}
                 <button type="button" className="btn milk-unchecked-go" onClick={showMilkCheck}
-                  style={{ display: "block", marginTop: 6, minHeight: 44, width: "100%" }}>ไปที่ Step 2 · เช็กนม</button>
+                  style={{ display: "block", marginTop: 6, minHeight: 44, width: "100%" }}>ไปเช็กนมที่ Step 2</button>
               </div>
             )}
             {/* the weekly length and HC (growthStop): held, or the reason given. */}

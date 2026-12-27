@@ -20,7 +20,7 @@ const { boot, runScenarios, mkPatient, addDays, TODAY, DOCTOR } = require('./rev
 
 const YDAY = addDays(TODAY, -1);
 const STOP = 'CR-NO-TPN-MILK-CHECK';
-const MILK_TEXT = 'คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit';
+const MILK_TEXT = 'คำสั่งนี้ไม่มี TPN — เช็กนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit';
 const NURSE = { name: 'Nurse N', role: 'nurse', email: 'n@test.th', token: 'tok-nurse-abcdefg', authMethod: 'password' };
 
 // A submitted row as the sheet holds it. `feeds`: a feeds-only (No TPN) order.
@@ -141,7 +141,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('1.3 …its label', text(milk().closest('label')).slice(0, 10), 'เช็กนมแล้ว');
     A.ok('1.4 …and it shows what is being confirmed (96 mL/kg/d)', /รวม 96 mL\/kg\/d/.test(text(milk().closest('label'))), text(milk().closest('label')));
     A.ok('1.5 Submit is disabled', button('Submit')?.disabled === true);
-    A.eq('1.6 the save panel says why', text(redLine()).replace('ไปที่ Step 2 · เช็กนม', ''), MILK_TEXT);
+    A.eq('1.6 the save panel says why', text(redLine()).replace('ไปเช็กนมที่ Step 2', ''), MILK_TEXT);
     tickBox(milk(), true);
     A.ok('1.7 ticked: the red line goes and Submit is enabled', !redLine() && button('Submit')?.disabled === false);
     await clickAsync(button('Submit')); await settle();
@@ -173,7 +173,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.ok('3.1 Step 2 folded by hand', !milkOpen());
     A.ok('3.2 its header says the milk is not checked', /ยังไม่ได้เช็กนม/.test(text(headOf(2))), text(headOf(2)));
     const go = container.querySelector('.milk-unchecked-go');
-    A.eq('3.3 the red line has a button to it', text(go), 'ไปที่ Step 2 · เช็กนม');
+    A.eq('3.3 the red line has a button to it', text(go), 'ไปเช็กนมที่ Step 2');
     click(go); await settle();
     A.ok('3.4 pressed: Step 2 is open again', milkOpen());
     A.ok('3.5 …and the tick has the focus', document.activeElement === milk());
@@ -280,7 +280,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('8.3 the weight was sent', t.callsOf('updateWeights').length, 1);
     A.ok('8.4 …and no order was', t.callsOf('logDailyNutrition').length + t.callsOf('updateDailyNutrition').length === 0);
     A.ok('8.5 the notice says the order is still owed', /บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('8.6 …and that a weight alone does not clear Needs entry', /น้ำหนักอย่างเดียวไม่ปิด Needs entry/.test(t.nudgeText()), t.nudgeText());
+    A.ok('8.6 …and that a weight alone does not clear Needs entry', /บันทึกแค่น้ำหนัก ยังค้างใน Needs entry/.test(t.nudgeText()), t.nudgeText());
     const go = t.btn(/^ไปลงใบสั่ง$/, t.nudge());
     A.ok('8.7 …with a button to the order', !!go);
     await t.click(go); await t.flush();
@@ -366,7 +366,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     const t = await app({ session: NURSE, log: {} });
     await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
     A.ok('12.1 the notice shows', /ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('12.2 …asking her to tell the doctor', /แจ้งแพทย์ให้ตรวจนมและสารน้ำแล้ว Submit ใบสั่ง/.test(t.nudgeText()), t.nudgeText());
+    A.ok('12.2 …asking her to tell the doctor', /แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้ว Submit ใบสั่ง/.test(t.nudgeText()), t.nudgeText());
     A.ok('12.3 …with no button', !t.nudge().querySelector('button'));
   },
 
@@ -386,7 +386,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     await t.flush(); await t.flush();
     A.eq('13.1 the weight was sent', t.callsOf('updateWeights').length, 1);
     A.ok('13.2 the toast says it is saved, and that the order is still owed',
-      t.toasts().includes('⚠ บันทึกน้ำหนักแล้ว · ยังไม่ได้ลงใบสั่งของวันนี้ น้ำหนักอย่างเดียวไม่ปิด Needs entry แจ้งแพทย์ให้ Submit ใบสั่ง'), t.toasts());
+      t.toasts().includes('⚠ บันทึกน้ำหนักแล้ว แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้'), t.toasts());
   },
 
   async 'io-weight-quiet'(A) {

@@ -1406,7 +1406,10 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const saved = entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว";
     const owed = weightG != null ? orderOwedDay(patients.find((p) => p.sessionId === id)) : null;
     if (!owed) showToast(saved);
-    else showToast(`${saved} · ยังไม่ได้ลงใบสั่งของ${owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้"} น้ำหนักอย่างเดียวไม่ปิด Needs entry${ordersReadOnly || role === "nurse" ? " แจ้งแพทย์ให้ Submit ใบสั่ง" : ""}`, "error");
+    else {
+      const day = owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้";
+      showToast(ordersReadOnly || role === "nurse" ? `${saved} แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของ${day}` : `${saved} แต่ยังไม่ได้ลงใบสั่งของ${day} ยังค้างใน Needs entry`, "error");
+    }
     return { ok: true };
   };
   const handleNursingDelete = (record) => {
@@ -2008,7 +2011,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       color: "var(--warn-ink)",
       fontSize: 13.5,
       lineHeight: 1.5
-    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ", yesterday ? "เมื่อวาน" : "วันนี้"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "น้ำหนักอย่างเดียวไม่ปิด Needs entry ", ordersReadOnly || role === "nurse" ? "แจ้งแพทย์ให้ตรวจนมและสารน้ำแล้ว Submit ใบสั่ง" : "ตรวจนมและสารน้ำที่ Calculator แล้วกด Submit")), !(ordersReadOnly || role === "nurse") && /* @__PURE__ */ React.createElement(
+    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ", yesterday ? "เมื่อวาน" : "วันนี้"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "บันทึกแค่น้ำหนัก ยังค้างใน Needs entry ", ordersReadOnly || role === "nurse" ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้ว Submit ใบสั่ง" : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit")), !(ordersReadOnly || role === "nurse") && /* @__PURE__ */ React.createElement(
       "button",
       {
         type: "button",
