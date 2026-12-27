@@ -3590,7 +3590,7 @@ function _orderWithoutWeight(ci) {
 // reason names the weight line (WEIGHT_LINE_TITLE): that line's gap moves with
 // Current weight under the same title, so its reason is asked again (Vera,
 // 2026-12-27). The caller also asks _sameStoredFigures (weight column aside)
-// and, on a save, _sameStoredStops.
+// and, on a save, _sameStoredStops and _weightOnlyAtFloor.
 // The Calculator's title for a typed TPN calc. weight far from the automatic one
 // (calculator.jsx tpnWtFar), as a stored critOverride names it.
 var WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
@@ -3614,6 +3614,33 @@ function _weightOnlyRevision(cur, entry) {
   if (!was.printedFigures || typeof was.printedFigures !== "object"
     || _canonicalJson(was.printedFigures) !== _canonicalJson(now.printedFigures === undefined ? null : now.printedFigures)) return false;
   return _orderWithoutWeight(was) === _orderWithoutWeight(now);
+}
+
+// With nothing typed in the TPN calc. weight box, a Current weight under the
+// dosed weight is the same TPN only when the dosed weight is the birth weight
+// (the floor; the automatic weight is the larger of the two). Under any other
+// dosed weight the Calculator would dose on the new Current weight, so the
+// payload's tpnWtG is not what it says and the save is a new version (Vera's
+// question, 2026-12-27). Asked last, on a save only: it reads Patient_Registry.
+function _weightOnlyAtFloor(sessionId, cur, entry) {
+  var was = _parseJson(cur[24], null) || {}, now = (entry || {}).calcInput || {};
+  var dosed = Number(was.tpnWtG);
+  if (Number(now.tpnWtOverrideG) > 0 || Number(now.curWtG) === dosed) return true;
+  return _birthWeightOf(sessionId) === dosed;
+}
+// The birth weight Patient_Registry holds (column D), 0 when there is none:
+// column A, then the one cell.
+function _birthWeightOf(sessionId) {
+  var sid = String(sessionId || "");
+  if (!sid) return 0;
+  var pat = getSheetPat();
+  var lastRow = pat.getLastRow();
+  if (lastRow < 2) return 0;
+  var ids = pat.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === sid) return Number(pat.getRange(i + 2, 4, 1, 1).getValues()[0][0]) || 0;
+  }
+  return 0;
 }
 
 // True when a doctor's entry carries exactly the figures `cur` stores: the
@@ -3794,7 +3821,8 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       // orderRev, so the printed "ฉบับที่" and the TPN room do not move.
       entry = _ioOnlyEntryFrom(cur, entry, "submitted");
     } else if (String(cur[14] || "").trim().toLowerCase() !== "draft" && _weightOnlyRevision(cur, entry)
-        && _sameStoredFigures(cur, entry, true) && _sameStoredStops(cur, entry)) {
+        && _sameStoredFigures(cur, entry, true) && _sameStoredStops(cur, entry)
+        && _weightOnlyAtFloor(sessionId, cur, entry)) {
       // A doctor's save on a submitted order that corrects Current weight and
       // leaves the TPN as it is (Pp, 2026-12-27) is not a new version either: the
       // stored order with the new weight, its orderBy and orderRev kept.

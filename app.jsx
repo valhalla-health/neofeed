@@ -2014,7 +2014,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const id = active.sessionId;
     // The reason stays with its order: a calcInput key that goes missing reads as a
     // changed order in gas-backend.gs (_orderWithoutIo).
-    const entry = withEntrySkip(sent, (log[id] || []).find(e => e.entryId === entryId)?.calcInput?.entryLockSkip);
+    const replaced = (log[id] || []).find(e => e.entryId === entryId);
+    const entry = withEntrySkip(sent, replaced?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();   // local date, not UTC — see handleLogToGAS
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -2038,7 +2039,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             submittedBy: who, published: "", publishedBy: "",
             revisionNumber: res.revisionNumber, revisionOf: entryId, supersededAt: "" },
         ]) }));
-        showToast(`สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
+        // A row of its own on the sheet, and the same order when its number stayed (an
+        // I/O-only save, Current weight corrected with the TPN as it was): then the day
+        // was updated, no new version made (Vera, 2026-12-27).
+        showToast(D_A.savedSameOrder(replaced, res)
+          ? `อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว`
+          : `สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
       } else if (res.ok) {
         setLog(prev => ({ ...prev, [id]: (prev[id] || []).map(e =>
           e.entryId === entryId ? { ...e, ...entry, ts, lastModified: res.lastModified, lastModifiedBy: who } : e) }));

@@ -43,9 +43,20 @@ Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWei
 - **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
   backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
   stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
-- **Tests.** `test/verify-weight-same-order-1227.cjs` (66 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (74 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
 - **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
   note that can appear or go. Her two tests fail on the commit before the fix.
+- **Vera, second run**: no block, four findings. The note beside the weight stays Pp's to confirm before the frontend is
+  released. The other three are taken, each with a test that fails before it:
+  - Monday's length-and-HC reason given in this visit and not stored yet (the save failed) makes the next save a new version,
+    so the panel no longer says "ยังเป็นฉบับเดิม" then (`growthSkipPending`).
+  - A save that kept the order's number says "อัปเดต DOL … แล้ว", not "สร้างฉบับแก้ไขใหม่" (`data.js` `savedSameOrder`, read by
+    `app.jsx`). A nurse's and a doctor's I/O-only save read the same way now.
+  - Such a save sends the order's author and Submit time (`orderBy`, `orderAt`), as a nurse's I/O save does, so the ward's own
+    copy names them until the next sync, not the doctor who corrected the weight.
+  - Her question, taken too: with nothing typed, a Current weight under the dosed weight is the same TPN only when the dosed
+    weight is the birth weight. The backend now reads it from `Patient_Registry` (`_weightOnlyAtFloor`), one column and one
+    cell, on such a save only; a payload weighing under any other dosed weight is a new version.
 
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 

@@ -300,6 +300,9 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('the doctor\'s real Submit lands and locks', [!!first.entryId, !!first.publishedAt], [true, true]);
   const stamp = ciOf(first.entryId);
   const sentWt = await calcSave({ userLabel: 'Dr Second (doc2@kcmh.test)', userEmail: 'doc2@kcmh.test' }, below, first, () => setField('Current weight', 1550));
+  // Vera, 2026-12-27 (second run): the ward's own copy reads these until the next sync.
+  eq('the Calculator sends whose order it stays and its Submit time, not the second doctor and now',
+    [sentWt?.calcInput.orderBy, sentWt?.calcInput.orderAt, sentWt?.calcInput.orderRev], ['doc@kcmh.test', stamp.orderAt, 1]);
   const wt = update(NOON + 3 * HOUR, d2, PT.sessionId, first, sentWt);
   eq('another doctor corrects the weight to 1,550 g three hours later: it lands as a row of its own, the order\'s ฉบับ 1',
     [wt.ok, wt.revised, wt.orderRev], [true, true, 1]);
@@ -379,6 +382,21 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('…and the backend stores it as a new version (ฉบับ 2)', [far.ok, far.orderRev], [true, 2]);
   eq('the backend and the Calculator name that line alike', g.sb.WEIGHT_LINE_TITLE, FAR);
 
+  // Vera's question, 2026-12-27 (second run): nothing typed and a Current weight under the dosed weight is
+  // the same TPN only when the dosed weight is the birth weight (Patient_Registry D). Born 1,600 g, dosed
+  // on a weighed 1,700 g: 1,650 g would be dosed on 1,650 g, whatever tpnWtG the payload carries.
+  register('NF-900445', 'SCN 5', 'WB');
+  const oB = order('NF-900445', above);
+  const underDosed = { ...above, weight: 1650, calcInput: { ...ciOf(oB.entryId), curWtG: 1650, tpnWtOverrideG: 0 } };
+  const ub = update(NOON + HOUR, dt, 'NF-900445', oB, underDosed);
+  eq('a payload weighing 1,650 g under a dosed 1,700 g that is not the birth weight: a new version (ฉบับ 2)', [ub.ok, ub.orderRev], [true, 2]);
+  eq('the toast\'s rule: a row of its own that kept the order\'s number is the same order',
+    [D.savedSameOrder({ calcInput: { orderRev: 1 } }, { ok: true, revised: true, orderRev: 1 }),
+     D.savedSameOrder({ calcInput: { orderRev: 1 } }, { ok: true, revised: true, orderRev: 2 }),
+     D.savedSameOrder({ revisionNumber: 2 }, { ok: true, revised: true, orderRev: 2 }),
+     D.savedSameOrder({ calcInput: { orderRev: 1 } }, { ok: true, revised: true }),
+     D.savedSameOrder(null, { ok: true, revised: true, orderRev: 1 })], [true, false, true, false, false]);
+
   section('§3 the signer walk · a weight-only revision from before this rule is still a signed version');
   // Two rows as an older backend left them: the second a signed ฉบับ 2 that changed only the weight.
   register('NF-900443', 'SCN 3', 'WQ');
@@ -392,6 +410,38 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   ord = (room.orders || []).find(o => o.sessionId === 'NF-900443');
   eq('the TPN room reads it as ฉบับ 2, signed by the second doctor at the later time',
     [ord?.revision, ord?.prescriber, ord?.submittedAt], [2, 'Dr Second', v2[33]]);
+
+  // Vera, 2026-12-27 (second run). Monday's length-and-HC reason given in this visit and not stored yet
+  // (the save failed) makes the next save a new version: the panel must not promise the same ฉบับ.
+  section('§4 a Monday: the reason for no length and HC given, the save failed');
+  {
+    const RealDate = Date, todayWas = D.todayLocal;
+    const days = (D.GROWTH_WEEKDAY - new RealDate(RealDate.now() + 7 * 3600e3).getUTCDay() + 7) % 7;
+    class GrowthDay extends RealDate {
+      constructor(...a) { if (a.length === 0) super(RealDate.now() + days * 86400e3); else super(...a); }
+      static now() { return RealDate.now() + days * 86400e3; }
+    }
+    global.Date = GrowthDay;
+    const MONDAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Bangkok' }).format(new Date());
+    D.todayLocal = () => MONDAY;
+    const born = new RealDate(Date.parse(MONDAY + 'T00:00:00Z') - 9 * 86400e3).toISOString().slice(0, 10);
+    const PTM = { ...PT, status: 'Active', dob: born, admissionDate: born, lengths: [], hcs: [] };
+    eq('the infant has no length or HC this week, and it is the growth day', D.weeklyGrowthMissing(PTM)?.missing, ['Length', 'HC']);
+    s = rec();
+    let failing = true; const stored = s.onUpdate;
+    s.onUpdate = (id, lm, e) => failing ? (failing = false, Promise.resolve({ ok: false, error: 'synthetic network failure' })) : stored(id, lm, e);
+    mount({ ...DOCTOR, patient: PTM, dol: 10, logDate: MONDAY, editEntry: row(below, { ts: MONDAY }), ...s });
+    setField('Current weight', 1550);
+    eq('1,500 → 1,550 g while the order is held: not the same order, and the phone line', [sameNote(), phoneNote()], ['', true]);
+    asked = 0; answer = 'on HFOV, not measured';
+    await settle(submitBtn());
+    eq('Submit asks the reason, and the save fails', [asked, s.saves().length], [1, 0]);
+    eq('…the reason is not stored yet: still not the same order, and the phone line', [sameNote(), phoneNote()], ['', true]);
+    await settle(submitBtn());
+    eq('…the next Submit sends ฉบับ 2 with the reason', [rev(s), s.sent?.calcInput.growthSkip?.reason], [2, 'on HFOV, not measured']);
+    answer = null;
+    global.Date = RealDate; D.todayLocal = todayWas;
+  }
 
   console.log(`\n${fail === 0 ? 'CURRENT WEIGHT, SAME ORDER 2026-12-27: ALL PASS' : `CURRENT WEIGHT, SAME ORDER 2026-12-27: ${fail} FAILED`} (${pass} passed)`);
   process.exit(fail === 0 ? 0 : 1);

@@ -3964,6 +3964,17 @@ function growthDayHolds(p, orderDate, skip, now) {
 // A reason counts for the DOL it was given on, or for the day it was given on
 // (`day`, YYYY-MM-DD in Bangkok), so a DOB corrected later that day, which
 // moves the DOL, does not undo it (Vera, 2026-11-22). A blank reason never counts.
+// True when a save the server wrote as a row of its own (res.revised) kept the
+// order's number: an I/O-only save, or Current weight corrected with the TPN as it
+// was (gas-backend.gs _ioOnlyRevision, _weightOnlyRevision). The ward is then told
+// the day was updated, not that a new version was made (Vera, 2026-12-27). A
+// backend that does not say which number it stored reads as a new version.
+// `replaced` is the row the save replaced, as the ward's log holds it.
+function savedSameOrder(replaced, res) {
+  const stored = Number(res && res.orderRev);
+  if (!(stored > 0) || !replaced) return false;
+  return stored === (Number(replaced.calcInput && replaced.calcInput.orderRev) || Number(replaced.revisionNumber) || 1);
+}
 function growthSkipCovers(skip, dol, day) {
   if (!skip || typeof skip !== "object" || String(skip.reason == null ? "" : skip.reason).trim() === "") return false;
   if (Number(skip.dol) === Number(dol)) return true;
@@ -4582,7 +4593,7 @@ window.NEOFEED_DATA = {
   // instead of trusting the stored (snapshot, goes stale) `dol` column;
   // admissionDol is the admission day's DOL, from the anchor.
   liveDol, dolAtDate, entryDol, admissionDol, daysBetweenDateStr,
-  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers,
+  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers, savedSameOrder,
   dobCredible, hasDolAnchor, dobFromAdmission, dobFromAdmitDol,
   // Growth-chart rows follow a corrected anchor (EditPatientModal)
   anchorShiftDays, moveGrowthRows,

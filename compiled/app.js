@@ -1271,7 +1271,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   };
   const handleUpdateToGAS = (entryId, expectedLastModified, sent) => {
     const id = active.sessionId;
-    const entry = withEntrySkip(sent, (log[id] || []).find((e) => e.entryId === entryId)?.calcInput?.entryLockSkip);
+    const replaced = (log[id] || []).find((e) => e.entryId === entryId);
+    const entry = withEntrySkip(sent, replaced?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -1296,7 +1297,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             supersededAt: ""
           }
         ]) }));
-        showToast(`สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
+        showToast(D_A.savedSameOrder(replaced, res) ? `อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว` : `สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
       } else if (res.ok) {
         setLog((prev) => ({ ...prev, [id]: (prev[id] || []).map((e) => e.entryId === entryId ? { ...e, ...entry, ts, lastModified: res.lastModified, lastModifiedBy: who } : e) }));
         showToast(`อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว`);

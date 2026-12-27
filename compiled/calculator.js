@@ -2027,6 +2027,7 @@ function Calculator({
   const reasonTitlesNow = alerts.filter((a) => a.level === "crit" && !a.noReason).map((a) => a.title);
   const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar && (critOverride?.alerts || []).every((t) => reasonTitlesNow.includes(t));
   const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
+  const growthSkipPending = !!growthSkipShown && growthSkipShown !== savedGrowthSkip;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter((a) => a.level === "crit" && !a.noReason);
   const critTitlesSeen = React.useRef([]);
   const critTitlesNow = criticalToConfirm.map((a) => a.title);
@@ -2346,6 +2347,7 @@ function Calculator({
     }
     const keyAtSave = formKey;
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
+    const sameOrderOnSaved = ioOnlyByDoctor && !!savedEntryId && !!savedSaver && !(savedTrial && !trialOrder);
     const nextOrderRev = !savedEntryId || savedTrial && !trialOrder ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
@@ -2484,12 +2486,14 @@ function Calculator({
         // later release that moves one can say which (heldFigureChanges). Not an
         // input either.
         printedFigures: printedFiguresOf(printedFigureInput),
-        // Whose order this stays, on a nurse's I/O-only save: the server writes the
-        // stored values whatever is sent; these keep the ward's copy right until the
-        // next sync. Not inputs.
-        ...ioOnlyOnOthers ? {
+        // Whose order this stays, on a nurse's I/O-only save, and on a doctor's save
+        // that keeps the order's number (sameOrderOnSaved: I/O, or Current weight with
+        // the TPN as it was; Vera, 2026-12-27): the server writes the stored values
+        // whatever is sent; these keep the ward's copy right until the next sync.
+        // Not inputs.
+        ...ioOnlyOnOthers || sameOrderOnSaved ? {
           orderBy: savedSaver === "(unknown)" ? String(editEntry?.submittedBy || "").toLowerCase() : savedSaver,
-          orderRev: savedMeta?.revision || 1,
+          orderRev: ioOnlyOnOthers ? savedMeta?.revision || 1 : nextOrderRev,
           orderAt: savedMeta?.at || ""
         } : { orderRev: nextOrderRev },
         ...figures ? { printJsonV: figures.v } : {},
@@ -2543,7 +2547,8 @@ function Calculator({
     }
     setSavedLastModified(res.lastModified);
     setSavedStatus(asDraft ? "draft" : "submitted");
-    setSavedSaver((prev) => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
+    const sameOrderKept = sameOrderOnSaved && (Number(res.orderRev) > 0 ? Number(res.orderRev) === (savedMeta?.revision || 1) : true);
+    setSavedSaver((prev) => (nurseIoOnly || sameOrderKept) && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
     setSavedTrial(D.isTrialOrder(sent));
@@ -3645,7 +3650,7 @@ function Calculator({
     /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14 }),
     " ",
     saving ? "กำลังบันทึก..." : "Save draft (บันทึกร่าง)"
-  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), weightOnlyByDoctorNow && dirty && !growthStop && !scratch && !centerPoint && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "same-order-note", role: "note", style: { fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม"), revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop) && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
+  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), weightOnlyByDoctorNow && dirty && !growthStop && !growthSkipPending && !scratch && !centerPoint && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "same-order-note", role: "note", style: { fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม"), revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop && !growthSkipPending) && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "print-ack",

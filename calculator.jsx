@@ -3138,6 +3138,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar
     && (critOverride?.alerts || []).every(t => reasonTitlesNow.includes(t));
   const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
+  // Monday's reason given in this visit and not stored with the order yet: handleSave
+  // counts it as a new version (growthSkipUnsaved), so the save panel must not say the
+  // order keeps its number (Vera, 2026-12-27).
+  const growthSkipPending = !!growthSkipShown && growthSkipShown !== savedGrowthSkip;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter(a => a.level === "crit" && !a.noReason);
   // A reason typed for some red lines does not confirm a line that appears after it:
   // the box empties when a new line joins (Vera on PR #314).
@@ -3573,6 +3577,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const keyAtSave = formKey;
     // A nurse's save on an order another account owns: by now it is I/O only.
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
+    // A doctor's save that keeps a saved order's number: it stays its author's, at its Submit time.
+    const sameOrderOnSaved = ioOnlyByDoctor && !!savedEntryId && !!savedSaver && !(savedTrial && !trialOrder);
     // The order's next revision, as the server will count it (gas-backend.gs
     // orderRevNext): a submitted order is revised, a draft keeps its number. The
     // server's stamp is what is stored; this keeps the ward's copy right until the
@@ -3662,12 +3668,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         // later release that moves one can say which (heldFigureChanges). Not an
         // input either.
         printedFigures: printedFiguresOf(printedFigureInput),
-        // Whose order this stays, on a nurse's I/O-only save: the server writes the
-        // stored values whatever is sent; these keep the ward's copy right until the
-        // next sync. Not inputs.
-        ...(ioOnlyOnOthers
+        // Whose order this stays, on a nurse's I/O-only save, and on a doctor's save
+        // that keeps the order's number (sameOrderOnSaved: I/O, or Current weight with
+        // the TPN as it was; Vera, 2026-12-27): the server writes the stored values
+        // whatever is sent; these keep the ward's copy right until the next sync.
+        // Not inputs.
+        ...(ioOnlyOnOthers || sameOrderOnSaved
           ? { orderBy: savedSaver === "(unknown)" ? String(editEntry?.submittedBy || "").toLowerCase() : savedSaver,
-              orderRev: savedMeta?.revision || 1, orderAt: savedMeta?.at || "" }
+              orderRev: ioOnlyOnOthers ? savedMeta?.revision || 1 : nextOrderRev, orderAt: savedMeta?.at || "" }
           : { orderRev: nextOrderRev }),
         ...(figures ? { printJsonV: figures.v } : {}),
         // replacesTpn: this row replaces a submitted order of its day that had
@@ -3733,8 +3741,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     }
     setSavedLastModified(res.lastModified);
     setSavedStatus(asDraft ? "draft" : "submitted");
-    // A nurse's save on another account's draft was I/O only: it stays theirs.
-    setSavedSaver(prev => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
+    // A nurse's save on another account's draft was I/O only: it stays theirs. So does an
+    // order whose number a doctor's save kept, unless the server stored another number.
+    const sameOrderKept = sameOrderOnSaved && (Number(res.orderRev) > 0 ? Number(res.orderRev) === (savedMeta?.revision || 1) : true);
+    setSavedSaver(prev => (nurseIoOnly || sameOrderKept) && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
     setSavedTrial(D.isTrialOrder(sent)); setSavedAtRoom(D.isRoomOrder(sent));
@@ -5551,13 +5561,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
             )}
             {/* Only Current weight corrected, the TPN as submitted (weightOnlyByDoctorNow): the
                 save keeps the order's number, so the doctor is told so, not to phone the room.
-                Not while Monday's length and HC hold the order: that save is a new version. */}
-            {weightOnlyByDoctorNow && dirty && !growthStop && !scratch && !centerPoint && !ordersReadOnly && (
+                Not while Monday's length and HC hold the order, nor while their reason, given in
+                this visit, is not stored yet (a save that failed): that save is a new version. */}
+            {weightOnlyByDoctorNow && dirty && !growthStop && !growthSkipPending && !scratch && !centerPoint && !ordersReadOnly && (
               <div className="same-order-note" role="note" style={{ fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
                 แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN <span className="num">{fmt(wtG, 0)}</span> g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม
               </div>
             )}
-            {revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop) && (
+            {revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop && !growthSkipPending) && (
               <div className="revise-phone-note" style={{ fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
                 {growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0
                   ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย"
