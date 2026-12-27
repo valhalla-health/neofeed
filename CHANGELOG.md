@@ -9,6 +9,10 @@ verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 
 ## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
 
+`STATUS.md` also catches up, as it asks of the next PR after a release: the ✅ entry is release #380 (`f68e1e2`, backend
+`@86`, written from the record on that PR), and the entry for #376 and the 📝 entry #380 made live are at the top of
+`STATUS-HISTORY.md`, unchanged.
+
 Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculator.jsx`, the five cases of `CR-NO-TPN-MILK-CHECK`,
 `test/verify-milk-check-1227.cjs`. Wording and one line break only: no rule, condition or figure moves.
 
@@ -16,8 +20,11 @@ Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculat
   of this day did not do that. The editor read the 12 new strings and marked 9.
 - **One word for one act.** The red line and the two notices said "ตรวจนม"; the tick, its chip and its button say "เช็กนม",
   as `registry.jsx` and `log.jsx` already do. All say "เช็กนม" now ("ตรวจนม" can also be read as a breast examination).
-- **The notice under a saved weight** reads "บันทึกแค่น้ำหนัก ยังค้างใน Needs entry", then what to do. The nurse's line has a
-  space before "แล้ว Submit ใบสั่ง": without it "สารน้ำแล้ว" read as fluids already checked.
+- **The notice under a saved measurement** reads "ลงแค่ค่าที่วัด เลยยังค้างใน Needs entry", then what to do. The editor's
+  first line was "บันทึกแค่น้ำหนัก …"; a cold read of the commit found it untrue after a length or a head circumference
+  saved alone (`fenton.jsx` saves either without a weight, and Mondays ask for both), so it names no measurement, and
+  the editor read the new line again. The nurse's line ends "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit": the
+  earlier "…สารน้ำแล้ว Submit ใบสั่ง" read as fluids already checked, and as a Submit the nurse presses, which she cannot.
 - **The toast after the nurses' I/O** is shorter, for its 4.2 seconds. A nurse or read-only account:
   "… แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้". A doctor: "… แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry".
   The opening ("บันทึกน้ำหนักแล้ว", "บันทึก I/O ประจำวันแล้ว") and the day (วันนี้, เมื่อวาน) are built as before.
@@ -27,7 +34,9 @@ Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculat
   also saves a length or a head circumference alone, so "บันทึกน้ำหนักแล้ว" would be untrue there. The red line keeps its
   "—" after "คำสั่งนี้ไม่มี TPN": the line above it on the same panel (`noTpnUntickedText`) and the calculator's other red
   lines are written that way, and changing them all is its own piece of work.
-- **Tests.** `verify-milk-check-1227.cjs` 86 pass, `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
+- **Tests.** `verify-milk-check-1227.cjs` 93 pass; its new scenario 8b (a length saved alone) fails on the commit before
+  the notice named no measurement, and 13b and 13c read the toast a doctor gets and the toast that names yesterday.
+  `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
   `verify-no-tpn-1101.cjs` 87 pass, on the rebuilt `compiled/`. Seen on dev local at phone size with made-up infants: the
   notice after a weight-only save and its button, the tick, the red line and its button, the tick coming off on a changed feed.
 - **Not done.** The nurses' I/O toast was not reached on dev local (the harness reads it). Not seen on a ward phone.

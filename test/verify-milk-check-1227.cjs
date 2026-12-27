@@ -280,7 +280,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('8.3 the weight was sent', t.callsOf('updateWeights').length, 1);
     A.ok('8.4 …and no order was', t.callsOf('logDailyNutrition').length + t.callsOf('updateDailyNutrition').length === 0);
     A.ok('8.5 the notice says the order is still owed', /บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('8.6 …and that a weight alone does not clear Needs entry', /บันทึกแค่น้ำหนัก ยังค้างใน Needs entry/.test(t.nudgeText()), t.nudgeText());
+    A.ok('8.6 …and that a measurement alone does not clear Needs entry', /ลงแค่ค่าที่วัด เลยยังค้างใน Needs entry/.test(t.nudgeText()), t.nudgeText());
     const go = t.btn(/^ไปลงใบสั่ง$/, t.nudge());
     A.ok('8.7 …with a button to the order', !!go);
     await t.click(go); await t.flush();
@@ -290,6 +290,18 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('8.10 …holding the last order\'s feeds', [t.fieldInput('Volume(mL/feed)')?.value, t.fieldInput('Frequency')?.value], ['12', '8']);
     const submit = () => [...t.window.document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Submit');
     A.ok('8.11 …and Submit waits for the tick', submit()?.disabled === true && !!t.window.document.querySelector('.milk-unchecked'), submit()?.disabled);
+  },
+
+  async 'growth-length-only'(A) {
+    console.log('\n── 8b · a length saved alone: the notice names no weight ──');
+    const t = await app({ log: { 'AA-BW900': [feeds(addDays(TODAY, -4))] } });
+    await t.open(); await t.rail(/Growth chart/);
+    await t.typeInto(t.box('Length'), 38);
+    await t.click(t.btn(/Save measurement|Update measurement/));
+    for (let i = 0; i < 4; i++) await t.flush();
+    A.eq('8b.1 the length was sent', t.callsOf('updateWeights').length, 1);
+    A.ok('8b.2 the notice shows', /บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
+    A.ok('8b.3 …and does not say a weight was saved', !/น้ำหนัก/.test(t.nudgeText()), t.nudgeText());
   },
 
   async 'growth-quiet'(A) {
@@ -366,7 +378,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     const t = await app({ session: NURSE, log: {} });
     await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
     A.ok('12.1 the notice shows', /ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
-    A.ok('12.2 …asking her to tell the doctor', /แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้ว Submit ใบสั่ง/.test(t.nudgeText()), t.nudgeText());
+    A.ok('12.2 …asking her to tell the doctor', /แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit/.test(t.nudgeText()), t.nudgeText());
     A.ok('12.3 …with no button', !t.nudge().querySelector('button'));
   },
 
@@ -387,6 +399,42 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.eq('13.1 the weight was sent', t.callsOf('updateWeights').length, 1);
     A.ok('13.2 the toast says it is saved, and that the order is still owed',
       t.toasts().includes('⚠ บันทึกน้ำหนักแล้ว แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้'), t.toasts());
+  },
+
+  async 'io-weight-doctor'(A) {
+    console.log('\n── 13b · the same save by a doctor: the toast does not send her to a doctor ──');
+    const t = boot({ patients: [mkPatient()], log: {}, session: DOCTOR });
+    t.quiet();
+    t.server.hooks.getActivePatients = () => ({ after: (data) => { data.nursing = {}; } });
+    await t.start();
+    const doc = t.window.document;
+    await t.pickWard('NICU'); await t.openPatientRow(/AA/);
+    await t.click(doc.querySelector('.nio-add'));
+    const modal = () => doc.querySelector('.nursing-modal');
+    await t.typeInto(t.fieldInput('น้ำหนัก', modal()), '955');
+    await t.click([...modal().querySelectorAll('button')].find(b => b.textContent.trim() === 'บันทึก'));
+    await t.flush(); await t.flush();
+    A.eq('13b.1 the weight was sent', t.callsOf('updateWeights').length, 1);
+    A.ok('13b.2 the toast says the order of today is not written yet',
+      t.toasts().includes('⚠ บันทึกน้ำหนักแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry'), t.toasts());
+  },
+
+  async 'io-weight-yesterday'(A) {
+    console.log('\n── 13c · the ward\'s lock asks for yesterday: the toast names yesterday ──');
+    const t = boot({ patients: [mkPatient()], log: {}, session: NURSE, entryLock: true });
+    t.quiet();
+    t.server.hooks.getActivePatients = () => ({ after: (data) => { data.nursing = {}; } });
+    await t.start();
+    const doc = t.window.document;
+    await t.pickWard('NICU'); await t.openPatientRow(/AA/);
+    await t.click(doc.querySelector('.nio-add'));
+    const modal = () => doc.querySelector('.nursing-modal');
+    await t.typeInto(t.fieldInput('น้ำหนัก', modal()), '955');
+    await t.click([...modal().querySelectorAll('button')].find(b => b.textContent.trim() === 'บันทึก'));
+    await t.flush(); await t.flush();
+    A.eq('13c.1 the weight was sent', t.callsOf('updateWeights').length, 1);
+    A.ok('13c.2 the toast names yesterday\'s order',
+      t.toasts().includes('⚠ บันทึกน้ำหนักแล้ว แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของเมื่อวาน'), t.toasts());
   },
 
   async 'io-weight-quiet'(A) {
