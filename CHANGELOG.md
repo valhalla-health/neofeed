@@ -30,9 +30,10 @@ Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submi
   server has taken the weight, and reads the ward's lock through `entryGapsFor`: with today's order begun it names today and opens
   the draft, and with today's Submitted it does not show. The revised TPN order and the feed-change rule go further than Pp's
   words; they are for her to confirm.
-- **Tests.** `verify-milk-check-1227.cjs`, 85 checks, red on `main` (15 fail before the first scenario finishes); the eight added
+- **Tests.** `verify-milk-check-1227.cjs`, 86 checks, red on `main` (15 fail before the first scenario finishes); the eight added
   after Vera's review fail on the commit before her fixes, except the restored draft, whose case the feed-change rule also
-  catches. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
+  catches. A second review (NO BLOCK, one finding): a new Current weight below birth weight, where the dosing weight
+  does not move, takes the tick off too. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
   the case names it. Thirteen harnesses that submit a feeds-only order now tick it too, with no expectation changed.
 - **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
 

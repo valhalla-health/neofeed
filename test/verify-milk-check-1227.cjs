@@ -184,6 +184,13 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     console.log('\n── 4 · a new weight takes the tick off ──');
     setField('Current weight', 1050);
     A.ok('4.1 the weight changed after the tick: unticked, Submit disabled', milk()?.checked === false && button('Submit')?.disabled === true);
+    // Below birth weight the order is dosed on birth weight, so the dosing weight
+    // does not move with the weight typed. It is still a new weight (Vera, 2026-12-27 (2)).
+    setField('Current weight', 980);
+    tickBox(milk(), true);
+    setField('Current weight', 950);
+    A.ok('4.1b a new weight below birth weight (980 to 950 g, dosed on 1000) takes it off too', milk()?.checked === false && button('Submit')?.disabled === true);
+    setField('Current weight', 1050);
     setField('Volume(mL/feed)', 13);
     tickBox(milk(), true);
     setField('Frequency', 7);

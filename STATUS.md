@@ -13,7 +13,7 @@
 
 > ✅ **2026-12-25 — Release #372 is live on both hosts (`release-2026-12-25-pr372`, `44ed3ae`), with #368, #370 and #371; the backend is at `@85`.** `verify-release.mjs` had 0 failures. The backend went first, then the frontend, then `applySkWardsGrant`, which gave 94 doctors SK15A, SK6 and PICU. The ward sees the "ยา + Filter" tab, the GIR target line by day and term or preterm, and สก.'s first three wards, open for trial. Rollback: frontend `release-2026-12-25-pr367` (`9242658`); backend `@84`, after any infant on those three wards is moved or discharged. Not tried: a signed-in session on the live app.
 
-> 📝 **2026-12-27 — A feeds-only ("No TPN") order that is not yet Submitted opens Step 2 by itself and cannot be Submitted until "เช็กนมแล้ว" is ticked (`CR-NO-TPN-MILK-CHECK`), and a weight saved alone on an infant whose order is still owed says so, with a button to the order. Branch `claude/need-entry-milk-review`; not released.** Frontend only, no dose or printed figure moves. `CHANGELOG.md` 2026-12-27.
+> 📝 **2026-12-27 — A feeds-only ("No TPN") order that is not yet Submitted, or a Submitted TPN order revised to No TPN, opens Step 2 by itself and cannot be Submitted until "เช็กนมแล้ว" is ticked (`CR-NO-TPN-MILK-CHECK`), and a weight saved alone on an infant whose order is still owed says so, with a button to the order. Branch `claude/need-entry-milk-review`; not released.** Frontend only, no dose or printed figure moves. `CHANGELOG.md` 2026-12-27.
 
 > 📝 **2026-12-26 — The GIR trend graph leaves out days on milk alone (no TPN, lipid or other IV). Branch `claude/gir-trend-full-feeds`; not released.**
 

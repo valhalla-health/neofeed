@@ -800,7 +800,7 @@ opens by itself on such an order (`milkCheckDue`). It is asked of an order not y
 submitted order with TPN that is being revised to No TPN (`savedHadTpn`), the day milk becomes all the infant
 is given. A new order after a No TPN one arrives with yesterday's milk, kcal/oz, volume and frequency already
 in Step 2, which is folded; the tick is the person saying those are what the infant is given today. It is for
-the figures on screen: a new weight (every mL/kg/d moves with it), a feed changed after it (milk, kcal/oz,
+the figures on screen: a new Current weight or TPN calc. weight (every mL/kg/d moves with it), a feed changed after it (milk, kcal/oz,
 volume, frequency, a second feed, MEN) or a restored unsaved draft takes it off. The tick is asked on screen
 only and is not saved: a draft can be kept without it (and carries the stop), and a draft reopened asks
 again. A submitted feeds-only order reopened or revised is not asked again. A bag or lipid order has no tick

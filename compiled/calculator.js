@@ -874,7 +874,7 @@ function Calculator({
     () => {
       setMilkChecked(false);
     },
-    [wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]
+    [curWtG, wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]
   );
   React.useEffect(() => {
     if (milkCheckDue) setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
