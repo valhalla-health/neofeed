@@ -690,7 +690,11 @@ function fillForm(sc, e, scratch) {
   setField('Vitamin D', sc.vitD);
   // An order with no bag and no lipid is submitted with "No TPN" ticked
   // (CR-NO-TPN-TICK, Pp 2026-11-01). It holds nothing to clear here.
-  if (noTpnScenario(sc)) setCheck('No TPN', true);
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+  if (noTpnScenario(sc)) {
+    setCheck('No TPN', true);
+    if (container.querySelector('label.milk-check')) setCheck('เช็กนมแล้ว', true);   // the quick calc has none
+  }
 }
 
 // ── run one scenario ────────────────────────────────────────────────────────

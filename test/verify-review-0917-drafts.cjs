@@ -256,6 +256,8 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
       // (CR-NO-TPN-TICK, CR-NO-TPN-EN, 2026-11-01).
       setField('Volume(mL/feed)', 10); setField('Frequency', 8);
       act(() => { container.querySelector('label.no-tpn-chk input').click(); });
+      // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+      act(() => { container.querySelector('label.milk-check input').click(); });
       await clickAsync(saveBtn());
       eq('…saved as the 18th', logged[1] && logged[1].ts, '2026-09-18');
       eq('…with the live DOL', logged[1] && logged[1].dol, 12);

@@ -36,6 +36,9 @@ const fillRequired = async (t) => {
   await t.typeInto(t.fieldInput('Frequency'), 8);
   const box = document.querySelector('label.no-tpn-chk input');
   if (box && !box.checked) await t.click(box);
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+  const milk = document.querySelector('label.milk-check input');
+  if (milk && !milk.checked) await t.click(milk);
 };
 const saveButton = () => [...document.querySelectorAll('button')].find(b => ['Submit', 'บันทึก'].includes(b.textContent.trim()));
 const hasLoginScreen = () => !!document.querySelector('.login-wrap');
