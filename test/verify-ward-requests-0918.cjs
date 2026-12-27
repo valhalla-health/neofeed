@@ -573,6 +573,8 @@ function screenshotOrder({ men = true, vol = 5, freq = 8, tpnMl = 180 } = {}) {
     near('…but nothing is prepared: 0 mL/day', prepared(), 0, 1);
     // An order with no TPN is submitted with "No TPN" ticked (CR-NO-TPN-TICK, 2026-11-01).
     act(() => { container.querySelector('label.no-tpn-chk input').click(); });
+    // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+    act(() => { container.querySelector('label.milk-check input').click(); });
     await save();
     // Until 2026-11-01 this order printed a form asking for no bag, no heparin
     // volume and no vitamin mL. A No TPN order is never printed now (Pp), so no

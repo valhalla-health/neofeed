@@ -972,6 +972,20 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId)
     || (log[p.sessionId] || []).some(e => D_A.normalizeDateStr(e.ts) === D_A.todayLocal())
     ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  // A weight saved alone does not answer Needs entry: only a Submitted order
+  // does (data.js needsEntryOn). After a measurement is saved on the Growth page,
+  // or a weight with the nurses' I/O, the page says the order is still owed and offers the
+  // way to it (Pp, 2026-12-27: a junior entered only the weight). The day that
+  // is owed: yesterday, where the ward's lock asks for it, else today.
+  const [weightNudge, setWeightNudge] = React.useState(null);   // { id, day }: whose save, and on which day
+  const orderOwedDay = (p) => {
+    if (!p || !D_A.isOnUnit(p)) return null;
+    const today = D_A.todayLocal();
+    // entryGapsFor, not the bare rule: once today's order is begun, or a reason
+    // given, the lock no longer asks for yesterday, and neither does this (Vera).
+    if (entryGapsFor(p).some(g => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today, -1);
+    return D_A.needsEntryOn(log[p.sessionId], today) ? today : null;
+  };
   // A tap on a name in the notice: that infant's order for that day, or the draft
   // already there. Declared after the [activeId] reset, as printJob above.
   const [entryDayJob, setEntryDayJob] = React.useState(null);
@@ -2179,7 +2193,17 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         return { ok: true };
       }
     }
-    showToast(entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว");
+    // A weight alone leaves the order owed (see weightNudge): say so here too,
+    // as a warning, which stays up long enough to read and carries no "✓".
+    const saved = entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว";
+    const owed = weightG != null ? orderOwedDay(patients.find(p => p.sessionId === id)) : null;
+    if (!owed) showToast(saved);
+    else {
+      const day = owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้";
+      showToast(ordersReadOnly || role === "nurse"
+        ? `${saved} แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของ${day}`
+        : `${saved} แต่ยังไม่ได้ลงใบสั่งของ${day} ยังค้างใน Needs entry`, "error");
+    }
     return { ok: true };
   };
   // Admin only (gated where this is passed down), audited server-side.
@@ -2975,9 +2999,36 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                   </div>
                 );
               })()}
-              <FentonChart patient={active} entries={log[activeId] || []} currentDol={dol} onUpdate={(weights) =>
-                handleWeightUpdate(active.sessionId, weights)
-              } onPrint={() => window.print()} />
+              {weightNudge?.id === activeId && weightNudge.day === D_A.todayLocal() && orderOwedDay(active) && (() => {
+                const day = orderOwedDay(active), yesterday = day !== D_A.todayLocal();
+                return (
+                  <div className="weight-only-nudge" role="status" style={{ padding: "12px 14px", background: "var(--warn-bg)",
+                    border: "1px solid var(--warn-line)", borderRadius: 10, marginBottom: 12, display: "flex",
+                    alignItems: "center", gap: 12, flexWrap: "wrap", color: "var(--warn-ink)", fontSize: 13.5, lineHeight: 1.5 }}>
+                    <span style={{ flex: "1 1 220px" }}>
+                      <strong>บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ{yesterday ? "เมื่อวาน" : "วันนี้"}</strong>
+                      <span style={{ display: "block", fontSize: 12.5 }}>
+                        ยังค้างใน Needs entry {ordersReadOnly || role === "nurse"
+                          ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit"
+                          : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit"}
+                      </span>
+                    </span>
+                    {!(ordersReadOnly || role === "nurse") && (
+                      <button type="button" className="btn primary" style={{ minHeight: 44 }}
+                        onClick={() => (yesterday ? openEntryDay(activeId, day) : startAddToday())}>ไปลงใบสั่ง</button>
+                    )}
+                  </div>
+                );
+              })()}
+              <FentonChart patient={active} entries={log[activeId] || []} currentDol={dol} onUpdate={(weights) => {
+                const id = active.sessionId;
+                const sent = handleWeightUpdate(id, weights);
+                // Only once the server has taken it: a refused weight is rolled
+                // back, and the notice must not say it was saved (Vera).
+                setWeightNudge(null);
+                if (sent !== false) sent.then(res => { if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() }); });
+                return sent;
+              }} onPrint={() => window.print()} />
               <GrowthPrintSheet patient={active} entries={log[activeId] || []} currentDol={dol} />
             </>
           }

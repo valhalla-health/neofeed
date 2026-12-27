@@ -600,6 +600,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const [entrySkips, setEntrySkips] = React.useState({});
   const entrySkipFor = (id) => entrySkips[id]?.day === D_A.todayLocal() ? entrySkips[id] : null;
   const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId) || (log[p.sessionId] || []).some((e) => D_A.normalizeDateStr(e.ts) === D_A.todayLocal()) ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  const [weightNudge, setWeightNudge] = React.useState(null);
+  const orderOwedDay = (p) => {
+    if (!p || !D_A.isOnUnit(p)) return null;
+    const today2 = D_A.todayLocal();
+    if (entryGapsFor(p).some((g) => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today2, -1);
+    return D_A.needsEntryOn(log[p.sessionId], today2) ? today2 : null;
+  };
   const [entryDayJob, setEntryDayJob] = React.useState(null);
   const openEntryDay = (sessionId, date) => {
     setEntryDayJob({ sessionId, date });
@@ -1397,7 +1404,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         return { ok: true };
       }
     }
-    showToast(entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว");
+    const saved = entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว";
+    const owed = weightG != null ? orderOwedDay(patients.find((p) => p.sessionId === id)) : null;
+    if (!owed) showToast(saved);
+    else {
+      const day = owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้";
+      showToast(ordersReadOnly || role === "nurse" ? `${saved} แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของ${day}` : `${saved} แต่ยังไม่ได้ลงใบสั่งของ${day} ยังค้างใน Needs entry`, "error");
+    }
     return { ok: true };
   };
   const handleNursingDelete = (record) => {
@@ -1984,7 +1997,40 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       fontSize: 13.5,
       lineHeight: 1.5
     } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "วันจันทร์: วัด Length และ HC ประจำสัปดาห์"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังไม่มี ", missing, " ของสัปดาห์นี้ (วัดล่าสุดเกิน ", D_A.GROWTH_FRESH_DAYS, " วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => goTo("log") }, "ไว้ทีหลัง"));
-  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => handleWeightUpdate(active.sessionId, weights), onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
+  })(), weightNudge?.id === activeId && weightNudge.day === D_A.todayLocal() && orderOwedDay(active) && (() => {
+    const day = orderOwedDay(active), yesterday = day !== D_A.todayLocal();
+    return /* @__PURE__ */ React.createElement("div", { className: "weight-only-nudge", role: "status", style: {
+      padding: "12px 14px",
+      background: "var(--warn-bg)",
+      border: "1px solid var(--warn-line)",
+      borderRadius: 10,
+      marginBottom: 12,
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      flexWrap: "wrap",
+      color: "var(--warn-ink)",
+      fontSize: 13.5,
+      lineHeight: 1.5
+    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ", yesterday ? "เมื่อวาน" : "วันนี้"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังค้างใน Needs entry ", ordersReadOnly || role === "nurse" ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit" : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit")), !(ordersReadOnly || role === "nurse") && /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "btn primary",
+        style: { minHeight: 44 },
+        onClick: () => yesterday ? openEntryDay(activeId, day) : startAddToday()
+      },
+      "ไปลงใบสั่ง"
+    ));
+  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => {
+    const id = active.sessionId;
+    const sent = handleWeightUpdate(id, weights);
+    setWeightNudge(null);
+    if (sent !== false) sent.then((res) => {
+      if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() });
+    });
+    return sent;
+  }, onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
     DailyLog,
     {
       patient: active,

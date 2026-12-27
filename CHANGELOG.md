@@ -7,7 +7,7 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-27 (2) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
+## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
 
 Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
 `same-order-note`), `gas-backend.gs` (`_weightOnlyRevision`, `_weightOnlyEntryFrom`, `_sameStoredFigures`, `updateDailyNutrition`,
@@ -68,6 +68,71 @@ Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWei
   - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
     Submit, reached by opening the order from the log. Put to Pp.
 
+## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
+
+`STATUS.md` also catches up, as it asks of the next PR after a release: the ✅ entry is release #380 (`f68e1e2`, backend
+`@86`, written from the record on that PR), and the entry for #376 and the 📝 entry #380 made live are at the top of
+`STATUS-HISTORY.md`, unchanged.
+
+Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculator.jsx`, the five cases of `CR-NO-TPN-MILK-CHECK`,
+`test/verify-milk-check-1227.cjs`. Wording and one line break only: no rule, condition or figure moves.
+
+- **Why.** Pp's rule is that Thai on a screen is read by the Thai checker and a Thai editor before it ships. The first entry
+  of this day did not do that. The editor read the 12 new strings and marked 9.
+- **One word for one act.** The red line and the two notices said "ตรวจนม"; the tick, its chip and its button say "เช็กนม",
+  as `registry.jsx` and `log.jsx` already do. All say "เช็กนม" now ("ตรวจนม" can also be read as a breast examination).
+- **The notice under a saved measurement** reads "ยังค้างใน Needs entry", then what to do. It no longer says what was
+  entered: two cold reads each found such a clause untrue somewhere. "บันทึกแค่น้ำหนัก" (the editor's first line) is
+  wrong after a length or a head circumference saved alone (`fenton.jsx` saves either without a weight, and Mondays
+  ask for both); "ลงแค่ค่าที่วัด" is wrong over a saved draft that already holds the feeds. The heading gives the
+  reason, that the order is not entered. The nurse's line ends "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit": the
+  earlier "…สารน้ำแล้ว Submit ใบสั่ง" read as fluids already checked, and as a Submit the nurse presses, which she cannot.
+- **The toast after the nurses' I/O** is shorter, for its 4.2 seconds. A nurse or read-only account:
+  "… แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้". A doctor: "… แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry".
+  The opening ("บันทึกน้ำหนักแล้ว", "บันทึก I/O ประจำวันแล้ว") and the day (วันนี้, เมื่อวาน) are built as before.
+- **The button on the red line** reads "ไปเช็กนมที่ Step 2", one verb phrase like "ไปลงใบสั่ง". **Under the tick**, the total
+  ("รวม … mL/kg/d") is on its own line.
+- **Two of the editor's rows were not taken.** The notice's heading stays "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ…": the Growth page
+  also saves a length or a head circumference alone, so "บันทึกน้ำหนักแล้ว" would be untrue there. The red line keeps its
+  "—" after "คำสั่งนี้ไม่มี TPN": the line above it on the same panel (`noTpnUntickedText`) and the calculator's other red
+  lines are written that way, and changing them all is its own piece of work.
+- **Tests.** `verify-milk-check-1227.cjs` 94 pass; its new scenario 8b (a length saved alone) fails on the commit before
+  the notice named no measurement, 10.1b (a draft for today) on the commit before the clause was dropped, and 13b and
+  13c read the toast a doctor gets and the toast that names yesterday.
+  `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
+  `verify-no-tpn-1101.cjs` 87 pass, on the rebuilt `compiled/`. Seen on dev local at phone size with made-up infants: the
+  notice after a weight-only save and its button, the tick, the red line and its button, the tick coming off on a changed feed.
+- **Not done.** The nurses' I/O toast was not reached on dev local (the harness reads it). Not seen on a ward phone.
+
+## Session 2026-12-27 — A feeds-only order waits for the milk to be looked at, and a weight saved alone says the order is still owed
+
+Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submitStops`), `app.jsx` (`weightNudge`, `orderOwedDay`,
+`handleNursingSave`), the rule `CR-NO-TPN-MILK-CHECK`, `test/verify-milk-check-1227.cjs`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays; the backend is unchanged (it already refuses a submitted row that carries any stop ID).
+
+- **Pp's report.** With Needs entry showing, a junior entered only the weight. That does not clear it (only a Submitted order
+  does), and on an infant on milk alone the next order arrives with yesterday's feeds already in Step 2, folded, so it could be
+  submitted without anyone looking at them. Of the two ways offered she chose both ("ทำตามแบบ 1+2").
+- **1 · The weight-only notice.** After a measurement is saved on the Growth page of an infant whose order is still owed, a notice
+  above the chart says the order is not entered and that a weight alone does not clear Needs entry, with a button to the order:
+  today's new order, today's draft, or yesterday's where the ward's lock asks for yesterday. A nurse account gets the notice with
+  no button ("แจ้งแพทย์…"). A weight saved with the nurses' I/O says the same in its toast, as a warning. Nothing shows where no
+  order is owed (today's is Submitted, or a feeds-only infant inside its 3 days).
+- **2 · The milk tick.** On an order ticked "No TPN", Step 2 opens by itself and Submit is disabled until "เช็กนมแล้ว" at its foot
+  is ticked; the red line beside Submit has a button that opens Step 2 at the tick. It is a stop (`CR-NO-TPN-MILK-CHECK`, in
+  `calcInput.stops` on a draft), asked on screen and saved nowhere, so a draft reopened asks again. Not asked on an order with a
+  bag or lipid, of a nurse account, on the quick calc or Center Point, nor of a Submitted feeds-only order being revised.
+- **After Vera's review** (NO BLOCK, four findings). The tick comes off on a new weight, on a feed changed after it and on a
+  restored unsaved draft. A Submitted TPN order revised to No TPN the same day is asked too. The Growth notice shows only once the
+  server has taken the weight, and reads the ward's lock through `entryGapsFor`: with today's order begun it names today and opens
+  the draft, and with today's Submitted it does not show. The revised TPN order and the feed-change rule go further than Pp's
+  words; they are for her to confirm.
+- **Tests.** `verify-milk-check-1227.cjs`, 86 checks, red on `main` (15 fail before the first scenario finishes); the eight added
+  after Vera's review fail on the commit before her fixes, except the restored draft, whose case the feed-change rule also
+  catches. A second review (NO BLOCK, one finding): a new Current weight below birth weight, where the dosing weight
+  does not move, takes the tick off too. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
+  the case names it. Thirteen harnesses that submit a feeds-only order now tick it too, with no expectation changed.
+- **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 
 Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in `gas-backend.gs` and `tpn-room-core.js`,

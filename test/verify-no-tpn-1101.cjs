@@ -85,7 +85,10 @@ function setNoTpn(want) {
   const box = noTpnBox();
   if (!box) throw new Error('no "ไม่มี TPN" tick');
   if (box.checked !== want) act(() => { box.click(); });
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+  if (want) tickMilk();
 }
+const tickMilk = () => { const b = container.querySelector('label.milk-check input'); if (b && !b.checked) act(() => { b.click(); }); };
 
 const patient = { sessionId: 'NT-1101', name: 'NT', bw: 1000, currentBed: 'NICU 5', diagnosis: '-',
   weights: [{ dol: 1, w: 1000 }], admissionDate: '2026-10-20' };

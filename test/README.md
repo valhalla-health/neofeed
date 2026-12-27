@@ -2542,3 +2542,17 @@ same order, a weight under a dosed weight that is not the birth weight, and a we
 still read as a signed version; a DOL that moved since Submit, and the panel's line when the server stores another number
 than the save was sent as. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
 React dev dependencies. Red on `main` (`8c18f1e`).
+
+## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
+
+`verify-milk-check-1227.cjs` (94 checks). `calculator` mounts the real `<Calculator>`: a feeds-only order saved one day, the
+next day's order opened from it with only Step 1 and Step 2 open, yesterday's feeds in it, Submit disabled for the milk alone,
+a draft that carries `CR-NO-TPN-MILK-CHECK`, the red line's button back to the tick, a new weight, a changed feed and a restored draft taking the tick off, a Submitted TPN order revised to No TPN, and who
+is not asked (a bag, a Submitted order revised, a nurse account, the quick calc, Center Point). The other scenarios boot the
+whole app on `review-0917-boot.cjs`: the notice after a weight is saved on the Growth page (today, a draft, yesterday under the
+ward's lock, a nurse), none for a weight the server refused or where no order is owed, and the nurses' I/O toast. Red on `main` (15 fail).
+`verify-clinical-rules.cjs` ticks "เช็กนมแล้ว" for a feeds-only case unless the case names it. Thirteen harnesses that submit a
+feeds-only order tick it after "No TPN": `verify-calc-oracle`, `verify-calc-sum`, `verify-incident-gaps-1021`,
+`verify-no-tpn-1101`, `verify-required-log-fields`, `verify-review-0917-calc`, `-drafts` and `-sync`,
+`verify-revise-phone-1103`, `verify-sticker-figures-1030`, `verify-tpn-answers-1027`, `verify-tpn-calc-weight` and
+`verify-ward-requests-0918`. No expectation in them changed.
