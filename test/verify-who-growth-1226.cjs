@@ -15,11 +15,12 @@
 //   §5  A measurement past 42 weeks reads the centile WHO's daily table gives,
 //       for each measure and sex, and is marked "WHO". At exactly 42+0 it is
 //       still Fenton's.
-//   §5b An infant born at 37+0 or later is read at age since birth, one born
-//       at 36+6 at corrected age. A DOL-1 point past 42 weeks has no centile,
-//       and the readout says why. The last WHO day (26 weeks old) reads the
-//       last row for every birth from 37+0 to 43+6, and the note gives the
-//       step at 42 weeks for this infant.
+//   §5b An infant born at 37+0 or later is on WHO from birth, at age since
+//       birth, on an axis of age; one born at 36+6 is read at corrected age
+//       past 42 weeks. The DOL-1 point stays a size at birth on Fenton. A
+//       DOL-1 point past 42 weeks has no centile, and the readout says why.
+//       The last WHO day (26 weeks old) reads the last row for every birth
+//       from 37+0 to 43+6.
 //   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
 //
 // NEGATIVE CONTROL: on f22bccc (the commit before) 36 checks go red: all of §1
@@ -240,30 +241,52 @@ const infant = (sex, points) => ({
     ok('born at any age from 23+0 to 41+6, the day of 42+0 is PMA 42 exactly', exact.length === 0, exact);
   });
 
-  await section('§5b Born at term: age since birth', async () => {
+  await section('§5b Born at term: WHO from birth, at age since birth', async () => {
     const born = (sex, ga, bw, weights) => ({ sessionId: 'T-TERM', name: 'ทด', initials: 'ทด', sex, bw, ga, weights: [{ dol: 1, w: bw }, ...weights] });
+    const header = () => probe().querySelector('.fenton-card-h').textContent;
+    const axisTitle = () => [...svg().querySelectorAll('text')].map(t => t.textContent).find(t => /weeks\)$/.test(t));
     // Vera, 2026-12-26: at PMA − 40 this boy read about the 28th.
     let want = words(lmsZ(daily('weight', 'boys', 36), 3500));
     await chart(born('boys', 37.0, 2900, [{ dol: 37, w: 3500 }]));
-    ok(`boy born 37+0, 3500 g on DOL 37 (PMA 42+1, 36 days old): ${want} WHO`, want === '<3rd' && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), readoutRef()]);
-    ok('…and the note says age since birth, not corrected age', /ตามอายุหลังเกิด/.test(note()?.textContent || '') && !/corrected age/.test(note().textContent), note()?.textContent);
+    ok(`boy born 37+0, 3500 g on DOL 37 (36 days old): ${want} WHO`, want === '<3rd' && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), readoutRef()]);
+    ok('…the chart is WHO alone: five WHO curves, no Fenton curve, no line between two references',
+      whoCurves().length === 5 && fentonCurves().length === 0 && !join() && /^WHO 2006 growth chart · Male/.test(header()), [whoCurves().length, fentonCurves().length, header()]);
+    ok('…on an axis of age since birth, 0 to 8 weeks', axisTitle() === 'Age since birth (weeks)' && xLabels().join() === '0,4,8', [axisTitle(), xLabels()]);
+    ok('…and the note says so, and that the DOL-1 point is a size at birth on Fenton',
+      /ตามอายุหลังเกิด ตั้งแต่แรกเกิด/.test(note()?.textContent || '') && /DOL 1 เป็นขนาดแรกเกิด อ่านตาม Fenton/.test(note().textContent) && !/corrected age/.test(note().textContent), note()?.textContent);
+    // Pp, 2026-12-27: a term-born infant is on WHO from birth, not on Fenton up to 42 weeks.
+    want = words(lmsZ(daily('weight', 'girls', 7), 3100));
+    await chart(born('girls', 38.0, 3000, [{ dol: 8, w: 3100 }]));
+    ok(`girl born 38+0, 3100 g on DOL 8 (PMA 39+0, 7 days old): ${want} WHO, not Fenton's centile at 39 weeks`,
+      /^~\d+(st|nd|rd|th)$/.test(want) && readout() === want && readoutRef() === 'percentile band · WHO' && labelText().endsWith(`${want} WHO`), [readout(), readoutRef(), labelText()]);
+    ok('…the axis is 0 to 4 weeks and the WHO 50th starts at birth, on the left edge', (() => {
+      const w50 = pathPoints(whoCurves()[2]), first = line()[0].match(/[\d.]+/g).map(Number);
+      return xLabels().join() === '0,4' && Math.abs(w50[0] - first[0]) < 0.01;
+    })(), xLabels());
+    // The DOL-1 point is still a size at birth on Fenton, as it was (Pp, 2026-10-17).
+    await chart(born('girls', 38.0, 3000, []));
+    const atBirth = readout();
+    ok('girl born 38+0 with only her birth weight: Fenton\'s chart and a size-at-birth centile, as before',
+      /^Fenton 2025 growth chart · Female/.test(header()) && /^~\d+(st|nd|rd|th)$/.test(atBirth) && whoCurves().length === 0 && xLabels().join() === '22,26,30,34,38,42', [header(), atBirth, xLabels()]);
+    await chart(born('girls', 38.0, 3000, [{ dol: 8, w: 3100 }]));
+    await tap(0);
+    ok(`…and once she has a later weight, her tapped DOL-1 point still reads ${atBirth}, marked Fenton`, labelText() === `DOL 1 · 3000 g · ${atBirth} Fenton`, labelText());
     want = words(lmsZ(daily('weight', 'boys', 15), 3500));
     await chart(born('boys', 36.6, 2900, [{ dol: 38, w: 3500 }]));
-    ok(`boy born 36+6, 3500 g at PMA 42+1: corrected age, 15 days, ${want} WHO`, /^~2\dth$/.test(want) && readout() === want && /corrected age \(PMA − 40 สัปดาห์\)/.test(note()?.textContent || ''), [readout(), want, note()?.textContent]);
+    ok(`boy born 36+6, 3500 g at PMA 42+1: corrected age, 15 days, ${want} WHO, on the PMA axis with Fenton before 42`,
+      /^~2\dth$/.test(want) && readout() === want && /corrected age \(PMA − 40 สัปดาห์\)/.test(note()?.textContent || '') && fentonCurves().length === 5 && !!join() && axisTitle() === 'Post-menstrual age (weeks)', [readout(), want, note()?.textContent]);
     // Born past 42 weeks: a newborn is not read as a 2-week-old.
     want = words(lmsZ(daily('weight', 'girls', 1), 2700));
     await chart(born('girls', 42.3, 2700, [{ dol: 2, w: 2700 }]));
     ok(`girl born 42+3, 2700 g on DOL 2: 1 day old, ${want} WHO`, /^~1\dth$/.test(want) && readout() === want && readoutRef() === 'percentile band · WHO', [readout(), want]);
-    ok('…her WHO curves start at birth, not at 42 weeks', (() => {
-      const w50 = pathPoints(whoCurves()[2]), joinX = Number(join().querySelector('line').getAttribute('x1'));
-      return whoCurves().length === 5 && w50[0] > joinX + 1;
-    })(), null);
     await chart({ sessionId: 'T-POST', name: 'ทด', initials: 'ทด', sex: 'girls', bw: 3600, ga: 42.3, weights: [{ dol: 1, w: 3600 }] });
     ok('a DOL-1 weight at 42+3 has no centile and no WHO curve', readout() === '—' && whoCurves().length === 0, [readout(), whoCurves().length]);
     ok('…and the readout says there is no size-at-birth reference past 42 weeks', readoutRef() === 'ไม่มีเส้นอ้างอิงขนาดแรกเกิดหลัง PMA 42 สัปดาห์', readoutRef());
     // A term infant's WHO rows end 26 weeks after birth.
-    await chart(born('boys', 38.0, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
-    ok('boy born 38+0: DOL 180 is plotted, DOL 190 (27 weeks old) is counted as not shown', line().length === 2 && /1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), [line().length]);
+    await chart(born('boys', 38.5, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
+    ok('boy born 38+5: DOL 180 is plotted, DOL 190 (27 weeks old) is counted as not shown, by age',
+      line().length === 2 && /มีค่าที่วัดหลังอายุ 26 สัปดาห์ 1 ค่า ไม่ได้แสดงบนกราฟ — กราฟนี้มีเส้น WHO ถึงอายุ 26 สัปดาห์ เท่านั้น/.test(probe().textContent.replace(/\s+/g, ' ')), [line().length, (probe().textContent.match(/มีค่าที่วัดหลัง[^·]*/) || [])[0]]);
+    ok('…and the axis ends on a tick at 26 weeks', xLabels().slice(-2).join() === '24,26', xLabels());
     // Vera, 2026-12-26 (2): (38+5/7 + 182/7 − 38+5/7) × 7 is 182.00000000000006 in
     // floating point, so the last WHO day was read off the first two rows.
     const end = (sex, ga, measure, v) => ({ sessionId: 'T-END', name: 'ทด', initials: 'ทด', sex, bw: 3000, ga,
@@ -285,16 +308,6 @@ const infant = (sex, points) => ({
       }
       ok(`${measure}: born 37+0 to 43+6, both sexes, the WHO 50th ends on the day-182 median and nothing reads NaN`, bad.length === 0, bad.slice(0, 6));
     }
-    await chart(born('boys', 38.5, 3000, [{ dol: 180, w: 7000 }, { dol: 190, w: 7200 }]));
-    ok('boy born 38+5 with a weight past 26 weeks: the banner gives the PMA as 64+5', /หลัง PMA 64\+5 สัปดาห์ 1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), (probe().textContent.match(/มีค่าที่วัดหลัง[^—]*/) || [])[0]);
-    // The step at 42 weeks for a term-born infant depends on the age at birth; the note gives this infant's.
-    const fenton50 = Math.round(lmsValue(D.FENTON_WEIGHT_GROWTH_LMS.boys.find(r => r[0] === 42).slice(1), 0));
-    want = words(lmsZ(daily('weight', 'boys', 35), fenton50));
-    await chart(born('boys', 37.0, 2900, [{ dol: 37, w: 3500 }]));
-    ok(`boy born 37+0: the note says Fenton's 50th at 42 weeks reads ${want} on WHO`, /^~1\dth$/.test(want) && note()?.textContent.includes(`50th ของ Fenton ที่ 42 สัปดาห์อ่านได้ ${want} ของ WHO`), note()?.textContent);
-    want = words(lmsZ(daily('weight', 'girls', 7), Math.round(lmsValue(D.FENTON_WEIGHT_GROWTH_LMS.girls.find(r => r[0] === 42).slice(1), 0))));
-    await chart(born('girls', 41.0, 3300, [{ dol: 10, w: 3400 }]));
-    ok(`girl born 41+0: the same note says ${want}, the other way`, /^~8\d(st|nd|rd|th)$/.test(want) && note()?.textContent.includes(`อ่านได้ ${want} ของ WHO`), note()?.textContent);
   });
 
   await section('§6 Past the WHO rows', async () => {

@@ -498,19 +498,22 @@ clinical judgement. Everything else is engineering sequencing.
       2. Vera's 🟡 on #223: an order saved on `FBM_INF_MIX` reopens with a feed Step 2 does not offer, and
          picking a milk then shows no "kcal/oz X → Y" notice (`calculator.jsx` `EnFeedPicker`, gated on `at`),
          so the kcal/oz can change with only the kcal/100 mL hint to say so.
-- [ ] 🩺 **safety · Growth chart past 42 weeks: two decisions for Pp** (2026-12-26, `CHANGELOG.md`).
+- [ ] 🩺 **safety · Growth chart past 42 weeks: decisions for Pp** (2026-12-26, `CHANGELOG.md`).
       1. **Where Fenton hands over to WHO.** Built: at 42+0, where the app's Fenton rows end. The curves step
          there (for an infant born preterm, WHO's weight curves at 2 weeks are 196–309 g below Fenton's at
          42.0), so a weight on Fenton's 3rd reads about WHO's 10th the next day. Fenton's own chart runs to 50 weeks and meets WHO there. To
          use it, solve the 42.5–50 week rows from fentongrowth.ca as 36.5–42 was (one round of made-up values,
          with Pp's approval), add them to `FENTON_*_GROWTH_LMS` and move `GA_MAX` to 50.
-      2. **Which age on WHO.** Built: corrected age (PMA − 40 weeks) for an infant born before 37+0, age
-         since birth for one born at 37+0 or later, as the standard is defined. Pp to confirm. For a
-         term-born infant the step at 42 weeks then depends on the age at birth, because up to 42 weeks the
-         chart still reads them on Fenton by PMA: a weight on Fenton's 50th at 42+0 (boys 3982 g) reads WHO's
-         12th for a boy born at 37+0, the 25th at 38+0, the 44th at 39+0, the 66th at 40+0 and the 82nd at
-         41+0 (girls 17th to 82nd). The note under the chart gives the infant's own figure. Whether a
-         term-born infant should be on Fenton at all, or on WHO from birth, is the question behind it.
+      2. ✅ **Which age on WHO: decided 2026-12-27.** Pp: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้". An infant born
+         at 37+0 or later is on WHO from birth, at age since birth; one born before 37+0 is on Fenton and
+         then on WHO at corrected age (PMA − 40 weeks). Before this a term-born infant was on Fenton by PMA
+         up to 42 weeks, and a weight on Fenton's 50th at 42+0 read WHO's 12th for a boy born at 37+0 and
+         the 82nd for one born at 41+0.
+      3. **A term-born infant's DOL-1 point.** Left as it was: a size at birth, read on Fenton's Birth size
+         evaluation at the exact GA (Pp, 2026-10-17 and 2026-11-16), and while it is the only measurement
+         the chart is Fenton's. WHO's day-0 row is one standard for every term birth, so on it a birth
+         weight of 2500 g is about the 3rd centile for a boy at any GA from 37 to 42 weeks; on Fenton it is
+         about the 14th at 37+0. Pp to say whether the DOL-1 point moves to WHO too.
 - [ ] 🩺 **safety · Three growth questions from the 2026-10-17 provenance audit, for Pp.** The same audit
       found the Fenton rows drawn half a week early, fixed on 2026-10-17 (`CHANGELOG.md`). These three
       were left as they are until Pp decides:

@@ -2517,6 +2517,7 @@ Child Growth Standards' daily L, M and S for weight, length and head circumferen
 R package `anthro` (the file names its commit). It holds `WHO_*_LMS` in `data.js` to those rows, the straight line between
 rows to within 0.015 z of them, the chart under 42 weeks as it was, and past 42 weeks the longer axis, the WHO curves as
 their own piece, each reading equal to the daily table's centile and marked "WHO", and the count of measurements past PMA 66.
+An infant born at term is WHO alone from birth, on an axis of age since birth, with the DOL-1 point still read on Fenton.
 
 ```
 node test/verify-who-growth-1226.cjs

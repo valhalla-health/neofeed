@@ -73,11 +73,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const WHO_MAX = whoLms ? whoAgeZero + WHO_LAST_DAY / 7 : GA_MAX;
   const whoDay = (t) => Math.round((t - whoAgeZero) * 7);
   const whoLmsAt = (t) => {
-    if (!whoLms || t < GA_MAX) return null;
+    if (!whoLms || !bornAtTerm && t < GA_MAX) return null;
     const day = whoDay(t);
     return day < 0 || day > WHO_LAST_DAY ? null : lmsBetween(whoLms, day);
   };
-  const lmsAt = (t) => fentonLmsAt(t) || whoLmsAt(t);
+  const lmsAt = (t) => bornAtTerm && whoLms ? whoLmsAt(t) : fentonLmsAt(t) || whoLmsAt(t);
   const lmsZ = ([L, M, S], v) => Math.abs(L) < 1e-6 ? Math.log(v / M) / S : (Math.pow(v / M, L) - 1) / (L * S);
   const lmsValue = ([L, M, S], z) => Math.abs(L) < 1e-6 ? M * Math.exp(S * z) : M * Math.pow(1 + L * S * z, 1 / L);
   const CENTILE_Z = [-1.88079, -1.28155, 0, 1.28155, 1.88079];
@@ -121,22 +121,25 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return [...byDol.entries()].map(([dol, value]) => ({ pma: pma0 + (dol - 1) / 7, value, dol })).sort((a, b) => a.dol - b.dol);
   })().filter((p) => p.value != null);
   const newestPma = Math.max(0, ...allPoints.map((p) => p.pma));
-  const xMin = 22;
-  const xMax = whoLms && newestPma > GA_MAX ? Math.min(WHO_MAX, GA_MAX + 4 * Math.ceil((newestPma - GA_MAX) / 4)) : GA_MAX;
+  const whoOnly = !!whoLms && bornAtTerm && allPoints.some((p) => p.dol > 1);
+  const whoOnlyWeeks = whoOnly ? Math.min(WHO_LAST_DAY / 7, Math.max(4, 4 * Math.ceil(Math.round((newestPma - pma0) * 7) / 28))) : 0;
+  const xMin = whoOnly ? pma0 : 22;
+  const xMax = whoOnly ? pma0 + whoOnlyWeeks : whoLms && newestPma > GA_MAX ? Math.min(WHO_MAX, GA_MAX + 4 * Math.ceil((newestPma - GA_MAX) / 4)) : GA_MAX;
   const pastMax = (p) => Math.round((p.pma - xMax) * 7) > 0;
   const points = allPoints.filter((p) => p.pma >= xMin && !pastMax(p));
   const hiddenPastMax = allPoints.filter(pastMax).length;
   const latestPoint = allPoints.length ? allPoints[allPoints.length - 1] : null;
-  const birthOnly = points.length > 0 && points[points.length - 1].dol === 1;
-  const dataset = birthOnly ? birthDataset : monitorDataset;
+  const birthOnly = !whoOnly && points.length > 0 && points[points.length - 1].dol === 1;
+  const whoOnlyDataset = whoOnly ? whoLms.filter((r) => r[0] <= whoOnlyWeeks * 7).map(([day, ...lms]) => [pma0 + day / 7, ...CENTILE_Z.map((z) => lmsValue(lms, z))]) : [];
+  const dataset = whoOnly ? whoOnlyDataset : birthOnly ? birthDataset : monitorDataset;
   const whoRows = (() => {
-    if (!whoLms || xMax <= GA_MAX || birthOnly) return [];
+    if (!whoLms || whoOnly || xMax <= GA_MAX || birthOnly) return [];
     const from = Math.max(GA_MAX, whoAgeZero);
     const ts = [from, ...whoLms.map((r) => whoAgeZero + r[0] / 7).filter((t) => t > from && t < xMax), xMax];
     return ts.map((t) => [t, ...CENTILE_Z.map((z) => lmsValue(whoLmsAt(t), z))]);
   })();
   const mixed = whoRows.length > 0;
-  const refOf = (p) => !mixed || !p ? null : p.dol !== 1 && !fentonLmsAt(p.pma) && whoLmsAt(p.pma) ? "WHO" : "Fenton";
+  const refOf = (p) => !p || !(mixed || whoOnly) ? null : p.dol === 1 ? "Fenton" : whoOnly || !fentonLmsAt(p.pma) && whoLmsAt(p.pma) ? "WHO" : "Fenton";
   const yLabel = metric === "weight" ? "Weight (g)" : metric === "length" ? "Length (cm)" : "Head Circumference (cm)";
   const drawn = points.filter((p) => String(p.value).trim() !== "" && Number.isFinite(Number(p.value)));
   const yVals = [...dataset.flatMap((r) => r.slice(1)), ...whoRows.flatMap((r) => r.slice(1)), ...drawn.map((p) => Number(p.value))];
@@ -194,7 +197,9 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   };
   const curveSets = mixed ? [dataset, whoRows] : [dataset];
   const xTicks = [];
-  for (let t = xMin; t <= xMax; t += 4) xTicks.push(t);
+  for (let t = xMin; t <= xMax + 1e-9; t += 4) xTicks.push(t);
+  if (xMax - xTicks[xTicks.length - 1] > 1e-9) xTicks.push(xMax);
+  const xTickLabel = (t) => whoOnly ? Math.round(t - pma0) : t;
   const yTicks = [];
   for (let v = yMin; v <= yMax; v += yStep) yTicks.push(v);
   const ordinal = (n) => {
@@ -232,12 +237,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     if (p >= 97) return ">97th";
     return `~${ordinal(Math.round(p))}`;
   };
-  const stepAtJoin = metric === "weight" && bornAtTerm && fentonLmsAt(GA_MAX) && whoLmsAt(GA_MAX) ? centileOfZ(lmsZ(whoLmsAt(GA_MAX), Math.round(lmsValue(fentonLmsAt(GA_MAX), 0)))) : null;
   const percentileOf = (last) => {
     if (!last) return null;
     const lms = last.dol !== 1 ? lmsAt(last.pma) : metric === "weight" ? null : birthLmsAt(last.pma) || fentonLmsAt(last.pma);
     if (lms) return centileOfZ(lmsZ(lms, last.value));
-    if (metric !== "weight") return null;
+    if (metric !== "weight" || whoOnly && last.dol !== 1) return null;
     const vals = rowAt(last.dol === 1 ? birthDataset : monitorDataset, last.pma);
     return vals ? centileAmong(vals, last.value) : null;
   };
@@ -310,7 +314,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     const hit = marks.reduce((a, m) => !a || dist(m) < dist(a) ? m : a, null);
     setPicked(hit && dist(hit) <= 24 ? { key: pickKey, dol: hit.dol } : null);
   };
-  return /* @__PURE__ */ React.createElement("div", { className: printMetric ? "growth-print-chart" : "card", "data-metric": metric }, /* @__PURE__ */ React.createElement("div", { className: "card-h fenton-card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "chart", size: 14, color: "var(--brand)" }), "Fenton 2025 growth chart · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, sex === "boys" ? "Male" : "Female"), mixed && /* @__PURE__ */ React.createElement("span", { className: "fenton-who-head" }, " · WHO 2006 หลัง ", GA_MAX, " wk"), printMetric && /* @__PURE__ */ React.createElement("span", null, " · ", yLabel), /* @__PURE__ */ React.createElement("span", { className: "h-meta fenton-ctrl", style: { display: "flex", gap: 8, alignItems: "center" } }, /* @__PURE__ */ React.createElement(Segmented, { value: metric, onChange: setMetric, options: [
+  return /* @__PURE__ */ React.createElement("div", { className: printMetric ? "growth-print-chart" : "card", "data-metric": metric }, /* @__PURE__ */ React.createElement("div", { className: "card-h fenton-card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "chart", size: 14, color: "var(--brand)" }), whoOnly ? "WHO 2006 growth chart" : "Fenton 2025 growth chart", " · ", /* @__PURE__ */ React.createElement("span", { className: "mono" }, sex === "boys" ? "Male" : "Female"), mixed && /* @__PURE__ */ React.createElement("span", { className: "fenton-who-head" }, " · WHO 2006 หลัง ", GA_MAX, " wk"), printMetric && /* @__PURE__ */ React.createElement("span", null, " · ", yLabel), /* @__PURE__ */ React.createElement("span", { className: "h-meta fenton-ctrl", style: { display: "flex", gap: 8, alignItems: "center" } }, /* @__PURE__ */ React.createElement(Segmented, { value: metric, onChange: setMetric, options: [
     { value: "weight", label: "Weight" },
     { value: "length", label: "Length" },
     { value: "hc", label: "HC" }
@@ -325,7 +329,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     display: "flex",
     alignItems: "center",
     gap: 8
-  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--warn)" }), /* @__PURE__ */ React.createElement("span", null, "มีค่าที่วัดหลัง PMA ", Number.isInteger(xMax) ? xMax : D_F.fmtGA(D_F.daysToGA(Math.round(xMax * 7))), " สัปดาห์ ", /* @__PURE__ */ React.createElement("strong", null, hiddenPastMax), " ค่า ไม่ได้แสดงบนกราฟ —", xMax > GA_MAX ? ` กราฟนี้มีเส้น WHO ถึงอายุ ${D_F.displayNum(xMax - whoAgeZero, 0)} สัปดาห์${bornAtTerm ? "" : " (corrected age)"} เท่านั้น` : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${GA_MAX} สัปดาห์เท่านั้น`)), /* @__PURE__ */ React.createElement("div", { className: "fenton-grid", style: { display: "grid", gridTemplateColumns: "1fr 200px", gap: 18 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "fenton-zoom", style: { display: "flex", justifyContent: "flex-end", gap: 4, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => {
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 13, color: "var(--warn)" }), /* @__PURE__ */ React.createElement("span", null, whoOnly ? `มีค่าที่วัดหลังอายุ ${whoOnlyWeeks} สัปดาห์ ` : `มีค่าที่วัดหลัง PMA ${Number.isInteger(xMax) ? xMax : D_F.fmtGA(D_F.daysToGA(Math.round(xMax * 7)))} สัปดาห์ `, /* @__PURE__ */ React.createElement("strong", null, hiddenPastMax), " ค่า ไม่ได้แสดงบนกราฟ —", whoOnly || xMax > GA_MAX ? ` กราฟนี้มีเส้น WHO ถึงอายุ ${D_F.displayNum(xMax - whoAgeZero, 0)} สัปดาห์${bornAtTerm ? "" : " (corrected age)"} เท่านั้น` : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${GA_MAX} สัปดาห์เท่านั้น`)), /* @__PURE__ */ React.createElement("div", { className: "fenton-grid", style: { display: "grid", gridTemplateColumns: "1fr 200px", gap: 18 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "fenton-zoom", style: { display: "flex", justifyContent: "flex-end", gap: 4, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn sm", onClick: () => {
     const v = view || { x: 0, y: 0, w: W, h: H };
     const cx = v.x + v.w / 2, cy = v.y + v.h / 2;
     const nw = v.w * 0.75, nh = v.h * 0.75;
@@ -383,12 +387,12 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     yTicks.map((t) => /* @__PURE__ */ React.createElement("line", { key: `y${t}`, x1: pad.l, x2: W - pad.r, y1: yScale(t), y2: yScale(t), stroke: "oklch(94% 0.008 198)" })),
     xTicks.flatMap((t) => t + 2 < xMax ? [t, t + 2] : [t]).map((t) => /* @__PURE__ */ React.createElement("line", { key: `x${t}`, y1: pad.t, y2: H - pad.b, x1: xScale(t), x2: xScale(t), stroke: "oklch(94% 0.008 198)" })),
     curveSets.map((rows, k) => /* @__PURE__ */ React.createElement("path", { key: `band${k}`, d: bandPath(rows), fill: "oklch(55.7% 0.047 170 / .08)" })),
-    curveSets.flatMap((rows, k) => PERCENTILES.map((p) => /* @__PURE__ */ React.createElement("path", { key: `${p.label}-${k}`, className: k ? "fenton-curve-who" : "fenton-curve", d: curvePath(rows, p.idx), stroke: p.color, strokeWidth: markPx(p.w), fill: "none", strokeDasharray: p.dash && `${markPx(4)} ${markPx(3)}` }))),
+    curveSets.flatMap((rows, k) => PERCENTILES.map((p) => /* @__PURE__ */ React.createElement("path", { key: `${p.label}-${k}`, className: k || whoOnly ? "fenton-curve-who" : "fenton-curve", d: curvePath(rows, p.idx), stroke: p.color, strokeWidth: markPx(p.w), fill: "none", strokeDasharray: p.dash && `${markPx(4)} ${markPx(3)}` }))),
     mixed && /* @__PURE__ */ React.createElement("g", { className: "fenton-who-join" }, /* @__PURE__ */ React.createElement("line", { x1: xScale(GA_MAX), x2: xScale(GA_MAX), y1: pad.t, y2: H - pad.b, stroke: "var(--ink-3)", strokeWidth: markPx(1), strokeDasharray: `${markPx(2)} ${markPx(3)}` }), /* @__PURE__ */ React.createElement("text", { x: xScale(GA_MAX) - px(5), y: pad.t + px(12), fontSize: px(9.5), textAnchor: "end", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, "Fenton"), /* @__PURE__ */ React.createElement("text", { x: xScale(GA_MAX) + px(5), y: pad.t + px(12), fontSize: px(9.5), textAnchor: "start", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, "WHO")),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, stroke: "var(--ink-3)" }),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b, stroke: "var(--ink-3)" }),
-    xTicks.map((t) => /* @__PURE__ */ React.createElement("text", { key: `xl${t}`, x: xScale(t), y: H - pad.b + px(16), fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, t)),
-    /* @__PURE__ */ React.createElement("text", { x: (W - pad.r + pad.l) / 2, y: H - px(8), fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)" }, "Post-menstrual age (weeks)"),
+    xTicks.map((t) => /* @__PURE__ */ React.createElement("text", { key: `xl${t}`, x: xScale(t), y: H - pad.b + px(16), fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, xTickLabel(t))),
+    /* @__PURE__ */ React.createElement("text", { x: (W - pad.r + pad.l) / 2, y: H - px(8), fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)" }, whoOnly ? "Age since birth (weeks)" : "Post-menstrual age (weeks)"),
     yTicks.map((t) => /* @__PURE__ */ React.createElement("text", { key: `yl${t}`, x: pad.l - px(8), y: yScale(t) + px(3), fontSize: px(11), textAnchor: "end", fill: "var(--ink-3)", fontFamily: "IBM Plex Mono, monospace" }, metric === "weight" ? t.toLocaleString() : t)),
     /* @__PURE__ */ React.createElement("text", { x: px(14), y: (H - pad.b + pad.t) / 2, fontSize: px(11), textAnchor: "middle", fill: "var(--ink-3)", transform: `rotate(-90 ${px(14)} ${(H - pad.b + pad.t) / 2})` }, yLabel),
     PERCENTILES.map((p, i) => /* @__PURE__ */ React.createElement("text", { key: `pl${p.label}`, x: W - pad.r + px(6), y: percentileLabelYs[i], fontSize: px(9.5), fill: p.color, fontFamily: "IBM Plex Mono, monospace" }, p.label)),
@@ -417,7 +421,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
         strokeWidth: markPx(1)
       }
     ), /* @__PURE__ */ React.createElement("rect", { x: markLabel.x, y: markLabel.y, width: markLabel.w, height: markLabel.h, fill: "oklch(24% 0.022 205 / .93)", rx: markPx(4) }), /* @__PURE__ */ React.createElement("text", { x: markLabel.x + markPx(6), y: markLabel.y + markPx(13.5), fontSize: markPx(10), fill: "#fff", fontFamily: "IBM Plex Mono, monospace" }, markLabel.text))
-  ), mixed && /* @__PURE__ */ React.createElement("div", { className: "fenton-who-note", style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5, marginTop: 6 } }, "หลัง PMA ", GA_MAX, " สัปดาห์ใช้ WHO Child Growth Standards 2006 แยกเพศ", bornAtTerm ? " ตามอายุหลังเกิด (ทารกเกิดครบกำหนด)" : ` ตาม corrected age (PMA − ${WHO_TERM} สัปดาห์)`, " ", "· เส้น WHO ไม่ต่อกับเส้น Fenton ที่ ", GA_MAX, " สัปดาห์ percentile ก่อนและหลังเส้นแบ่งจึงเทียบกันตรง ๆ ไม่ได้", metric === "weight" && !bornAtTerm && " (น้ำหนักที่ 3rd ของ Fenton อ่านได้ราว 10th ของ WHO)", stepAtJoin && ` (ทารกรายนี้ น้ำหนักที่ 50th ของ Fenton ที่ ${GA_MAX} สัปดาห์อ่านได้ ${stepAtJoin} ของ WHO)`)), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "fenton-trajectory", style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Current trajectory"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 28, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, letterSpacing: "-0.02em" } }, currentPercentile || "—"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : birthPastReference ? `ไม่มีเส้นอ้างอิงขนาดแรกเกิดหลัง PMA ${GA_MAX} สัปดาห์` : currentRef ? `percentile band · ${currentRef}` : "percentile band")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Latest measurement"), latestPoint ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13 } }, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 18, fontWeight: 500 } }, metric === "weight" ? latestPoint.value.toLocaleString() : latestPoint.value, /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)", fontSize: 11, marginLeft: 4 } }, metric === "weight" ? "g" : "cm")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, D_F.fmtGA(D_F.daysToGA(Math.round(latestPoint.pma * 7)))), " wk · DOL ", latestPoint.dol, latestPoint.src === "order" ? " · จากใบสั่ง" : "")) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "No measurements yet")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Growth velocity"), /* @__PURE__ */ React.createElement(GrowthVelocity, { points: allPoints, metric, patient, entries })), onUpdate && /* @__PURE__ */ React.createElement(MeasurementLogger, { key: patient.sessionId, patient, currentDol, onUpdate }), /* @__PURE__ */ React.createElement("div", { className: "legend", style: { flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(38.5% 0.047 170)" } }), "50th percentile"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(52% 0.055 155)" } }), "10th & 90th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(62% 0.06 145)", borderTop: "2px dashed oklch(62% 0.06 145)" } }), "3rd & 97th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(50% 0.18 25)" } }), "Patient"))))));
+  ), whoOnly && /* @__PURE__ */ React.createElement("div", { className: "fenton-who-note", style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5, marginTop: 6 } }, "ทารกเกิดครบกำหนด (GA ตั้งแต่ ", TERM_BORN_FROM, " สัปดาห์) ใช้ WHO Child Growth Standards 2006 แยกเพศ ตามอายุหลังเกิด ตั้งแต่แรกเกิด", " ", "· จุด DOL 1 เป็นขนาดแรกเกิด อ่านตาม Fenton"), mixed && /* @__PURE__ */ React.createElement("div", { className: "fenton-who-note", style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5, marginTop: 6 } }, "หลัง PMA ", GA_MAX, " สัปดาห์ใช้ WHO Child Growth Standards 2006 แยกเพศ ตาม corrected age (PMA − ", WHO_TERM, " สัปดาห์)", " ", "· เส้น WHO ไม่ต่อกับเส้น Fenton ที่ ", GA_MAX, " สัปดาห์ percentile ก่อนและหลังเส้นแบ่งจึงเทียบกันตรง ๆ ไม่ได้", metric === "weight" && " (น้ำหนักที่ 3rd ของ Fenton อ่านได้ราว 10th ของ WHO)")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "fenton-trajectory", style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Current trajectory"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 28, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, letterSpacing: "-0.02em" } }, currentPercentile || "—"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)" } }, beforeReference ? `เส้นอ้างอิงเริ่มที่ PMA ${referenceStart}` : birthPastReference ? `ไม่มีเส้นอ้างอิงขนาดแรกเกิดหลัง PMA ${GA_MAX} สัปดาห์` : currentRef ? `percentile band · ${currentRef}` : "percentile band")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Latest measurement"), latestPoint ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13 } }, /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontSize: 18, fontWeight: 500 } }, metric === "weight" ? latestPoint.value.toLocaleString() : latestPoint.value, /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)", fontSize: 11, marginLeft: 4 } }, metric === "weight" ? "g" : "cm")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 2 } }, "PMA ", /* @__PURE__ */ React.createElement("span", { className: "num" }, D_F.fmtGA(D_F.daysToGA(Math.round(latestPoint.pma * 7)))), " wk · DOL ", latestPoint.dol, latestPoint.src === "order" ? " · จากใบสั่ง" : "")) : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "var(--ink-3)" } }, "No measurements yet")), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right" } }, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "Growth velocity"), /* @__PURE__ */ React.createElement(GrowthVelocity, { points: allPoints, metric, patient, entries })), onUpdate && /* @__PURE__ */ React.createElement(MeasurementLogger, { key: patient.sessionId, patient, currentDol, onUpdate }), /* @__PURE__ */ React.createElement("div", { className: "legend", style: { flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(38.5% 0.047 170)" } }), "50th percentile"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(52% 0.055 155)" } }), "10th & 90th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(62% 0.06 145)", borderTop: "2px dashed oklch(62% 0.06 145)" } }), "3rd & 97th"), /* @__PURE__ */ React.createElement("div", { className: "s" }, /* @__PURE__ */ React.createElement("span", { className: "b", style: { background: "oklch(50% 0.18 25)" } }), "Patient"))))));
 }
 function GrowthVelocity({ points, metric = "weight", patient, entries }) {
   if (metric === "weight") {
@@ -574,7 +578,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
     fontSize: 10,
     lineHeight: 1.3
   } }, /* @__PURE__ */ React.createElement("div", null, "เขียนหรือติดสติกเกอร์"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9 } }, "HN · AN"))), /* @__PURE__ */ React.createElement("td", { style: cell, colSpan: 2 }, "อายุ: DOL ", /* @__PURE__ */ React.createElement("strong", null, currentDol || "—"), "   ตึก: ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_DATA.bedLabelOf(patient.currentBed) || "—"), /* @__PURE__ */ React.createElement("br", null), "GA แรกเกิด: ", /* @__PURE__ */ React.createElement("strong", null, D_F.fmtGA(patient.ga)), "   เพศ: ", /* @__PURE__ */ React.createElement("strong", null, patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—"), "   น้ำหนักแรกเกิด: ", /* @__PURE__ */ React.createElement("strong", null, !String(patient.bw == null ? "" : patient.bw).trim() || Number(patient.bw) === 0 ? "—" : Number.isFinite(Number(patient.bw)) ? `${D_F.displayNum(patient.bw, 0)} g` : String(patient.bw)))))));
-  const foot = /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "#555", marginTop: 4 } }, "NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · หลัง PMA 42 สัปดาห์: WHO Child Growth Standards 2006");
+  const foot = /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "#555", marginTop: 4 } }, "NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · ทารกเกิดก่อนกำหนด หลัง PMA 42 สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006");
   return /* @__PURE__ */ React.createElement(
     "div",
     {

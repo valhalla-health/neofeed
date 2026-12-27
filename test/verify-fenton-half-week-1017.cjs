@@ -132,12 +132,14 @@ const tab = async (label) => {
 // An infant measured on DOL 15, so the point sits at exact PMA GA + 2 weeks
 // (pma0 + (DOL − 1)/7). Born two weeks before the PMA under test, so it is a
 // growth-monitoring reading, not a size-at-birth one.
-const atPma = (sex, pmaWeeks, pmaDays, m) => ({
+// From PMA 39+0 the infant is born eight weeks earlier and measured on DOL 57:
+// born two weeks earlier it would be term-born, and on WHO from birth (2026-12-27).
+const atPma = (sex, pmaWeeks, pmaDays, m, dol = pmaWeeks >= 39 ? 57 : 15) => ({
   sessionId: `T-${sex}-${pmaWeeks}${pmaDays}`, name: 'ทด', initials: 'ทด', sex, bw: 900,
-  ga: (pmaWeeks - 2) + pmaDays / 10,          // WW.D shorthand: 28.4 = 28+4
-  weights: m.w != null ? [{ dol: 15, w: m.w }] : [],
-  lengths: m.l != null ? [{ dol: 15, v: m.l }] : [],
-  hcs: m.hc != null ? [{ dol: 15, v: m.hc }] : [],
+  ga: (pmaWeeks - (dol - 1) / 7) + pmaDays / 10,          // WW.D shorthand: 28.4 = 28+4
+  weights: m.w != null ? [{ dol, w: m.w }] : [],
+  lengths: m.l != null ? [{ dol, v: m.l }] : [],
+  hcs: m.hc != null ? [{ dol, v: m.hc }] : [],
 });
 
 // The side panel's "Current trajectory" value, e.g. "~10th".

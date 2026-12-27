@@ -116,9 +116,11 @@ const readout = () => {
 // ── Fixtures: shapes only, no real infant ─────────────────────────────────
 // A weight on DOL 15 of an infant born two weeks earlier sits at exact PMA
 // W+D (pma0 + (DOL − 1)/7): growth monitoring. One on DOL 1 is a size at birth.
+// From PMA 39+0 the infant is born eight weeks earlier and measured on DOL 57:
+// born two weeks earlier it would be term-born, and on WHO from birth (2026-12-27).
 const atPma = (sex, W, Dd, w) => ({
   sessionId: `M-${sex}-${W}${Dd}`, name: 'ทด', initials: 'ทด', sex, bw: 900,
-  ga: (W - 2) + Dd / 10, weights: [{ dol: 15, w }], lengths: [], hcs: [],
+  ga: (W - (W >= 39 ? 8 : 2)) + Dd / 10, weights: [{ dol: W >= 39 ? 57 : 15, w }], lengths: [], hcs: [],
 });
 const born = (sex, W, Dd, w) => ({
   sessionId: `M-${sex}-${W}${Dd}-b`, name: 'ทด', initials: 'ทด', sex, bw: w,
@@ -266,9 +268,14 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
     ok(`boy born 41+4, DOL 1 only: the 50th at 41.5 is size-at-birth row 41's (${r41[3]} g)`,
        hasAnchor(pts, s.x(41.5), s.y(r41[3])), null);
     ok(`…not the monitoring median there (${m415} g)`, !hasAnchor(pts, s.x(41.5), s.y(m415)), null);
+    // Born at term, the chart after DOL 1 is WHO from birth (Pp, 2026-12-27);
+    // born before 37+0 it is still the monitoring curve.
     await chart({ ...born('boys', 41, 4, 4400), weights: [{ dol: 1, w: 4400 }, { dol: 2, w: 4380 }] });
+    ok('…and once a DOL-2 weight arrives, the chart is WHO from birth: no Fenton curve',
+       probe().querySelectorAll('.fenton-curve').length === 0 && probe().querySelectorAll('.fenton-curve-who').length === 5, null);
+    await chart({ ...born('boys', 36, 4, 2700), weights: [{ dol: 1, w: 2700 }, { dol: 2, w: 2680 }] });
     const pts2 = p50Anchors(), s2 = scales(1000);
-    ok('…and once a DOL-2 weight arrives, the monitoring curve is drawn', hasAnchor(pts2, s2.x(41.5), s2.y(m415)), null);
+    ok('…while for a boy born 36+4, once a DOL-2 weight arrives, the monitoring curve is drawn', hasAnchor(pts2, s2.x(41.5), s2.y(m415)), null);
   });
 
   // ══════════════════════════════════════════════════════════════════════

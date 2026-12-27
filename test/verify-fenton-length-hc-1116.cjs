@@ -113,12 +113,15 @@ const readout = () => {
   const box = probe().querySelector('.fenton-trajectory');
   return box ? box.children[1].textContent.trim() : null;
 };
+// From PMA 39+0 the infant is born eight weeks earlier and measured on DOL 57:
+// born two weeks earlier it would be term-born, and on WHO from birth (2026-12-27).
+const later = (dol, week) => dol === 1 ? 1 : week >= 39 ? 57 : dol;
 // A made-up infant with one length or head circumference on `dol` (1 or 15),
 // born so that the measurement sits at exact PMA `week` + `days`.
 const infant = (sex, week, measure, value, dol, days = 0) => ({
   sessionId: `T-${sex}-${measure}-${week}-${days}-${dol}`, name: 'ทด', initials: 'ทด', sex, bw: 900,
-  ga: (dol === 1 ? week : week - 2) + days / 10, weights: [{ dol: 1, w: 900 }],
-  lengths: measure === 'length' ? [{ dol, v: value }] : [], hcs: measure === 'head' ? [{ dol, v: value }] : [],
+  ga: (dol === 1 ? week : week - (week >= 39 ? 8 : 2)) + days / 10, weights: [{ dol: 1, w: 900 }],
+  lengths: measure === 'length' ? [{ dol: later(dol, week), v: value }] : [], hcs: measure === 'head' ? [{ dol: later(dol, week), v: value }] : [],
 });
 const parse = (s) => {
   if (s === '<3rd') return { below: 3 };
