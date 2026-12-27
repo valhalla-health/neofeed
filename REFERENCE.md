@@ -148,8 +148,8 @@ Pharmacy works out the stock mL, Factor and WFI from the front. Two things moved
 front so they stay on paper (Pp, after Vera): the lipid pump rate, and, when a critical value was
 confirmed at Submit, "✔ แพทย์ยืนยันคำสั่ง" with the alerts and the reason. A revision prints
 "Revision · ฉบับที่ N" at the front's top right.
-Since 2026-12-27 a Current weight corrected with the TPN as it was reprints under the same ฉบับ
-(`CR-U-DOSING-WEIGHT`). Two sheets of one ฉบับ can then differ in the small note beside the weight for
+Since 2026-12-27 a Current weight corrected with the TPN as it was, by a Submit in the Calculator or from the log
+page's weight button, reprints under the same ฉบับ (`CR-U-DOSING-WEIGHT`). Two sheets of one ฉบับ can then differ in the small note beside the weight for
 calculation: it reads the corrected weight, and "กำหนดเอง — current … g, อัตโนมัติ … g" can appear or go. Every kg
 and mL is the same. Pp has not confirmed this yet, and the frontend is not released before she does (`STATUS.md`).
 

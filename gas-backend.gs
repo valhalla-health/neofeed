@@ -1290,7 +1290,9 @@ function _paedEnabled() {
   }
 }
 function _ruleSetOpen(set) { return set === "newborn" || _paedEnabled(); }
-var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true };
+var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true, correctCurrentWeight: true };
+// The two that send no order and are checked on the stored set alone.
+var RULE_SET_STORED_ONLY = { publishLog: true, correctCurrentWeight: true };
 // The refusal for an order on `row`, or null. `entry` is the order sent
 // (logDailyNutrition, updateDailyNutrition); publishLog sends none and is checked
 // on the stored set alone.
@@ -1969,6 +1971,19 @@ function doPost(e) {
       }
       return jsonOut(updOut);
     }
+    // Current weight corrected from the log page (Pp, 2026-12-27: "ปุ่มอยู่ที่หน้า log
+    // หมอแก้เท่านั้น"). One number is taken from the request; the order is the stored
+    // one (_weightFixEntry). A nurse is refused whatever NURSING_ENABLED says.
+    if (action === "correctCurrentWeight") {
+      if (user.role !== "doctor" && user.role !== "admin") return jsonOut(WEIGHT_FIX_FORBIDDEN);
+      var fixResult = updateDailyNutrition(body.sessionId, body.entryId, body.expectedLastModified, null, user.email, false,
+        body.curWtG === undefined ? null : body.curWtG);
+      if (fixResult.error) return jsonOut(_errorBody(fixResult));
+      if (fixResult.conflict) return jsonOut({ conflict: true, current: fixResult.current });
+      return jsonOut({ ok: true, revised: true, entryId: fixResult.entryId, lastModified: fixResult.lastModified,
+        revisionNumber: fixResult.revisionNumber, orderRev: fixResult.orderRev, weight: fixResult.weight,
+        tpnWtOverrideG: fixResult.tpnWtOverrideG });
+    }
     if (action === "publishLog") {
       if (!canWrite) return jsonOut({ error: "Forbidden" });
       if (!canWriteOrder) return jsonOut(ORDER_FORBIDDEN);
@@ -2202,14 +2217,14 @@ function _outsideWardList(row, seesArchive) {
 // the H5 fix, 2026-11-19): pharmacyOrders lists every current order of a date whatever the
 // infant's status, so a hand-made order for an archived infant reached the TPN room.
 var WARD_LIST_WRITES = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true,
-  updateNursingEntry: true, deleteNursingEntry: true };
+  correctCurrentWeight: true, updateNursingEntry: true, deleteNursingEntry: true };
 // Every action that names a patient by `sessionId` and that a doctor or nurse may
 // send (ward-scoped access, 2026-11-24). registerPatient and updatePatient carry
 // the patient in `patient` and are checked inside registerPatient, under its lock,
 // where the new bed is known. The admin-only actions need no ward: an admin holds
 // every ward.
 var WARD_SCOPED_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true,
-  updateWeights: true, deletePatient: true, logNursingEntry: true, updateNursingEntry: true,
+  correctCurrentWeight: true, updateWeights: true, deletePatient: true, logNursingEntry: true, updateNursingEntry: true,
   acquireLogLock: true, releaseLogLock: true };
 // One registry read for the three checks, before any sheet changes: the caller's wards
 // (WARD_SCOPED_ACTIONS), the H5 sync window (WARD_LIST_WRITES) and an order's rule
@@ -2244,7 +2259,7 @@ function _patientAccessRefusal(action, sessionId, scope, seesArchive, entry) {
     if (String(rows[i][0]) !== String(sessionId)) continue;
     if (checkScope && !_inScope(scope, _patientWardOfRow(rows[i]))) return { error: WARD_SCOPE_MSG, code: "WardScope" };
     if (checkWindow && _outsideWardList(rows[i], seesArchive)) return { error: OUTSIDE_WARD_LIST_MSG };
-    if (checkSet) return _ruleSetRefusal(rows[i], entry, action !== "publishLog");
+    if (checkSet) return _ruleSetRefusal(rows[i], entry, !RULE_SET_STORED_ONLY.hasOwnProperty(action));
     return null;
   }
   return null;
@@ -3643,6 +3658,62 @@ function _birthWeightOf(sessionId) {
   return 0;
 }
 
+// ── Current weight corrected from the log page (Pp, 2026-12-27) ──
+// "ให้มีกฎแก้น้ำหนัก current weight ตรงที่ตัวกดน้ำหนักได้เลย ... ไม่ควรจะเป็นใบสั่งฉบับใหม่",
+// then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น". The request carries the
+// weight and nothing of the order: the entry is the stored row with the new
+// Current weight, and the TPN calc. weight stays the one the order was dosed
+// on (calcInput.tpnWtG). Where the automatic weight for the new Current weight
+// (the larger of it and the birth weight) is another figure, the dosed weight
+// is kept as a typed one, as the Calculator keeps it, and only while the two are
+// no more than WEIGHT_FIX_MAX_DIFF apart (data.js TPN_WT_MANUAL_MAX_DIFF): past
+// that the Calculator's red weight line asks for a reason, which is a new
+// version. Refused, each with where to go instead: a draft, a row from before
+// tpnWtG or printedFigures, an order whose stored reason names the weight line
+// (WEIGHT_LINE_TITLE), and a weight that is not a whole number of grams in the
+// range _validateLogEntry takes.
+var WEIGHT_FIX_MAX_DIFF = 0.2;
+var WEIGHT_FIX_FORBIDDEN = { error: "แก้ Current weight ที่หน้า log ได้เฉพาะแพทย์", code: "WeightFixRole" };
+var WEIGHT_FIX_OPEN_MSG = "ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
+function _weightFixRefusal(msg) { return { error: msg, code: "WeightFix" }; }
+function _weightFixEntry(sessionId, cur, curWtG) {
+  var w = typeof curWtG === "number" ? curWtG : (typeof curWtG === "string" && /^\d+$/.test(curWtG.trim()) ? Number(curWtG.trim()) : NaN);
+  if (!isFinite(w) || Math.floor(w) !== w) return _weightFixRefusal("Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)");
+  if (w < 200 || w > 8000) return _weightFixRefusal("Current weight " + w + " g อยู่นอกช่วง 200–8000 g — ตรวจว่าพิมพ์ถูกหลัก");
+  if (String(cur[14] || "").trim().toLowerCase() === "draft") {
+    return _weightFixRefusal("ใบนี้ยังเป็น draft — ใส่น้ำหนักใน Calculator แล้ว Submit");
+  }
+  var was = _parseJson(cur[24], null);
+  if (!was || typeof was !== "object") return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
+  var dosed = Number(was.tpnWtG);
+  if (!(dosed > 0) || !was.printedFigures || typeof was.printedFigures !== "object") return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
+  if (w === Number(was.curWtG) && w === _numSafe(cur[3], 0)) return _weightFixRefusal("Current weight เท่าเดิม (" + w + " g) ไม่มีอะไรให้แก้");
+  var named = was.critOverride && typeof was.critOverride === "object" ? was.critOverride.alerts : null;
+  if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) {
+    return _weightFixRefusal("ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
+  }
+  var bw = _birthWeightOf(sessionId);
+  var auto = bw > 0 && w < bw ? bw : w;
+  var typed = 0;
+  if (auto !== dosed) {
+    var diff = Math.abs(dosed - auto) / auto;
+    if (Number(diff.toPrecision(12)) > WEIGHT_FIX_MAX_DIFF) {
+      return _weightFixRefusal("Current weight " + w + " g ห่างจาก TPN calc. weight " + dosed + " g เกิน 20% — เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
+    }
+    typed = dosed;
+  }
+  var entry = _figuresOfRow(cur);
+  var ci = _parseJson(cur[24], {}) || {};
+  ci.curWtG = w;
+  ci.tpnWtOverrideG = typed;
+  entry.weight = w;
+  entry.status = "submitted";
+  entry.calcInput = ci;
+  entry.constantsVersion = String(cur[31] == null ? "" : cur[31]);
+  entry.appVersion = String(cur[32] == null ? "" : cur[32]);
+  return { entry: entry };
+}
+
 // True when a doctor's entry carries exactly the figures `cur` stores: the
 // figure columns (C–M), the route, the oral supplements (Q–X) and the sticker
 // figures (AM). With the same order and constants they always are; anything
@@ -3734,7 +3805,9 @@ function _weightOnlyEntryFrom(cur, entry) {
 // moved on since the client last fetched it — a concurrent edit from another
 // device. submittedBy (col 16, the original creator) is preserved as-is;
 // only lastModified/lastModifiedBy (col 27/28) track the editor.
-function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, editedBy, nurseIoOnly) {
+// `weightFixG` (correctCurrentWeight): the order is not sent; it is the stored row
+// with this Current weight (_weightFixEntry), written only as the same order.
+function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, editedBy, nurseIoOnly, weightFixG) {
   if (!_requiredString(entryId)) return { error: "entryId is required" };
   if (!_requiredString(sessionId)) return { error: "sessionId is required" };
   var lock = LockService.getScriptLock();
@@ -3767,6 +3840,13 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
         lastModifiedBy: String(cur[27] || ""),
         superseded: true,
       } };
+    }
+
+    var weightFix = weightFixG !== undefined;
+    if (weightFix) {
+      var fix = _weightFixEntry(sessionId, cur, weightFixG);
+      if (fix.error) return fix;
+      entry = fix.entry;
     }
 
     // The revision number this save will carry: a submitted or locked row is
@@ -3827,6 +3907,9 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       // leaves the TPN as it is (Pp, 2026-12-27) is not a new version either: the
       // stored order with the new weight, its orderBy and orderRev kept.
       entry = _weightOnlyEntryFrom(cur, entry);
+    } else if (weightFix) {
+      // Never a new version: only the Calculator's Submit makes one.
+      return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
     } else {
       entry = _withOrderBy(entry, editedBy, orderRevNext);
     }
@@ -3901,6 +3984,9 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
         // The order's own number as stored, so the ward's copy prints what the
         // record holds rather than a guess (Vera, 2026-11-15).
         orderRev: _numSafe((entry.calcInput || {}).orderRev, 0),
+        // What correctCurrentWeight wrote, for the log page's copy of the row.
+        weight: weightFix ? _numSafe(entry.weight, 0) : undefined,
+        tpnWtOverrideG: weightFix ? _numSafe((entry.calcInput || {}).tpnWtOverrideG, 0) : undefined,
       };
     }
 

@@ -545,7 +545,7 @@ function TrendGraph({ entries, patient }) {
 
 // `nursing` is this infant's nursing I/O records, or null while the backend
 // does not serve them (the card is then not shown at all — see NursingIOCard).
-function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, nursing = null, onSaveNursing, onDeleteNursing }) {
+function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, onCorrectWeight, nursing = null, onSaveNursing, onDeleteNursing }) {
   const entries = log[patient?.sessionId] || [];
   // undefined = closed; null = a new record; an object = that record.
   const [nursingOpen, setNursingOpen] = React.useState(undefined);
@@ -553,6 +553,8 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
   // table below (to open and finish) but is not a data point (D.isDraftEntry).
   const finalLog = D_L.finalEntries(entries);
   const [showDateModal, setShowDateModal] = React.useState(false);
+  // The submitted order whose Current weight is being corrected (WeightFixModal).
+  const [weightFix, setWeightFix] = React.useState(null);
 
   // Same prompt as the Calculator's delete: a submitted order goes with
   // every version of it (Pp, 2026-10-29).
@@ -584,6 +586,10 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         <LogDateModal patient={patient} dol={dol} entries={entries}
           onClose={() => setShowDateModal(false)}
           onConfirm={(dateStr) => { setShowDateModal(false); onAddToday(dateStr); }} />
+      )}
+
+      {weightFix && onCorrectWeight && (
+        <WeightFixModal patient={patient} entry={weightFix} onClose={() => setWeightFix(null)} onConfirm={onCorrectWeight} />
       )}
 
       {nursing && onSaveNursing && (
@@ -669,6 +675,10 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                   const pending = /^(local_)?tmp_/.test(String(e.entryId || ""));
                   const editable = !!(onEditEntry && e.entryId) && !pending;
                   const eDol = D_L.entryDol(patient, e);
+                  // A doctor corrects a submitted order's Current weight here, with no
+                  // Submit and no new version (Pp, 2026-12-27; WeightFixModal).
+                  const weightFixable = !!onCorrectWeight && !e.carried && !pending && !!e.entryId
+                    && !D_L.isDraftEntry(e) && Number(e.weight) > 0;
                   return (
                     <tr key={e.entryId || i} data-admit-day={eDol - admitDol} data-carried={e.carried ? "" : undefined}
                       onClick={editable ? () => onEditEntry(e) : undefined}
@@ -676,7 +686,18 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                       style={{ cursor: editable ? "pointer" : "default" }}>
                       <td className="num" style={{ fontWeight: 600 }}>{eDol}</td>
                       <td style={{ color: "var(--ink-3)", fontSize: 11.5 }}>{window.NEOFEED_FMT_DATE?.(e.ts) || e.ts}</td>
-                      <td className="num">{e.weight || "—"}</td>
+                      <td className="num" onClick={weightFixable ? (ev) => ev.stopPropagation() : undefined}>
+                        {weightFixable ? (
+                          <button type="button" className="wt-fix-btn" title="แก้ Current weight"
+                            aria-label={`แก้ Current weight DOL ${eDol} (${e.weight} g)`}
+                            onClick={() => setWeightFix(e)}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, padding: "2px 8px",
+                              border: "1px solid var(--line)", borderRadius: "var(--r-sm)", background: "var(--surface)",
+                              font: "inherit", color: "inherit", cursor: "pointer" }}>
+                            {e.weight}<span style={{ fontSize: 10.5, color: "var(--brand)", fontWeight: 600 }}>แก้</span>
+                          </button>
+                        ) : (e.weight || "—")}
+                      </td>
                       <td className="num">{n(e.kcal, 0)}</td>
                       <td className="num">{n(e.fluid, 0)}</td>
                       <td className="num">{n(e.pro, 1)}</td>
@@ -722,6 +743,92 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
 function EntryTh({ label, metric }) {
   const unit = METRICS.find(m => m.key === metric).unit;
   return <th>{label}<span className="th-unit">{unit}</span></th>;
+}
+
+// Current weight of a submitted order, corrected from the All entries table (Pp,
+// 2026-12-27: "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). One number goes to the
+// backend; the order keeps the weight it was dosed on, so nothing on it moves
+// and it stays the same version (D.weightFixCheck, gas-backend.gs
+// correctCurrentWeight). What cannot be corrected here says where to go.
+function WeightFixModal({ patient, entry, onClose, onConfirm }) {
+  const eDol = D_L.entryDol(patient, entry);
+  const [val, setVal] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const check = D_L.weightFixCheck(patient, entry, val);
+  const dosedG = Number(entry?.calcInput?.tpnWtG) || 0;
+  // The growth page's own weight of that day, which the chart reads before the
+  // order's (D.weightSeries: "measured wins").
+  const measured = (patient?.weights || []).find(w => w && Number(w.dol) === eDol && w.w != null);
+  const save = () => {
+    if (busy || !check.ok) return;
+    setError("");
+    setBusy(true);
+    Promise.resolve(onConfirm(entry, check.wtG)).then((res) => {
+      setBusy(false);
+      if (!res || res.ok !== true) { setError((res && res.error) || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง"); return; }
+      onClose();
+    }, (e) => { setBusy(false); setError((e && e.message) || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง"); });
+  };
+  const small = { fontSize: 12.5, lineHeight: 1.5 };
+  return (
+    <div className="picker-backdrop" onClick={busy || val !== "" ? undefined : onClose}>
+      <div className="picker weight-fix-modal" role="dialog" aria-modal="true" aria-label={`แก้ Current weight DOL ${eDol}`}
+        style={{ width: 380 }} onClick={e => e.stopPropagation()}>
+        <div className="picker-h" style={{ justifyContent: "space-between" }}>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>แก้ Current weight · DOL {eDol}</div>
+          <button className="icon-btn" aria-label="ปิด" onClick={onClose} disabled={busy}><Icon name="x" size={14} /></button>
+        </div>
+        <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="weight-fix-now" style={{ ...small, color: "var(--ink-2)" }}>
+            ตอนนี้ <span className="num">{entry.weight}</span> g
+            {dosedG > 0 && <> · TPN calc. weight <span className="num">{dosedG}</span> g</>}
+          </div>
+          {check.closed ? (
+            <div className="weight-fix-closed" role="alert" style={{ ...small, color: "var(--crit)" }}>{check.why}</div>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="weight-fix-input">Current weight ที่ถูกต้อง<span className="unit">(g)</span></label>
+                <input id="weight-fix-input" name="weightFixG" type="text" inputMode="numeric" className="inp num" placeholder="—"
+                  autoFocus value={val} disabled={busy}
+                  onChange={e => { setError(""); setVal(e.target.value.replace(/[^0-9.]/g, "")); }}
+                  onKeyDown={e => { if (e.key === "Enter") save(); }} style={{ minHeight: 44 }} />
+              </div>
+              {check.ok && (
+                <div className="weight-fix-same" role="status" style={{ ...small, color: "var(--ink-2)" }}>
+                  {check.heldG > 0
+                    ? <>TPN calc. weight คงไว้ที่ <span className="num">{check.dosedG}</span> g (น้ำหนักอัตโนมัติของ <span className="num">{check.wtG}</span> g คือ <span className="num">{check.autoG}</span> g) </>
+                    : <>TPN calc. weight <span className="num">{check.dosedG}</span> g เท่าเดิม </>}
+                  ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่
+                </div>
+              )}
+              {!check.ok && check.why && (
+                <div className="weight-fix-why" role="alert" style={{ ...small, color: "var(--crit)" }}>{check.why}</div>
+              )}
+              {check.ok && measured && Number(measured.w) !== check.wtG && (
+                <div className="weight-fix-measured" style={{ ...small, color: "var(--warn-ink)" }}>
+                  หน้า Growth ลงน้ำหนัก DOL {eDol} ไว้ <span className="num">{measured.w}</span> g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย
+                </div>
+              )}
+              <div className="weight-fix-other" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 }}>
+                ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)
+              </div>
+            </>
+          )}
+          {error && <div className="weight-fix-error" role="alert" style={{ ...small, color: "var(--crit)" }}>{error}</div>}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+            <button className="btn" onClick={onClose} disabled={busy}>{check.closed ? "ปิด" : "ยกเลิก"}</button>
+            {!check.closed && (
+              <button className="btn primary" onClick={save} disabled={busy || !check.ok}>
+                {busy ? "กำลังบันทึก…" : "บันทึกน้ำหนัก"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // Choice shown when starting a new log entry — today, or back-dated to a

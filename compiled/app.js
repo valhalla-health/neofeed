@@ -1314,6 +1314,56 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (isLocalId(id)) return Promise.resolve(apply({ ok: true, lastModified: (/* @__PURE__ */ new Date()).toISOString() }));
     return writeGAS({ action: "updateDailyNutrition", sessionId: id, entryId, expectedLastModified, entry: { ...entry, ts } }).then(apply);
   };
+  const handleCorrectWeight = async (entry, wtG) => {
+    const id = active.sessionId;
+    const who = user?.email || "";
+    const blocked = blockedByUnknownWrite(true);
+    if (blocked) return blocked;
+    const readOnly = readOnlyRefusal(id, true);
+    if (readOnly) return readOnly;
+    const check = D_A.weightFixCheck(active, entry, wtG);
+    if (!check.ok) return { ok: false, error: check.why || "ใส่ Current weight ก่อน" };
+    const res = isLocalId(id) ? {
+      ok: true,
+      revised: true,
+      entryId: localEntryId("tmp_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
+      lastModified: (/* @__PURE__ */ new Date()).toISOString(),
+      revisionNumber: (Number(entry.revisionNumber) || 1) + 1,
+      weight: check.wtG,
+      tpnWtOverrideG: check.heldG
+    } : await writeGAS({
+      action: "correctCurrentWeight",
+      sessionId: id,
+      entryId: entry.entryId,
+      expectedLastModified: entry.lastModified,
+      curWtG: check.wtG
+    }, { quiet: true });
+    if (res.conflict) {
+      syncFromGAS();
+      return { ok: false, error: `ใบสั่งนี้ถูกแก้จากอีกเครื่อง (${res.current?.lastModifiedBy || "ผู้ใช้อื่น"}) — ปิดแล้วเปิดใหม่อีกครั้ง` };
+    }
+    if (!res.ok) return res;
+    const weight = Number(res.weight) > 0 ? Number(res.weight) : check.wtG;
+    const held = res.tpnWtOverrideG == null ? check.heldG : Number(res.tpnWtOverrideG) || 0;
+    setLog((prev) => ({ ...prev, [id]: D_A.normalizeLogEntries([
+      ...(prev[id] || []).map((e) => e.entryId === entry.entryId ? { ...e, supersededAt: res.lastModified } : e),
+      {
+        ...entry,
+        weight,
+        calcInput: { ...entry.calcInput, curWtG: weight, tpnWtOverrideG: held },
+        entryId: res.entryId,
+        lastModified: res.lastModified,
+        lastModifiedBy: who,
+        published: "",
+        publishedBy: "",
+        revisionNumber: res.revisionNumber,
+        revisionOf: entry.entryId,
+        supersededAt: ""
+      }
+    ]) }));
+    showToast(`แก้ Current weight DOL ${D_A.entryDol(active, entry)} เป็น ${weight} g แล้ว · ใบสั่งฉบับเดิม`);
+    return res;
+  };
   const handlePublishToGAS = (entryId, expectedLastModified, { quiet = false } = {}) => {
     const id = active.sessionId;
     const who = user?.email || "";
@@ -2039,6 +2089,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       onAddToday: ordersReadOnly ? void 0 : startAddToday,
       onEditEntry: startEditEntry,
       onDeleteEntry: role === "admin" ? handleDeleteEntry : void 0,
+      onCorrectWeight: role === "doctor" || role === "admin" ? handleCorrectWeight : void 0,
       nursing: nursingLive ? nursing[activeId] || [] : null,
       onSaveNursing: handleNursingSave,
       onDeleteNursing: role === "admin" ? handleNursingDelete : void 0

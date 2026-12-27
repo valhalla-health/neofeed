@@ -3982,6 +3982,49 @@ function savedSameOrder(replaced, res) {
   return stored === (Number(replaced.calcInput && replaced.calcInput.orderRev) || Number(replaced.revisionNumber) || 1);
 }
 
+// Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
+// "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). The order keeps the weight it
+// was dosed on (calcInput.tpnWtG), so no figure on it moves and it stays the same
+// version; gas-backend.gs _weightFixEntry decides, and this is the same reading
+// for the dialog. `closed`: this row cannot be corrected there at all (a draft, a
+// row from before tpnWtG or printedFigures, a stored reason for the weight line).
+// Otherwise `why` says what is wrong with the weight typed: not a whole number
+// of grams, outside TPN_WT_RANGE_G, the weight the order already has, or one
+// whose automatic TPN calc. weight (the larger of it and the birth weight) is
+// more than TPN_WT_MANUAL_MAX_DIFF from the dosed weight, where the Calculator
+// asks for a reason and makes a new version. `heldG` is the dosed weight when
+// it is kept as a typed one, 0 when it is the automatic weight anyway.
+const WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
+const WEIGHT_FIX_OPEN = "เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
+function weightFixCheck(patient, entry, newWtG) {
+  const ci = entry && entry.calcInput;
+  const closed = (why) => ({ ok: false, closed: true, why });
+  if (!entry || entry.carried || !entry.entryId) return closed(`แถวนี้ไม่ใช่ใบสั่ง`);
+  if (isDraftEntry(entry)) return closed(`ใบนี้ยังเป็น draft — ใส่น้ำหนักใน Calculator แล้ว Submit`);
+  const dosedG = Number(ci && ci.tpnWtG);
+  if (!ci || typeof ci !== "object" || !(dosedG > 0) || !ci.printedFigures || typeof ci.printedFigures !== "object") {
+    return closed(`ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — ${WEIGHT_FIX_OPEN}`);
+  }
+  const named = ci.critOverride && typeof ci.critOverride === "object" ? ci.critOverride.alerts : null;
+  if (named != null && (!Array.isArray(named) || named.includes(WEIGHT_LINE_TITLE))) {
+    return closed(`ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)`);
+  }
+  const typed = typeof newWtG === "number" ? String(newWtG) : String(newWtG == null ? "" : newWtG).trim();
+  if (typed === "") return { ok: false, why: "", dosedG };
+  if (!/^\d+$/.test(typed)) return { ok: false, why: `Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)`, dosedG };
+  const wtG = Number(typed);
+  const [lo, hi] = TPN_WT_RANGE_G;
+  if (wtG < lo || wtG > hi) return { ok: false, why: `Current weight ${wtG} g อยู่นอกช่วง ${lo}–${hi} g — ตรวจว่าพิมพ์ถูกหลัก`, dosedG };
+  if (wtG === Number(ci.curWtG) && wtG === Number(entry.weight)) return { ok: false, why: `Current weight เท่าเดิม (${wtG} g) ไม่มีอะไรให้แก้`, dosedG };
+  const bw = Number(patient && patient.bw) || 0;
+  const autoG = bw > 0 && wtG < bw ? bw : wtG;
+  if (autoG !== dosedG && Number((Math.abs(dosedG - autoG) / autoG).toPrecision(12)) > TPN_WT_MANUAL_MAX_DIFF) {
+    return { ok: false, far: true, dosedG, autoG,
+      why: `Current weight ${wtG} g ห่างจาก TPN calc. weight ${dosedG} g เกิน ${TPN_WT_MANUAL_MAX_DIFF * 100}% — เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)` };
+  }
+  return { ok: true, wtG, dosedG, autoG, heldG: autoG !== dosedG ? dosedG : 0 };
+}
+
 // What a patient's status reads as, on every screen. A blank status is Active,
 // the rule isOnUnit applies, so no chip reads blank or "Active" while the
 // list it sits on says otherwise. A cell typed into the sheet by hand
@@ -4593,7 +4636,7 @@ window.NEOFEED_DATA = {
   // instead of trusting the stored (snapshot, goes stale) `dol` column;
   // admissionDol is the admission day's DOL, from the anchor.
   liveDol, dolAtDate, entryDol, admissionDol, daysBetweenDateStr,
-  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers, savedSameOrder,
+  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers, savedSameOrder, weightFixCheck,
   dobCredible, hasDolAnchor, dobFromAdmission, dobFromAdmitDol,
   // Growth-chart rows follow a corrected anchor (EditPatientModal)
   anchorShiftDays, moveGrowthRows,

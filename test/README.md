@@ -2532,7 +2532,10 @@ Four of its five cases are red on the old boot.
 ## Current weight corrected on a submitted order, 2026-12-27 — one harness added
 
 `verify-weight-same-order-1227.cjs`: a doctor's Submit that corrects Current weight and leaves the TPN calc. weight the
-one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). The real
+one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). §5 and §6 are the log
+page's correction with no Submit: the backend's `correctCurrentWeight` (one number, the stored order written with it, the
+dosed weight kept up to 20 % from the automatic one, and everyone and everything it refuses) and the real `<DailyLog>`'s
+button and dialog. The real
 `<Calculator>` in jsdom: the save-panel line, what is sent, and each case that stays a new version (a re-dosed bag, a dose
 changed beside it, a red line the stored reason does not name or names and no longer shows, the weight line whose gap
 grew under the same title, other constants, a row with

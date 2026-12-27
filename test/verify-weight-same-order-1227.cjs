@@ -11,6 +11,11 @@
 //      room reads the same order. A modified client cannot use it to change a figure.
 //   §3 the signer walk: a weight-only revision from before this rule, which was a signed new version,
 //      still reads as one.
+//   §5 the log page's correction (Pp, 2026-12-27: "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"): the
+//      backend's correctCurrentWeight takes one number and writes the stored order with it, the dosed
+//      weight kept (as a typed one, up to 20 % from the automatic weight). A nurse, another ward's
+//      doctor, a draft, an older row and a weight past the line are refused, never made ฉบับ 2.
+//   §6 the log page: the button on a submitted row's weight, for a doctor, and its dialog.
 //
 // Mounts the real <Calculator> in jsdom and loads the real gas-backend.gs in gas-vm-sandbox.cjs.
 // Made-up infants only (this repo is public).
@@ -471,6 +476,210 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
     eq('…the next Submit sends ฉบับ 2 with the reason', [rev(s), s.sent?.calcInput.growthSkip?.reason], [2, 'on HFOV, not measured']);
     answer = null;
     global.Date = RealDate; D.todayLocal = todayWas;
+  }
+
+  // Pp, 2026-12-27: "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น". The log page sends one number.
+  section('§5 the log page\'s correction · one number to the backend, the stored order with it, the same ฉบับ');
+  {
+    g.addStaff('scn.doc@kcmh.test', 'doctor', 'Doctor-Password-3', { name: 'Dr Scn', wards: 'SCN' });
+    g.addStaff('admin@kcmh.test', 'admin', 'Admin-Password-1', { name: 'Admin Test', wards: '' });
+    const st = tok('scn.doc@kcmh.test', 'doctor'), adt = tok('admin@kcmh.test', 'admin');
+    const fix = (ms, t, sid, cur, w, more) => at(ms, t, Object.assign({ action: 'correctCurrentWeight', sessionId: sid, entryId: cur.entryId,
+      expectedLastModified: cur.lastModified, curWtG: w }, more || {}));
+    const rowsOf = (sid) => L().filter(r => r[1] === sid).length;
+    const live = (id) => !rowOf(id)[37];
+    const FIX = 'WeightFix';
+
+    // Below birth weight: the dosed weight is the birth weight before and after.
+    register('NF-900450', 'NICU 1', 'XA');
+    const a = order('NF-900450', below);
+    const aStamp = ciOf(a.entryId);
+    const fa = fix(NOON + 3 * HOUR, d2, 'NF-900450', a, 1550, { entry: { ...below, gir: 99, calcInput: { ...below.calcInput, aaPerKg: 9 } } });
+    eq('another doctor sends 1,550 g for an order weighed 1,500 g: a row of its own, the order\'s ฉบับ 1',
+      [fa.ok, fa.revised, fa.orderRev, fa.weight, fa.tpnWtOverrideG], [true, true, 1, 1550, 0]);
+    eq('…column D and the order hold 1,550 g, dosed on 1,600 g, nothing typed',
+      [rowOf(fa.entryId)?.[3], ciOf(fa.entryId).curWtG, ciOf(fa.entryId).tpnWtG, ciOf(fa.entryId).tpnWtOverrideG], [1550, 1550, 1600, 0]);
+    eq('…every other figure column and the sticker figures are the stored ones, whatever else the request carried', figs(fa.entryId), figs(a.entryId));
+    eq('…the doses are the stored ones too', [ciOf(fa.entryId).aaPerKg, JSON.stringify(ciOf(fa.entryId).printedFigures)],
+      [aStamp.aaPerKg, JSON.stringify(aStamp.printedFigures)]);
+    eq('…whose order it is, its ฉบับ and its time stay; AB names who corrected the weight; it is submitted',
+      [ciOf(fa.entryId).orderBy, ciOf(fa.entryId).orderRev, ciOf(fa.entryId).orderAt, rowOf(fa.entryId)[27], rowOf(fa.entryId)[14]],
+      ['doc@kcmh.test', 1, aStamp.orderAt, 'doc2@kcmh.test', 'submitted']);
+    eq('…the row it replaces is superseded', live(a.entryId), false);
+    const fa2 = fix(NOON + 4 * HOUR, dt, 'NF-900450', fa, 1560);
+    eq('corrected once more, to 1,560 g: still ฉบับ 1', [fa2.ok, fa2.orderRev, rowOf(fa2.entryId)?.[3]], [true, 1, 1560]);
+    const aLock = at(NOON + 4 * HOUR + 2000, dt, { action: 'publishLog', sessionId: 'NF-900450', entryId: fa2.entryId, expectedLastModified: fa2.lastModified });
+    room = at(NOON + 5 * HOUR, rt, { action: 'pharmacyOrders', date: TODAY });
+    ord = (room.orders || []).find(o => o.sessionId === 'NF-900450');
+    eq('the TPN room reads the same order: ฉบับ 1, the first doctor, the first Submit',
+      [aLock.ok, ord?.revision, ord?.prescriber, ord?.submittedAt], [true, 1, 'Dr Test', a.publishedAt]);
+
+    // Above birth weight: the dosed weight is kept as a typed one, up to 20 % from the automatic weight.
+    register('NF-900451', 'SCN 7', 'XB');
+    const b = order('NF-900451', above);
+    const fb = fix(NOON + HOUR, dt, 'NF-900451', b, 1750);
+    eq('1,700 → 1,750 g on an order dosed on 1,700 g: the same order, the dosed weight kept as typed',
+      [fb.ok, fb.orderRev, fb.weight, fb.tpnWtOverrideG, rowOf(fb.entryId)?.[3], ciOf(fb.entryId).tpnWtOverrideG, ciOf(fb.entryId).tpnWtG],
+      [true, 1, 1750, 1700, 1750, 1700, 1700]);
+    eq('…its figures the stored ones', figs(fb.entryId), figs(b.entryId));
+    s = rec(); mount({ ...DOCTOR, editEntry: { ...above, weight: 1750, entryId: fb.entryId, lastModified: fb.lastModified, ts: TODAY, revisionNumber: 2,
+      calcInput: ciOf(fb.entryId) }, ...s });
+    eq('…reopened in the Calculator: weighed 1,750 g, dosed on 1,700 g, no red weight line, nothing to save',
+      [inputFor('Current weight')?.value, calcWt(), hasAlert(FAR), sameNote(), phoneNote()], ['1750', '1700', false, '', false]);
+    const fb2 = fix(NOON + 2 * HOUR, dt, 'NF-900451', fb, 2125);
+    eq('2,125 g, where 1,700 g is 20 % under the automatic weight: still the same order', [fb2.ok, fb2.orderRev, ciOf(fb2.entryId).tpnWtOverrideG], [true, 1, 1700]);
+    const before = rowsOf('NF-900451');
+    const fb3 = fix(NOON + 3 * HOUR, dt, 'NF-900451', fb2, 2126);
+    eq('2,126 g, more than 20 %: refused, and it says to Submit in the Calculator',
+      [fb3.ok, fb3.code, /เกิน 20%.*Calculator.*ฉบับใหม่/.test(fb3.error || '')], [undefined, FIX, true]);
+    eq('…nothing was written: no new row, the order still current', [rowsOf('NF-900451'), live(fb2.entryId)], [before, true]);
+    const fb4 = fix(NOON + 3 * HOUR, dt, 'NF-900451', fb2, 1650);
+    eq('back to 1,650 g, under the dosed 1,700 g and above birth weight: the same order, 1,700 g kept as typed',
+      [fb4.ok, fb4.orderRev, ciOf(fb4.entryId).tpnWtOverrideG, ciOf(fb4.entryId).tpnWtG], [true, 1, 1700, 1700]);
+    const fb5 = fix(NOON + 4 * HOUR, dt, 'NF-900451', fb4, 1700);
+    eq('to 1,700 g, the dosed weight itself: nothing typed any more', [fb5.ok, fb5.orderRev, ciOf(fb5.entryId).tpnWtOverrideG], [true, 1, 0]);
+
+    // Who may.
+    register('NF-900452', 'NICU 4', 'XC');
+    const c = order('NF-900452', below);
+    const n0 = rowsOf('NF-900452');
+    const byNurse = fix(NOON + HOUR, nt, 'NF-900452', c, 1550);
+    const byRx = fix(NOON + HOUR, rt, 'NF-900452', c, 1550);
+    eq('a nurse account is refused, and a pharmacy account', [byNurse.code, byRx.ok === true], ['WeightFixRole', false]);
+    const byScn = fix(NOON + HOUR, st, 'NF-900452', c, 1550);
+    eq('a doctor whose wards do not hold the infant is refused by the ward check', [byScn.ok === true, byScn.code], [false, 'WardScope']);
+    eq('…none of the three wrote anything', [rowsOf('NF-900452'), live(c.entryId), rowOf(c.entryId)[3]], [n0, true, 1500]);
+    const byAdmin = fix(NOON + HOUR, adt, 'NF-900452', c, 1550);
+    eq('an admin account may, as it may save an order', [byAdmin.ok, byAdmin.orderRev], [true, 1]);
+
+    // What the number must be.
+    register('NF-900453', 'SCN 8', 'XD');
+    const d = order('NF-900453', below);
+    const n1 = rowsOf('NF-900453');
+    const bad = [[1550.5, 'not whole grams'], ['abc', 'not a number'], [undefined, 'missing'], [null, 'null'], [true, 'a boolean'], ['', 'empty'],
+      [199, 'under 200 g'], [8001, 'over 8,000 g'], [-1550, 'negative'], [1500, 'the weight it already has']];
+    eq('a weight that is ' + bad.map(x => x[1]).join(', ') + ': each refused',
+      bad.map(([w]) => fix(NOON + HOUR, dt, 'NF-900453', d, w).code), bad.map(() => FIX));
+    eq('…and nothing was written', [rowsOf('NF-900453'), live(d.entryId)], [n1, true]);
+    const stale = fix(NOON + HOUR, dt, 'NF-900453', { entryId: d.entryId, lastModified: '2026-01-01T00:00:00.000Z' }, 1550);
+    eq('a stale copy of the row: a conflict, nothing written', [stale.conflict, rowsOf('NF-900453')], [true, n1]);
+    const okD = fix(NOON + HOUR, dt, 'NF-900453', d, '1550');
+    const again = fix(NOON + 2 * HOUR, dt, 'NF-900453', d, 1560);
+    eq('the row a correction replaced cannot be corrected again: a conflict', [okD.ok, again.conflict], [true, true]);
+
+    // What cannot be corrected there: each refused, never stored as a new version.
+    register('NF-900454', 'SCN 9', 'XE');
+    const dr = at(NOON, dt, { action: 'logDailyNutrition', sessionId: 'NF-900454', entry: { ...below, status: 'draft' } });
+    const onDraft = fix(NOON + HOUR, dt, 'NF-900454', dr, 1550);
+    eq('a draft is refused: its weight is typed in the Calculator', [dr.ok, onDraft.code, /draft/.test(onDraft.error || ''), rowsOf('NF-900454')], [true, FIX, true, 1]);
+    register('NF-900455', 'SCN 10', 'XF');
+    const lg = order('NF-900455', below);
+    { const r = rowOf(lg.entryId); const ci = JSON.parse(r[24]); delete ci.printedFigures; r[24] = JSON.stringify(ci); }
+    const onLegacy = fix(NOON + HOUR, dt, 'NF-900455', lg, 1550);
+    eq('a stored row with no printed figures is refused, not made ฉบับ 2', [onLegacy.code, rowsOf('NF-900455'), live(lg.entryId)], [FIX, 1, true]);
+    register('NF-900456', 'SCN 11', 'XG');
+    const lt = order('NF-900456', below);
+    { const r = rowOf(lt.entryId); const ci = JSON.parse(r[24]); delete ci.tpnWtG; r[24] = JSON.stringify(ci); }
+    const onNoDosed = fix(NOON + HOUR, dt, 'NF-900456', lt, 1550);
+    eq('a stored row that does not record its dosing weight is refused', [onNoDosed.code, rowsOf('NF-900456')], [FIX, 1]);
+    register('NF-900457', 'SCN 12', 'XH');
+    const fr = order('NF-900457', farTyped);
+    const onFar = fix(NOON + HOUR, dt, 'NF-900457', fr, 2100);
+    eq('an order whose stored reason names the weight line is refused: that reason is asked again in the Calculator',
+      [onFar.code, /Calculator.*ฉบับใหม่/.test(onFar.error || ''), rowsOf('NF-900457'), live(fr.entryId)], [FIX, true, 1, true]);
+    eq('the backend and data.js draw the 20 % line at one figure', g.sb.WEIGHT_FIX_MAX_DIFF, D.TPN_WT_MANUAL_MAX_DIFF);
+    const missing = at(NOON + HOUR, dt, { action: 'correctCurrentWeight', sessionId: 'NF-900457', expectedLastModified: fr.lastModified, curWtG: 2100 });
+    eq('a request that names no row is refused', missing.ok === true, false);
+
+    // The dialog's own reading (D.weightFixCheck) agrees with the backend on each of the above.
+    const asRow = (e, over) => ({ ...e, entryId: 'x', lastModified: 'lm', ts: TODAY, ...over });
+    const chk = (e, w) => { const r = D.weightFixCheck(PT, e, w); return [r.ok, !!r.closed, r.heldG === undefined ? null : r.heldG]; };
+    eq('data.js reads them alike: 1,550 on the birth-weight order; 1,750, 2,125, 2,126 and 1,700 on the 1,700 g one',
+      [chk(asRow(below), 1550), chk(asRow(above), '1750'), chk(asRow(above), 2125), chk(asRow(above), 2126), chk(asRow(above, { weight: 1750, calcInput: { ...above.calcInput, curWtG: 1750 } }), 1700)],
+      [[true, false, 0], [true, false, 1700], [true, false, 1700], [false, false, null], [true, false, 0]]);
+    eq('…and what is refused: 1550.5, "abc", "", 199, 8001, the same weight',
+      [1550.5, 'abc', '', 199, 8001, 1500].map(w => chk(asRow(below), w)[0]), [false, false, false, false, false, false]);
+    eq('…and the rows it is closed on: a draft, no printed figures, no dosing weight, the weight line\'s reason, a carried row',
+      [asRow(below, { status: 'draft' }), asRow(below, { calcInput: { ...below.calcInput, printedFigures: undefined } }),
+       asRow(below, { calcInput: { ...below.calcInput, tpnWtG: undefined } }), asRow(farTyped), asRow(below, { carried: true })].map(e => chk(e, 1550)[1]),
+      [true, true, true, true, true]);
+  }
+
+  section('§6 the log page · the button on a submitted row, for a doctor, and its dialog');
+  {
+    window.NEOFEED_FMT_DATE = (x) => x;
+    vm.runInThisContext(babel.transformSync(R('log.jsx'), {
+      presets: [[require('@babel/preset-react'), { runtime: 'classic' }]], filename: 'log.jsx', configFile: false, babelrc: false,
+    }).code);
+    const YESTERDAY = new Date(Date.parse(TODAY + 'T00:00:00Z') - 86400e3).toISOString().slice(0, 10);
+    const eBelow = row(below), eAbove = row(above, { entryId: 'e0', ts: YESTERDAY });
+    const eDraft = { ...below, status: 'draft', entryId: 'e-d', lastModified: 'lm-d', ts: new Date(Date.parse(TODAY + 'T00:00:00Z') - 2 * 86400e3).toISOString().slice(0, 10) };
+    const DOL_E = D.entryDol(PT, eBelow);   // the row's DOL as the table works it out, from its date
+    const calls = [], opened = [];
+    let reply = { ok: true };
+    const onCorrectWeight = (entry, w) => { calls.push([entry.entryId, w]); return Promise.resolve(reply); };
+    const show = (props) => {
+      act(() => { root.unmount(); });
+      root = ReactDOM.createRoot(container);
+      act(() => { root.render(React.createElement(window.DailyLog, { patient: PT, dol: 10, log: { [PT.sessionId]: [eBelow, eAbove, eDraft] },
+        onEditEntry: (e) => opened.push(e.entryId), ...props })); });
+    };
+    const btns = () => [...container.querySelectorAll('.wt-fix-btn')];
+    const dialog = () => container.querySelector('.weight-fix-modal');
+    const text = (sel) => (dialog()?.querySelector(sel)?.textContent || '').replace(/\s+/g, ' ').trim();
+    const saveBtn = () => [...(dialog()?.querySelectorAll('button') || [])].find(x => /บันทึกน้ำหนัก|กำลังบันทึก/.test(x.textContent)) || null;
+    const type = (v) => { const input = dialog().querySelector('#weight-fix-input');
+      act(() => { valueSetter.call(input, String(v)); input.dispatchEvent(new window.Event('input', { bubbles: true })); }); };
+
+    show({});
+    eq('no handler (a nurse, the TPN room): no button, the weights read as before', [btns().length, /1500/.test(container.textContent)], [0, true]);
+    show({ onCorrectWeight });
+    eq('a doctor: a button on each submitted row\'s weight, none on the draft', btns().map(x => x.getAttribute('aria-label')),
+      [`แก้ Current weight DOL ${DOL_E} (1500 g)`, `แก้ Current weight DOL ${DOL_E - 1} (1700 g)`]);
+    click(btns()[0]);
+    eq('pressing it opens the dialog and does not open the order', [!!dialog(), opened.length, text('.weight-fix-now')], [true, 0, 'ตอนนี้ 1500 g · TPN calc. weight 1600 g']);
+    eq('nothing typed: Save waits', saveBtn()?.disabled, true);
+    type('1550.5');
+    eq('1550.5: it says whole grams, Save waits', [text('.weight-fix-why'), saveBtn()?.disabled], ['Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)', true]);
+    type('1550');
+    eq('1550: it says the TPN calc. weight and every figure stay, the same ฉบับ, no Submit',
+      [text('.weight-fix-same'), saveBtn()?.disabled], ['TPN calc. weight 1600 g เท่าเดิม ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่', false]);
+    reply = { ok: false, error: 'synthetic refusal' };
+    await settle(saveBtn());
+    eq('the backend refuses: the dialog stays with the weight typed and says why',
+      [calls.length, !!dialog(), dialog()?.querySelector('#weight-fix-input')?.value, text('.weight-fix-error')], [1, true, '1550', 'synthetic refusal']);
+    reply = { ok: true };
+    await settle(saveBtn());
+    eq('saved: the handler got the row and 1550 as a number, and the dialog closed', [calls[1], !!dialog()], [['e1', 1550], false]);
+
+    click(btns()[1]);
+    type('1750');
+    eq('the order dosed on 1,700 g, 1750 typed: it says the 1,700 g is kept and what the automatic weight would be',
+      text('.weight-fix-same'), 'TPN calc. weight คงไว้ที่ 1700 g (น้ำหนักอัตโนมัติของ 1750 g คือ 1750 g) ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่');
+    type('2126');
+    eq('2126, more than 20 % away: it says to Submit in the Calculator, Save waits',
+      [/เกิน 20%.*Calculator.*ฉบับใหม่/.test(text('.weight-fix-why')), saveBtn()?.disabled], [true, true]);
+    const n2 = calls.length;
+    await act(async () => { dialog().querySelector('#weight-fix-input').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    eq('…and Enter sends nothing', calls.length, n2);
+
+    // The growth page's own weight of that day wins on the chart (D.weightSeries): say so.
+    act(() => { root.unmount(); });
+    root = ReactDOM.createRoot(container);
+    act(() => { root.render(React.createElement(window.DailyLog, { patient: { ...PT, weights: [{ dol: 1, w: 1600 }, { dol: DOL_E, w: 1500 }] }, dol: 10,
+      log: { [PT.sessionId]: [eBelow] }, onEditEntry() {}, onCorrectWeight })); });
+    click(btns()[0]);
+    type('1550');
+    eq('a weight on the growth page for that day: the dialog says the chart reads that one',
+      text('.weight-fix-measured'), `หน้า Growth ลงน้ำหนัก DOL ${DOL_E} ไว้ 1500 g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย`);
+
+    // A row it is closed on says where to go and offers no box.
+    act(() => { root.unmount(); });
+    root = ReactDOM.createRoot(container);
+    act(() => { root.render(React.createElement(window.DailyLog, { patient: PT, dol: 10, log: { [PT.sessionId]: [row(farTyped)] }, onEditEntry() {}, onCorrectWeight })); });
+    click(btns()[0]);
+    eq('an order whose reason names the weight line: the dialog says to correct it in the Calculator, with no box and no Save',
+      [/Calculator.*ฉบับใหม่/.test(text('.weight-fix-closed')), !!dialog().querySelector('#weight-fix-input'), saveBtn()], [true, false, null]);
   }
 
   console.log(`\n${fail === 0 ? 'CURRENT WEIGHT, SAME ORDER 2026-12-27: ALL PASS' : `CURRENT WEIGHT, SAME ORDER 2026-12-27: ${fail} FAILED`} (${pass} passed)`);
