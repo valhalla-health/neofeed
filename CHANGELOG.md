@@ -68,8 +68,9 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
   against WHO's at 9.5 weeks, and on the chart all 72 held-out points reading the official centile. On `f22bccc` every check of
   the WHO rows, the axis and a WHO reading fails; on `9403f30` (the line at 42) 33 checks of the new harness and 9 of the WHO one
   fail. Three older Fenton harnesses now read the rows of their own fixtures (to 42), with no expectation changed.
-- **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 141 (PMA 46+0): weight, length
-  and HC, and the three printed pages (one page each).
+- **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 190 (PMA 53+0): Fenton to 50,
+  the line, the WHO piece and the note, on weight and HC; and printed to PDF, three pages, one chart each, with the new title, foot
+  and velocity line. A made-up infant born at term: WHO from birth (seen before the line moved; that chart has no line).
 - **For Pp to decide** (`BACKLOG.md`): WHO's age 0 past 50 weeks for an infant born preterm (built at PMA 40, the corrected age;
   Fenton's chart joins at PMA 40.5), and whether a term-born infant's DOL-1 point stays on Fenton.
 - **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
