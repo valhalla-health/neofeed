@@ -3670,8 +3670,9 @@ function _birthWeightOf(sessionId) {
 // that the Calculator's red weight line asks for a reason, which is a new
 // version. Refused, each with where to go instead: a draft, a row from before
 // tpnWtG or printedFigures, an order whose stored reason names the weight line
-// (WEIGHT_LINE_TITLE), and a weight that is not a whole number of grams in the
-// range _validateLogEntry takes.
+// (WEIGHT_LINE_TITLE), an order whose stored weights no longer give the weight
+// it was dosed on (a birth weight corrected since Submit), and a weight that is
+// not a whole number of grams in the range _validateLogEntry takes.
 var WEIGHT_FIX_MAX_DIFF = 0.2;
 var WEIGHT_FIX_FORBIDDEN = { error: "แก้ Current weight ที่หน้า log ได้เฉพาะแพทย์", code: "WeightFixRole" };
 var WEIGHT_FIX_OPEN_MSG = "ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
@@ -3692,7 +3693,17 @@ function _weightFixEntry(sessionId, cur, curWtG) {
   if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) {
     return _weightFixRefusal("ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
   }
+  // The order's own two weight boxes must still give the weight it was dosed on:
+  // a birth weight corrected since Submit moves the automatic weight, and the
+  // Calculator holds such an order for a new Submit (dosingWeightChanged). Keeping
+  // the old weight as a typed one here would let it print with nobody having
+  // looked (Vera, 2026-12-27, fourth run).
   var bw = _birthWeightOf(sessionId);
+  var wasCur = Number(was.curWtG), wasTyped = Number(was.tpnWtOverrideG) || 0;
+  var wasAuto = bw > 0 && wasCur < bw ? bw : wasCur;
+  if (wasTyped > 0 ? wasTyped !== dosed : wasAuto !== dosed) {
+    return _weightFixRefusal("น้ำหนักที่ใช้คำนวณของใบสั่งนี้เปลี่ยนไปหลัง Submit (birth weight แก้ไข) — เปิดใบสั่งใน Calculator ตรวจสอบแล้ว Submit ใหม่");
+  }
   var auto = bw > 0 && w < bw ? bw : w;
   var typed = 0;
   if (auto !== dosed) {

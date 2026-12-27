@@ -587,6 +587,16 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
     const onFar = fix(NOON + HOUR, dt, 'NF-900457', fr, 2100);
     eq('an order whose stored reason names the weight line is refused: that reason is asked again in the Calculator',
       [onFar.code, /Calculator.*ฉบับใหม่/.test(onFar.error || ''), rowsOf('NF-900457'), live(fr.entryId)], [FIX, true, 1, true]);
+    // Vera, 2026-12-27 (fourth run): a birth weight corrected since Submit. The Calculator holds such an
+    // order for a new Submit (UP-C2); keeping its old weight as a typed one here would release it.
+    register('NF-900458', 'SCN 13', 'XI');
+    const bwMoved = order('NF-900458', below);
+    { const reg = g.sheet('Patient_Registry').data.find(r => r[0] === 'NF-900458'); reg[3] = 1800; }
+    const onMoved = fix(NOON + HOUR, dt, 'NF-900458', bwMoved, 1550);
+    eq('born 1,600 g when dosed, the birth weight since corrected to 1,800 g: refused, the order is checked in the Calculator',
+      [onMoved.code, /birth weight.*Calculator.*Submit ใหม่/.test(onMoved.error || ''), rowsOf('NF-900458'), live(bwMoved.entryId)], [FIX, true, 1, true]);
+    { const r = D.weightFixCheck({ ...PT, bw: 1800 }, { ...below, entryId: 'x', lastModified: 'lm', ts: TODAY }, 1550);
+      eq('…and data.js closes the dialog on it', [r.ok, !!r.closed], [false, true]); }
     eq('the backend and data.js draw the 20 % line at one figure', g.sb.WEIGHT_FIX_MAX_DIFF, D.TPN_WT_MANUAL_MAX_DIFF);
     const missing = at(NOON + HOUR, dt, { action: 'correctCurrentWeight', sessionId: 'NF-900457', expectedLastModified: fr.lastModified, curWtG: 2100 });
     eq('a request that names no row is refused', missing.ok === true, false);
@@ -595,7 +605,7 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
     const asRow = (e, over) => ({ ...e, entryId: 'x', lastModified: 'lm', ts: TODAY, ...over });
     const chk = (e, w) => { const r = D.weightFixCheck(PT, e, w); return [r.ok, !!r.closed, r.heldG === undefined ? null : r.heldG]; };
     eq('data.js reads them alike: 1,550 on the birth-weight order; 1,750, 2,125, 2,126 and 1,700 on the 1,700 g one',
-      [chk(asRow(below), 1550), chk(asRow(above), '1750'), chk(asRow(above), 2125), chk(asRow(above), 2126), chk(asRow(above, { weight: 1750, calcInput: { ...above.calcInput, curWtG: 1750 } }), 1700)],
+      [chk(asRow(below), 1550), chk(asRow(above), '1750'), chk(asRow(above), 2125), chk(asRow(above), 2126), chk(asRow(above, { weight: 1750, calcInput: { ...above.calcInput, curWtG: 1750, tpnWtOverrideG: 1700 } }), 1700)],
       [[true, false, 0], [true, false, 1700], [true, false, 1700], [false, false, null], [true, false, 0]]);
     eq('…and what is refused: 1550.5, "abc", "", 199, 8001, the same weight',
       [1550.5, 'abc', '', 199, 8001, 1500].map(w => chk(asRow(below), w)[0]), [false, false, false, false, false, false]);

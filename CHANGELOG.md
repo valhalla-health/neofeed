@@ -57,12 +57,20 @@ backend half needs a `clasp deploy`.
     the dialog says to open the order in the Calculator and Submit, which asks the reason and makes a new version.
   - **Refused, never stored as a new version:** a nurse or pharmacy account (`WeightFixRole`, whatever `NURSING_ENABLED`
     says), an infant outside the caller's wards, a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose
-    stored reason names the weight line, a weight that is not a whole number of grams in 200–8,000, the weight the order
+    stored reason names the weight line, an order whose stored weights no longer give the weight it was dosed on (a birth
+    weight corrected since Submit), a weight that is not a whole number of grams in 200–8,000, the weight the order
     already has, and a stale copy of the row (a conflict). The request's other fields are not read.
   - **The dialog says what will happen before Save:** the TPN calc. weight that is kept, that every TPN figure stays and no
     Submit is needed, and, when the growth page holds its own weight for that day, that the chart reads that one.
   - An old backend answers "Unknown action" and the dialog shows it, so nothing is stored wrongly if the frontend goes first.
-- **Tests.** `test/verify-weight-same-order-1227.cjs` (126 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
+  - Pp only; no second clinician.
+  - **Vera, fourth run** (this part): no block, four findings. Taken: an order whose stored weights no longer give the weight
+    it was dosed on (a birth weight corrected since Submit, which the Calculator holds for a new Submit) is refused here too,
+    not released by keeping its old weight as a typed one (her two tests fail before the fix); the register row for the 20 %
+    line names its new use and the backend's copy (`docs/CLINICAL_CONSTANTS.md`); a comment in `app.jsx` put back over its own
+    function. For Pp: the note beside the weight, as above, which this path makes more common; and whether a past day's
+    weight is meant to be correctable (the button shows on every submitted row, and the backend sets no date limit).
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (128 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
   log page's button and dialog); the rule's text and four cases at the 20 % line are in `CR-U-DOSING-WEIGHT`.
 - **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
   note that can appear or go. Her two tests fail on the commit before the fix.

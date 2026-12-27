@@ -2073,12 +2073,6 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     return writeGAS({ action: "updateDailyNutrition", sessionId: id, entryId, expectedLastModified, entry: { ...entry, ts } }).then(apply);
   };
 
-  // Marks an existing Daily_Log row published — locks it against further
-  // in-place edits (gas-backend.gs publishDailyLog; further edits go through
-  // handleUpdateToGAS's res.revised branch above instead). One-directional:
-  // there is no unpublish.
-  // `quiet`: the lock Submit takes after its own save, which has already said
-  // what happened (2026-10-28).
   // Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
   // "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). One number goes out; the backend
   // writes the stored order with it and keeps the order's number (gas-backend.gs
@@ -2118,6 +2112,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     return res;
   };
 
+  // Marks an existing Daily_Log row published — locks it against further
+  // in-place edits (gas-backend.gs publishDailyLog; further edits go through
+  // handleUpdateToGAS's res.revised branch above instead). One-directional:
+  // there is no unpublish.
+  // `quiet`: the lock Submit takes after its own save, which has already said
+  // what happened (2026-10-28).
   const handlePublishToGAS = (entryId, expectedLastModified, { quiet = false } = {}) => {
     const id = active.sessionId;
     const who = user?.email || "";

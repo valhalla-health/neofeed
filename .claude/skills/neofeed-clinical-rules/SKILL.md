@@ -1340,7 +1340,9 @@ another figure, the dosed weight is kept as a typed one, as far as `TPN_WT_MANUA
 automatic weight, the line `CR-WT-MANUAL` draws; past it the correction is refused and the dialog says to
 Submit in the Calculator, which asks the reason and makes a new version. Refused the same way, never stored as
 a new version: a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose stored reason names the
-weight line, and a weight that is not a whole number of grams in 200–8,000. `D.weightFixCheck` is the dialog's
+weight line, an order whose stored weights no longer give the weight it was dosed on (a birth weight corrected
+since Submit: the Calculator holds it for a new Submit, and so does this; Vera, 2026-12-27), and a weight that
+is not a whole number of grams in 200–8,000. `D.weightFixCheck` is the dialog's
 reading of the same rule (`_weightFixEntry` decides).
 Source: KCMH bedside convention (the code's comment); typed override since 2026-09-15. The same order on a
 weight correction: Pp, 2026-12-27: "ถ้าให้แก้ current wt … ถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision".
@@ -1349,7 +1351,7 @@ then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่ห
 Not a clinical threshold.
 
 ```rule
-{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 970, "has": "const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;"}, {"file": "calculator.jsx", "line": 997, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;"}, {"file": "calculator.jsx", "line": 3185, "has": "const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow"}, {"file": "gas-backend.gs", "line": 3612, "has": "function _weightOnlyRevision(cur, entry) {"}, {"file": "gas-backend.gs", "line": 3679, "has": "function _weightFixEntry(sessionId, cur, curWtG) {"}, {"file": "data.js", "line": 3999, "has": "function weightFixCheck(patient, entry, newWtG) {"}]}
+{"rule": "CR-U-DOSING-WEIGHT", "kind": "unit", "where": [{"file": "calculator.jsx", "line": 970, "has": "const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;"}, {"file": "calculator.jsx", "line": 997, "has": "const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;"}, {"file": "calculator.jsx", "line": 3185, "has": "const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow"}, {"file": "gas-backend.gs", "line": 3612, "has": "function _weightOnlyRevision(cur, entry) {"}, {"file": "gas-backend.gs", "line": 3680, "has": "function _weightFixEntry(sessionId, cur, curWtG) {"}, {"file": "data.js", "line": 4000, "has": "function weightFixCheck(patient, entry, newWtG) {"}]}
 {"case": "900 g, born 1,000 g: doses on 1,000 g (GIR 6.9, not 7.7)", "infant": {"g": 900, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": ["= birth weight (not yet regained)", "GIR6.9mg/kg/min"]}}
 {"case": "1,100 g, born 1,000 g: doses on 1,100 g (GIR 6.3)", "infant": {"g": 1100, "bw": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": "GIR6.3mg/kg/min"}}
 {"case": "log page, born 1,000 g, order weighed and dosed on 1,200 g, corrected to 1,500 g: 1,200 g is 20 % under the automatic weight, kept as typed", "side": "inside", "fn": "weightFixCheck", "args": [{"bw": 1000}, {"entryId": "e1", "status": "submitted", "weight": 1200, "calcInput": {"curWtG": 1200, "tpnWtG": 1200, "printedFigures": {"aaMl": "30"}}}, 1500], "want": {"ok": true, "wtG": 1500, "dosedG": 1200, "autoG": 1500, "heldG": 1200}}
