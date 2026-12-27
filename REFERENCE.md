@@ -148,6 +148,11 @@ Pharmacy works out the stock mL, Factor and WFI from the front. Two things moved
 front so they stay on paper (Pp, after Vera): the lipid pump rate, and, when a critical value was
 confirmed at Submit, "✔ แพทย์ยืนยันคำสั่ง" with the alerts and the reason. A revision prints
 "Revision · ฉบับที่ N" at the front's top right.
+Since 2026-12-27 a Current weight corrected with the TPN as it was, by a Submit in the Calculator or from the log
+page's weight button, reprints under the same ฉบับ (`CR-U-DOSING-WEIGHT`). Two sheets of one ฉบับ can then differ in the small note beside the weight for
+calculation: it reads the corrected weight, and "กำหนดเอง — current … g, อัตโนมัติ … g" can appear or go. Every kg
+and mL is the same. Pp, 2026-12-27: "หมายเหตุต่างกันได้". The log page's button corrects an earlier day's weight too
+(Pp, the same day: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"); the order stays on the day it was written for.
 
 **A No TPN order** (Step 3's tick, 2026-11-01, Pp) prints only a short sheet, and only when pharmacy must
 hear that TPN has stopped: on the first No TPN day after a day with TPN, or as a revision that replaces a TPN
@@ -228,7 +233,8 @@ when feeds are above half the day's fluid (2026-12-04, the flag table). The page
 
 **"Submit ล่าสุด"** is `D.orderSubmittedAt`: `calcInput.orderAt`, which the server stamps on every save that changes
 the order and keeps on an I/O-only save (a nurse's, or a doctor's since 2026-11-15), so a later I/O save never moves
-it. Submit saves and locks in one press, so that save is the Submit; it is the time the Calculator prints beside
+it. Since 2026-12-27 a doctor's save that corrects Current weight and leaves the TPN calc. weight and every figure as
+submitted keeps it too (`_weightOnlyRevision`). Submit saves and locks in one press, so that save is the Submit; it is the time the Calculator prints beside
 "บันทึกโดย". A row from before `orderAt` (2026-11-07) falls back to `published`, then `lastModified`. Until
 2026-11-17 the column read `lastModified`, the last save of any kind.
 

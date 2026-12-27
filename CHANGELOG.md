@@ -7,6 +7,96 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
+
+Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
+`same-order-note`), `gas-backend.gs` (`_weightOnlyRevision`, `_weightOnlyEntryFrom`, `_sameStoredFigures`, `updateDailyNutrition`,
+`_orderSignerWalk`, and for the log page `correctCurrentWeight`, `_weightFixEntry`), `log.jsx` (`WeightFixModal`), `data.js`
+(`weightFixCheck`), `app.jsx` (`handleCorrectWeight`). No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. The
+backend half needs a `clasp deploy`.
+
+- **Pp's request (2026-12-27):** "ถ้าให้แก้ current wt ที่หน้า log ด้วยได้หรือไม่ โดยถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision?",
+  then "ทำเรื่อง current weight ไม่เป็น revision ต่อ". Until now Current weight was part of the order's fingerprint, so any correction
+  of it on a submitted order was ฉบับ 2 under the correcting doctor's name, with the note to phone the TPN room, even when no mL moved.
+- **The rule.** A doctor's Submit on a submitted order is the same order when the only thing that differs is Current weight (and
+  I/O, as since 2026-11-15) and the TPN calc. weight is exactly the one the order recorded (`calcInput.tpnWtG`). That is two cases:
+  the infant is still below birth weight, so the bag stays on the birth weight; or the weight the order was dosed on stands in the
+  TPN calc. weight box. The figures the sheet prints must be the stored ones, text for text, and the red lines the ones the stored
+  reason names, no more and no fewer. The order keeps its ฉบับ, its author and its Submit time; the stored critical-value reason
+  stands and nothing is asked again.
+- **What stays a new version.** Any weight that moves the TPN calc. weight (it re-doses the bag), a dose or feed changed beside it,
+  a red line that appears or goes ("TPN calc. weight far from automatic" above all), an order computed on other constants, a row
+  saved before `tpnWtG` or `printedFigures` existed, and Monday's length-and-HC reason. A nurse account still changes I/O only.
+- **On screen.** While the correction qualifies, the save panel reads "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN … g และตัวเลขทุกตัวเท่าเดิม
+  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. No figure on the sheet or the stickers moves.
+- **Two sheets of one ฉบับ can differ in the small note beside the weight** (Vera, 2026-12-27; for Pp to confirm). The note reads
+  the corrected weight, and a whole note can appear or go: an order dosed on 1,700 g with nothing typed prints none, and after
+  Current weight 1,750 g with 1,700 g typed, the same ฉบับ prints "(กำหนดเอง — current 1750g, อัตโนมัติ 1750g)". The TPN room is
+  not told, as the bag is the one it has.
+- **The weight line is always asked again** (Vera, 2026-12-27). "TPN calc. weight far from automatic" keeps its title while its gap
+  moves with Current weight, so a reason given for 1,700 g typed over 2,200 g (23 %) would have stood for 3,500 g (51 %). With that
+  line on screen, or named by the stored reason, the save is a new version and its reason is asked, in the Calculator and in
+  `_weightOnlyRevision` (`WEIGHT_LINE_TITLE`).
+- **The backend decides.** `updateDailyNutrition` asks the same rule of what was sent and then writes the stored order back with
+  the new weight in column D, `curWtG` and the typed weight: a modified client cannot change a figure through it. Without a typed
+  weight the Current weight sent may not be above the dosing weight; with one it must equal it. `_orderSignerWalk` walks past
+  such a row only when it kept the order's `orderRev`, so a weight-only revision saved before today, which was a signed ฉบับ 2,
+  still reads as one in the TPN room and in `QI_SubmitTimes`.
+- **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
+  backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
+  stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
+- **From the log page, with no Submit** (Pp, 2026-12-27: "ให้มีกฎแก้น้ำหนัก current weight ตรงที่ตัวกดน้ำหนักได้เลยจะได้ง่ายๆ … ไม่ควรจะ
+  เป็นใบสั่งฉบับใหม่", then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). On a submitted row of All entries the weight is a
+  button, "แก้", for a doctor's or an admin's account; a nurse's and the TPN room's see the plain figure. It opens a small dialog
+  for the right weight in whole grams. Saving sends that one number (`correctCurrentWeight`), and the backend writes the stored
+  order with it: the same ฉบับ, author and Submit time, every figure column and sticker figure as stored.
+  - **The dosed weight is kept.** The order stays on `calcInput.tpnWtG`. Where the automatic weight for the new Current weight
+    (the larger of it and the birth weight) is another figure, the dosed weight is stored as a typed one, as the Calculator
+    stores a kept weight, so the order reopens and reprints on it. That holds as far as 20 % from the automatic weight
+    (`TPN_WT_MANUAL_MAX_DIFF`, the line where the Calculator's red weight line starts); past it the correction is refused and
+    the dialog says to open the order in the Calculator and Submit, which asks the reason and makes a new version.
+  - **Refused, never stored as a new version:** a nurse or pharmacy account (`WeightFixRole`, whatever `NURSING_ENABLED`
+    says), an infant outside the caller's wards, a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose
+    stored reason names the weight line, an order whose stored weights no longer give the weight it was dosed on (a birth
+    weight corrected since Submit), a weight that is not a whole number of grams in 200–8,000, the weight the order
+    already has, and a stale copy of the row (a conflict). The request's other fields are not read.
+  - **The dialog says what will happen before Save:** the TPN calc. weight that is kept, that every TPN figure stays and no
+    Submit is needed, and, when the growth page holds its own weight for that day, that the chart reads that one.
+  - An old backend answers "Unknown action" and the dialog shows it, so nothing is stored wrongly if the frontend goes first.
+  - Pp only; no second clinician.
+  - **Vera, fourth run** (this part): no block, four findings. Taken: an order whose stored weights no longer give the weight
+    it was dosed on (a birth weight corrected since Submit, which the Calculator holds for a new Submit) is refused here too,
+    not released by keeping its old weight as a typed one (her two tests fail before the fix); the register row for the 20 %
+    line names its new use and the backend's copy (`docs/CLINICAL_CONSTANTS.md`); a comment in `app.jsx` put back over its own
+    function. Her two questions went to Pp, who answered the same day: "หมายเหตุต่างกันได้ ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย". Two
+    sheets of one ฉบับ may differ in the note beside the weight, so the frontend release no longer waits for that; and
+    the button stays on every submitted row, an earlier day's too (a check for a correction three days on).
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (129 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
+  log page's button and dialog); the rule's text and four cases at the 20 % line are in `CR-U-DOSING-WEIGHT`.
+- **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
+  note that can appear or go. Her two tests fail on the commit before the fix.
+- **Vera, second run**: no block, four findings. The note beside the weight stays Pp's to confirm before the frontend is
+  released. The other three are taken, each with a test that fails before it:
+  - Monday's length-and-HC reason given in this visit and not stored yet (the save failed) makes the next save a new version,
+    so the panel no longer says "ยังเป็นฉบับเดิม" then (`growthSkipPending`).
+  - A save that kept the order's number says "อัปเดต DOL … แล้ว", not "สร้างฉบับแก้ไขใหม่" (`data.js` `savedSameOrder`, read by
+    `app.jsx`). A nurse's and a doctor's I/O-only save read the same way now.
+  - Such a save sends the order's author and Submit time (`orderBy`, `orderAt`), as a nurse's I/O save does, so the ward's own
+    copy names them until the next sync, not the doctor who corrected the weight.
+  - Her question, taken too: with nothing typed, a Current weight under the dosed weight is the same TPN only when the dosed
+    weight is the birth weight. The backend now reads it from `Patient_Registry` (`_weightOnlyAtFloor`), one column and one
+    cell, on such a save only; a payload weighing under any other dosed weight is a new version.
+- **Vera, third run**: no block, three findings, taken; her fixes' own diff was not reviewed again.
+  - The DOL is worked out live and the backend compares it, so after a date of birth or admission corrected since Submit a
+    weight correction is a new version: the Calculator now compares the DOL the row was saved on (`savedDol`) and shows the
+    phone-the-room line. As a backstop, when the server stores another number than the save was sent as, the panel says
+    "บันทึกแล้วเป็นฉบับที่ N (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย" (`storedAsNew`). That line also shows if the frontend
+    is ever released before the backend.
+  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in; Pp confirmed it later the same day ("หมายเหตุต่างกันได้").
+  - `savedSameOrder` no longer sits between `growthSkipCovers` and its comment.
+  - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
+    Submit, reached by opening the order from the log. Put to Pp.
+
 ## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
 
 `STATUS.md` also catches up, as it asks of the next PR after a release: the ✅ entry is release #380 (`f68e1e2`, backend
