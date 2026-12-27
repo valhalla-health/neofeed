@@ -28,6 +28,11 @@ Branch `claude/sk15-former-names`, with entry (4). `data.js` (`WARDS`: the `coun
   on สก 15B offers สก 15B-1 to สก 15B-20 (สก 15A twenty, PICU ten), with no sideways scroll.
 - **Not done.** No infant was saved on a bed past 10 in a browser, and nobody tried a ward phone. Whether twenty is each ward's real
   bed count was not checked against the hospital's list: the number is Pp's.
+- **Left as it was.** A search that names the ward matches any bed whose label holds the text (`bedSearchRank` in `data.js`), so
+  "สก 15A-1" also finds beds 10 to 19 of the ward, where it found bed 10 before. A bare number still ranks the exact bed first, and
+  SCN's thirty beds already read this way.
+- **Rollback.** On a frontend that goes back to ten beds, an infant on bed 11 to 20 stays on the ward, the bed picker shows the bed
+  as "ไม่อยู่ในรายการเตียง", and the dashboard counts it off the list. No record is lost.
 
 ## Session 2026-12-27 (4) — สก 15A is the former 15G2, and สก 15B the former 15G1
 

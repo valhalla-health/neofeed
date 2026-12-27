@@ -1,5 +1,5 @@
 // verify-sk-wards-1225.cjs — the wards of สก. The first (Pp, 2026-12-25): สก 15A, สก 6 with IPCCU, and PICU, beds
-// 1–10 (IPCCU 1–4), under the newborn rules, with no child past the newborn age line registered there. The other
+// 1–10 (IPCCU 1–4; สก 15A 1–20 since 2026-12-27), under the newborn rules, with no child past the newborn age line registered there. The other
 // eight since 2026-12-26 (§ 9).
 //
 //   § 1  data.js: the rows, the bed labels people read, search, next free bed, the entry lock left to NICU and SCN
@@ -13,7 +13,7 @@
 //   § 8  only a trial there ("ตอนนี้แค่ให้ลองคำนวณ"): the order never reaches the TPN room and never prints, and an
 //        order Submitted on NICU before the move stays the room's
 //   § 9  the rest of สก. (Pp, 2026-12-26: "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย"): สก 18A, 18B, 17A, 17B, 16A, 16B, 15B and
-//        14B, beds 1–10 each, on the same terms as the first three
+//        14B, beds 1–10 each (สก 15B 1–20 since 2026-12-27), on the same terms as the first three
 //        and with thirteen wards, a write whose version bump fails still reaches a doctor's next sync (9.12)
 //
 // Made-up infants and accounts. § 6 needs the jsdom set in test/README.md.
