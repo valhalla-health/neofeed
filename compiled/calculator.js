@@ -208,6 +208,7 @@ function diffOrderInputs(prev, cur) {
 }
 const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แพทย์ตรวจและกด Submit ใหม่ พยาบาลบันทึกได้เฉพาะ I/O";
 const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
+const orderKeyWithoutWeight = (inputs) => orderKeyWithoutIo({ ...inputs, curWtG: 0, tpnWtOverrideG: 0 });
 const PRINTED_FIGURES = [
   ["wtKg", "Weight for calculation", "kg", 2, (x) => x.wtKg],
   ["deliveredMl", "TPN delivered", "mL/day", 1, (x) => x.totalTPN_mL],
@@ -906,6 +907,7 @@ function Calculator({
   }, [conflict]);
   const [savedKey, setSavedKey] = useState(null);
   const [savedOrderKey, setSavedOrderKey] = useState(null);
+  const [savedNoWtKey, setSavedNoWtKey] = useState(null);
   const [prefillKey, setPrefillKey] = useState(null);
   const [savedMeta, setSavedMeta] = useState(null);
   const [critOverride, setCritOverride] = useState(editEntry?.calcInput?.critOverride || null);
@@ -1054,6 +1056,7 @@ function Calculator({
       applyCalcInput({ deadVol_mL: D.defaultDeadVolFor(null), route: null }, 0, false, 0);
       setSavedKey(null);
       setSavedOrderKey(null);
+      setSavedNoWtKey(null);
       setPrefilledFrom(null);
       setDraftOffer(null);
       return;
@@ -1112,11 +1115,13 @@ function Calculator({
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n));
       setSavedOrderKey(orderKeyWithoutIo(n));
+      setSavedNoWtKey(orderKeyWithoutWeight(n));
       setPrefilledFrom(null);
       return;
     }
     setSavedKey(null);
     setSavedOrderKey(null);
+    setSavedNoWtKey(null);
     const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
     const orderDol = D.dolAtDate(patient, dateKey);
     const todays = D.hasDolAnchor(patient) && (patient.weights || []).find((w) => Number(w?.w) > 0 && Number(w.dol) === orderDol);
@@ -2017,7 +2022,11 @@ function Calculator({
   const printBlockMessage = (before) => pendingSave ? `รายการนี้ยังบันทึกไม่เสร็จ (กำลังบันทึก…) — รอสักครู่แล้วเปิดใหม่${before}` : isDraftSaved && !dirty ? `เป็นแบบร่าง — กรอกให้ครบทุกช่องแล้วกด Submit${before}` : routeMissing ? `ยังไม่ได้เลือก route ของ TPN — เลือกที่ Step 3 แล้วบันทึก${before}` : noTpnUnticked ? `คำสั่งนี้ไม่มี TPN — ติ๊ก "No TPN" ที่ Step 3 แล้วบันทึก${before}` : zeroVolumeBag ? `${zeroVolumeText} แล้วบันทึก${before}` : kOverMax ? `${kOverMaxText} แล้วบันทึก${before}` : bagCannotBeMade ? `${bagCannotBeMadeText} แล้วบันทึก${before}` : stockAtZeroMl ? `${stockAtZeroMlText} แล้วบันทึก${before}` : feedsIrregular ? `${feedsIrregularText} แล้วบันทึก${before}` : feedsOverMax ? `${feedsOverMaxText} แล้วบันทึก${before}` : feedUnknown ? `${feedUnknownText} แล้วบันทึก${before}` : tpnWtOutOfRange ? `${tpnWtOutOfRangeText} แล้วบันทึก${before}` : dirty ? `มีการแก้ไขที่ยังไม่ได้บันทึก — กดบันทึก${before}` : dosingWeightChanged ? `น้ำหนักที่ใช้คำนวณเปลี่ยนไปหลังบันทึก (birth weight แก้ไข) — ตรวจสอบและบันทึกใหม่${before}` : calcMoved ? `NeoFeed ปรับการคำนวณหลังคำสั่งนี้ถูกบันทึก — ตัวเลขบางรายการเปลี่ยน ตรวจสอบและบันทึกใหม่${before}` : uncoveredCritical.length > 0 ? `มีค่าวิกฤตที่ยังไม่ได้ระบุเหตุผล — บันทึกพร้อมเหตุผล${before}` : "";
   const printBlockToast = testInfant ? TEST_NO_PRINT_TEXT : trialOrder ? TRIAL_NO_PRINT_TEXT : trialToSubmit ? TRIAL_SUBMIT_TEXT : openOrderGone ? OPEN_ORDER_GONE_TEXT : releaseHoldsPrint ? RELEASE_PRINT_TEXT : !printable ? printBlockMessage("ก่อนพิมพ์") : growthHeldForPrint ? growthPrintText : unackedRed.length > 0 ? printAckText : "";
   const nurseIoOnly = nurseAccount && !ordersReadOnly && !scratch && !centerPoint;
-  const sameOrderByDoctorNow = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
+  const submittedAsDosed = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
+  const ioOnlyByDoctorNow = submittedAsDosed && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey;
+  const reasonTitlesNow = alerts.filter((a) => a.level === "crit" && !a.noReason).map((a) => a.title);
+  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && (critOverride?.alerts || []).every((t) => reasonTitlesNow.includes(t));
+  const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter((a) => a.level === "crit" && !a.noReason);
   const critTitlesSeen = React.useRef([]);
   const critTitlesNow = criticalToConfirm.map((a) => a.title);
@@ -2339,6 +2348,7 @@ function Calculator({
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
     const nextOrderRev = !savedEntryId || savedTrial && !trialOrder ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
+    const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
     if (centerPoint) {
       setSaving(true);
@@ -2386,6 +2396,7 @@ function Calculator({
         setSavedLastModified(result.recordedAt);
         setSavedKey(keyAtSave);
         setSavedOrderKey(orderKeyAtSave);
+        setSavedNoWtKey(noWtKeyAtSave);
         setCritOverride(override);
         setSavedDosingWt({ g: dosingWtAtSave, exact: true });
         setSavedCalcVersion(D.CONSTANTS_VERSION);
@@ -2539,6 +2550,7 @@ function Calculator({
     setSavedAtRoom(D.isRoomOrder(sent));
     setSavedKey(keyAtSave);
     setSavedOrderKey(orderKeyAtSave);
+    setSavedNoWtKey(noWtKeyAtSave);
     if (!ioOnlyOnOthers) {
       setCritOverride(override);
       setSavedGrowthSkip(growthSkipSent);
@@ -3633,7 +3645,7 @@ function Calculator({
     /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14 }),
     " ",
     saving ? "กำลังบันทึก..." : "Save draft (บันทึกร่าง)"
-  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), revisingForRoom && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
+  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), weightOnlyByDoctorNow && dirty && !growthStop && !scratch && !centerPoint && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "same-order-note", role: "note", style: { fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม"), revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop) && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "print-ack",

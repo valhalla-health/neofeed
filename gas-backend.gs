@@ -3570,18 +3570,54 @@ function _ioOnlyChange(cur, entry) {
   if (!was || typeof was !== "object" || !now || typeof now !== "object") return false;
   return _orderWithoutIo(was) === _orderWithoutIo(now);
 }
+// The two weight boxes of an order: Current weight, and a typed TPN calc. weight.
+var WEIGHT_BOX_CALC_KEYS = { curWtG: 1, tpnWtOverrideG: 1 };
+function _orderWithoutWeight(ci) {
+  var o = {};
+  for (var key in ci) {
+    if (Object.prototype.hasOwnProperty.call(ci, key) && !IO_FREE_CALC_KEYS[key] && !WEIGHT_BOX_CALC_KEYS[key]) o[key] = ci[key];
+  }
+  return _canonicalJson(o);
+}
+// True when `entry` changes nothing of the submitted row `cur` but its Current
+// weight (and I/O), and the TPN is the same (Pp, 2026-12-27: "ถ้า tpn เหมือนเดิม ไม่ต้อง
+// เปน revision"). The dosing weight the order recorded (tpnWtG) is the one sent, and
+// the two weight boxes still give it: a typed TPN calc. weight equal to it, or none
+// and a Current weight no higher (the birth-weight floor, or the weight itself).
+// The figures the sheet prints (printedFigures) are the stored ones, text for text.
+// A row from before tpnWtG or printedFigures cannot show that and is revised, as
+// is any other change of weight: it re-doses the bag. The caller also asks
+// _sameStoredFigures (weight column aside) and, on a save, _sameStoredStops.
+function _weightOnlyRevision(cur, entry) {
+  entry = entry || {};
+  if (entry.status === "draft") return false;
+  if (String(entry.constantsVersion || "") !== String(cur[31] || "")) return false;
+  var was = _parseJson(cur[24], null), now = entry.calcInput;
+  if (!was || typeof was !== "object" || !now || typeof now !== "object") return false;
+  var dosed = Number(was.tpnWtG), curWt = Number(now.curWtG);
+  var typed = now.tpnWtOverrideG == null || now.tpnWtOverrideG === "" ? 0 : Number(now.tpnWtOverrideG);
+  if (!(dosed > 0) || Number(now.tpnWtG) !== dosed) return false;
+  if (!(curWt > 0) || !isFinite(typed) || typed < 0) return false;
+  if (typed > 0 ? typed !== dosed : curWt > dosed) return false;
+  if (_numSafe(entry.weight, 0) !== curWt) return false;
+  if (!was.printedFigures || typeof was.printedFigures !== "object"
+    || _canonicalJson(was.printedFigures) !== _canonicalJson(now.printedFigures === undefined ? null : now.printedFigures)) return false;
+  return _orderWithoutWeight(was) === _orderWithoutWeight(now);
+}
 
 // True when a doctor's entry carries exactly the figures `cur` stores: the
 // figure columns (C–M), the route, the oral supplements (Q–X) and the sticker
 // figures (AM). With the same order and constants they always are; anything
 // else is a new version, written as sent. A nurse's save is never asked: hers
-// is written from the stored row whatever it carries.
-function _sameStoredFigures(cur, entry) {
+// is written from the stored row whatever it carries. `exceptWeight` leaves
+// column D out, for a save that corrects Current weight alone (_weightOnlyRevision).
+function _sameStoredFigures(cur, entry, exceptWeight) {
   entry = entry || {};
   var nums = [["dol", 2], ["weight", 3], ["fluid", 4], ["gir", 5], ["pro", 6], ["kcal", 7], ["na", 8], ["k", 9],
     ["ca", 10], ["p", 11], ["enVolPerKg", 12], ["suppMTV", 16], ["suppVitD_IU", 17], ["suppCa_mg", 18],
     ["suppPO4_mmol", 20], ["suppFe_mg", 22]];
   for (var i = 0; i < nums.length; i++) {
+    if (exceptWeight && nums[i][0] === "weight") continue;
     if (_numSafe(entry[nums[i][0]], 0) !== _numSafe(cur[nums[i][1]], 0)) return false;
   }
   var strs = [["route", 13], ["suppCaType", 19], ["suppPO4Type", 21], ["suppFeType", 23]];
@@ -3639,6 +3675,20 @@ function _ioOnlyEntryFrom(cur, entry, status) {
     constantsVersion: str(cur[31]), appVersion: str(cur[32]),
     printJson: _parseJson(cur[38], null),
   };
+}
+// The entry a doctor's Current-weight correction writes over the submitted row
+// `cur` (_weightOnlyRevision): the stored order with its I/O as sent, as an
+// I/O-only save, and the two weight boxes and column D from the entry. Its
+// orderBy, orderRev and orderAt stay, so the printed "ฉบับที่" and the TPN room do
+// not move; AB records who corrected the weight.
+function _weightOnlyEntryFrom(cur, entry) {
+  var out = _ioOnlyEntryFrom(cur, entry, "submitted");
+  var sent = (entry && entry.calcInput) || {};
+  var typed = sent.tpnWtOverrideG == null || sent.tpnWtOverrideG === "" ? 0 : Number(sent.tpnWtOverrideG);
+  out.calcInput.curWtG = Number(sent.curWtG);
+  out.calcInput.tpnWtOverrideG = typed;
+  out.weight = Number(sent.curWtG);
+  return out;
 }
 
 // ── updateDailyNutrition (optimistic-locked update by entryId) ─
@@ -3732,6 +3782,12 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       // is written from the stored row, as a nurse's is, keeping its orderBy and
       // orderRev, so the printed "ฉบับที่" and the TPN room do not move.
       entry = _ioOnlyEntryFrom(cur, entry, "submitted");
+    } else if (String(cur[14] || "").trim().toLowerCase() !== "draft" && _weightOnlyRevision(cur, entry)
+        && _sameStoredFigures(cur, entry, true) && _sameStoredStops(cur, entry)) {
+      // A doctor's save on a submitted order that corrects Current weight and
+      // leaves the TPN as it is (Pp, 2026-12-27) is not a new version either: the
+      // stored order with the new weight, its orderBy and orderRev kept.
+      entry = _weightOnlyEntryFrom(cur, entry);
     } else {
       entry = _withOrderBy(entry, editedBy, orderRevNext);
     }
@@ -4025,8 +4081,14 @@ function _orderSignerWalk(row, byEntryId) {
   var ids = [String(row[25] || "")];
   for (var hops = 0; hops < 50; hops++) {
     var prev = byEntryId[String(row[36] || "")];
-    if (!prev || !_ioOnlyRevision(prev, { constantsVersion: String(row[31] || ""), calcInput: _parseJson(row[24], null) })
-      || !_sameStoredFigures(prev, _figuresOfRow(row))) break;
+    if (!prev) break;
+    var asEntry = { constantsVersion: String(row[31] || ""), calcInput: _parseJson(row[24], null), weight: row[3] };
+    var figures = _figuresOfRow(row);
+    // A Current-weight correction that kept the order's number (_weightOnlyEntryFrom)
+    // is the same order too. By orderRev as well: a save from before 2026-12-27 that
+    // changed only the weight was a signed new version, and still reads as one.
+    if (!(_ioOnlyRevision(prev, asEntry) && _sameStoredFigures(prev, figures))
+      && !(_orderRevOf(prev) === _orderRevOf(row) && _weightOnlyRevision(prev, asEntry) && _sameStoredFigures(prev, figures, true))) break;
     row = prev;
     ids.push(String(row[25] || ""));
   }

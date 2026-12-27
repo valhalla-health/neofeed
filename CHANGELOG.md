@@ -7,6 +7,37 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (2) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
+
+Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
+`same-order-note`), `gas-backend.gs` (`_weightOnlyRevision`, `_weightOnlyEntryFrom`, `_sameStoredFigures`, `updateDailyNutrition`,
+`_orderSignerWalk`). No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. The backend half needs a `clasp deploy`.
+
+- **Pp's request (2026-12-27):** "ถ้าให้แก้ current wt ที่หน้า log ด้วยได้หรือไม่ โดยถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision?",
+  then "ทำเรื่อง current weight ไม่เป็น revision ต่อ". Until now Current weight was part of the order's fingerprint, so any correction
+  of it on a submitted order was ฉบับ 2 under the correcting doctor's name, with the note to phone the TPN room, even when no mL moved.
+- **The rule.** A doctor's Submit on a submitted order is the same order when the only thing that differs is Current weight (and
+  I/O, as since 2026-11-15) and the TPN calc. weight is exactly the one the order recorded (`calcInput.tpnWtG`). That is two cases:
+  the infant is still below birth weight, so the bag stays on the birth weight; or the weight the order was dosed on stands in the
+  TPN calc. weight box. The figures the sheet prints must be the stored ones, text for text, and the red lines the ones the stored
+  reason names, no more and no fewer. The order keeps its ฉบับ, its author and its Submit time; the stored critical-value reason
+  stands and nothing is asked again.
+- **What stays a new version.** Any weight that moves the TPN calc. weight (it re-doses the bag), a dose or feed changed beside it,
+  a red line that appears or goes ("TPN calc. weight far from automatic" above all), an order computed on other constants, a row
+  saved before `tpnWtG` or `printedFigures` existed, and Monday's length-and-HC reason. A nurse account still changes I/O only.
+- **On screen.** While the correction qualifies, the save panel reads "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN … g และตัวเลขทุกตัวเท่าเดิม
+  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. The front sheet's small note beside the weight ("current … g")
+  reads the corrected weight under the same ฉบับ; no figure on the sheet or the stickers moves.
+- **The backend decides.** `updateDailyNutrition` asks the same rule of what was sent and then writes the stored order back with
+  the new weight in column D, `curWtG` and the typed weight: a modified client cannot change a figure through it. Without a typed
+  weight the Current weight sent may not be above the dosing weight; with one it must equal it. `_orderSignerWalk` walks past
+  such a row only when it kept the order's `orderRev`, so a weight-only revision saved before today, which was a signed ฉบับ 2,
+  still reads as one in the TPN room and in `QI_SubmitTimes`.
+- **Order of deploy.** The backend first, or with the frontend. A new frontend on the old backend sends such a save expecting
+  ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server stored (ฉบับ 2), but the doctor was not
+  told to phone the TPN room.
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (60 checks, red on `main`); the rule's text is in `CR-U-DOSING-WEIGHT`.
+
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 
 Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in `gas-backend.gs` and `tpn-room-core.js`,

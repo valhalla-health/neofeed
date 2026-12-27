@@ -228,7 +228,8 @@ when feeds are above half the day's fluid (2026-12-04, the flag table). The page
 
 **"Submit ล่าสุด"** is `D.orderSubmittedAt`: `calcInput.orderAt`, which the server stamps on every save that changes
 the order and keeps on an I/O-only save (a nurse's, or a doctor's since 2026-11-15), so a later I/O save never moves
-it. Submit saves and locks in one press, so that save is the Submit; it is the time the Calculator prints beside
+it. Since 2026-12-27 a doctor's save that corrects Current weight and leaves the TPN calc. weight and every figure as
+submitted keeps it too (`_weightOnlyRevision`). Submit saves and locks in one press, so that save is the Submit; it is the time the Calculator prints beside
 "บันทึกโดย". A row from before `orderAt` (2026-11-07) falls back to `published`, then `lastModified`. Until
 2026-11-17 the column read `lastModified`, the last save of any kind.
 

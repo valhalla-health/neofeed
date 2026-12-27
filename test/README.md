@@ -2528,3 +2528,14 @@ No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 plante
 time, and checks that the boot's `TODAY` is still the live day 1.5 s later: at midday, 1 s and 4 minutes before midnight,
 1 s before the growth day, and late on the growth day. No npm dependencies. Sources pass only, as it mounts no `.jsx`.
 Four of its five cases are red on the old boot.
+
+## Current weight corrected on a submitted order, 2026-12-27 — one harness added
+
+`verify-weight-same-order-1227.cjs`: a doctor's Submit that corrects Current weight and leaves the TPN calc. weight the
+one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). The real
+`<Calculator>` in jsdom: the save-panel line, what is sent, and each case that stays a new version (a re-dosed bag, a dose
+changed beside it, a red line the stored reason does not name or names and no longer shows, other constants, a row with
+no recorded dosing weight, a nurse account). Then the same saves against the real `gas-backend.gs`: the stored order
+written back with the new weight, the TPN room reading the same order, ten modified-client payloads never stored as the
+same order, and a weight-only revision from before the rule still read as a signed version. Needs the jsdom, Babel and
+React dev dependencies. Red on `main` (`8c18f1e`).

@@ -318,6 +318,10 @@ const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แ�
 // a nurse's save, or the nurse changed more than I/O.
 // The "I/O ใช้น้ำหนักคำนวณ TPN" tick is I/O too (Pp, 2026-11-15).
 const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
+// The same, without the two weight boxes: what must still match when only Current weight
+// is corrected on a submitted order (weightOnlyByDoctorNow, Pp, 2026-12-27). Whether the
+// TPN calc. weight itself stayed is asked beside it, never read from this key.
+const orderKeyWithoutWeight = (inputs) => orderKeyWithoutIo({ ...inputs, curWtG: 0, tpnWtOverrideG: 0 });
 
 // Top insight 3 (stakeholder walk, 2026-11-07): an order held because NeoFeed's
 // calculation or the dosing weight moved since it was saved lists each figure
@@ -1443,6 +1447,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedKey, setSavedKey] = useState(null);
   // The same, without Intake/Output (orderKeyWithoutIo): what a nurse may not change (N1).
   const [savedOrderKey, setSavedOrderKey] = useState(null);
+  // The same, without the two weight boxes too (orderKeyWithoutWeight).
+  const [savedNoWtKey, setSavedNoWtKey] = useState(null);
   // Fingerprint right after prefill, with an untouched ioInput blanked — so
   // the auto-tracking Input figure never counts as the user having typed.
   const [prefillKey, setPrefillKey] = useState(null);
@@ -1657,7 +1663,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // No route, as on an infant's first order (D13, stakeholder walk 2026-11-07):
       // a source with no route key reads as the old default, Central.
       applyCalcInput({ deadVol_mL: D.defaultDeadVolFor(null), route: null }, 0, false, 0);
-      setSavedKey(null); setSavedOrderKey(null);
+      setSavedKey(null); setSavedOrderKey(null); setSavedNoWtKey(null);
       setPrefilledFrom(null);
       setDraftOffer(null);
       return;
@@ -1743,11 +1749,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         src.curWtG = w ? Number(w.w) : 0;
       }
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
-      setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n));
+      setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n)); setSavedNoWtKey(orderKeyWithoutWeight(n));
       setPrefilledFrom(null);
       return;
     }
-    setSavedKey(null); setSavedOrderKey(null);
+    setSavedKey(null); setSavedOrderKey(null); setSavedNoWtKey(null);
 
     // Intake / Output is measured bedside for ONE day. A new order borrows
     // yesterday's plan, never yesterday's urine output or drain: carried over,
@@ -3108,13 +3114,28 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // stored row): the same order, on the same constants. Its critical values
   // were confirmed when it was ordered, so the stored confirmation stands, as
   // on a nurse's I/O save; asking again would make it a new version (Vera).
-  const sameOrderByDoctorNow = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published)
-    && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey && savedCalcVersion === D.CONSTANTS_VERSION
+  const submittedAsDosed = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published)
+    && savedCalcVersion === D.CONSTANTS_VERSION
     // The dosing weight moved after the save (a corrected birth weight): every per-kg figure is
     // re-dosed while the inputs stay the same, so it is a new order and its critical values are
     // asked again (code review, 2026-11-19: the old reason went out beside a GIR nobody confirmed).
     && !dosingWeightChanged
     && uncoveredCritical.length === 0;
+  const ioOnlyByDoctorNow = submittedAsDosed && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey;
+  // Current weight corrected on a submitted order, and the TPN is the same (Pp, 2026-12-27:
+  // "ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision"): the same order too. Only while the TPN calc.
+  // weight is exactly the one the order was dosed on (an order that recorded it), so every
+  // per-kg figure and every mL is as submitted: the infant is still below birth weight, or
+  // the weight the order was dosed on stands in the TPN calc. weight box. Nothing else may
+  // differ, and the red lines must be the ones the stored reason names, no more (uncoveredCritical)
+  // and no fewer. Any other change of weight re-doses the bag and is a new version, as before.
+  // A nurse account changes I/O only (N1). gas-backend.gs _weightOnlyRevision asks the same.
+  const reasonTitlesNow = alerts.filter(a => a.level === "crit" && !a.noReason).map(a => a.title);
+  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow
+    && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey
+    && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact
+    && (critOverride?.alerts || []).every(t => reasonTitlesNow.includes(t));
+  const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter(a => a.level === "crit" && !a.noReason);
   // A reason typed for some red lines does not confirm a line that appears after it:
   // the box empties when a new line joins (Vera on PR #314).
@@ -3556,6 +3577,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // next sync.
     const nextOrderRev = !savedEntryId || (savedTrial && !trialOrder) ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
+    const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;   // what every dose on this save was computed from (UP-C2)
     // Center Point saves pass the same required-field gate and F1 stop above.
     // The F1 override goes with the order: CP's snapshot carries it to CP's
@@ -3569,7 +3591,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           critOverride:override});
         setSavedEntryId(result.sourceRecordId);setSavedLastModified(result.recordedAt);
         // What CP now holds is what was on the form when Save was pressed.
-        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setCritOverride(override);setSavedDosingWt({ g: dosingWtAtSave, exact: true });setSavedCalcVersion(D.CONSTANTS_VERSION);
+        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setSavedNoWtKey(noWtKeyAtSave);setCritOverride(override);setSavedDosingWt({ g: dosingWtAtSave, exact: true });setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) { centerPoint.failed?.(error);showToast('บันทึกไป Center Point ไม่สำเร็จ กรุณาตรวจสถานะและลองใหม่','error'); }
       finally { setSaving(false); }
       return;
@@ -3716,7 +3738,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     setSavedTrial(D.isTrialOrder(sent)); setSavedAtRoom(D.isRoomOrder(sent));
     // What was just saved is what may now be printed — the inputs as they
     // were when Save was pressed, not whatever was typed while it ran.
-    setSavedKey(keyAtSave); setSavedOrderKey(orderKeyAtSave);
+    setSavedKey(keyAtSave); setSavedOrderKey(orderKeyAtSave); setSavedNoWtKey(noWtKeyAtSave);
     // Her I/O save wrote the stored order back: whatever held it still does.
     if (!ioOnlyOnOthers) {
       setCritOverride(override);
@@ -5525,7 +5547,15 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 {NURSE_SUBMIT_TEXT}
               </div>
             )}
-            {revisingForRoom && !nurseIoOnly && (
+            {/* Only Current weight corrected, the TPN as submitted (weightOnlyByDoctorNow): the
+                save keeps the order's number, so the doctor is told so, not to phone the room.
+                Not while Monday's length and HC hold the order: that save is a new version. */}
+            {weightOnlyByDoctorNow && dirty && !growthStop && !scratch && !centerPoint && !ordersReadOnly && (
+              <div className="same-order-note" role="note" style={{ fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
+                แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN <span className="num">{fmt(wtG, 0)}</span> g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม
+              </div>
+            )}
+            {revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop) && (
               <div className="revise-phone-note" style={{ fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
                 {growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0
                   ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย"
