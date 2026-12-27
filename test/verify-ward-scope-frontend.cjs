@@ -4,7 +4,7 @@
 //
 //   § 1  the ward page: the tiles of the wards the account holds, then ทดสอบระบบ; no list (a backend
 //        from before) is every ward, as before; an empty list says the account has no ward
-//   § 1b สก.: for an admin a tap lists the wards to come, none of which can be pressed
+//   § 1b สก.: every ward of it is open (Pp, 2026-12-26), so no list of wards to come, for an admin either
 //   § 2  "TPN ทั้งหอ": the same tabs
 //   § 3  the Admin page's "หอของแต่ละบัญชี" card: lists doctors and nurses with a box per ward, saves one
 //        account's wards through setStaffWards, shows a refusal in the server's words, says when the
@@ -57,31 +57,28 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
   const bedded = P.filter(p => D.patientWard(p) !== 'other');
   const soon = () => !!probe().querySelector('.ward-sk');
   for (const [role, wards, want, wantSoon] of [['doctor', ['SCN'], ['SCN'], false], ['nurse', ['NICU'], ['NICU'], false],
-    ['doctor', [], [], false], ['admin', ['NICU', 'SCN'], ['NICU', 'SCN'], true]]) {
+    ['doctor', [], [], false], ['admin', ['NICU', 'SCN'], ['NICU', 'SCN'], false]]) {
     await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: noop, onPrintList: noop, wards, role }));
     T.eq(`1.8 ${role} holding ${wards.join('+') || 'none'}: those tiles, สก. ${wantSoon ? 'named' : 'absent'}`, [tiles(), soon()], [want, wantSoon]);
   }
 
-  // ── § 1b สก. for an admin: a tap also lists the wards to come (Pp, 2026-12-25). The open ones are
-  // verify-sk-wards-1225.cjs § 6. ──
-  console.log('\n── § 1b the wards of สก. to come ──');
+  // ── § 1b สก. for an admin: every ward of it is open (Pp, 2026-12-26), so the list of wards to come
+  // (2026-12-25) is gone. The wards themselves are verify-sk-wards-1225.cjs § 6 and § 9. ──
+  console.log('\n── § 1b สก. has no ward to come ──');
   const picks = [];
-  await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: (w) => picks.push(w), onPrintList: noop, wards: ['NICU', 'SCN'], role: 'admin' }));
+  const SK_KEYS = D.WARDS.filter(w => w.group).map(w => w.key);
+  await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: (w) => picks.push(w), onPrintList: noop, wards: ['NICU', 'SCN', ...SK_KEYS], role: 'admin' }));
   const sk = () => probe().querySelector('button.ward-sk');
-  const soonRows = () => [...probe().querySelectorAll('.ward-soon-list li')];
   const tap = async (el) => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await flush(); };
-  T.eq('1b.1 closed at first: a button, and no list', [!!sk(), sk() && sk().getAttribute('aria-expanded'), soonRows().length], [true, 'false', 0]);
+  T.eq('1b.1 closed at first: a button counting the eleven wards', [!!sk(), sk() && sk().getAttribute('aria-expanded'), /^สก\.11 วอร์ด/.test(W.norm(sk()))], [true, 'false', true]);
   if (sk()) await tap(sk());
-  T.eq('1b.2 a tap lists them in Pp\'s order, each with its former name', soonRows().map(r => [...r.children].map(W.norm)), [
-    ['สก 18A', 'เดิม 21C'], ['สก 18B', 'เดิม 19C1'], ['สก 17A', 'เดิม 28B'], ['สก 17B', 'เดิม 19C2'], ['สก 16A', 'เดิม 18C'],
-    ['สก 16B', 'Transplant'], ['สก 15B', 'เดิม 15G2 เด็กโต'], ['สก 14B', 'PedSx']]);
-  T.ok('1b.3 …says they are not open yet', /ยังไม่เปิดใช้ 8 วอร์ด/.test(W.norm(probe().querySelector('.ward-soon-list'))));
-  T.eq('1b.4 …and holds nothing to press', probe().querySelectorAll('.ward-soon-list button, .ward-soon-list a, .ward-soon-list input').length, 0);
-  for (const r of soonRows()) await tap(r);
-  T.eq('1b.5 a tap on a row picks no ward', picks, []);
-  T.eq('1b.6 none of them is in the ward table', D.WARDS.map(w => w.label).filter(l => soonRows().some(r => W.norm(r.children[0]) === l)), []);
+  T.eq('1b.2 a tap opens them: the first three, then the eight in Pp\'s order', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU',
+    'สก 18A', 'สก 18B', 'สก 17A', 'สก 17B', 'สก 16A', 'สก 16B', 'สก 15B', 'สก 14B']);
+  T.ok('1b.3 …with no list of wards to come, and nothing called not open', !probe().querySelector('.ward-soon-list') && !/ยังไม่เปิดใช้|ยังไม่มีวอร์ด/.test(W.norm(probe().querySelector('.ward-gate'))));
+  await tap([...probe().querySelectorAll('.ward-tile')].find(t => W.norm(t.firstElementChild) === 'สก 14B'));
+  T.eq('1b.4 a tap on สก 14B picks it', picks, ['SK14B']);
   if (sk()) await tap(sk());
-  T.eq('1b.7 a second tap closes the list', [soonRows().length, sk() && sk().getAttribute('aria-expanded')], [0, 'false']);
+  T.eq('1b.5 a second tap closes สก.', [tiles(), sk() && sk().getAttribute('aria-expanded')], [['NICU', 'SCN'], 'false']);
 
   await render(h(G.WardTpnPage, { patients: [], log: {}, ward: null, onSelect: noop, wards: [] }));
   T.ok('1.9 "TPN ทั้งหอ" with no ward held opens and says so', /บัญชีนี้ยังไม่มีหอ/.test(W.norm(probe().querySelector('.wtpn-empty'))));

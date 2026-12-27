@@ -279,16 +279,11 @@ function readWardPins(email) {
   } catch { return []; }
 }
 
-// The wards of สก. not open yet, in Pp's order with their former names (2026-12-25): text on the screen and nothing
-// else. A ward's line leaves this list the day its row enters WARDS (REFERENCE.md § Adding a ward).
-const SOON_WARDS = [
-  ["สก 18A", "เดิม 21C"], ["สก 18B", "เดิม 19C1"], ["สก 17A", "เดิม 28B"], ["สก 17B", "เดิม 19C2"],
-  ["สก 16A", "เดิม 18C"], ["สก 16B", "Transplant"], ["สก 15B", "เดิม 15G2 เด็กโต"], ["สก 14B", "PedSx"],
-];
-// The one tile of สก.: a tap opens its wards (Pp, 2026-12-25). It holds the group's wards this account holds, as
-// ordinary tiles, and for an admin the names still to come. It starts open for an account with no other ward, and
-// its second line counts the infants inside, so a closed tile hides none who still needs an entry.
-function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
+// The one tile of สก.: a tap opens its wards (Pp, 2026-12-25), the ones this account holds, as ordinary tiles.
+// It starts open for an account with no other ward, and its second line counts the infants inside, so a closed
+// tile hides none who still needs an entry. Every ward of สก. is in WARDS since 2026-12-26, so the admin's list
+// of wards to come is gone, and an account that holds none of them sees no tile.
+function SkWards({ cells, active, needs, startOpen }) {
   const [open, setOpen] = React.useState(startOpen);
   return (
     <>
@@ -298,31 +293,18 @@ function SkWards({ cells, active, needs, soon, startOpen, allPinned }) {
         <span>
           <span style={{ display: "block", fontSize: 22, fontWeight: 600, color: "var(--brand-2)" }}>สก.</span>
           <span style={{ display: "block", fontSize: 12, marginTop: 6 }}>
-            {cells.length ? `${cells.length} วอร์ด · ${active} active · ` : allPinned ? "Pin ไว้ข้างบนครบแล้ว" : "ยังไม่มีวอร์ดที่เปิดใช้"}
-            {cells.length > 0 && <span style={{ color: needs ? "var(--crit)" : "var(--ok)" }}>{needs} needs entry</span>}
+            {`${cells.length} วอร์ด · ${active} active · `}
+            <span style={{ color: needs ? "var(--crit)" : "var(--ok)" }}>{needs} needs entry</span>
           </span>
         </span>
         <Icon name={open ? "chevronUp" : "chevronDown"} size={18} />
       </button>
       {open && cells}
-      {open && soon && (
-        <div className="card ward-soon-list" style={{ gridColumn: "1 / -1", padding: "14px 18px" }}>
-          <div style={{ fontSize: 13, color: "var(--ink-2)" }}>ยังไม่เปิดใช้ {SOON_WARDS.length} วอร์ด</div>
-          <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-            {SOON_WARDS.map(([name, was]) => (
-              <li key={name} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
-                <span style={{ fontWeight: 600 }}>{name}</span>
-                <span style={{ fontSize: 13, color: "var(--ink-3)", textAlign: "right" }}>{was}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </>
   );
 }
 
-function WardGate({ patients, log, today, onPick, onPrintList, wards = null, role = null, userEmail = "" }) {
+function WardGate({ patients, log, today, onPick, onPrintList, wards = null, userEmail = "" }) {
   const [pins, setPins] = React.useState(() => readWardPins(userEmail));
   React.useEffect(() => { setPins(readWardPins(userEmail)); }, [userEmail]);
   // Read again at the tap: another tab of this account may have pinned since.
@@ -372,9 +354,9 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, rol
         {/* One tile per ward the account holds (data.js WARDS order). */}
         {pinned.map(cell)}
         {plain.map(cell)}
-        {/* สก.'s wards sit behind one tile: an account sees the ones it holds, an admin also the ones to come. */}
-        {(sk.length > 0 || role === "admin") && (
-          <SkWards cells={sk.map(cell)} active={skList.length} soon={role === "admin"} startOpen={plain.length + pinned.length === 0 && sk.length > 0} allPinned={pinned.some(w => w.group)}
+        {/* สก.'s wards sit behind one tile: an account sees the ones it holds and has not pinned. */}
+        {sk.length > 0 && (
+          <SkWards cells={sk.map(cell)} active={skList.length} startOpen={plain.length + pinned.length === 0}
             needs={skList.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length} />
         )}
         {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
@@ -483,6 +465,15 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
   const tabs = wardTpnWards().filter(([w]) => w === "other" ? otherShown : held.includes(w));
   const [ward, setWard] = React.useState(tabs.some(([w]) => w === openWard) ? openWard : tabs.length ? tabs[0][0] : "");
   const wardName = wardTitle(ward);
+  // The strip of tabs scrolls sideways on a phone (thirteen wards since 2026-12-26): keep the open ward's tab in view.
+  // Its own scrollLeft, never scrollIntoView, so the page does not move.
+  const segRef = React.useRef(null);
+  React.useEffect(() => {
+    const seg = segRef.current, on = seg && seg.querySelector("button.on");
+    if (!on || seg.scrollWidth <= seg.clientWidth) return;
+    const a = on.getBoundingClientRect(), b = seg.getBoundingClientRect();
+    seg.scrollLeft += a.left - b.left - (seg.clientWidth - a.width) / 2;
+  }, [ward]);
   const rank = (r) => WARD_TPN_RANK[r.level] ?? (r.onTpn ? 2 : 3);
   const rows = D_R.wardTpnRows(patients, log, ward, today)
     .sort((a, b) => rank(a) - rank(b) || bedSort(a.p, b.p));
@@ -500,7 +491,7 @@ function WardTpnPage({ patients = [], log = {}, ward: openWard, onSelect, wards 
             ทารก Active ที่คำสั่งล่าสุดมี TPN หรือหยุด TPN มาไม่เกิน {D_R.WARD_TPN_RECENT_DAYS} วัน · ค่าจากคำสั่ง Submit ล่าสุดของแต่ละคน
           </div>
         </div>
-        <div className="seg" role="group" aria-label="เลือก ward">
+        <div className="seg" ref={segRef} role="group" aria-label="เลือก ward">
           {tabs.map(([w, label]) => (
             <button key={w} type="button" className={ward === w ? "on" : ""} aria-pressed={ward === w}
               onClick={() => setWard(w)}>{label}</button>
@@ -1167,7 +1158,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       onOpenPatient={onSelect}
       onShowNeeds={() => { setFilter(""); setStatFilter("needs"); onPrintWard?.(null); onWardChange?.(printWard); }} />
   );
-  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} role={role} userEmail={userEmail}
+  if (!ward) return <WardGate patients={patients} log={log} today={today} wards={wards} userEmail={userEmail}
     onPick={(w) => { setStatFilter(null); onWardChange?.(w); }}
     onPrintList={onPrintOrder ? onPrintWard : undefined} />;
 

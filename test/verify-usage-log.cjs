@@ -46,7 +46,7 @@ const T = recorder('USAGE LOG (NF-02)');
 
 const TODAY = wardToday();
 const USAGE_HEADER = ['ts', 'week', 'ward', 'type'];
-const WARDS = ['NICU', 'SCN', 'SK15A', 'SK6', 'PICU', 'other'];
+const WARDS = ['NICU', 'SCN', 'SK15A', 'SK6', 'PICU', 'SK18A', 'SK18B', 'SK17A', 'SK17B', 'SK16A', 'SK16B', 'SK15B', 'SK14B', 'other'];
 const TYPES = ['TPN', 'EN', 'NPO', 'other'];
 const E = (extra) => Object.assign({ dol: 5, weight: 1250, fluid: 150, gir: 6, pro: 3, kcal: 90,
   na: 3, k: 2, ca: 60, p: 40, enVolPerKg: 20, route: 'TPN central', status: 'submitted',
@@ -326,7 +326,7 @@ T.section('§6 usageWeekly(): weekly counts per ward and type', () => {
   T.eq('each week names its Monday (ward time)', out.weeks.map(w => w.weekStart),
     ['2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16']);
   T.eq('totals per week', out.weeks.map(w => w.total), [3, 1, 3, 0, 0]);
-  T.eq('W43 by ward', Object.fromEntries(WARDS.map(k => [k, out.weeks[0].byWard[k].total])), { NICU: 2, SCN: 1, SK15A: 0, SK6: 0, PICU: 0, other: 0 });
+  T.eq('W43 by ward', Object.fromEntries(WARDS.map(k => [k, out.weeks[0].byWard[k].total])), { NICU: 2, SCN: 1, ...Object.fromEntries(WARDS.slice(2, -1).map(k => [k, 0])), other: 0 });
   T.eq('W43 NICU by type', out.weeks[0].byWard.NICU, { total: 2, TPN: 1, EN: 1, NPO: 0, other: 0 });
   T.eq('a Monday 06:00 row is in Monday\'s week', out.weeks[1].byWard.SCN.NPO, 1);
   T.eq('a ward not on the list counts under other', out.weeks[2].byWard.other.TPN, 1);

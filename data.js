@@ -3609,6 +3609,24 @@ const WARDS = freezeWards([
     stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
   { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
+  // The rest of สก. (Pp, 2026-12-26: "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย"), in the order and with the former names she gave on
+  // 2026-12-25. Beds 1–10 each, as the first wards started; trial only and pending like them.
+  { key: "SK18A", label: "สก 18A", sub: "เดิม 21C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18A", count: 10, bedLabel: "สก 18A" }], deadVolMl: null },
+  { key: "SK18B", label: "สก 18B", sub: "เดิม 19C1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18B", count: 10, bedLabel: "สก 18B" }], deadVolMl: null },
+  { key: "SK17A", label: "สก 17A", sub: "เดิม 28B · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17A", count: 10, bedLabel: "สก 17A" }], deadVolMl: null },
+  { key: "SK17B", label: "สก 17B", sub: "เดิม 19C2 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17B", count: 10, bedLabel: "สก 17B" }], deadVolMl: null },
+  { key: "SK16A", label: "สก 16A", sub: "เดิม 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16A", count: 10, bedLabel: "สก 16A" }], deadVolMl: null },
+  { key: "SK16B", label: "สก 16B", sub: "Transplant · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16B", count: 10, bedLabel: "สก 16B" }], deadVolMl: null },
+  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G2 เด็กโต · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15B", count: 10, bedLabel: "สก 15B" }], deadVolMl: null },
+  { key: "SK14B", label: "สก 14B", sub: "PedSx · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK14B", count: 10, bedLabel: "สก 14B" }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({

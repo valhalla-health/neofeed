@@ -255,7 +255,8 @@ buttons, the census and usage cards, the backend's bed check and its usage and Q
 groups, bed sort and sticker label all read it. Until 2026-11-22 each wrote NICU and SCN out by hand. A ward added to
 the table is a data change: one row, two generated copies, and no other edit.
 
-**สก.'s wards since 2026-12-25 (Pp): สก 15A, สก 6 with IPCCU, and PICU, for children under the newborn line only.**
+**สก.'s wards, for children under the newborn line only (Pp): สก 15A, สก 6 with IPCCU and PICU since 2026-12-25, and since
+2026-12-26 the other eight (สก 18A, 18B, 17A, 17B, 16A, 16B, 15B and 14B), beds 1–10 each.**
 A row with a `group` refuses a registration past that line (`olderChildStop`, `_pastNewbornLine`): 28 days, or for
 an infant born before 37 weeks, 44+0 weeks PMA. An infant already on NICU or SCN may be moved there, and one who passes the line
 during the stay keeps the newborn rules, as on NICU. Three optional fields serve these rows: `bedLabel` on a run of beds (a bed
@@ -264,8 +265,10 @@ reads "<bedLabel>-<n>" on screen and paper; the record keeps "<prefix> <n>"), `g
 page then prints no sticker for the ward, and Submit asks for the dead space. A fourth, `trialOnly: true`, is on while the
 ward only tries the calculation (Pp, 2026-12-25): its orders are saved with `calcInput.trialOrder`, `pharmacyOrders` leaves
 them out and nothing prints them. An order the TPN room already holds (`isRoomOrder`) stays real after a move there. Drop it when the TPN
-room starts taking the ward's orders; orders saved before that wait for a new Submit. To open another of them, add its row,
-take its name out of `SOON_WARDS` in `registry.jsx`, and run `applySkWardsGrant` again after the deploy.
+room starts taking the ward's orders; orders saved before that wait for a new Submit. Every ward of สก. Pp listed has its
+row, so the ward page no longer lists wards to come. To add one more, add its row and run `applySkWardsGrant` again after
+the deploy. Past six wards a write cannot list every ward set's cached reply to drop: if its `DATA_VERSION` bump fails, it
+marks that version stale instead and no reply cached under it is served (`_syncStaleKey`, `gas-backend.gs`).
 
 **Not for older children yet.** The rules an order follows come from the child's age (`ruleSetFor`, tasks.md group 3),
 never the ward, and only the newborn set exists: a child on a new ward's bed is offered Aminoven only and graded on the
@@ -708,10 +711,11 @@ and the older backend never reads it. A Staff row an admin adds later starts wit
 page (`setStaffWards`), or type ward keys into its `wards` cell (comma separated, any case; seen within a minute).
 The sync cache key carries the ward set (`sync4_` since 2026-12-23), so no ward's cached reply reaches another.
 
-**The first wards of สก. (2026-12-25) go backend first, then frontend, then the grant.** An older backend does not know
-an `SK…` or `PICU` bed, so an admin could file an infant there into no ward. After both are live, run `grantSkWards` in
+**A ward of สก. (the first three on 2026-12-25, the other eight on 2026-12-26) goes backend first, then frontend, then the
+grant.** An older backend does not know the new `SK…` or `PICU` bed, so an admin could file an infant there into no ward. After both are live, run `grantSkWards` in
 the editor (dry run: `doctors`, `staffRowsToChange`), then `applySkWardsGrant`: every doctor row gets สก.'s wards on top of
-its own (Pp, 2026-12-25), each with an audit row; nurses get theirs on the Admin page. **To roll back,** first move
+its own (Pp, 2026-12-25), each with an audit row; a run after another ward joins gives all of them again, a ward an admin
+took from a doctor included. Nurses get theirs on the Admin page. **To roll back,** first move
 or discharge every infant on those wards: an older version shows them to an admin only.
 
 **The rule set (2026-11-25, `paediatric-wards` group 3) needs no migration.** `registerPatient` writes the record's
