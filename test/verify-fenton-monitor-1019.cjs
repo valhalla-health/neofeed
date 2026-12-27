@@ -196,7 +196,8 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
   // ══════════════════════════════════════════════════════════════════════
   await section('§2 FENTON_WEIGHT_GROWTH_LMS gives back the official z at every knot', async () => {
     for (const sex of ['boys', 'girls']) {
-      const G = D.FENTON_WEIGHT_GROWTH_LMS[sex];
+      // The rows past 42.0 are of 2026-12-27 (verify-fenton-to-50-1227.cjs); this harness reads the rows of its own fixture.
+      const G = D.FENTON_WEIGHT_GROWTH_LMS[sex].filter(r => r[0] <= 42);
       ok(`${sex}: 12 knots, 36.5 to 42.0 every half week`,
          G.length === 12 && G.every((r, i) => r[0] === 36.5 + 0.5 * i), G.map(r => r[0]));
       let worst = 0, at = null;
@@ -282,7 +283,7 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
   await section('§5 The drawn 50th follows M from 36.5 to 42.0', async () => {
     await chart(atPma('boys', 39, 0, 3300));
     const s = scales(1000), pts = p50Anchors();
-    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys;
+    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys.filter(r => r[0] <= 42);   // the axis ends at 42 for this infant
     const missing = G.filter(([t, , M]) => !hasAnchor(pts, s.x(t), s.y(M))).map(r => r[0]);
     ok('the 50th passes through M at all 12 knots', missing.length === 0, missing);
     const r35 = D.FENTON_WEIGHT.boys.find(r => r[0] === 35);

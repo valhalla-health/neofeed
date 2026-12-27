@@ -87,12 +87,15 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     );
   }
 
-  // The Fenton rows this app holds end at 42 weeks: GA_MAX is where the Fenton
-  // curves stop. Past it the chart reads the WHO Child Growth Standards (2006)
-  // by sex, as far as the WHO rows go (26 weeks of age). Pp, 2026-12-26: "หลัง
-  // 42 wk PMA อยากให้ใช้กราฟ who ต่อ … แยกหญิงชาย". Until then the chart
-  // stopped at 42 and said how many measurements it was not showing
-  // (2026-08-10 (4)).
+  // Two ends. GA_MAX, 42 weeks, is where Fenton's Birth size evaluation ends
+  // and where the axis ends until the infant has a measurement past it.
+  // FENTON_END, 50 weeks, is where Fenton's growth-monitoring curves end (Pp,
+  // 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"; the rows past 42 were
+  // solved from Fenton's own calculator that day). Past it the chart reads the
+  // WHO Child Growth Standards (2006) by sex, as far as the WHO rows go (26
+  // weeks of age). Pp, 2026-12-26: "หลัง 42 wk PMA อยากให้ใช้กราฟ who ต่อ …
+  // แยกหญิงชาย". Until then the chart stopped at 42 and said how many
+  // measurements it was not showing (2026-08-10 (4)).
   //
   // The age a measurement is read at on WHO: born before 37+0, corrected age
   // (PMA − WHO_TERM weeks); born at 37+0 or later, age since birth, which is
@@ -103,18 +106,25 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // An infant born at term is on WHO from birth (Pp, 2026-12-27: "ถ้าเด็กครบ
   // กำหนด ใช้ตาม who เลยได้"): once there is a measurement after DOL 1 the
   // chart is WHO alone, on an axis of age since birth. Read on Fenton by PMA
-  // up to 42 weeks and on WHO after, Fenton's 50th weight at 42+0 read WHO's
-  // 12th for a boy born at 37+0 and the 82nd for one born at 41+0. The DOL-1
-  // point is still a size at birth, read on Fenton's Birth size evaluation
-  // (Pp, 2026-10-17 and 2026-11-16), and while it is the only measurement the
-  // chart is Fenton's, as before.
+  // and on WHO after, Fenton's 50th weight at 42+0 read WHO's 12th for a boy
+  // born at 37+0 and the 82nd for one born at 41+0. The DOL-1 point is still a
+  // size at birth, read on Fenton's Birth size evaluation (Pp, 2026-10-17 and
+  // 2026-11-16), and while it is the only measurement the chart is Fenton's,
+  // as before.
   //
-  // The two references do not meet at 42 weeks. WHO's weight curves at 2 weeks
-  // sit 196 to 309 g below Fenton's at 42.0, so the curves are drawn as two
-  // pieces with a line between them, never joined, and every reading past the
-  // line says "WHO". Fenton's own chart runs to 50 weeks, where it meets WHO;
-  // when those rows are in data.js, GA_MAX moves to 50 and the step goes.
+  // The two references nearly meet at 50 weeks, and not quite. Fenton's curve
+  // at PMA 50.0 is WHO's at 9.5 weeks of age, to the gram (boys' 50th: 5733 g
+  // both), so Fenton joins WHO with its age 0 at PMA 40.5. This chart reads
+  // WHO at corrected age, PMA − 40, where the 50th is 5835 g: WHO's curves
+  // sit half a week of growth above Fenton's at the line (weight 75–118 g,
+  // length 0.3–0.4 cm, head 0.1–0.2 cm), and Fenton's 50th reads WHO's 43rd to
+  // 45th. So the curves are still drawn as two pieces with a line between
+  // them, and every reading past the line says "WHO". At 42 weeks, where the
+  // line was on 2026-12-26, the step was 196 to 309 g. Whether WHO should be
+  // read at PMA − 40.5 past the line, as Fenton's chart does, is Pp's to say
+  // (BACKLOG).
   const GA_MAX = 42;
+  const FENTON_END = 50;
   const WHO_TERM = 40;
   const TERM_BORN_FROM = 37;
 
@@ -157,7 +167,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   //
   // Length and head circumference: the whole curve is L, M, S, at each whole
   // week (FENTON_LENGTH_GROWTH_LMS from 24.0, FENTON_HC_GROWTH_LMS from 23.0,
-  // both to 42.0), solved from the same calculator on 2026-11-16. They replace
+  // both to 50.0), solved from the same calculator on 2026-11-16 and, past
+  // 42, on 2026-12-27. They replace
   // five-centile rows every 4 weeks that were never checked against a source:
   // their 50th was right at their rows up to 38.5 weeks, and past that length
   // was drawn too high and head too low.
@@ -181,7 +192,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     !growthLms || t < lmsStart || t > growthLms[growthLms.length - 1][0] ? null : lmsBetween(growthLms, t);
   // True decimal-week PMA at birth (for x-axis plotting); ga is WW.D shorthand
   const pma0 = D_F.gaToDecimalWeeks(patient?.ga || 28);
-  // WHO from GA_MAX on. Rows are [age in days, L, M, S]; whoAgeZero is the PMA
+  // WHO from FENTON_END on. Rows are [age in days, L, M, S]; whoAgeZero is the PMA
   // that is age 0 on them: 40 weeks for an infant born preterm, birth for one
   // born at term.
   const bornAtTerm = pma0 >= TERM_BORN_FROM;
@@ -192,18 +203,18 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   : D_F.WHO_HC_LMS?.[sex]
   ) || null;
   const WHO_LAST_DAY = whoLms ? whoLms[whoLms.length - 1][0] : 0;
-  const WHO_MAX = whoLms ? whoAgeZero + WHO_LAST_DAY / 7 : GA_MAX;
+  const WHO_MAX = whoLms ? whoAgeZero + WHO_LAST_DAY / 7 : FENTON_END;
   // Age on WHO in whole days. Every PMA on this chart is a whole number of
   // days, and the sum in weeks does not always come back to one: born at 38+5,
   // (38+5/7 + 182/7 − (38+5/7)) × 7 is 182.00000000000006, which is past the
   // last row.
   const whoDay = (t) => Math.round((t - whoAgeZero) * 7);
   const whoLmsAt = (t) => {
-    if (!whoLms || (!bornAtTerm && t < GA_MAX)) return null;
+    if (!whoLms || (!bornAtTerm && t < FENTON_END)) return null;
     const day = whoDay(t);
     return day < 0 || day > WHO_LAST_DAY ? null : lmsBetween(whoLms, day);
   };
-  // A measurement at exactly GA_MAX is still Fenton's. Born at term, a
+  // A measurement at exactly FENTON_END is still Fenton's. Born at term, a
   // measurement after DOL 1 is never Fenton's.
   const lmsAt = (t) => bornAtTerm && whoLms ? whoLmsAt(t) : fentonLmsAt(t) || whoLmsAt(t);
   const lmsZ = ([L, M, S], v) => Math.abs(L) < 1e-6 ? Math.log(v / M) / S : (Math.pow(v / M, L) - 1) / (L * S);
@@ -211,7 +222,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const CENTILE_Z = [-1.88079, -1.28155, 0, 1.28155, 1.88079];   // 3rd, 10th, 50th, 90th, 97th
   const monitorDataset = growthLms
     ? [...sizeAtBirthRows.filter(r => r[0] < lmsStart),
-       ...growthLms.filter(r => r[0] <= GA_MAX).map(([t, ...lms]) => [t, ...CENTILE_Z.map(z => lmsValue(lms, z))])]
+       ...growthLms.filter(r => r[0] <= FENTON_END).map(([t, ...lms]) => [t, ...CENTILE_Z.map(z => lmsValue(lms, z))])]
     : sizeAtBirthRows;
   // What a DOL-1 point is read against: size at birth. For weight that is
   // sizeAtBirthRows. For length and head circumference it is Fenton's Birth
@@ -272,9 +283,11 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   })().filter(p => p.value != null);
 
   // The axis ends at GA_MAX until the infant has a measurement past it. Then it
-  // runs on in steps of 4 weeks to the first tick at or after the newest
-  // measurement, and no further than the WHO rows (WHO_MAX: PMA 66 for an
-  // infant born preterm). An infant not yet past 42 weeks sees the chart as it was.
+  // runs on in steps of 4 weeks (46, 50, 54 …) to the first tick at or after
+  // the newest measurement, and no further than the WHO rows (WHO_MAX: PMA 66
+  // for an infant born preterm). An infant not yet past 42 weeks sees the
+  // chart as it was; from 42 to 50 the axis runs on and the curves are still
+  // Fenton's alone.
   const newestPma = Math.max(0, ...allPoints.map(p => p.pma));
   // Born at term with a measurement after DOL 1: WHO alone, from birth. The
   // axis is age since birth, in steps of 4 weeks to the first tick at or after
@@ -283,7 +296,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const whoOnlyWeeks = whoOnly ? Math.min(WHO_LAST_DAY / 7, Math.max(4, 4 * Math.ceil(Math.round((newestPma - pma0) * 7) / 28))) : 0;
   const xMin = whoOnly ? pma0 : 22;
   const xMax = whoOnly ? pma0 + whoOnlyWeeks
-    : whoLms && newestPma > GA_MAX
+    : newestPma > GA_MAX
     ? Math.min(WHO_MAX, GA_MAX + 4 * Math.ceil((newestPma - GA_MAX) / 4))
     : GA_MAX;
 
@@ -307,14 +320,15 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   const whoOnlyDataset = whoOnly
     ? whoLms.filter(r => r[0] <= whoOnlyWeeks * 7).map(([day, ...lms]) => [pma0 + day / 7, ...CENTILE_Z.map(z => lmsValue(lms, z))])
     : [];
-  const dataset = whoOnly ? whoOnlyDataset : birthOnly ? birthDataset : monitorDataset;
-  // The WHO piece, from GA_MAX (or from birth, for an infant born past it) to
-  // the end of the axis: one row at each WHO row and one at each end. Not
+  // Fenton's monitoring rows run to FENTON_END; the axis may end before them.
+  const dataset = whoOnly ? whoOnlyDataset : birthOnly ? birthDataset : monitorDataset.filter(r => r[0] <= xMax);
+  // The WHO piece, from FENTON_END to the end of the axis: one row at each
+  // WHO row and one at each end. Not
   // while the newest point is DOL 1: that is a size at birth, read on Fenton's
   // birth-size rows, which end at 42 weeks.
   const whoRows = (() => {
-    if (!whoLms || whoOnly || xMax <= GA_MAX || birthOnly) return [];
-    const from = Math.max(GA_MAX, whoAgeZero);
+    if (!whoLms || whoOnly || xMax <= FENTON_END || birthOnly) return [];
+    const from = FENTON_END;
     const ts = [from, ...whoLms.map(r => whoAgeZero + r[0] / 7).filter(t => t > from && t < xMax), xMax];
     return ts.map(t => [t, ...CENTILE_Z.map(z => lmsValue(whoLmsAt(t), z))]);
   })();
@@ -411,7 +425,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     return `${top} ${bottom} Z`;
   };
 
-  // The two pieces of the reference: Fenton to GA_MAX, then WHO. Each is its
+  // The two pieces of the reference: Fenton to FENTON_END, then WHO. Each is its
   // own path, so no curve is drawn across the step between them.
   const curveSets = mixed ? [dataset, whoRows] : [dataset];
 
@@ -604,7 +618,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
       <div className="card-h fenton-card-h">
         <Icon name="chart" size={14} color="var(--brand)" />
         {whoOnly ? "WHO 2006 growth chart" : "Fenton 2025 growth chart"} · <span className="mono">{sex === "boys" ? "Male" : "Female"}</span>
-        {mixed && <span className="fenton-who-head"> · WHO 2006 หลัง {GA_MAX} wk</span>}
+        {mixed && <span className="fenton-who-head"> · WHO 2006 หลัง {FENTON_END} wk</span>}
         {printMetric && <span> · {yLabel}</span>}
         <span className="h-meta fenton-ctrl" style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Segmented value={metric} onChange={setMetric} options={[
@@ -625,9 +639,9 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
             <span>
               {whoOnly ? `มีค่าที่วัดหลังอายุ ${whoOnlyWeeks} สัปดาห์ ` : `มีค่าที่วัดหลัง PMA ${Number.isInteger(xMax) ? xMax : D_F.fmtGA(D_F.daysToGA(Math.round(xMax * 7)))} สัปดาห์ `}
               <strong>{hiddenPastMax}</strong> ค่า ไม่ได้แสดงบนกราฟ —
-              {whoOnly || xMax > GA_MAX
+              {whoOnly || xMax > FENTON_END
                 ? ` กราฟนี้มีเส้น WHO ถึงอายุ ${D_F.displayNum(xMax - whoAgeZero, 0)} สัปดาห์${bornAtTerm ? "" : " (corrected age)"} เท่านั้น`
-                : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${GA_MAX} สัปดาห์เท่านั้น`}
+                : ` Fenton 2025 มีข้อมูลอ้างอิงถึง ${FENTON_END} สัปดาห์เท่านั้น`}
             </span>
           </div>
         )}
@@ -707,12 +721,12 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
                 <path key={`${p.label}-${k}`} className={k || whoOnly ? "fenton-curve-who" : "fenton-curve"} d={curvePath(rows, p.idx)} stroke={p.color} strokeWidth={markPx(p.w)} fill="none" strokeDasharray={p.dash && `${markPx(4)} ${markPx(3)}`} />
               )))}
 
-              {/* Where Fenton ends and WHO begins: the curves step here. */}
+              {/* Where Fenton ends and WHO begins: the curves step a little here. */}
               {mixed && (
                 <g className="fenton-who-join">
-                  <line x1={xScale(GA_MAX)} x2={xScale(GA_MAX)} y1={pad.t} y2={H - pad.b} stroke="var(--ink-3)" strokeWidth={markPx(1)} strokeDasharray={`${markPx(2)} ${markPx(3)}`} />
-                  <text x={xScale(GA_MAX) - px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="end" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">Fenton</text>
-                  <text x={xScale(GA_MAX) + px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="start" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">WHO</text>
+                  <line x1={xScale(FENTON_END)} x2={xScale(FENTON_END)} y1={pad.t} y2={H - pad.b} stroke="var(--ink-3)" strokeWidth={markPx(1)} strokeDasharray={`${markPx(2)} ${markPx(3)}`} />
+                  <text x={xScale(FENTON_END) - px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="end" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">Fenton</text>
+                  <text x={xScale(FENTON_END) + px(5)} y={pad.t + px(12)} fontSize={px(9.5)} textAnchor="start" fill="var(--ink-3)" fontFamily="IBM Plex Mono, monospace">WHO</text>
                 </g>
               )}
 
@@ -780,9 +794,8 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
             )}
             {mixed && (
               <div className="fenton-who-note" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5, marginTop: 6 }}>
-                หลัง PMA {GA_MAX} สัปดาห์ใช้ WHO Child Growth Standards 2006 แยกเพศ ตาม corrected age (PMA − {WHO_TERM} สัปดาห์)
-                {" "}· เส้น WHO ไม่ต่อกับเส้น Fenton ที่ {GA_MAX} สัปดาห์ percentile ก่อนและหลังเส้นแบ่งจึงเทียบกันตรง ๆ ไม่ได้
-                {metric === "weight" && " (น้ำหนักที่ 3rd ของ Fenton อ่านได้ราว 10th ของ WHO)"}
+                หลัง PMA {FENTON_END} สัปดาห์ใช้ WHO Child Growth Standards 2006 แยกเพศ ตาม corrected age (PMA − {WHO_TERM} สัปดาห์)
+                {" "}· เส้น WHO อยู่สูงกว่าเส้น Fenton เล็กน้อยที่ {FENTON_END} สัปดาห์ (50th ของ Fenton อ่านได้ราว 44th ของ WHO) percentile ก่อนและหลังเส้นแบ่งจึงต่างกันได้เล็กน้อย
               </div>
             )}
           </div>
@@ -824,7 +837,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
             <div style={{ textAlign: "right" }}>
               <div className="sub-h">Growth velocity</div>
               {/* allPoints, not the axis-clamped `points`: the chart stops at
-                  GA_MAX 42 wk because the Fenton reference does, but a
+                  the end of the references, but a
                   measurement past term is still a measurement. Reading the
                   clamped array froze both this figure and "latest measurement"
                   at whatever was recorded before 42 weeks — on exactly the

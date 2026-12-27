@@ -93,7 +93,9 @@ const load = (f) => vm.runInThisContext(babel.transformSync(fs.readFileSync(DIR 
 vm.runInThisContext(fs.readFileSync(DIR + 'data.js', 'utf8'));
 ['icons.jsx', 'fenton.jsx'].forEach(load);
 const D = window.NEOFEED_DATA;
-const TABLE = { length: D.FENTON_LENGTH_GROWTH_LMS, head: D.FENTON_HC_GROWTH_LMS };
+// The rows past 42.0 are of 2026-12-27 (verify-fenton-to-50-1227.cjs); this harness reads the rows of its own fixture.
+const to42 = (t) => ({ boys: t.boys.filter(r => r[0] <= 42), girls: t.girls.filter(r => r[0] <= 42) });
+const TABLE = { length: to42(D.FENTON_LENGTH_GROWTH_LMS), head: to42(D.FENTON_HC_GROWTH_LMS) };
 const TAB = { length: 'Length', head: 'HC' };
 
 const root = ReactDOM.createRoot(document.getElementById('probe'));

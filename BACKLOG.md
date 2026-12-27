@@ -498,12 +498,15 @@ clinical judgement. Everything else is engineering sequencing.
       2. Vera's 🟡 on #223: an order saved on `FBM_INF_MIX` reopens with a feed Step 2 does not offer, and
          picking a milk then shows no "kcal/oz X → Y" notice (`calculator.jsx` `EnFeedPicker`, gated on `at`),
          so the kcal/oz can change with only the kcal/100 mL hint to say so.
-- [ ] 🩺 **safety · Growth chart past 42 weeks: decisions for Pp** (2026-12-26, `CHANGELOG.md`).
-      1. **Where Fenton hands over to WHO.** Built: at 42+0, where the app's Fenton rows end. The curves step
-         there (for an infant born preterm, WHO's weight curves at 2 weeks are 196–309 g below Fenton's at
-         42.0), so a weight on Fenton's 3rd reads about WHO's 10th the next day. Fenton's own chart runs to 50 weeks and meets WHO there. To
-         use it, solve the 42.5–50 week rows from fentongrowth.ca as 36.5–42 was (one round of made-up values,
-         with Pp's approval), add them to `FENTON_*_GROWTH_LMS` and move `GA_MAX` to 50.
+- [ ] 🩺 **safety · Growth chart past the Fenton rows: decisions for Pp** (2026-12-26, `CHANGELOG.md`).
+      1. ✅ **Where Fenton hands over to WHO: at 50 weeks, built 2026-12-27** (Pp: "เรื่อง fenton to who ลองทำถึง
+         50 wk"). The 42.5–50 week rows were solved from fentongrowth.ca as 36.5–42 was, and the line moved
+         from 42+0 (where WHO's weight curves sat 196–309 g below Fenton's) to 50+0.
+      1b. **Which age is 0 on WHO past 50 weeks: PMA 40 (built) or PMA 40.5.** Fenton's median at PMA 50.0 is
+         WHO's at 9.5 weeks of age to the gram, so Fenton's chart joins WHO with age 0 at PMA 40.5. The app
+         reads WHO at corrected age, PMA − 40 weeks, where WHO's curves sit half a week of growth higher
+         (weight 75–118 g): a weight on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day. Read at
+         PMA − 40.5 the two would meet and the line could go. Pp to say which.
       2. ✅ **Which age on WHO: decided 2026-12-27.** Pp: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้". An infant born
          at 37+0 or later is on WHO from birth, at age since birth; one born before 37+0 is on Fenton and
          then on WHO at corrected age (PMA − 40 weeks). Before this a term-born infant was on Fenton by PMA
@@ -978,8 +981,9 @@ are decisions to *keep*, not work to do.
 - **Do not draw a growth curve no source gives.** Until 2026-12-26 this read "do not widen the Fenton axis
   past 42 wk": the GA 44–50 rows in `data.js` were unverified. Pp asked for WHO past 42 weeks on 2026-12-26,
   and the chart now reads WHO's own rows there (`WHO_*_LMS`; the unverified rows are deleted). What stays:
-  `GA_MAX` in `fenton.jsx` is where the Fenton rows end, and it moves only when sourced Fenton rows past 42
-  are in `data.js`. Fenton and WHO do not meet at 42 weeks; never join, blend or smooth the two pieces.
+  `FENTON_END` in `fenton.jsx` is where the Fenton rows end (50 weeks since 2026-12-27, solved from Fenton's
+  calculator), and it moves only with sourced rows in `data.js`. Read at corrected age WHO sits a little above
+  Fenton at 50 weeks; never join, blend or smooth the two pieces.
 - **Accepted residual risk:** a `sessionId` issued before 2026-09-27 = `initials+BW+twinSuffix` is a
   **pseudonym, not anonymous**. Erasure cannot scrub that pattern from an already-issued sessionId
   without breaking every `Daily_Log` join. Documented and accepted, not fixed. Ids issued since are

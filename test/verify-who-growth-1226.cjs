@@ -1,32 +1,34 @@
 // verify-who-growth-1226.cjs — Pp, 2026-12-26: "หลัง 42 wk PMA อยากให้ใช้กราฟ
-// who ต่อ … แยกหญิงชาย". Past the Fenton rows (42 weeks PMA) the growth chart
-// reads the WHO Child Growth Standards 2006: at corrected age = PMA − 40 weeks
-// for an infant born before 37+0, at age since birth for one born at term
-// (CHANGELOG.md 2026-12-26 (2)).
+// who ต่อ … แยกหญิงชาย". Past the Fenton rows the growth chart reads the WHO
+// Child Growth Standards 2006: at corrected age = PMA − 40 weeks for an infant
+// born before 37+0, at age since birth for one born at term (CHANGELOG.md
+// 2026-12-26 (2)). Since 2026-12-27 the Fenton rows run to 50 weeks ("เรื่อง
+// fenton to who ลองทำถึง 50 wk"; test/verify-fenton-to-50-1227.cjs reads them
+// against Fenton's calculator), so the line between the two is at 50.
 //
 //   §1  WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS are WHO's own rows:
 //       every cell equals the daily table at the row's age in days
 //       (test/who-growth-standards-2006.json, from WHO's R package anthro).
 //   §2  Read by straight line between rows, as fenton.jsx does, every day
 //       from 0 to 182 is within 0.015 z of the daily table.
-//   §3  An infant not yet past 42 weeks sees the chart as it was.
-//   §4  Past 42 weeks the axis runs on, the WHO curves are drawn as their own
+//   §3  An infant not yet past 42 weeks sees the chart as it was. From 42 to
+//       50 the axis runs on and the chart is still Fenton's alone.
+//   §4  Past 50 weeks the axis runs on, the WHO curves are drawn as their own
 //       piece, never joined to Fenton's, and the chart says which is which.
-//   §5  A measurement past 42 weeks reads the centile WHO's daily table gives,
-//       for each measure and sex, and is marked "WHO". At exactly 42+0 it is
+//   §5  A measurement past 50 weeks reads the centile WHO's daily table gives,
+//       for each measure and sex, and is marked "WHO". At exactly 50+0 it is
 //       still Fenton's.
 //   §5b An infant born at 37+0 or later is on WHO from birth, at age since
-//       birth, on an axis of age; one born at 36+6 is read at corrected age
-//       past 42 weeks. The DOL-1 point stays a size at birth on Fenton. A
-//       DOL-1 point past 42 weeks has no centile, and the readout says why.
-//       The last WHO day (26 weeks old) reads the last row for every birth
-//       from 37+0 to 43+6.
+//       birth, on an axis of age; one born at 36+6 is read on Fenton to 50
+//       weeks and at corrected age past it. The DOL-1 point stays a size at
+//       birth on Fenton. A DOL-1 point past 42 weeks has no centile, and the
+//       readout says why. The last WHO day (26 weeks old) reads the last row
+//       for every birth from 37+0 to 43+6.
 //   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
 //
-// NEGATIVE CONTROL: on f22bccc (the commit before) 36 checks go red: all of §1
-// and §2, and in §4 to §6 every check of the axis, the WHO curves and a WHO
-// reading. §3 passes there but for its curve count (the class is new), which
-// is its point: under 42 weeks nothing moved.
+// NEGATIVE CONTROL: on f22bccc (before any of this) all of §1 and §2 go red,
+// and every check of the axis, the WHO curves and a WHO reading. On 9403f30
+// (the line at 42 weeks) the checks of §3 to §5b that name 50 weeks go red.
 // Same dev-only dependencies as the other jsdom harnesses (test/README.md).
 const fs = require('fs');
 const vm = require('vm');
@@ -186,36 +188,48 @@ const infant = (sex, points) => ({
     ok('a weight at exactly 42+0 is read on Fenton: the 50th there (3982 g) reads ~50th', readout() === '~50th', readout());
     ok('…and the readout names no reference', readoutRef() === 'percentile band', readoutRef());
     ok('no measurement is reported as not shown', !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), null);
+    // 42 to 50 weeks: Fenton's own rows (2026-12-27), no WHO yet.
+    await chart(infant('boys', { weight: [[36, 2400], [40, 3300], [42, 3982], [44, 4421]] }));
+    ok('a weight at 44+0 takes the axis to 46', xLabels().join() === '22,26,30,34,38,42,46', xLabels());
+    ok('…still five Fenton curves and no WHO curve, dividing line or note', fentonCurves().length === 5 && whoCurves().length === 0 && !join() && !note(), [fentonCurves().length, whoCurves().length]);
+    ok('…Fenton\'s 50th there (4421 g) reads ~50th, and the readout names no reference', readout() === '~50th' && readoutRef() === 'percentile band', [readout(), readoutRef()]);
+    ok('…and all five weights are on the line, none reported as not shown', line().length === 5 && !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), line().length);
+    await chart(infant('boys', { weight: [[40, 3300], [50, 5733]] }));
+    ok('a weight at 50+0 takes the axis to 50, still Fenton alone: its 50th (5733 g) reads ~50th',
+      xLabels().slice(-1)[0] === 50 && whoCurves().length === 0 && !join() && readout() === '~50th' && readoutRef() === 'percentile band', [xLabels(), readout(), readoutRef()]);
   });
 
-  await section('§4 Past 42 weeks: the axis runs on and WHO is its own piece', async () => {
-    const who4 = daily('weight', 'boys', 28);
-    await chart(infant('boys', { weight: [[36, 2400], [40, 3300], [42, 3982], [44, Math.round(who4[1])]] }));
-    ok('a weight at 44+0 takes the axis to 46', xLabels().join() === '22,26,30,34,38,42,46', xLabels());
-    ok('all five weights are on the line, none reported as not shown', line().length === 5 && !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), line().length);
+  await section('§4 Past 50 weeks: the axis runs on and WHO is its own piece', async () => {
+    const who12 = daily('weight', 'boys', 84);
+    await chart(infant('boys', { weight: [[36, 2400], [40, 3300], [42, 3982], [46, 4859], [52, Math.round(who12[1])]] }));
+    ok('a weight at 52+0 takes the axis to 54', xLabels().join() === '22,26,30,34,38,42,46,50,54', xLabels());
+    ok('all six weights are on the line, none reported as not shown', line().length === 6 && !/ไม่ได้แสดงบนกราฟ/.test(probe().textContent), line().length);
     ok('five Fenton curves and five WHO curves', fentonCurves().length === 5 && whoCurves().length === 5, [fentonCurves().length, whoCurves().length]);
-    ok('a line at 42 weeks names the two sides', /Fenton/.test(join()?.textContent || '') && /WHO/.test(join()?.textContent || ''), join()?.textContent);
+    ok('a line at 50 weeks names the two sides', /Fenton/.test(join()?.textContent || '') && /WHO/.test(join()?.textContent || ''), join()?.textContent);
     const joinX = Number(join().querySelector('line').getAttribute('x1'));
+    const tick = (wk) => Number([...svg().querySelectorAll('text[text-anchor="middle"]')].find(t => t.textContent === String(wk)).getAttribute('x'));
+    ok('…and it stands on the 50-week tick', Math.abs(joinX - tick(50)) < 0.01, [joinX, tick(50)]);
     const f50 = pathPoints(fentonCurves()[2]), w50 = pathPoints(whoCurves()[2]);
     ok('Fenton\'s 50th ends on that line and WHO\'s starts on it', Math.abs(f50[f50.length - 2] - joinX) < 0.01 && Math.abs(w50[0] - joinX) < 0.01, [f50.slice(-2), w50.slice(0, 2), joinX]);
-    ok('…and WHO\'s starts lower: the two are not joined', w50[1] > f50[f50.length - 1] + 1, [f50[f50.length - 1], w50[1]]);
-    ok('the heading says WHO 2006 after 42 wk', /Fenton 2025 growth chart · Male · WHO 2006 หลัง 42 wk/.test(probe().textContent), null);
-    ok('the note names the standard, corrected age and that the curves do not meet',
-      /WHO Child Growth Standards 2006/.test(note()?.textContent || '') && /PMA − 40 สัปดาห์/.test(note().textContent) && /ไม่ต่อกับเส้น Fenton/.test(note().textContent), note()?.textContent);
-    await chart(infant('boys', { weight: [[40, 3300], [50, 5800]] }));
-    ok('a weight at 50+0 takes the axis to 50', xLabels().slice(-1)[0] === 50, xLabels());
+    // 5835 g against 5733 g: half a week of growth. A step, and a small one.
+    const gPerPx = (4859 - 3982) / (Number(line()[3].split(' ')[2]) - Number(line()[4].split(' ')[2]));
+    const stepG = (f50[f50.length - 1] - w50[1]) * gPerPx;
+    ok('…and WHO\'s starts about 100 g higher: the two are not joined', stepG > 80 && stepG < 125, stepG);
+    ok('the heading says WHO 2006 after 50 wk', /Fenton 2025 growth chart · Male · WHO 2006 หลัง 50 wk/.test(probe().textContent), null);
+    ok('the note names the standard, corrected age and that WHO sits a little above Fenton at 50 weeks',
+      /หลัง PMA 50 สัปดาห์ใช้ WHO Child Growth Standards 2006/.test(note()?.textContent || '') && /PMA − 40 สัปดาห์/.test(note().textContent) && /สูงกว่าเส้น Fenton เล็กน้อยที่ 50 สัปดาห์/.test(note().textContent), note()?.textContent);
     await chart(infant('boys', { weight: [[40, 3300], [50 + 1 / 7, 5800]] }));
-    ok('…and one at 50+1 takes it to 54', xLabels().slice(-1)[0] === 54, xLabels());
-    await chart(infant('boys', { weight: [[40, 3300], [44, 4300]] }), { printMetric: 'weight' });
+    ok('a weight at 50+1 takes the axis to 54, with the WHO piece', xLabels().slice(-1)[0] === 54 && whoCurves().length === 5, xLabels());
+    await chart(infant('boys', { weight: [[40, 3300], [52, 6300]] }), { printMetric: 'weight' });
     ok('the printed chart carries the WHO curves, the line and the note', whoCurves().length === 5 && !!join() && !!note(), null);
   });
 
-  await section('§5 A measurement past 42 weeks reads WHO\'s centile', async () => {
+  await section('§5 A measurement past 50 weeks reads WHO\'s centile', async () => {
     // [measure, sex, PMA, the z it is placed at]. Ages on a WHO week and between two.
     const CASES = [
-      ['weight', 'boys', 44, 0], ['weight', 'boys', 44, -1.5], ['weight', 'girls', 46, -2.2], ['weight', 'girls', 50, 1.0],
-      ['weight', 'boys', 43 + 3 / 7, -1.0], ['weight', 'girls', 57 + 4 / 7, 0.4], ['weight', 'boys', 66, 2.1],
-      ['length', 'boys', 45, -0.8], ['length', 'girls', 52 + 2 / 7, 1.3], ['hc', 'boys', 48, 0.6], ['hc', 'girls', 60 + 5 / 7, -1.7],
+      ['weight', 'boys', 52, 0], ['weight', 'boys', 52, -1.5], ['weight', 'girls', 54, -2.2], ['weight', 'girls', 58, 1.0],
+      ['weight', 'boys', 51 + 3 / 7, -1.0], ['weight', 'girls', 57 + 4 / 7, 0.4], ['weight', 'boys', 66, 2.1],
+      ['length', 'boys', 53, -0.8], ['length', 'girls', 52 + 2 / 7, 1.3], ['hc', 'boys', 56, 0.6], ['hc', 'girls', 60 + 5 / 7, -1.7],
     ];
     for (const [measure, sex, pma, z] of CASES) {
       const day = Math.round((pma - 40) * 7);
@@ -227,18 +241,18 @@ const infant = (sex, points) => ({
         readout() === want && readoutRef() === 'percentile band · WHO' && new RegExp(` · ${want.replace(/[<>~]/g, '\\$&')} WHO$`).test(labelText() || ''),
         [readout(), readoutRef(), labelText()]);
     }
-    // The step, in a reading: the same 3123 g is Fenton's 3rd at 42+0 and about WHO's 10th a day later.
-    const want = words(lmsZ(daily('weight', 'boys', 15), 3123));
-    await chart(infant('boys', { weight: [[42, 3123], [42 + 1 / 7, 3123]] }));
-    ok(`boy, 3123 g: Fenton's 3rd at 42+0 reads ${want} on WHO at 42+1`, readout() === want && /^~(9|10|11)th$/.test(want), [readout(), want]);
-    await chart(infant('boys', { weight: [[42, 3123], [44, 4300]] }));
+    // The step, in a reading: the same 5733 g is Fenton's 50th at 50+0 and about WHO's 43rd a day later.
+    const want = words(lmsZ(daily('weight', 'boys', 71), 5733));
+    await chart(infant('boys', { weight: [[50, 5733], [50 + 1 / 7, 5733]] }));
+    ok(`boy, 5733 g: Fenton's 50th at 50+0 reads ${want} on WHO at 50+1`, readout() === want && /^~4[0-5](st|nd|rd|th)$/.test(want), [readout(), want]);
+    await chart(infant('boys', { weight: [[50, 5733], [52, 6300]] }));
     await tap(1);
-    ok('once the chart has both, a tapped point at 42+0 says Fenton', / · <3rd Fenton$| · ~3rd Fenton$/.test(labelText() || ''), labelText());
-    // Which side of the line a 42+0 point falls on rests on its PMA being exactly 42.
+    ok('once the chart has both, a tapped point at 50+0 says Fenton', / · ~50th Fenton$/.test(labelText() || ''), labelText());
+    // Which side of the line a 50+0 point falls on rests on its PMA being exactly 50.
     const exact = [];
-    for (let w = 23; w <= 41; w++) for (let d = 0; d < 7; d++)
-      if (D.gaToDecimalWeeks(w + d / 10) + (294 - (w * 7 + d)) / 7 !== 42) exact.push(`${w}+${d}`);
-    ok('born at any age from 23+0 to 41+6, the day of 42+0 is PMA 42 exactly', exact.length === 0, exact);
+    for (let w = 23; w <= 36; w++) for (let d = 0; d < 7; d++)
+      if (D.gaToDecimalWeeks(w + d / 10) + (350 - (w * 7 + d)) / 7 !== 50) exact.push(`${w}+${d}`);
+    ok('born at any age from 23+0 to 36+6, the day of 50+0 is PMA 50 exactly', exact.length === 0, exact);
   });
 
   await section('§5b Born at term: WHO from birth, at age since birth', async () => {
@@ -271,10 +285,14 @@ const infant = (sex, points) => ({
     await chart(born('girls', 38.0, 3000, [{ dol: 8, w: 3100 }]));
     await tap(0);
     ok(`…and once she has a later weight, her tapped DOL-1 point still reads ${atBirth}, marked Fenton`, labelText() === `DOL 1 · 3000 g · ${atBirth} Fenton`, labelText());
-    want = words(lmsZ(daily('weight', 'boys', 15), 3500));
+    // Born at 36+6: Fenton by PMA to 50 weeks, then WHO at corrected age.
     await chart(born('boys', 36.6, 2900, [{ dol: 38, w: 3500 }]));
-    ok(`boy born 36+6, 3500 g at PMA 42+1: corrected age, 15 days, ${want} WHO, on the PMA axis with Fenton before 42`,
-      /^~2\dth$/.test(want) && readout() === want && /corrected age \(PMA − 40 สัปดาห์\)/.test(note()?.textContent || '') && fentonCurves().length === 5 && !!join() && axisTitle() === 'Post-menstrual age (weeks)', [readout(), want, note()?.textContent]);
+    ok('boy born 36+6, 3500 g at PMA 42+1: read on Fenton, five Fenton curves and no WHO',
+      /^~\d+(st|nd|rd|th)$/.test(readout()) && readoutRef() === 'percentile band' && fentonCurves().length === 5 && whoCurves().length === 0 && axisTitle() === 'Post-menstrual age (weeks)', [readout(), readoutRef()]);
+    want = words(lmsZ(daily('weight', 'boys', 71), 5000));
+    await chart(born('boys', 36.6, 2900, [{ dol: 38, w: 3500 }, { dol: 94, w: 5000 }]));
+    ok(`…and 5000 g at PMA 50+1: corrected age, 71 days, ${want} WHO, on the PMA axis with Fenton before 50`,
+      /^~1\dth$/.test(want) && readout() === want && readoutRef() === 'percentile band · WHO' && /corrected age \(PMA − 40 สัปดาห์\)/.test(note()?.textContent || '') && fentonCurves().length === 5 && !!join() && axisTitle() === 'Post-menstrual age (weeks)', [readout(), want, note()?.textContent]);
     // Born past 42 weeks: a newborn is not read as a 2-week-old.
     want = words(lmsZ(daily('weight', 'girls', 1), 2700));
     await chart(born('girls', 42.3, 2700, [{ dol: 2, w: 2700 }]));
@@ -317,6 +335,6 @@ const infant = (sex, points) => ({
     ok('the readout is the last plotted weight\'s, on WHO', readoutRef() === 'percentile band · WHO', readoutRef());
   });
 
-  console.log(`\nWHO GROWTH PAST 42 WEEKS 2026-12-26: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`);
+  console.log(`\nWHO GROWTH PAST THE FENTON ROWS 2026-12-26: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`);
   process.exit(fail === 0 ? 0 : 1);
 })();

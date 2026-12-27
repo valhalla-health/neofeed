@@ -1912,8 +1912,8 @@ const ESPGHAN_TARGETS = {
 //   (ucalgary.ca/fenton). Percentiles computed via Box-Cox
 //   normal distribution. Sources: iNeo International Consortium
 //   2025, Netherlands, Australia, US 2014-2022, Finland, Japan,
-//   China. Past 42 weeks: WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS,
-//   further down.
+//   China. Past 50 weeks, and from birth for an infant born at term:
+//   WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS, further down.
 // Columns: [GA in completed weeks, 3rd, 10th, 50th, 90th, 97th]
 // A row covers GA+0 to GA+6, mean age GA + 0.5, which is where the
 // official chart and fenton.jsx draw it (2026-10-17). Column 0 is not
@@ -1998,7 +1998,7 @@ const FENTON_WEIGHT = {
   ],
 };
 
-// Weight, growth monitoring, 36.5–42 wk: [exact PMA in weeks, L, M (g), S].
+// Weight, growth monitoring, 36.5–50 wk: [exact PMA in weeks, L, M (g), S].
 // FENTON_WEIGHT above is Fenton's size-at-birth table. Fenton's growth chart
 // follows it to about 37 weeks, then bends towards WHO at 50 (Fenton 2025
 // Table 3), so from 37 weeks those rows are the wrong curve for monitoring:
@@ -2012,6 +2012,14 @@ const FENTON_WEIGHT = {
 // above, column 0 is an exact age, not completed weeks. fenton.jsx uses this
 // table for weight from 36.5 weeks, except a DOL-1 weight, which is a size at
 // birth and stays on FENTON_WEIGHT, as Fenton's Birth size evaluation does.
+//
+// 42.5–50 (Pp, 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"): solved the
+// same way from one more round at the same calculator (API 2.1.3.0,
+// 2026-12-27; test/fenton-official-1227.json, tools/fenton-lms-solve.cjs),
+// which takes ages to 50 weeks. The three weights of each knot read back to
+// the third decimal of z, and 12 held-out weights per sex within 0.002 z.
+// At 50.0 the 50th is WHO's at 9.5 weeks of age to the gram (boys 5733 g,
+// girls 5273 g): Fenton's chart joins WHO with age 0 at PMA 40.5.
 const FENTON_WEIGHT_GROWTH_LMS = {
   boys: [
     [36.5, +0.060,  2782.1, 0.13630],
@@ -2026,6 +2034,22 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, +0.072,  3762.5, 0.12887],
     [41.5, +0.080,  3872.0, 0.12825],
     [42.0, +0.092,  3982.0, 0.12773],
+    [42.5, +0.099,  4091.8, 0.12719],
+    [43.0, +0.103,  4201.2, 0.12672],
+    [43.5, +0.111,  4311.0, 0.12625],
+    [44.0, +0.126,  4421.0, 0.12583],
+    [44.5, +0.132,  4530.8, 0.12540],
+    [45.0, +0.141,  4640.3, 0.12507],
+    [45.5, +0.154,  4750.2, 0.12471],
+    [46.0, +0.158,  4859.4, 0.12440],
+    [46.5, +0.161,  4968.9, 0.12406],
+    [47.0, +0.166,  5078.1, 0.12384],
+    [47.5, +0.180,  5187.7, 0.12353],
+    [48.0, +0.185,  5296.8, 0.12330],
+    [48.5, +0.185,  5406.0, 0.12307],
+    [49.0, +0.190,  5515.0, 0.12288],
+    [49.5, +0.195,  5623.9, 0.12264],
+    [50.0, +0.201,  5733.2, 0.12240],
   ],
   girls: [
     [36.5, +0.260,  2687.9, 0.14198],
@@ -2040,12 +2064,31 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, -0.008,  3612.1, 0.14146],
     [41.5, +0.000,  3708.0, 0.14073],
     [42.0, +0.008,  3803.1, 0.13978],
+    [42.5, +0.023,  3897.8, 0.13870],
+    [43.0, +0.033,  3991.4, 0.13759],
+    [43.5, +0.044,  4084.4, 0.13640],
+    [44.0, +0.044,  4176.6, 0.13517],
+    [44.5, +0.051,  4268.8, 0.13401],
+    [45.0, +0.063,  4360.7, 0.13291],
+    [45.5, +0.065,  4452.0, 0.13198],
+    [46.0, +0.075,  4543.7, 0.13122],
+    [46.5, +0.075,  4635.0, 0.13065],
+    [47.0, +0.083,  4726.3, 0.13017],
+    [47.5, +0.077,  4817.2, 0.12979],
+    [48.0, +0.090,  4908.7, 0.12953],
+    [48.5, +0.090,  4999.7, 0.12936],
+    [49.0, +0.090,  5090.8, 0.12926],
+    [49.5, +0.096,  5181.8, 0.12915],
+    [50.0, +0.091,  5272.8, 0.12909],
   ],
 };
 
 // Length and head circumference (cm): Fenton's growth-monitoring curves as
-// L, M, S at each whole week, [exact PMA, L, M, S], the shape of
-// FENTON_WEIGHT_GROWTH_LMS above. Fenton's LMS are not published; M and S were
+// L, M, S at each whole week to 50, [exact PMA, L, M, S], the shape of
+// FENTON_WEIGHT_GROWTH_LMS above. The rows past 42.0 are of 2026-12-27
+// (test/fenton-official-1227.json): L solved freely came out 0.98–1.02, the
+// knots read back within 0.001 z with L at 1 and 12 held-out points per sex
+// and measure within 0.007 z. Fenton's LMS are not published; M and S were
 // solved from fentongrowth.ca's z-scores (API 2.1.3.0, 2026-11-16) for three
 // made-up values per week (test/fenton-official-1116.json;
 // tools/fenton-lms-solve.cjs). L is 1: solved freely it came out 0.97–1.04 at
@@ -2092,6 +2135,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 51.003, 0.04472],
     [41.0, +1.000, 51.868, 0.04342],
     [42.0, +1.000, 52.715, 0.04220],
+    [43.0, +1.000, 53.545, 0.04107],
+    [44.0, +1.000, 54.359, 0.03999],
+    [45.0, +1.000, 55.178, 0.03898],
+    [46.0, +1.000, 56.025, 0.03802],
+    [47.0, +1.000, 56.830, 0.03709],
+    [48.0, +1.000, 57.588, 0.03618],
+    [49.0, +1.000, 58.348, 0.03529],
+    [50.0, +1.000, 59.042, 0.03443],
   ],
   girls: [
     [24.0, +1.000, 30.197, 0.07598],
@@ -2113,6 +2164,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 50.191, 0.04512],
     [41.0, +1.000, 51.022, 0.04394],
     [42.0, +1.000, 51.846, 0.04284],
+    [43.0, +1.000, 52.657, 0.04182],
+    [44.0, +1.000, 53.444, 0.04087],
+    [45.0, +1.000, 54.200, 0.03994],
+    [46.0, +1.000, 54.916, 0.03909],
+    [47.0, +1.000, 55.599, 0.03825],
+    [48.0, +1.000, 56.314, 0.03746],
+    [49.0, +1.000, 57.024, 0.03668],
+    [50.0, +1.000, 57.615, 0.03591],
   ],
 };
 
@@ -2138,6 +2197,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 35.355, 0.03665],
     [41.0, +1.000, 35.857, 0.03529],
     [42.0, +1.000, 36.335, 0.03398],
+    [43.0, +1.000, 36.788, 0.03276],
+    [44.0, +1.000, 37.219, 0.03169],
+    [45.0, +1.000, 37.625, 0.03102],
+    [46.0, +1.000, 38.009, 0.03074],
+    [47.0, +1.000, 38.385, 0.03050],
+    [48.0, +1.000, 38.726, 0.03020],
+    [49.0, +1.000, 39.042, 0.02996],
+    [50.0, +1.000, 39.400, 0.02970],
   ],
   girls: [
     [23.0, +1.000, 19.969, 0.06587],
@@ -2160,6 +2227,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 34.714, 0.03709],
     [41.0, +1.000, 35.175, 0.03595],
     [42.0, +1.000, 35.613, 0.03492],
+    [43.0, +1.000, 36.031, 0.03401],
+    [44.0, +1.000, 36.432, 0.03328],
+    [45.0, +1.000, 36.815, 0.03280],
+    [46.0, +1.000, 37.187, 0.03251],
+    [47.0, +1.000, 37.565, 0.03204],
+    [48.0, +1.000, 37.927, 0.03148],
+    [49.0, +1.000, 38.250, 0.03124],
+    [50.0, +1.000, 38.527, 0.03139],
   ],
 };
 
