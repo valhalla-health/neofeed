@@ -981,7 +981,9 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const orderOwedDay = (p) => {
     if (!p || !D_A.isOnUnit(p)) return null;
     const today = D_A.todayLocal();
-    if (D_A.entryLockGaps(patients, log, D_A.patientWard(p)).some(g => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today, -1);
+    // entryGapsFor, not the bare rule: once today's order is begun, or a reason
+    // given, the lock no longer asks for yesterday, and neither does this (Vera).
+    if (entryGapsFor(p).some(g => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today, -1);
     return D_A.needsEntryOn(log[p.sessionId], today) ? today : null;
   };
   // A tap on a name in the notice: that infant's order for that day, or the draft
@@ -3009,8 +3011,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                 );
               })()}
               <FentonChart patient={active} entries={log[activeId] || []} currentDol={dol} onUpdate={(weights) => {
-                const sent = handleWeightUpdate(active.sessionId, weights);
-                if (sent !== false) setWeightNudge({ id: active.sessionId, day: D_A.todayLocal() });
+                const id = active.sessionId;
+                const sent = handleWeightUpdate(id, weights);
+                // Only once the server has taken it: a refused weight is rolled
+                // back, and the notice must not say it was saved (Vera).
+                setWeightNudge(null);
+                if (sent !== false) sent.then(res => { if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() }); });
                 return sent;
               }} onPrint={() => window.print()} />
               <GrowthPrintSheet patient={active} entries={log[activeId] || []} currentDol={dol} />

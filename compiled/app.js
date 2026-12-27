@@ -604,7 +604,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const orderOwedDay = (p) => {
     if (!p || !D_A.isOnUnit(p)) return null;
     const today2 = D_A.todayLocal();
-    if (D_A.entryLockGaps(patients, log, D_A.patientWard(p)).some((g) => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today2, -1);
+    if (entryGapsFor(p).some((g) => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today2, -1);
     return D_A.needsEntryOn(log[p.sessionId], today2) ? today2 : null;
   };
   const [entryDayJob, setEntryDayJob] = React.useState(null);
@@ -2019,8 +2019,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       "ไปลงใบสั่ง"
     ));
   })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => {
-    const sent = handleWeightUpdate(active.sessionId, weights);
-    if (sent !== false) setWeightNudge({ id: active.sessionId, day: D_A.todayLocal() });
+    const id = active.sessionId;
+    const sent = handleWeightUpdate(id, weights);
+    setWeightNudge(null);
+    if (sent !== false) sent.then((res) => {
+      if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() });
+    });
     return sent;
   }, onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
     DailyLog,

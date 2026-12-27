@@ -1356,35 +1356,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // "draft" | "submitted" | null (nothing saved yet). A draft cannot print or
   // copy until it is completed and Submitted (D.isDraftEntry — Praew, 2026-09-23).
   const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
-  // ── The milk is looked at before a feeds-only order is Submitted (Pp, 2026-12-27) ──
-  // A new order after a No TPN one opens with yesterday's feeds already in Step
-  // 2, which is folded: a junior typed the weight in Step 1, pressed Submit, and
-  // Needs entry closed on feeds nobody had looked at. So on an order with "No
-  // TPN" ticked that is not yet Submitted, Step 2 opens by itself and Submit
-  // waits for its "เช็กนมแล้ว" tick (CR-NO-TPN-MILK-CHECK, a stop; a draft may
-  // be kept). The tick is for the figures on screen: a new weight moves every
-  // mL/kg/d, so it takes the tick off. It is asked on this screen only and
-  // saved nowhere: a draft reopened asks again, and a Submitted order revised
-  // does not. Not the quick calc, not Center Point (noTpnOn is never on there),
-  // not a nurse account, which cannot Submit.
-  const [milkChecked, setMilkChecked] = useState(false);
-  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && savedStatus !== "submitted";
-  const milkUnchecked = milkCheckDue && !milkChecked;
-  const milkCheckText = `คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
-  // Step 2 open, and its tick on screen: from the red line beside Submit.
-  const showMilkCheck = () => {
-    setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
-    setTimeout(() => {
-      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
-      if (!el) return;
-      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
-      el.focus();
-    }, 0);
-  };
-  React.useEffect(() => { setMilkChecked(false); }, [wtG, patient?.sessionId]);
-  React.useEffect(() => {
-    if (milkCheckDue) setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
-  }, [milkCheckDue]);
   // Whose order the row is (lower-case email), for N1's rule on someone else's
   // draft: calcInput.orderBy, which the server stamps on every save but a nurse's
   // I/O-only one (gas-backend.gs _orderByOf), else the row's last saver.
@@ -1402,6 +1373,39 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // and whether it already replaced a submitted order that did
   // (calcInput.replacesTpn). See replacesTpn below.
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  // ── The milk is looked at before a feeds-only order is Submitted (Pp, 2026-12-27) ──
+  // A new order after a No TPN one opens with yesterday's feeds already in Step
+  // 2, which is folded: a junior typed the weight in Step 1, pressed Submit, and
+  // Needs entry closed on feeds nobody had looked at. So on an order with "No
+  // TPN" ticked, Step 2 opens by itself and Submit waits for its "เช็กนมแล้ว"
+  // tick (CR-NO-TPN-MILK-CHECK, a stop; a draft may be kept). It is asked of an
+  // order not yet Submitted, and of a Submitted order with TPN that is being
+  // revised to No TPN, the day milk becomes all the infant is given (Vera). A
+  // Submitted feeds-only order revised was ticked when it was ordered, and is
+  // not asked again. The tick is for the figures on screen: a new weight, which
+  // moves every mL/kg/d, a feed changed after it, or a restored draft takes it
+  // off. It is asked on this screen only and saved nowhere, so a draft reopened
+  // asks again. Not the quick calc, not Center Point (noTpnOn is never on
+  // there), not a nurse account, which cannot Submit.
+  const [milkChecked, setMilkChecked] = useState(false);
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
+  const milkUnchecked = milkCheckDue && !milkChecked;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  // Step 2 open, and its tick on screen: from the red line beside Submit.
+  const showMilkCheck = () => {
+    setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      el.focus();
+    }, 0);
+  };
+  React.useEffect(() => { setMilkChecked(false); },
+    [wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]);
+  React.useEffect(() => {
+    if (milkCheckDue) setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+  }, [milkCheckDue]);
   // Whether the saved order is a trial (D.isTrialOrder).
   const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
   // Whether the TPN room holds it (D.isRoomOrder).
@@ -1960,6 +1964,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
       : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
+    // The feeds on the form are now the draft's: the milk is ticked again (Vera).
+    setMilkChecked(false);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
     // it — the user saw the conflict, reloaded and chose to carry on — rather

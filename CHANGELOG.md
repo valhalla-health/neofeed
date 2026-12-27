@@ -21,14 +21,19 @@ Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submi
   today's new order, today's draft, or yesterday's where the ward's lock asks for yesterday. A nurse account gets the notice with
   no button ("แจ้งแพทย์…"). A weight saved with the nurses' I/O says the same in its toast, as a warning. Nothing shows where no
   order is owed (today's is Submitted, or a feeds-only infant inside its 3 days).
-- **2 · The milk tick.** On an order ticked "No TPN" that is not yet Submitted, Step 2 opens by itself and Submit is disabled until
-  "เช็กนมแล้ว" at its foot is ticked; the red line beside Submit has a button that opens Step 2 at the tick. A new weight takes the
-  tick off. It is a stop (`CR-NO-TPN-MILK-CHECK`, in `calcInput.stops` on a draft), asked on screen and saved nowhere: a draft
-  reopened asks again, a Submitted order revised does not. Not asked on an order with a bag or lipid, of a nurse account, on the
-  quick calc or Center Point.
-- **Tests.** `verify-milk-check-1227.cjs`, 71 checks, red on `main` (15 fail). `verify-clinical-rules.cjs` runs the new rule's four
-  cases and ticks the milk for every other feeds-only case unless the case names it. Thirteen harnesses that submit a feeds-only
-  order now tick it too, with no expectation changed.
+- **2 · The milk tick.** On an order ticked "No TPN", Step 2 opens by itself and Submit is disabled until "เช็กนมแล้ว" at its foot
+  is ticked; the red line beside Submit has a button that opens Step 2 at the tick. It is a stop (`CR-NO-TPN-MILK-CHECK`, in
+  `calcInput.stops` on a draft), asked on screen and saved nowhere, so a draft reopened asks again. Not asked on an order with a
+  bag or lipid, of a nurse account, on the quick calc or Center Point, nor of a Submitted feeds-only order being revised.
+- **After Vera's review** (NO BLOCK, four findings). The tick comes off on a new weight, on a feed changed after it and on a
+  restored unsaved draft. A Submitted TPN order revised to No TPN the same day is asked too. The Growth notice shows only once the
+  server has taken the weight, and reads the ward's lock through `entryGapsFor`: with today's order begun it names today and opens
+  the draft, and with today's Submitted it does not show. The revised TPN order and the feed-change rule go further than Pp's
+  words; they are for her to confirm.
+- **Tests.** `verify-milk-check-1227.cjs`, 85 checks, red on `main` (15 fail before the first scenario finishes); the eight added
+  after Vera's review fail on the commit before her fixes, except the restored draft, whose case the feed-change rule also
+  catches. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
+  the case names it. Thirteen harnesses that submit a feeds-only order now tick it too, with no expectation changed.
 - **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
 
 ## Session 2026-12-26 — The GIR trend leaves out days on milk alone

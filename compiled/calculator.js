@@ -849,8 +849,16 @@ function Calculator({
   const [savedEntryId, setSavedEntryId] = useState(editEntry?.entryId || null);
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
   const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
+  const saverOf = (e) => {
+    const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
+    if (by) return by;
+    const p = String(e?.submittedBy || "").trim().toLowerCase(), ab = String(e?.lastModifiedBy || "").trim().toLowerCase();
+    return !ab || ab === p ? p : e ? "(unknown)" : "";
+  };
+  const [savedSaver, setSavedSaver] = useState(() => saverOf(editEntry));
+  const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
   const [milkChecked, setMilkChecked] = useState(false);
-  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && savedStatus !== "submitted";
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
   const milkUnchecked = milkCheckDue && !milkChecked;
   const milkCheckText = `คำสั่งนี้ไม่มี TPN — ตรวจนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
   const showMilkCheck = () => {
@@ -862,20 +870,15 @@ function Calculator({
       el.focus();
     }, 0);
   };
-  React.useEffect(() => {
-    setMilkChecked(false);
-  }, [wtG, patient?.sessionId]);
+  React.useEffect(
+    () => {
+      setMilkChecked(false);
+    },
+    [wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]
+  );
   React.useEffect(() => {
     if (milkCheckDue) setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
   }, [milkCheckDue]);
-  const saverOf = (e) => {
-    const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
-    if (by) return by;
-    const p = String(e?.submittedBy || "").trim().toLowerCase(), ab = String(e?.lastModifiedBy || "").trim().toLowerCase();
-    return !ab || ab === p ? p : e ? "(unknown)" : "";
-  };
-  const [savedSaver, setSavedSaver] = useState(() => saverOf(editEntry));
-  const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
   const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
   const [savedAtRoom, setSavedAtRoom] = useState(() => D.isRoomOrder(editEntry));
   const [savedReplacesTpn, setSavedReplacesTpn] = useState(() => editEntry?.calcInput?.replacesTpn === true);
@@ -1295,6 +1298,7 @@ function Calculator({
     setNursingApplied(null);
     const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
+    setMilkChecked(false);
     const nAutoG = Math.max(n.curWtG, bwG);
     const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
     writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });

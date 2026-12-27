@@ -112,10 +112,10 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
       weights: [{ dol: 1, w: 1000 }], admissionDate: '2026-12-17' };
     let logged = [], updated = [];
     // As the app opens it: Step 1 open, the rest folded (`all` opens every step).
-    const mount = (props = {}, all = false) => {
+    const mount = (props = {}, all = false, keepStorage = false) => {
       act(() => { root.unmount(); });
       root = ReactDOM.createRoot(container);
-      window.localStorage.clear();
+      if (!keepStorage) window.localStorage.clear();
       logged = []; updated = []; toast = null;
       act(() => { root.render(React.createElement(window.Calculator, {
         patient, dol: 10, editEntry: null, baselineEntry: null, previousEntry: null, logDate: '2026-12-27',
@@ -187,8 +187,9 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     setField('Volume(mL/feed)', 13);
     tickBox(milk(), true);
     setField('Frequency', 7);
-    A.ok('4.2 a feed changed after the tick keeps it (the person is in Step 2)', milk()?.checked === true);
+    A.ok('4.2 a feed changed after the tick takes it off too', milk()?.checked === false && button('Submit')?.disabled === true);
     setField('Frequency', 8);
+    tickBox(milk(), true);
     await clickAsync(button('Submit')); await settle();
     const sub = updated[updated.length - 1];
     A.ok('4.3 Submit saves the order', sub?.status === 'submitted' && sub?.calcInput?.enVol === 13, [sub?.status, sub?.calcInput?.enVol]);
@@ -202,7 +203,7 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     setField('Volume(mL/feed)', 2); setField('Frequency', 8);
     A.ok('5.1 an order with a bag: no tick, and Submit is enabled', !milk() && !redLine() && button('Submit')?.disabled === false);
     mount({ editEntry: { ...yday, revisionNumber: 1 } }, true);
-    A.ok('5.2 a Submitted feeds-only order reopened: no tick', noTpnBox()?.checked === true && !milk() && !redLine());
+    A.ok('5.2 a Submitted feeds-only order reopened: no tick (it was ticked when ordered)', noTpnBox()?.checked === true && !milk() && !redLine());
     setField('Volume(mL/feed)', 14);
     A.ok('5.3 …and revising its feeds asks none', !milk() && button('Submit')?.disabled === false);
     mount({ editEntry: { ...yday, status: 'draft' } });
@@ -226,6 +227,33 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.ok('6.2 "No TPN" ticked: Step 2 opens with the tick', milkOpen() && milk().checked === false);
     tickBox(noTpnBox(), false);
     A.ok('6.3 unticked again: the tick is gone', !milk() && !redLine());
+
+    console.log('\n── 6b · a Submitted TPN order revised to No TPN the same day is asked (Vera) ──');
+    mount({ editEntry: { ...tpnDay, ts: '2026-12-27', dol: 10, revisionNumber: 1 } });
+    A.ok('6b.1 the Submitted order with a bag reopens with no tick', noTpnBox()?.checked === false && !milk());
+    step1();
+    tickBox(noTpnBox(), true);
+    A.ok('6b.2 "No TPN" ticked over it: Step 2 opens with the tick', milkOpen() && milk().checked === false);
+    A.ok('6b.3 …and Submit waits for it', button('Submit')?.disabled === true && !!redLine());
+    tickBox(milk(), true);
+    A.ok('6b.4 ticked: Submit is enabled', button('Submit')?.disabled === false && !redLine(),
+      [...container.querySelectorAll('.calc-bottom [role=alert]')].map(e => text(e).slice(0, 80)));
+
+    console.log('\n── 6c · a restored draft takes the tick off (Vera) ──');
+    mount({ baselineEntry: yday, previousEntry: yday });
+    step1(1010); setField('Volume(mL/feed)', 15);
+    await act(async () => { await new Promise(r => setTimeout(r, 1200)); });   // the autosave
+    mount({ baselineEntry: yday, previousEntry: yday }, false, true);
+    const restore = () => [...container.querySelectorAll('button')].find(b => b.textContent.trim() === 'กู้คืน');
+    A.ok('6c.1 setup: the reopened order offers the unsaved draft, on yesterday\'s 12 mL', !!restore() && inputOf('Volume(mL/feed)')?.value === '12',
+      [!!restore(), inputOf('Volume(mL/feed)')?.value]);
+    step1(1010);
+    tickBox(milk(), true);
+    A.ok('6c.2 the milk ticked on 12 mL × 8', milk()?.checked === true && button('Submit')?.disabled === false);
+    if (restore()) click(restore());
+    await settle();
+    A.eq('6c.3 กู้คืน pressed: the feeds are the draft\'s', inputOf('Volume(mL/feed)')?.value, '15');
+    A.ok('6c.4 …the tick is off, and Submit waits again', milk()?.checked === false && button('Submit')?.disabled === true);
 
     console.log('\n── 7 · the stop is in the list the backend hears ──');
     const stops = (R('calculator.jsx').match(/const submitStops = \[([\s\S]*?)\]\.filter/) || [])[1] || '';
@@ -297,6 +325,33 @@ runScenarios(__filename, 'MILK CHECK + WEIGHT-ONLY NOTICE (2026-12-27)', {
     A.ok('11.1 the notice says yesterday\'s order is owed', /ยังไม่ได้ลงใบสั่งของเมื่อวาน/.test(t.nudgeText()), t.nudgeText());
     await t.click(t.btn(/^ไปลงใบสั่ง$/, t.nudge())); await t.flush(); await t.flush();
     A.ok('11.2 the button opens the Calculator on yesterday\'s date', t.onCalc() && t.bodyText().includes('กำลังบันทึกย้อนหลัง'), t.onCalc());
+  },
+
+  async 'growth-refused'(A) {
+    console.log('\n── 11b · a weight the server refuses is not called saved (Vera) ──');
+    const t = await app({ log: {} });
+    t.server.hooks.updateWeights = () => ({ reply: { error: 'ระบบกำลังบันทึกรายการอื่นอยู่ — ลองใหม่อีกครั้ง', code: 'Busy', retryable: true } });
+    await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
+    A.eq('11b.1 the weight was sent', t.callsOf('updateWeights').length, 1);
+    A.ok('11b.2 refused: no notice says it was saved', !t.nudge(), t.nudgeText());
+    delete t.server.hooks.updateWeights;
+    await t.saveWeight(950);
+    A.ok('11b.3 taken on the second try: the notice shows', /บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
+  },
+
+  async 'growth-lock-draft'(A) {
+    console.log('\n── 11c · under the lock, with today\'s order begun, the notice follows the lock (Vera) ──');
+    const t = await app({ entryLock: true, log: { 'AA-BW900': [row(TODAY, { status: 'draft', calcInput: { curWtG: 900 } })] } });
+    await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
+    A.ok('11c.1 yesterday missing, a draft today: the notice names today', /ยังไม่ได้ลงใบสั่งของวันนี้/.test(t.nudgeText()), t.nudgeText());
+    await t.click(t.btn(/^ไปลงใบสั่ง$/, t.nudge())); await t.flush(); await t.flush();
+    A.ok('11c.2 …and the button opens today\'s draft, not a back-fill', t.onCalc() && !t.bodyText().includes('กำลังบันทึกย้อนหลัง'));
+  },
+
+  async 'growth-lock-done'(A) {
+    const t = await app({ entryLock: true, log: { 'AA-BW900': [row(TODAY)] } });
+    await t.open(); await t.rail(/Growth chart/); await t.saveWeight(950);
+    A.ok('11c.3 yesterday missing, today Submitted: no notice', t.callsOf('updateWeights').length === 1 && !t.nudge(), t.nudgeText());
   },
 
   async 'growth-nurse'(A) {
