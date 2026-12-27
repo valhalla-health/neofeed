@@ -2510,6 +2510,27 @@ node test/verify-fenton-readable-1224.cjs
 node test/verify-weight-rules-1224.cjs
 ```
 
+## The growth chart past the Fenton rows, 2026-12-26 — two harnesses added
+
+**`verify-who-growth-1226.cjs`** (jsdom, the same dev-only dependencies) with **`who-growth-standards-2006.json`**: the WHO
+Child Growth Standards' daily L, M and S for weight, length and head circumference, days 0–182, both sexes, copied from WHO's
+R package `anthro` (the file names its commit). It holds `WHO_*_LMS` in `data.js` to those rows, the straight line between
+rows to within 0.015 z of them, the chart under 42 weeks as it was, from 42 to 50 weeks Fenton alone on a longer axis, and past
+50 weeks the WHO curves as their own piece, each reading equal to the daily table's centile and marked "WHO", and the count of
+measurements past PMA 66. An infant born at term is WHO alone from birth, on an axis of age since birth, with the DOL-1 point
+still read on Fenton.
+
+**`verify-fenton-to-50-1227.cjs`** with **`fenton-official-1227.json`**: Fenton's calculator's z-scores for made-up weights,
+lengths and head circumferences at 42 1/2 to 50 weeks (one round, 2026-12-27, approved by Pp). It holds the rows past 42 in
+`FENTON_*_GROWTH_LMS` to the solver's answer on that fixture, every knot and every held-out point to the official z, the
+chart's reading of each held-out point to the official centile, and the fact the chart's note rests on: Fenton's median at
+50.0 is WHO's at 9.5 weeks of age. Three older Fenton harnesses now read only the rows of their own fixtures (to 42).
+
+```
+node test/verify-fenton-to-50-1227.cjs
+node test/verify-who-growth-1226.cjs
+```
+
 ## QI weekly totals, 2026-12-24 — one harness added
 
 `verify-qi-weekly-totals-1224.cjs`: the `QI_WeeklyTotals` tab. One week for the whole unit, equal to
@@ -2528,6 +2549,23 @@ No npm dependencies. Red against `main`'s backend (`NEOFEED_GAS_SRC`); 22 plante
 time, and checks that the boot's `TODAY` is still the live day 1.5 s later: at midday, 1 s and 4 minutes before midnight,
 1 s before the growth day, and late on the growth day. No npm dependencies. Sources pass only, as it mounts no `.jsx`.
 Four of its five cases are red on the old boot.
+
+## Current weight corrected on a submitted order, 2026-12-27 — one harness added
+
+`verify-weight-same-order-1227.cjs`: a doctor's Submit that corrects Current weight and leaves the TPN calc. weight the
+one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). §5 and §6 are the log
+page's correction with no Submit: the backend's `correctCurrentWeight` (one number, the stored order written with it, the
+dosed weight kept up to 20 % from the automatic one, and everyone and everything it refuses) and the real `<DailyLog>`'s
+button and dialog. The real
+`<Calculator>` in jsdom: the save-panel line, what is sent, and each case that stays a new version (a re-dosed bag, a dose
+changed beside it, a red line the stored reason does not name or names and no longer shows, the weight line whose gap
+grew under the same title, other constants, a row with
+no recorded dosing weight, a nurse account). Then the same saves against the real `gas-backend.gs`: the stored order
+written back with the new weight, the TPN room reading the same order, ten modified-client payloads never stored as the
+same order, a weight under a dosed weight that is not the birth weight, and a weight-only revision from before the rule
+still read as a signed version; a DOL that moved since Submit, and the panel's line when the server stores another number
+than the save was sent as. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
+React dev dependencies. Red on `main` (`8c18f1e`).
 
 ## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
 

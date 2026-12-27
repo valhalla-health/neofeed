@@ -7,6 +7,96 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
+
+Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
+`same-order-note`), `gas-backend.gs` (`_weightOnlyRevision`, `_weightOnlyEntryFrom`, `_sameStoredFigures`, `updateDailyNutrition`,
+`_orderSignerWalk`, and for the log page `correctCurrentWeight`, `_weightFixEntry`), `log.jsx` (`WeightFixModal`), `data.js`
+(`weightFixCheck`), `app.jsx` (`handleCorrectWeight`). No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. The
+backend half needs a `clasp deploy`.
+
+- **Pp's request (2026-12-27):** "ถ้าให้แก้ current wt ที่หน้า log ด้วยได้หรือไม่ โดยถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision?",
+  then "ทำเรื่อง current weight ไม่เป็น revision ต่อ". Until now Current weight was part of the order's fingerprint, so any correction
+  of it on a submitted order was ฉบับ 2 under the correcting doctor's name, with the note to phone the TPN room, even when no mL moved.
+- **The rule.** A doctor's Submit on a submitted order is the same order when the only thing that differs is Current weight (and
+  I/O, as since 2026-11-15) and the TPN calc. weight is exactly the one the order recorded (`calcInput.tpnWtG`). That is two cases:
+  the infant is still below birth weight, so the bag stays on the birth weight; or the weight the order was dosed on stands in the
+  TPN calc. weight box. The figures the sheet prints must be the stored ones, text for text, and the red lines the ones the stored
+  reason names, no more and no fewer. The order keeps its ฉบับ, its author and its Submit time; the stored critical-value reason
+  stands and nothing is asked again.
+- **What stays a new version.** Any weight that moves the TPN calc. weight (it re-doses the bag), a dose or feed changed beside it,
+  a red line that appears or goes ("TPN calc. weight far from automatic" above all), an order computed on other constants, a row
+  saved before `tpnWtG` or `printedFigures` existed, and Monday's length-and-HC reason. A nurse account still changes I/O only.
+- **On screen.** While the correction qualifies, the save panel reads "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN … g และตัวเลขทุกตัวเท่าเดิม
+  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. No figure on the sheet or the stickers moves.
+- **Two sheets of one ฉบับ can differ in the small note beside the weight** (Vera, 2026-12-27; for Pp to confirm). The note reads
+  the corrected weight, and a whole note can appear or go: an order dosed on 1,700 g with nothing typed prints none, and after
+  Current weight 1,750 g with 1,700 g typed, the same ฉบับ prints "(กำหนดเอง — current 1750g, อัตโนมัติ 1750g)". The TPN room is
+  not told, as the bag is the one it has.
+- **The weight line is always asked again** (Vera, 2026-12-27). "TPN calc. weight far from automatic" keeps its title while its gap
+  moves with Current weight, so a reason given for 1,700 g typed over 2,200 g (23 %) would have stood for 3,500 g (51 %). With that
+  line on screen, or named by the stored reason, the save is a new version and its reason is asked, in the Calculator and in
+  `_weightOnlyRevision` (`WEIGHT_LINE_TITLE`).
+- **The backend decides.** `updateDailyNutrition` asks the same rule of what was sent and then writes the stored order back with
+  the new weight in column D, `curWtG` and the typed weight: a modified client cannot change a figure through it. Without a typed
+  weight the Current weight sent may not be above the dosing weight; with one it must equal it. `_orderSignerWalk` walks past
+  such a row only when it kept the order's `orderRev`, so a weight-only revision saved before today, which was a signed ฉบับ 2,
+  still reads as one in the TPN room and in `QI_SubmitTimes`.
+- **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
+  backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
+  stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
+- **From the log page, with no Submit** (Pp, 2026-12-27: "ให้มีกฎแก้น้ำหนัก current weight ตรงที่ตัวกดน้ำหนักได้เลยจะได้ง่ายๆ … ไม่ควรจะ
+  เป็นใบสั่งฉบับใหม่", then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). On a submitted row of All entries the weight is a
+  button, "แก้", for a doctor's or an admin's account; a nurse's and the TPN room's see the plain figure. It opens a small dialog
+  for the right weight in whole grams. Saving sends that one number (`correctCurrentWeight`), and the backend writes the stored
+  order with it: the same ฉบับ, author and Submit time, every figure column and sticker figure as stored.
+  - **The dosed weight is kept.** The order stays on `calcInput.tpnWtG`. Where the automatic weight for the new Current weight
+    (the larger of it and the birth weight) is another figure, the dosed weight is stored as a typed one, as the Calculator
+    stores a kept weight, so the order reopens and reprints on it. That holds as far as 20 % from the automatic weight
+    (`TPN_WT_MANUAL_MAX_DIFF`, the line where the Calculator's red weight line starts); past it the correction is refused and
+    the dialog says to open the order in the Calculator and Submit, which asks the reason and makes a new version.
+  - **Refused, never stored as a new version:** a nurse or pharmacy account (`WeightFixRole`, whatever `NURSING_ENABLED`
+    says), an infant outside the caller's wards, a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose
+    stored reason names the weight line, an order whose stored weights no longer give the weight it was dosed on (a birth
+    weight corrected since Submit), a weight that is not a whole number of grams in 200–8,000, the weight the order
+    already has, and a stale copy of the row (a conflict). The request's other fields are not read.
+  - **The dialog says what will happen before Save:** the TPN calc. weight that is kept, that every TPN figure stays and no
+    Submit is needed, and, when the growth page holds its own weight for that day, that the chart reads that one.
+  - An old backend answers "Unknown action" and the dialog shows it, so nothing is stored wrongly if the frontend goes first.
+  - Pp only; no second clinician.
+  - **Vera, fourth run** (this part): no block, four findings. Taken: an order whose stored weights no longer give the weight
+    it was dosed on (a birth weight corrected since Submit, which the Calculator holds for a new Submit) is refused here too,
+    not released by keeping its old weight as a typed one (her two tests fail before the fix); the register row for the 20 %
+    line names its new use and the backend's copy (`docs/CLINICAL_CONSTANTS.md`); a comment in `app.jsx` put back over its own
+    function. Her two questions went to Pp, who answered the same day: "หมายเหตุต่างกันได้ ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย". Two
+    sheets of one ฉบับ may differ in the note beside the weight, so the frontend release no longer waits for that; and
+    the button stays on every submitted row, an earlier day's too (a check for a correction three days on).
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (129 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
+  log page's button and dialog); the rule's text and four cases at the 20 % line are in `CR-U-DOSING-WEIGHT`.
+- **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
+  note that can appear or go. Her two tests fail on the commit before the fix.
+- **Vera, second run**: no block, four findings. The note beside the weight stays Pp's to confirm before the frontend is
+  released. The other three are taken, each with a test that fails before it:
+  - Monday's length-and-HC reason given in this visit and not stored yet (the save failed) makes the next save a new version,
+    so the panel no longer says "ยังเป็นฉบับเดิม" then (`growthSkipPending`).
+  - A save that kept the order's number says "อัปเดต DOL … แล้ว", not "สร้างฉบับแก้ไขใหม่" (`data.js` `savedSameOrder`, read by
+    `app.jsx`). A nurse's and a doctor's I/O-only save read the same way now.
+  - Such a save sends the order's author and Submit time (`orderBy`, `orderAt`), as a nurse's I/O save does, so the ward's own
+    copy names them until the next sync, not the doctor who corrected the weight.
+  - Her question, taken too: with nothing typed, a Current weight under the dosed weight is the same TPN only when the dosed
+    weight is the birth weight. The backend now reads it from `Patient_Registry` (`_weightOnlyAtFloor`), one column and one
+    cell, on such a save only; a payload weighing under any other dosed weight is a new version.
+- **Vera, third run**: no block, three findings, taken; her fixes' own diff was not reviewed again.
+  - The DOL is worked out live and the backend compares it, so after a date of birth or admission corrected since Submit a
+    weight correction is a new version: the Calculator now compares the DOL the row was saved on (`savedDol`) and shows the
+    phone-the-room line. As a backstop, when the server stores another number than the save was sent as, the panel says
+    "บันทึกแล้วเป็นฉบับที่ N (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย" (`storedAsNew`). That line also shows if the frontend
+    is ever released before the backend.
+  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in; Pp confirmed it later the same day ("หมายเหตุต่างกันได้").
+  - `savedSameOrder` no longer sits between `growthSkipCovers` and its comment.
+  - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
+    Submit, reached by opening the order from the log. Put to Pp.
+
 ## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
 
 `STATUS.md` also catches up, as it asks of the next PR after a release: the ✅ entry is release #380 (`f68e1e2`, backend
@@ -72,6 +162,83 @@ Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submi
   does not move, takes the tick off too. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
   the case names it. Thirteen harnesses that submit a feeds-only order now tick it too, with no expectation changed.
 - **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
+## Session 2026-12-26 (3) — The growth chart's Fenton curves run to 50 weeks, and past them it reads WHO, by sex
+
+Branch `claude/blissful-franklin-xwdhng`. `data.js` (`WHO_WEIGHT_LMS`, `WHO_LENGTH_LMS`, `WHO_HC_LMS`; `FENTON_*_GROWTH_LMS` gain
+the rows from 42.5 to 50; `FENTON_WEIGHT` loses four rows), `fenton.jsx`, `tools/fenton-lms-solve.cjs`,
+`test/verify-who-growth-1226.cjs`, `test/who-growth-standards-2006.json`, `test/verify-fenton-to-50-1227.cjs`,
+`test/fenton-official-1227.json`. The Growth page only: nothing is
+dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step. Not released.
+
+- **Pp's request.** "หลัง 42 wk PMA อยากให้ใช้กราฟ who ต่อ ลองเอามาใช้ แยกหญิงชาย และจะเอามาเชื่อมกับ fenton ยังไง". Until now the
+  chart stopped at 42 weeks and said how many measurements it was not showing.
+- **The rows.** WHO Child Growth Standards 2006 (head circumference 2007), L, M and S at every 7th day of age, 0–182, boys and
+  girls, from the daily tables of WHO's own R package `anthro` (commit `b776d8a`); weight also has days 1–6, where a newborn loses
+  weight and a line from day 0 to day 7 was up to 0.14 z off. The fixture holds the daily rows for days 0–182.
+- **Fenton to 50 weeks** (Pp, 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"). The first build handed over to WHO at 42+0, where
+  the app's Fenton rows ended and WHO's weight curves sat 196–309 g below Fenton's. Fenton's own chart runs to 50. One more round
+  of made-up values went to fentongrowth.ca (API 2.1.3.0, both sexes, growth monitoring; sex, age and sizes only): three values at
+  each half week for weight and each whole week for length and head, and 12 held-out rows a sex. L, M and S were solved as for the
+  rows to 42. The knots read back to the third decimal of z, the held-out weights within 0.002 z and lengths and heads within
+  0.007 z. The solver had to be fixed first: on weights in grams it stopped at L = −6 with z up to 0.63 off, because x^L underflowed;
+  it now solves on value ÷ the middle value, and the 2026-11-16 fixture solves to the same rows as before.
+- **The chart.** An infant with a measurement past 42+0 gets an axis that runs on in steps of 4 weeks. To 50+0 the curves and every
+  reading are Fenton's. Past 50+0 a measurement is read on WHO, straight line between rows, as far as 26 weeks of age (PMA 66 for
+  an infant born preterm). An infant not yet past 42 weeks sees the chart as before. A DOL-1 point past 42 weeks has no centile, as
+  before (Birth size evaluation ends there), and the readout now says why.
+- **Which age on WHO.** Born before 37+0: corrected age, PMA − 40 weeks. Born at 37+0 or later: age since birth, which is what the
+  standard is defined on. The first build read every infant at PMA − 40; Vera's example was a boy born at 37+0, 3500 g at 36 days,
+  who read about the 28th and is under the 3rd at his age.
+- **Born at term: WHO from birth** (Pp, 2026-12-27: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้"). Once an infant born at 37+0 or later has a
+  measurement after DOL 1, the chart is WHO alone, on an axis of age since birth (0 to 26 weeks, in steps of 4), headed "WHO 2006
+  growth chart". Until this commit such an infant was read on Fenton by PMA up to 42 weeks and on WHO after, and the step between
+  them depended on the age at birth (next bullet). The DOL-1 point is still a size at birth, read on Fenton's Birth size evaluation
+  and marked "Fenton" (Pp, 2026-10-17 and 2026-11-16), and while it is the only measurement the chart is Fenton's as before:
+  whether it too should be read on WHO is asked in `BACKLOG.md`. Four older harnesses built their growth-monitoring infants as
+  born two weeks before the measurement; from PMA 39 those are now born eight weeks before, so they stay preterm, and the one
+  check that said a boy born at 41+4 gets the monitoring curve from DOL 2 now says he gets WHO.
+- **The two references nearly meet at 50 weeks, and not quite.** Fenton's median at PMA 50.0 is WHO's at 9.5 weeks of age to the
+  gram (boys 5733 g, girls 5273 g; length and head within 0.02 cm), so Fenton's chart joins WHO with age 0 at PMA 40.5. The app
+  reads WHO at corrected age, PMA − 40 weeks, so at the line WHO's curves sit half a week of growth above Fenton's: weight
+  75–118 g, length 0.3–0.4 cm, head 0.1–0.2 cm, and a measurement on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day. The
+  chart draws the two as separate pieces with a line at 50 marked Fenton | WHO, never joined; every label and readout past the
+  line says "WHO"; and a note under the chart, on screen and on paper, says WHO sits a little above Fenton there. Whether to read
+  WHO at PMA − 40.5 instead, which would close the step, is asked in `BACKLOG.md`. For an infant born at term a join by PMA
+  depended on the age at birth and went either way (at 42+0 Fenton's 50th read WHO's 12th for a boy born at 37+0 and the 82nd
+  for one born at 41+0), which is why such an infant is on WHO from birth.
+- **Age in whole days.** The age on WHO was rebuilt from PMA in weeks, and for a birth at 38+5 the last day came to
+  182.00000000000006, past the last row: head and length at 26 weeks old read off the first two rows (">97th", "<3rd") and the
+  weight chart lost its curves (Vera's second run). The age is now a whole number of days, the last row answers for anything at
+  or past it. For an infant born at term the "not shown" banner counts in weeks of age.
+- **Deleted.** `FENTON_WEIGHT`'s rows at 44, 46, 48 and 50 weeks, labelled "WHO Growth Standard 2026": no source, every value a
+  multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
+  kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
+- **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
+- **Tests.** `verify-who-growth-1226.cjs`, 88 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
+  chart under 42 weeks unchanged; 42 to 50 weeks Fenton alone on the longer axis; past 50 the axis, the two pieces, the size of the
+  step and the note; 11 readings over the three measures and both sexes equal to the daily table's centile; 50+0 still Fenton;
+  born at term, WHO alone from birth on an axis of age, the DOL-1 point still Fenton's; born at 36+6 and 42+3; every birth from
+  37+0 to 43+6 read at 26 weeks old; past the WHO rows counted as not shown; the printed pages' title and foot and the velocity
+  line. `verify-fenton-to-50-1227.cjs`, 53 checks: the fixture (each point a cell of the reply), the tables, the rows against the solver, every knot and held-out point against the official z, Fenton's median at 50.0
+  against WHO's at 9.5 weeks, and on the chart all 72 held-out points reading the official centile. On `f22bccc` every check of
+  the WHO rows, the axis and a WHO reading fails; on `9403f30` (the line at 42) 33 checks of the new harness and 9 of the WHO one
+  fail. Three older Fenton harnesses now read the rows of their own fixtures (to 42), with no expectation changed.
+- **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 190 (PMA 53+0): Fenton to 50,
+  the line, the WHO piece and the note, on weight and HC; and printed to PDF, three pages, one chart each, with the new title, foot
+  and velocity line. A made-up infant born at term: WHO from birth (seen before the line moved; that chart has no line).
+- **For Pp to decide** (`BACKLOG.md`): WHO's age 0 past 50 weeks for an infant born preterm (built at PMA 40, the corrected age;
+  Fenton's chart joins at PMA 40.5), and whether a term-born infant's DOL-1 point stays on Fenton.
+- **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
+  the `CONSTANTS_VERSION` exemption, all in this PR. Her second run, on that fix, was a BLOCK for the whole-days fault above; fixed
+  here with her three tests.
+- **Vera's fourth run** (NO BLOCK, on the term-born and 50-week commits): the printed page's foot still said WHO begins past
+  PMA 42 weeks, and now names 50 from the chart's own constant; the printed title said "FENTON 2025 … by post-menstrual age" over
+  a term-born infant's WHO chart, and now names no reference or axis (each chart's heading does); the growth-velocity line past
+  42 weeks said the infant was "past the Fenton reference", and now says only that the ≥15 g/kg/d target is a preterm one, not
+  used past 42 weeks; two comments that said the 50-week rows were not in the app. Her three tests are §7 of the WHO harness.
+- **Not done.** No second clinician has reviewed this; Pp reviews the PR. No person has read the rows against WHO's printed tables.
+  Not printed on the ward's printer.
+
 ## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
 
 Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in `gas-backend.gs` and `tpn-room-core.js`,

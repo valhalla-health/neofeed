@@ -406,11 +406,12 @@ function TrendGraph({ entries, patient }) {
     zIndex: 10
   } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, marginBottom: 2 } }, n(hover.y, metric.key === "weight" ? 0 : 1), " ", /* @__PURE__ */ React.createElement("span", { style: { opacity: 0.7, fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.7, fontSize: 10 } }, "DOL ", hover.dol, " · Day ", hover.dayAdmit, " admit"), hover.band && /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.7, fontSize: 10 } }, "target ", n(hover.band[0], 1), "–", n(hover.band[1], 1), " ", metric.unit), /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.55, fontSize: 9.5 } }, window.NEOFEED_FMT_DATE?.(hover.ts) || hover.ts))));
 }
-function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, nursing = null, onSaveNursing, onDeleteNursing }) {
+function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, onCorrectWeight, nursing = null, onSaveNursing, onDeleteNursing }) {
   const entries = log[patient?.sessionId] || [];
   const [nursingOpen, setNursingOpen] = React.useState(void 0);
   const finalLog = D_L.finalEntries(entries);
   const [showDateModal, setShowDateModal] = React.useState(false);
+  const [weightFix, setWeightFix] = React.useState(null);
   const handleDelete = (e, entry) => {
     e.stopPropagation();
     const label = `DOL ${D_L.entryDol(patient, entry)} (${window.NEOFEED_FMT_DATE?.(entry.ts) || entry.ts})`;
@@ -429,7 +430,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         onAddToday(dateStr);
       }
     }
-  ), nursing && onSaveNursing && /* @__PURE__ */ React.createElement(
+  ), weightFix && onCorrectWeight && /* @__PURE__ */ React.createElement(WeightFixModal, { patient, entry: weightFix, onClose: () => setWeightFix(null), onConfirm: onCorrectWeight }), nursing && onSaveNursing && /* @__PURE__ */ React.createElement(
     NursingIOCard,
     {
       patient,
@@ -464,6 +465,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         const pending = /^(local_)?tmp_/.test(String(e.entryId || ""));
         const editable = !!(onEditEntry && e.entryId) && !pending;
         const eDol = D_L.entryDol(patient, e);
+        const weightFixable = !!onCorrectWeight && !e.carried && !pending && !!e.entryId && !D_L.isDraftEntry(e) && Number(e.weight) > 0;
         return /* @__PURE__ */ React.createElement(
           "tr",
           {
@@ -476,7 +478,31 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
           },
           /* @__PURE__ */ React.createElement("td", { className: "num", style: { fontWeight: 600 } }, eDol),
           /* @__PURE__ */ React.createElement("td", { style: { color: "var(--ink-3)", fontSize: 11.5 } }, window.NEOFEED_FMT_DATE?.(e.ts) || e.ts),
-          /* @__PURE__ */ React.createElement("td", { className: "num" }, e.weight || "—"),
+          /* @__PURE__ */ React.createElement("td", { className: "num", onClick: weightFixable ? (ev) => ev.stopPropagation() : void 0 }, weightFixable ? /* @__PURE__ */ React.createElement(
+            "button",
+            {
+              type: "button",
+              className: "wt-fix-btn",
+              title: "แก้ Current weight",
+              "aria-label": `แก้ Current weight DOL ${eDol} (${e.weight} g)`,
+              onClick: () => setWeightFix(e),
+              style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 32,
+                padding: "2px 8px",
+                border: "1px solid var(--line)",
+                borderRadius: "var(--r-sm)",
+                background: "var(--surface)",
+                font: "inherit",
+                color: "inherit",
+                cursor: "pointer"
+              }
+            },
+            e.weight,
+            /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--brand)", fontWeight: 600 } }, "แก้")
+          ) : e.weight || "—"),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.kcal, 0)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.fluid, 0)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.pro, 1)),
@@ -494,6 +520,66 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
 function EntryTh({ label, metric }) {
   const unit = METRICS.find((m) => m.key === metric).unit;
   return /* @__PURE__ */ React.createElement("th", null, label, /* @__PURE__ */ React.createElement("span", { className: "th-unit" }, unit));
+}
+function WeightFixModal({ patient, entry, onClose, onConfirm }) {
+  const eDol = D_L.entryDol(patient, entry);
+  const [val, setVal] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const check = D_L.weightFixCheck(patient, entry, val);
+  const dosedG = Number(entry?.calcInput?.tpnWtG) || 0;
+  const measured = (patient?.weights || []).find((w) => w && Number(w.dol) === eDol && w.w != null);
+  const save = () => {
+    if (busy || !check.ok) return;
+    setError("");
+    setBusy(true);
+    Promise.resolve(onConfirm(entry, check.wtG)).then((res) => {
+      setBusy(false);
+      if (!res || res.ok !== true) {
+        setError(res && res.error || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง");
+        return;
+      }
+      onClose();
+    }, (e) => {
+      setBusy(false);
+      setError(e && e.message || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง");
+    });
+  };
+  const small = { fontSize: 12.5, lineHeight: 1.5 };
+  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: busy || val !== "" ? void 0 : onClose }, /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "picker weight-fix-modal",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": `แก้ Current weight DOL ${eDol}`,
+      style: { width: 380 },
+      onClick: (e) => e.stopPropagation()
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "แก้ Current weight · DOL ", eDol), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", "aria-label": "ปิด", onClick: onClose, disabled: busy }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))),
+    /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { className: "weight-fix-now", style: { ...small, color: "var(--ink-2)" } }, "ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, entry.weight), " g", dosedG > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, " · TPN calc. weight ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dosedG), " g")), check.closed ? /* @__PURE__ */ React.createElement("div", { className: "weight-fix-closed", role: "alert", style: { ...small, color: "var(--crit)" } }, check.why) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", { htmlFor: "weight-fix-input" }, "Current weight ที่ถูกต้อง", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(g)")), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        id: "weight-fix-input",
+        name: "weightFixG",
+        type: "text",
+        inputMode: "numeric",
+        className: "inp num",
+        placeholder: "—",
+        autoFocus: true,
+        value: val,
+        disabled: busy,
+        onChange: (e) => {
+          setError("");
+          setVal(e.target.value.replace(/[^0-9.]/g, ""));
+        },
+        onKeyDown: (e) => {
+          if (e.key === "Enter") save();
+        },
+        style: { minHeight: 44 }
+      }
+    )), check.ok && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-same", role: "status", style: { ...small, color: "var(--ink-2)" } }, check.heldG > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, "TPN calc. weight คงไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.dosedG), " g (น้ำหนักอัตโนมัติของ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.wtG), " g คือ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.autoG), " g) ") : /* @__PURE__ */ React.createElement(React.Fragment, null, "TPN calc. weight ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.dosedG), " g เท่าเดิม "), "ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่"), !check.ok && check.why && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-why", role: "alert", style: { ...small, color: "var(--crit)" } }, check.why), check.ok && measured && Number(measured.w) !== check.wtG && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-measured", style: { ...small, color: "var(--warn-ink)" } }, "หน้า Growth ลงน้ำหนัก DOL ", eDol, " ไว้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, measured.w), " g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย"), !check.far && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-other", style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 } }, "ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)")), error && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-error", role: "alert", style: { ...small, color: "var(--crit)" } }, error), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose, disabled: busy }, check.closed ? "ปิด" : "ยกเลิก"), !check.closed && /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: save, disabled: busy || !check.ok }, busy ? "กำลังบันทึก…" : "บันทึกน้ำหนัก")))
+  ));
 }
 function LogDateModal({ patient, dol, entries, onClose, onConfirm }) {
   const today = D_L.todayLocal();

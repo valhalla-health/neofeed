@@ -498,6 +498,27 @@ clinical judgement. Everything else is engineering sequencing.
       2. Vera's 🟡 on #223: an order saved on `FBM_INF_MIX` reopens with a feed Step 2 does not offer, and
          picking a milk then shows no "kcal/oz X → Y" notice (`calculator.jsx` `EnFeedPicker`, gated on `at`),
          so the kcal/oz can change with only the kcal/100 mL hint to say so.
+- [ ] 🩺 **safety · Growth chart past the Fenton rows: decisions for Pp** (2026-12-26, `CHANGELOG.md`).
+      1. ✅ **Where Fenton hands over to WHO: at 50 weeks, built 2026-12-27** (Pp: "เรื่อง fenton to who ลองทำถึง
+         50 wk"). The 42.5–50 week rows were solved from fentongrowth.ca as 36.5–42 was, and the line moved
+         from 42+0 (where WHO's weight curves sat 196–309 g below Fenton's) to 50+0.
+      1b. **Which age is 0 on WHO past 50 weeks: PMA 40 (built) or PMA 40.5.** Fenton's median at PMA 50.0 is
+         WHO's at 9.5 weeks of age to the gram, so Fenton's chart joins WHO with age 0 at PMA 40.5. The app
+         reads WHO at corrected age, PMA − 40 weeks, where WHO's curves sit half a week of growth higher
+         (weight 75–118 g): a weight on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day, and one
+         on Fenton's 3rd reads about WHO's 2nd, so an infant at the 3rd or 4th can read "<3rd" a day later
+         from the change of reference alone (Vera, 2026-12-27). Read at PMA − 40.5 the two would meet and
+         the line could go. Pp to say which.
+      2. ✅ **Which age on WHO: decided 2026-12-27.** Pp: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้". An infant born
+         at 37+0 or later is on WHO from birth, at age since birth; one born before 37+0 is on Fenton and
+         then on WHO at corrected age (PMA − 40 weeks). Before this a term-born infant was on Fenton by PMA
+         up to 42 weeks, and a weight on Fenton's 50th at 42+0 read WHO's 12th for a boy born at 37+0 and
+         the 82nd for one born at 41+0.
+      3. **A term-born infant's DOL-1 point.** Left as it was: a size at birth, read on Fenton's Birth size
+         evaluation at the exact GA (Pp, 2026-10-17 and 2026-11-16), and while it is the only measurement
+         the chart is Fenton's. WHO's day-0 row is one standard for every term birth, so on it a birth
+         weight of 2500 g is about the 3rd centile for a boy at any GA from 37 to 42 weeks; on Fenton it is
+         about the 14th at 37+0. Pp to say whether the DOL-1 point moves to WHO too.
 - [ ] 🩺 **safety · Three growth questions from the 2026-10-17 provenance audit, for Pp.** The same audit
       found the Fenton rows drawn half a week early, fixed on 2026-10-17 (`CHANGELOG.md`). These three
       were left as they are until Pp decides:
@@ -959,9 +980,12 @@ redirects, and since the review it also says why; "`_buildLogRow`'s date fallbac
 These sat in the task list until 2026-08-21, where a future reader could have "completed" one. They
 are decisions to *keep*, not work to do.
 
-- **Do not widen the Fenton axis past 42 wk** to "fix" the hidden-measurement banner. The GA 44–50
-  rows in `data.js` are unverified. Source real post-term data first. `GA_MAX` in `fenton.jsx` is the
-  single switch for domain, ticks and dataset filter.
+- **Do not draw a growth curve no source gives.** Until 2026-12-26 this read "do not widen the Fenton axis
+  past 42 wk": the GA 44–50 rows in `data.js` were unverified. Pp asked for WHO past 42 weeks on 2026-12-26,
+  and the chart now reads WHO's own rows there (`WHO_*_LMS`; the unverified rows are deleted). What stays:
+  `FENTON_END` in `fenton.jsx` is where the Fenton rows end (50 weeks since 2026-12-27, solved from Fenton's
+  calculator), and it moves only with sourced rows in `data.js`. Read at corrected age WHO sits a little above
+  Fenton at 50 weeks; never join, blend or smooth the two pieces.
 - **Accepted residual risk:** a `sessionId` issued before 2026-09-27 = `initials+BW+twinSuffix` is a
   **pseudonym, not anonymous**. Erasure cannot scrub that pattern from an already-issued sessionId
   without breaking every `Daily_Log` join. Documented and accepted, not fixed. Ids issued since are

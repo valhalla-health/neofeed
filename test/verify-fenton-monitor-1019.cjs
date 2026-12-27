@@ -116,9 +116,11 @@ const readout = () => {
 // ── Fixtures: shapes only, no real infant ─────────────────────────────────
 // A weight on DOL 15 of an infant born two weeks earlier sits at exact PMA
 // W+D (pma0 + (DOL − 1)/7): growth monitoring. One on DOL 1 is a size at birth.
+// From PMA 39+0 the infant is born eight weeks earlier and measured on DOL 57:
+// born two weeks earlier it would be term-born, and on WHO from birth (2026-12-27).
 const atPma = (sex, W, Dd, w) => ({
   sessionId: `M-${sex}-${W}${Dd}`, name: 'ทด', initials: 'ทด', sex, bw: 900,
-  ga: (W - 2) + Dd / 10, weights: [{ dol: 15, w }], lengths: [], hcs: [],
+  ga: (W - (W >= 39 ? 8 : 2)) + Dd / 10, weights: [{ dol: W >= 39 ? 57 : 15, w }], lengths: [], hcs: [],
 });
 const born = (sex, W, Dd, w) => ({
   sessionId: `M-${sex}-${W}${Dd}-b`, name: 'ทด', initials: 'ทด', sex, bw: w,
@@ -194,7 +196,8 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
   // ══════════════════════════════════════════════════════════════════════
   await section('§2 FENTON_WEIGHT_GROWTH_LMS gives back the official z at every knot', async () => {
     for (const sex of ['boys', 'girls']) {
-      const G = D.FENTON_WEIGHT_GROWTH_LMS[sex];
+      // The rows past 42.0 are of 2026-12-27 (verify-fenton-to-50-1227.cjs); this harness reads the rows of its own fixture.
+      const G = D.FENTON_WEIGHT_GROWTH_LMS[sex].filter(r => r[0] <= 42);
       ok(`${sex}: 12 knots, 36.5 to 42.0 every half week`,
          G.length === 12 && G.every((r, i) => r[0] === 36.5 + 0.5 * i), G.map(r => r[0]));
       let worst = 0, at = null;
@@ -266,16 +269,21 @@ const hasAnchor = (pts, x, y) => pts.some(p => near(p[0], x) && near(p[1], y));
     ok(`boy born 41+4, DOL 1 only: the 50th at 41.5 is size-at-birth row 41's (${r41[3]} g)`,
        hasAnchor(pts, s.x(41.5), s.y(r41[3])), null);
     ok(`…not the monitoring median there (${m415} g)`, !hasAnchor(pts, s.x(41.5), s.y(m415)), null);
+    // Born at term, the chart after DOL 1 is WHO from birth (Pp, 2026-12-27);
+    // born before 37+0 it is still the monitoring curve.
     await chart({ ...born('boys', 41, 4, 4400), weights: [{ dol: 1, w: 4400 }, { dol: 2, w: 4380 }] });
+    ok('…and once a DOL-2 weight arrives, the chart is WHO from birth: no Fenton curve',
+       probe().querySelectorAll('.fenton-curve').length === 0 && probe().querySelectorAll('.fenton-curve-who').length === 5, null);
+    await chart({ ...born('boys', 36, 4, 2700), weights: [{ dol: 1, w: 2700 }, { dol: 2, w: 2680 }] });
     const pts2 = p50Anchors(), s2 = scales(1000);
-    ok('…and once a DOL-2 weight arrives, the monitoring curve is drawn', hasAnchor(pts2, s2.x(41.5), s2.y(m415)), null);
+    ok('…while for a boy born 36+4, once a DOL-2 weight arrives, the monitoring curve is drawn', hasAnchor(pts2, s2.x(41.5), s2.y(m415)), null);
   });
 
   // ══════════════════════════════════════════════════════════════════════
   await section('§5 The drawn 50th follows M from 36.5 to 42.0', async () => {
     await chart(atPma('boys', 39, 0, 3300));
     const s = scales(1000), pts = p50Anchors();
-    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys;
+    const G = D.FENTON_WEIGHT_GROWTH_LMS.boys.filter(r => r[0] <= 42);   // the axis ends at 42 for this infant
     const missing = G.filter(([t, , M]) => !hasAnchor(pts, s.x(t), s.y(M))).map(r => r[0]);
     ok('the 50th passes through M at all 12 knots', missing.length === 0, missing);
     const r35 = D.FENTON_WEIGHT.boys.find(r => r[0] === 35);

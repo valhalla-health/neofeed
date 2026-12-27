@@ -17,9 +17,9 @@
 // 🔴 BUMP THIS whenever a change below can move a printed dose — KCMH_STOCK,
 // MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, TPN_TARGETS, ENTERAL_TARGETS, EN_DB —
 // and, since 2026-09-18, whenever calculator.jsx logic can move a printed
-// figure. Not for comments, labels or UI. Not for FENTON_*: only fenton.jsx
-// reads them, for the Growth tab, and nothing they give is printed, saved or
-// dosed (2026-10-19; 2026-09-05.1 did bump for FENTON_WEIGHT). Every save stamps it into
+// figure. Not for comments, labels or UI. Not for FENTON_* or WHO_*_LMS: only
+// fenton.jsx reads them, for the Growth tab, and nothing they give is printed,
+// saved or dosed (2026-10-19; 2026-09-05.1 did bump for FENTON_WEIGHT). Every save stamps it into
 // calcInput, and a saved order stamped with another version prints only after
 // it is saved again (calculator.jsx, calcMoved). The register of what each
 // version contains is docs/CLINICAL_CONSTANTS.md.
@@ -1912,15 +1912,20 @@ const ESPGHAN_TARGETS = {
 //   (ucalgary.ca/fenton). Percentiles computed via Box-Cox
 //   normal distribution. Sources: iNeo International Consortium
 //   2025, Netherlands, Australia, US 2014-2022, Finland, Japan,
-//   China. Post-term (44-50 wk): WHO Growth Standard 2026.
+//   China. Past 50 weeks, and from birth for an infant born at term:
+//   WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS, further down.
 // Columns: [GA in completed weeks, 3rd, 10th, 50th, 90th, 97th]
 // A row covers GA+0 to GA+6, mean age GA + 0.5, which is where the
 // official chart and fenton.jsx draw it (2026-10-17). Column 0 is not
 // an exact PMA: reading a row at x = GA puts the curve half a week early.
 // ============================================================
 
-// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution), then
-// every 2 weeks 44–50. It used to be 2-weekly throughout, with odd weeks
+// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution). Until
+// 2026-12-26 four more rows followed at 44, 46, 48 and 50, labelled "WHO
+// Growth Standard 2026": no such standard exists, every value was a multiple
+// of 10, and the 50-week 50th (4230 g, boys) was 1.6 kg under WHO's at 10
+// weeks of age (5835 g). Nothing drew them since 2026-08-10, and they are gone
+// now that the real WHO rows are below. It used to be 2-weekly throughout, with odd weeks
 // linearly interpolated at render time in fenton.jsx; since the source
 // publishes all 21 weekly rows that interpolation was pure avoidable error
 // (worst case 56 g at girls GA 41, right where a borderline SGA call sits).
@@ -1967,17 +1972,6 @@ const FENTON_WEIGHT = {
     [40, 2801, 3040, 3585, 4178, 4471],
     [41, 2927, 3171, 3725, 4324, 4620],
     [42, 2973, 3215, 3763, 4352, 4643],
-    // ── Past the Fenton 2025 reference, which ends at 42 weeks ──
-    // Attributed to "WHO Growth Standard 2026" in the header above, but
-    // UNVERIFIED — and every value below is a multiple of 10, which is not
-    // what an LMS-derived table produces (contrast the rows above). Treat
-    // percentiles past 42 wk with suspicion until the source is confirmed;
-    // the chart still plots to 50 wk, which is exactly where long-stay BPD
-    // infants sit. See HANDOFF.md 2026-08-10 (3).
-    [44, 3090, 3340, 3900, 4520, 4830],
-    [46, 3200, 3450, 4020, 4660, 4980],
-    [48, 3300, 3550, 4130, 4790, 5120],
-    [50, 3400, 3650, 4230, 4900, 5240],
   ],
   girls: [
     [22,  359,  392,  470,  558,  603],
@@ -2001,15 +1995,10 @@ const FENTON_WEIGHT = {
     [40, 2736, 2953, 3449, 4002, 4276],
     [41, 2828, 3051, 3583, 4128, 4410],
     [42, 2859, 3087, 3610, 4184, 4470],
-    // ── Past the Fenton 2025 reference — see the note in `boys` above ──
-    [44, 2970, 3210, 3750, 4360, 4660],
-    [46, 3080, 3320, 3880, 4510, 4820],
-    [48, 3180, 3430, 4000, 4640, 4970],
-    [50, 3280, 3540, 4110, 4760, 5100],
   ],
 };
 
-// Weight, growth monitoring, 36.5–42 wk: [exact PMA in weeks, L, M (g), S].
+// Weight, growth monitoring, 36.5–50 wk: [exact PMA in weeks, L, M (g), S].
 // FENTON_WEIGHT above is Fenton's size-at-birth table. Fenton's growth chart
 // follows it to about 37 weeks, then bends towards WHO at 50 (Fenton 2025
 // Table 3), so from 37 weeks those rows are the wrong curve for monitoring:
@@ -2023,6 +2012,14 @@ const FENTON_WEIGHT = {
 // above, column 0 is an exact age, not completed weeks. fenton.jsx uses this
 // table for weight from 36.5 weeks, except a DOL-1 weight, which is a size at
 // birth and stays on FENTON_WEIGHT, as Fenton's Birth size evaluation does.
+//
+// 42.5–50 (Pp, 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"): solved the
+// same way from one more round at the same calculator (API 2.1.3.0,
+// 2026-12-27; test/fenton-official-1227.json, tools/fenton-lms-solve.cjs),
+// which takes ages to 50 weeks. The three weights of each knot read back to
+// the third decimal of z, and 12 held-out weights per sex within 0.002 z.
+// At 50.0 the 50th is WHO's at 9.5 weeks of age to the gram (boys 5733 g,
+// girls 5273 g): Fenton's chart joins WHO with age 0 at PMA 40.5.
 const FENTON_WEIGHT_GROWTH_LMS = {
   boys: [
     [36.5, +0.060,  2782.1, 0.13630],
@@ -2037,6 +2034,22 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, +0.072,  3762.5, 0.12887],
     [41.5, +0.080,  3872.0, 0.12825],
     [42.0, +0.092,  3982.0, 0.12773],
+    [42.5, +0.099,  4091.8, 0.12719],
+    [43.0, +0.103,  4201.2, 0.12672],
+    [43.5, +0.111,  4311.0, 0.12625],
+    [44.0, +0.126,  4421.0, 0.12583],
+    [44.5, +0.132,  4530.8, 0.12540],
+    [45.0, +0.141,  4640.3, 0.12507],
+    [45.5, +0.154,  4750.2, 0.12471],
+    [46.0, +0.158,  4859.4, 0.12440],
+    [46.5, +0.161,  4968.9, 0.12406],
+    [47.0, +0.166,  5078.1, 0.12384],
+    [47.5, +0.180,  5187.7, 0.12353],
+    [48.0, +0.185,  5296.8, 0.12330],
+    [48.5, +0.185,  5406.0, 0.12307],
+    [49.0, +0.190,  5515.0, 0.12288],
+    [49.5, +0.195,  5623.9, 0.12264],
+    [50.0, +0.201,  5733.2, 0.12240],
   ],
   girls: [
     [36.5, +0.260,  2687.9, 0.14198],
@@ -2051,12 +2064,31 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, -0.008,  3612.1, 0.14146],
     [41.5, +0.000,  3708.0, 0.14073],
     [42.0, +0.008,  3803.1, 0.13978],
+    [42.5, +0.023,  3897.8, 0.13870],
+    [43.0, +0.033,  3991.4, 0.13759],
+    [43.5, +0.044,  4084.4, 0.13640],
+    [44.0, +0.044,  4176.6, 0.13517],
+    [44.5, +0.051,  4268.8, 0.13401],
+    [45.0, +0.063,  4360.7, 0.13291],
+    [45.5, +0.065,  4452.0, 0.13198],
+    [46.0, +0.075,  4543.7, 0.13122],
+    [46.5, +0.075,  4635.0, 0.13065],
+    [47.0, +0.083,  4726.3, 0.13017],
+    [47.5, +0.077,  4817.2, 0.12979],
+    [48.0, +0.090,  4908.7, 0.12953],
+    [48.5, +0.090,  4999.7, 0.12936],
+    [49.0, +0.090,  5090.8, 0.12926],
+    [49.5, +0.096,  5181.8, 0.12915],
+    [50.0, +0.091,  5272.8, 0.12909],
   ],
 };
 
 // Length and head circumference (cm): Fenton's growth-monitoring curves as
-// L, M, S at each whole week, [exact PMA, L, M, S], the shape of
-// FENTON_WEIGHT_GROWTH_LMS above. Fenton's LMS are not published; M and S were
+// L, M, S at each whole week to 50, [exact PMA, L, M, S], the shape of
+// FENTON_WEIGHT_GROWTH_LMS above. The rows past 42.0 are of 2026-12-27
+// (test/fenton-official-1227.json): L solved freely came out 0.98–1.02, the
+// knots read back within 0.001 z with L at 1 and 12 held-out points per sex
+// and measure within 0.007 z. Fenton's LMS are not published; M and S were
 // solved from fentongrowth.ca's z-scores (API 2.1.3.0, 2026-11-16) for three
 // made-up values per week (test/fenton-official-1116.json;
 // tools/fenton-lms-solve.cjs). L is 1: solved freely it came out 0.97–1.04 at
@@ -2103,6 +2135,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 51.003, 0.04472],
     [41.0, +1.000, 51.868, 0.04342],
     [42.0, +1.000, 52.715, 0.04220],
+    [43.0, +1.000, 53.545, 0.04107],
+    [44.0, +1.000, 54.359, 0.03999],
+    [45.0, +1.000, 55.178, 0.03898],
+    [46.0, +1.000, 56.025, 0.03802],
+    [47.0, +1.000, 56.830, 0.03709],
+    [48.0, +1.000, 57.588, 0.03618],
+    [49.0, +1.000, 58.348, 0.03529],
+    [50.0, +1.000, 59.042, 0.03443],
   ],
   girls: [
     [24.0, +1.000, 30.197, 0.07598],
@@ -2124,6 +2164,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 50.191, 0.04512],
     [41.0, +1.000, 51.022, 0.04394],
     [42.0, +1.000, 51.846, 0.04284],
+    [43.0, +1.000, 52.657, 0.04182],
+    [44.0, +1.000, 53.444, 0.04087],
+    [45.0, +1.000, 54.200, 0.03994],
+    [46.0, +1.000, 54.916, 0.03909],
+    [47.0, +1.000, 55.599, 0.03825],
+    [48.0, +1.000, 56.314, 0.03746],
+    [49.0, +1.000, 57.024, 0.03668],
+    [50.0, +1.000, 57.615, 0.03591],
   ],
 };
 
@@ -2149,6 +2197,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 35.355, 0.03665],
     [41.0, +1.000, 35.857, 0.03529],
     [42.0, +1.000, 36.335, 0.03398],
+    [43.0, +1.000, 36.788, 0.03276],
+    [44.0, +1.000, 37.219, 0.03169],
+    [45.0, +1.000, 37.625, 0.03102],
+    [46.0, +1.000, 38.009, 0.03074],
+    [47.0, +1.000, 38.385, 0.03050],
+    [48.0, +1.000, 38.726, 0.03020],
+    [49.0, +1.000, 39.042, 0.02996],
+    [50.0, +1.000, 39.400, 0.02970],
   ],
   girls: [
     [23.0, +1.000, 19.969, 0.06587],
@@ -2171,6 +2227,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 34.714, 0.03709],
     [41.0, +1.000, 35.175, 0.03595],
     [42.0, +1.000, 35.613, 0.03492],
+    [43.0, +1.000, 36.031, 0.03401],
+    [44.0, +1.000, 36.432, 0.03328],
+    [45.0, +1.000, 36.815, 0.03280],
+    [46.0, +1.000, 37.187, 0.03251],
+    [47.0, +1.000, 37.565, 0.03204],
+    [48.0, +1.000, 37.927, 0.03148],
+    [49.0, +1.000, 38.250, 0.03124],
+    [50.0, +1.000, 38.527, 0.03139],
   ],
 };
 
@@ -2242,6 +2306,228 @@ const FENTON_HC_BIRTH_LMS = {
     [40.0, +1.000, 34.350, 0.03699],
     [41.0, +1.000, 34.636, 0.03591],
     [41.5714, +1.000, 34.810, 0.03525],
+  ],
+};
+
+// ============================================================
+// WHO CHILD GROWTH STANDARDS (2006) — past the Fenton rows
+// Source: WHO Multicentre Growth Reference Study Group. WHO Child Growth
+//   Standards: methods and development. Geneva: WHO; 2006 (weight-for-age,
+//   length-for-age) and 2007 (head circumference-for-age).
+// Data: L, M and S at every 7th day of age, 0 to 182 (26 weeks), both sexes,
+//   copied from the daily tables of WHO's own R package anthro
+//   (github.com/WorldHealthOrganization/anthro, data-raw/growthstandards/
+//   weianthro.txt, lenanthro.txt, hcanthro.txt; commit b776d8a, read
+//   2026-12-26). Days 0 to 91 by sevens are the rows of WHO's published
+//   weekly tables. Weight also has days 1 to 6: a newborn loses weight in
+//   the first days, and a straight line from day 0 to day 7 was up to 0.14 z
+//   off the daily table there. test/who-growth-standards-2006.json holds the
+//   daily rows and test/verify-who-growth-1226.cjs fails on any difference.
+// Rows: [age in days, L, M, S]. Weight's M is in grams here (the source's
+//   kg × 1000); length and head circumference are in cm.
+// Pp asked on 2026-12-26 for WHO past 42 weeks PMA, by sex. fenton.jsx reads
+// these where the Fenton rows above end, straight line between rows: at
+// corrected age (PMA − 40 weeks) for an infant born before 37+0, at age since
+// birth for one born at term. Every day from 0 to 182 then reads within
+// 0.015 z of the daily table.
+// Since 2026-12-27 the Fenton rows above run to 50.0 weeks and WHO is read
+// past that. At 42 weeks, where the line was first built, the two did not
+// meet: WHO's 50th at 2 weeks is 229 g (boys) and 234 g (girls) below
+// Fenton's at 42.0. At 50.0 Fenton's median is WHO's at 9.5 weeks of age, so
+// read at corrected age WHO sits half a week of growth above it (fenton.jsx).
+// ============================================================
+const WHO_WEIGHT_LMS = {
+  boys: [
+    [  0, +0.3487, 3346.4, 0.14602],
+    [  1, +0.3127, 3317.4, 0.14693],
+    [  2, +0.3029, 3337.0, 0.14676],
+    [  3, +0.2959, 3362.7, 0.14647],
+    [  4, +0.2903, 3391.5, 0.14611],
+    [  5, +0.2855, 3422.3, 0.14571],
+    [  6, +0.2813, 3454.5, 0.14528],
+    [  7, +0.2776, 3487.9, 0.14483],
+    [ 14, +0.2581, 3752.9, 0.14142],
+    [ 21, +0.2442, 4060.3, 0.13807],
+    [ 28, +0.2331, 4367.1, 0.13497],
+    [ 35, +0.2237, 4659.0, 0.13215],
+    [ 42, +0.2155, 4930.3, 0.12960],
+    [ 49, +0.2081, 5181.7, 0.12729],
+    [ 56, +0.2014, 5414.9, 0.12520],
+    [ 63, +0.1952, 5631.9, 0.12330],
+    [ 70, +0.1894, 5834.6, 0.12157],
+    [ 77, +0.1840, 6024.2, 0.12001],
+    [ 84, +0.1789, 6201.9, 0.11860],
+    [ 91, +0.1740, 6369.0, 0.11732],
+    [ 98, +0.1694, 6526.5, 0.11618],
+    [105, +0.1651, 6675.5, 0.11516],
+    [112, +0.1609, 6816.8, 0.11425],
+    [119, +0.1568, 6951.3, 0.11345],
+    [126, +0.1529, 7079.4, 0.11274],
+    [133, +0.1492, 7201.8, 0.11212],
+    [140, +0.1456, 7318.7, 0.11158],
+    [147, +0.1421, 7430.7, 0.11111],
+    [154, +0.1387, 7537.9, 0.11070],
+    [161, +0.1354, 7640.6, 0.11035],
+    [168, +0.1322, 7739.4, 0.11005],
+    [175, +0.1290, 7834.4, 0.10980],
+    [182, +0.1260, 7926.0, 0.10959],
+  ],
+  girls: [
+    [  0, +0.3809, 3232.2, 0.14171],
+    [  1, +0.3259, 3195.7, 0.14578],
+    [  2, +0.3101, 3210.4, 0.14637],
+    [  3, +0.2986, 3231.5, 0.14657],
+    [  4, +0.2891, 3255.8, 0.14658],
+    [  5, +0.2810, 3282.1, 0.14646],
+    [  6, +0.2737, 3309.9, 0.14626],
+    [  7, +0.2671, 3338.8, 0.14600],
+    [ 14, +0.2304, 3569.3, 0.14339],
+    [ 21, +0.2024, 3835.2, 0.14060],
+    [ 28, +0.1789, 4098.7, 0.13805],
+    [ 35, +0.1582, 4347.6, 0.13583],
+    [ 42, +0.1395, 4579.3, 0.13392],
+    [ 49, +0.1224, 4795.0, 0.13228],
+    [ 56, +0.1065, 4995.9, 0.13087],
+    [ 63, +0.0918, 5184.2, 0.12966],
+    [ 70, +0.0779, 5361.8, 0.12861],
+    [ 77, +0.0648, 5529.5, 0.12770],
+    [ 84, +0.0525, 5688.3, 0.12691],
+    [ 91, +0.0407, 5839.3, 0.12622],
+    [ 98, +0.0295, 5983.1, 0.12561],
+    [105, +0.0188, 6120.2, 0.12507],
+    [112, +0.0086, 6251.1, 0.12459],
+    [119, -0.0013, 6376.1, 0.12417],
+    [126, -0.0107, 6495.6, 0.12380],
+    [133, -0.0198, 6609.9, 0.12346],
+    [140, -0.0285, 6719.2, 0.12317],
+    [147, -0.0369, 6823.8, 0.12291],
+    [154, -0.0450, 6924.1, 0.12268],
+    [161, -0.0529, 7020.5, 0.12248],
+    [168, -0.0605, 7113.3, 0.12231],
+    [175, -0.0678, 7202.9, 0.12217],
+    [182, -0.0749, 7289.4, 0.12205],
+  ],
+};
+
+const WHO_LENGTH_LMS = {
+  boys: [
+    [  0, +1.0000, 49.8842, 0.03795],
+    [  7, +1.0000, 51.1152, 0.03723],
+    [ 14, +1.0000, 52.3461, 0.03652],
+    [ 21, +1.0000, 53.3905, 0.03609],
+    [ 28, +1.0000, 54.3881, 0.03570],
+    [ 35, +1.0000, 55.3374, 0.03534],
+    [ 42, +1.0000, 56.2357, 0.03501],
+    [ 49, +1.0000, 57.0851, 0.03470],
+    [ 56, +1.0000, 57.8889, 0.03442],
+    [ 63, +1.0000, 58.6536, 0.03416],
+    [ 70, +1.0000, 59.3872, 0.03392],
+    [ 77, +1.0000, 60.0894, 0.03369],
+    [ 84, +1.0000, 60.7605, 0.03348],
+    [ 91, +1.0000, 61.4013, 0.03329],
+    [ 98, +1.0000, 62.0130, 0.03311],
+    [105, +1.0000, 62.5966, 0.03294],
+    [112, +1.0000, 63.1533, 0.03278],
+    [119, +1.0000, 63.6842, 0.03263],
+    [126, +1.0000, 64.1906, 0.03249],
+    [133, +1.0000, 64.6744, 0.03236],
+    [140, +1.0000, 65.1380, 0.03223],
+    [147, +1.0000, 65.5834, 0.03212],
+    [154, +1.0000, 66.0121, 0.03201],
+    [161, +1.0000, 66.4256, 0.03191],
+    [168, +1.0000, 66.8254, 0.03182],
+    [175, +1.0000, 67.2132, 0.03174],
+    [182, +1.0000, 67.5904, 0.03166],
+  ],
+  girls: [
+    [  0, +1.0000, 49.1477, 0.03790],
+    [  7, +1.0000, 50.3298, 0.03742],
+    [ 14, +1.0000, 51.5120, 0.03694],
+    [ 21, +1.0000, 52.4695, 0.03669],
+    [ 28, +1.0000, 53.3809, 0.03647],
+    [ 35, +1.0000, 54.2454, 0.03627],
+    [ 42, +1.0000, 55.0642, 0.03609],
+    [ 49, +1.0000, 55.8406, 0.03593],
+    [ 56, +1.0000, 56.5767, 0.03578],
+    [ 63, +1.0000, 57.2761, 0.03564],
+    [ 70, +1.0000, 57.9436, 0.03552],
+    [ 77, +1.0000, 58.5816, 0.03540],
+    [ 84, +1.0000, 59.1922, 0.03530],
+    [ 91, +1.0000, 59.7773, 0.03520],
+    [ 98, +1.0000, 60.3393, 0.03511],
+    [105, +1.0000, 60.8795, 0.03503],
+    [112, +1.0000, 61.3991, 0.03495],
+    [119, +1.0000, 61.8988, 0.03488],
+    [126, +1.0000, 62.3795, 0.03482],
+    [133, +1.0000, 62.8423, 0.03476],
+    [140, +1.0000, 63.2884, 0.03471],
+    [147, +1.0000, 63.7196, 0.03466],
+    [154, +1.0000, 64.1370, 0.03461],
+    [161, +1.0000, 64.5422, 0.03457],
+    [168, +1.0000, 64.9366, 0.03454],
+    [175, +1.0000, 65.3214, 0.03451],
+    [182, +1.0000, 65.6978, 0.03448],
+  ],
+};
+
+const WHO_HC_LMS = {
+  boys: [
+    [  0, +1.0000, 34.4618, 0.03686],
+    [  7, +1.0000, 35.1634, 0.03472],
+    [ 14, +1.0000, 35.8649, 0.03258],
+    [ 21, +1.0000, 36.5216, 0.03197],
+    [ 28, +1.0000, 37.0926, 0.03148],
+    [ 35, +1.0000, 37.6010, 0.03107],
+    [ 42, +1.0000, 38.0609, 0.03072],
+    [ 49, +1.0000, 38.4824, 0.03041],
+    [ 56, +1.0000, 38.8724, 0.03014],
+    [ 63, +1.0000, 39.2368, 0.02990],
+    [ 70, +1.0000, 39.5797, 0.02969],
+    [ 77, +1.0000, 39.9033, 0.02950],
+    [ 84, +1.0000, 40.2096, 0.02933],
+    [ 91, +1.0000, 40.5008, 0.02918],
+    [ 98, +1.0000, 40.7785, 0.02905],
+    [105, +1.0000, 41.0436, 0.02893],
+    [112, +1.0000, 41.2970, 0.02882],
+    [119, +1.0000, 41.5394, 0.02872],
+    [126, +1.0000, 41.7715, 0.02863],
+    [133, +1.0000, 41.9939, 0.02855],
+    [140, +1.0000, 42.2071, 0.02848],
+    [147, +1.0000, 42.4115, 0.02841],
+    [154, +1.0000, 42.6076, 0.02835],
+    [161, +1.0000, 42.7957, 0.02830],
+    [168, +1.0000, 42.9762, 0.02825],
+    [175, +1.0000, 43.1495, 0.02821],
+    [182, +1.0000, 43.3160, 0.02817],
+  ],
+  girls: [
+    [  0, +1.0000, 33.8787, 0.03496],
+    [  7, +1.0000, 34.5529, 0.03374],
+    [ 14, +1.0000, 35.2272, 0.03251],
+    [ 21, +1.0000, 35.8430, 0.03231],
+    [ 28, +1.0000, 36.3761, 0.03215],
+    [ 35, +1.0000, 36.8472, 0.03202],
+    [ 42, +1.0000, 37.2711, 0.03191],
+    [ 49, +1.0000, 37.6584, 0.03182],
+    [ 56, +1.0000, 38.0167, 0.03173],
+    [ 63, +1.0000, 38.3516, 0.03166],
+    [ 70, +1.0000, 38.6673, 0.03158],
+    [ 77, +1.0000, 38.9661, 0.03152],
+    [ 84, +1.0000, 39.2501, 0.03146],
+    [ 91, +1.0000, 39.5210, 0.03140],
+    [ 98, +1.0000, 39.7802, 0.03135],
+    [105, +1.0000, 40.0284, 0.03130],
+    [112, +1.0000, 40.2664, 0.03125],
+    [119, +1.0000, 40.4946, 0.03121],
+    [126, +1.0000, 40.7136, 0.03117],
+    [133, +1.0000, 40.9239, 0.03112],
+    [140, +1.0000, 41.1259, 0.03108],
+    [147, +1.0000, 41.3200, 0.03105],
+    [154, +1.0000, 41.5066, 0.03101],
+    [161, +1.0000, 41.6861, 0.03098],
+    [168, +1.0000, 41.8589, 0.03094],
+    [175, +1.0000, 42.0253, 0.03091],
+    [182, +1.0000, 42.1855, 0.03088],
   ],
 };
 
@@ -3130,8 +3416,9 @@ function currentWeight(patient, entries, asOfDol) {
 //      birth weight — so that is where this starts measuring.
 //
 //   2. **No reference past term.** ≥15 g/kg/d is a PRETERM target (ESPGHAN
-//      2022, intrauterine growth). Past 42 weeks PMA the Fenton reference this
-//      app carries stops (fenton.jsx GA_MAX, and the chart hides those points),
+//      2022, intrauterine growth). Past 42 weeks PMA the infant is past term
+//      (the chart still reads a centile there, on Fenton to 50 weeks and on
+//      WHO after, since 2026-12-27; neither gives a g/kg/d target),
 //      and a term infant growing a healthy ~20–30 g/day is well under 15 g/kg/d
 //      at 3 kg — so the same rule that false-alarmed in week one false-alarms
 //      again after term, from the opposite direction. Rather than grade against
@@ -3190,7 +3477,7 @@ function currentWeight(patient, entries, asOfDol) {
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
 // chart's readout says "Weight at/below birth weight" from these.
-const PMA_REFERENCE_MAX = 42;            // Fenton 2025 stops here (fenton.jsx GA_MAX)
+const PMA_REFERENCE_MAX = 42;            // past term: the preterm g/kg/d target stops here (the chart's curves run on)
 const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
@@ -3216,7 +3503,7 @@ function growthVelocity(patient, entries) {
   const pma = gaTotalDays(pmaShort(patient?.ga || 0, latest.dol)) / 7;
   if (patient?.ga && pma > PMA_REFERENCE_MAX) {
     return { status: "beyondReference", vel: null, days: 0, to: latest, pma,
-      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เกินช่วงอ้างอิง Fenton (${PMA_REFERENCE_MAX} สัปดาห์) และเป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้กับทารกครบกำหนด — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
+      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้หลัง PMA ${PMA_REFERENCE_MAX} สัปดาห์ (ครบกำหนด) — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
   }
 
   // Measure from the regain of birth weight, not from whatever row happens to
@@ -3970,6 +4257,68 @@ function growthSkipCovers(skip, dol, day) {
   const at = Date.parse(skip.at);
   return !!day && isFinite(at) && _BKK_DATE_FMT.format(new Date(at)) === day;
 }
+// True when a save the server wrote as a row of its own (res.revised) kept the
+// order's number: an I/O-only save, or Current weight corrected with the TPN as it
+// was (gas-backend.gs _ioOnlyRevision, _weightOnlyRevision). The ward is then told
+// the day was updated, not that a new version was made (Vera, 2026-12-27). A
+// backend that does not say which number it stored reads as a new version.
+// `replaced` is the row the save replaced, as the ward's log holds it.
+function savedSameOrder(replaced, res) {
+  const stored = Number(res && res.orderRev);
+  if (!(stored > 0) || !replaced) return false;
+  return stored === (Number(replaced.calcInput && replaced.calcInput.orderRev) || Number(replaced.revisionNumber) || 1);
+}
+
+// Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
+// "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). The order keeps the weight it
+// was dosed on (calcInput.tpnWtG), so no figure on it moves and it stays the same
+// version; gas-backend.gs _weightFixEntry decides, and this is the same reading
+// for the dialog. `closed`: this row cannot be corrected there at all (a draft, a
+// row from before tpnWtG or printedFigures, a stored reason for the weight line,
+// stored weights that no longer give the dosed weight).
+// Otherwise `why` says what is wrong with the weight typed: not a whole number
+// of grams, outside TPN_WT_RANGE_G, the weight the order already has, or one
+// whose automatic TPN calc. weight (the larger of it and the birth weight) is
+// more than TPN_WT_MANUAL_MAX_DIFF from the dosed weight, where the Calculator
+// asks for a reason and makes a new version. `heldG` is the dosed weight when
+// it is kept as a typed one, 0 when it is the automatic weight anyway.
+const WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
+const WEIGHT_FIX_OPEN = "เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
+function weightFixCheck(patient, entry, newWtG) {
+  const ci = entry && entry.calcInput;
+  const closed = (why) => ({ ok: false, closed: true, why });
+  if (!entry || entry.carried || !entry.entryId) return closed(`แถวนี้ไม่ใช่ใบสั่ง`);
+  if (isDraftEntry(entry)) return closed(`ใบนี้ยังเป็น draft — ใส่น้ำหนักใน Calculator แล้ว Submit`);
+  const dosedG = Number(ci && ci.tpnWtG);
+  if (!ci || typeof ci !== "object" || !(dosedG > 0) || !ci.printedFigures || typeof ci.printedFigures !== "object") {
+    return closed(`ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — ${WEIGHT_FIX_OPEN}`);
+  }
+  const named = ci.critOverride && typeof ci.critOverride === "object" ? ci.critOverride.alerts : null;
+  if (named != null && (!Array.isArray(named) || named.includes(WEIGHT_LINE_TITLE))) {
+    return closed(`ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)`);
+  }
+  // The order's own two weight boxes must still give the weight it was dosed on: a
+  // birth weight corrected since Submit moves the automatic weight, and the
+  // Calculator holds such an order for a new Submit (dosingWeightChanged).
+  const bw = Number(patient && patient.bw) || 0;
+  const wasCur = Number(ci.curWtG), wasTyped = Number(ci.tpnWtOverrideG) || 0;
+  if (wasTyped > 0 ? wasTyped !== dosedG : (bw > 0 && wasCur < bw ? bw : wasCur) !== dosedG) {
+    return closed(`น้ำหนักที่ใช้คำนวณของใบสั่งนี้เปลี่ยนไปหลัง Submit (birth weight แก้ไข) — เปิดใบสั่งใน Calculator ตรวจสอบแล้ว Submit ใหม่`);
+  }
+  const typed = typeof newWtG === "number" ? String(newWtG) : String(newWtG == null ? "" : newWtG).trim();
+  if (typed === "") return { ok: false, why: "", dosedG };
+  if (!/^\d+$/.test(typed)) return { ok: false, why: `Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)`, dosedG };
+  const wtG = Number(typed);
+  const [lo, hi] = TPN_WT_RANGE_G;
+  if (wtG < lo || wtG > hi) return { ok: false, why: `Current weight ${wtG} g อยู่นอกช่วง ${lo}–${hi} g — ตรวจว่าพิมพ์ถูกหลัก`, dosedG };
+  if (wtG === Number(ci.curWtG) && wtG === Number(entry.weight)) return { ok: false, why: `Current weight เท่าเดิม (${wtG} g) ไม่มีอะไรให้แก้`, dosedG };
+  const autoG = bw > 0 && wtG < bw ? bw : wtG;
+  if (autoG !== dosedG && Number((Math.abs(dosedG - autoG) / autoG).toPrecision(12)) > TPN_WT_MANUAL_MAX_DIFF) {
+    return { ok: false, far: true, dosedG, autoG,
+      why: `Current weight ${wtG} g ห่างจาก TPN calc. weight ${dosedG} g เกิน ${TPN_WT_MANUAL_MAX_DIFF * 100}% — เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)` };
+  }
+  return { ok: true, wtG, dosedG, autoG, heldG: autoG !== dosedG ? dosedG : 0 };
+}
 
 // What a patient's status reads as, on every screen. A blank status is Active,
 // the rule isOnUnit applies, so no chip reads blank or "Active" while the
@@ -4548,6 +4897,7 @@ window.NEOFEED_DATA = {
   // Growth charts
   FENTON_WEIGHT, FENTON_WEIGHT_GROWTH_LMS, FENTON_LENGTH_GROWTH_LMS, FENTON_HC_GROWTH_LMS,
   FENTON_LENGTH_BIRTH_LMS, FENTON_HC_BIRTH_LMS,
+  WHO_WEIGHT_LMS, WHO_LENGTH_LMS, WHO_HC_LMS,
   // Patient data (mock — replace with GAS fetch)
   MOCK_PATIENTS, MOCK_DAILY_LOG,
   // Utility functions
@@ -4582,7 +4932,7 @@ window.NEOFEED_DATA = {
   // instead of trusting the stored (snapshot, goes stale) `dol` column;
   // admissionDol is the admission day's DOL, from the anchor.
   liveDol, dolAtDate, entryDol, admissionDol, daysBetweenDateStr,
-  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers,
+  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers, savedSameOrder, weightFixCheck,
   dobCredible, hasDolAnchor, dobFromAdmission, dobFromAdmitDol,
   // Growth-chart rows follow a corrected anchor (EditPatientModal)
   anchorShiftDays, moveGrowthRows,
