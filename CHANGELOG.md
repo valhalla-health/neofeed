@@ -59,12 +59,12 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
   multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
   kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
 - **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
-- **Tests.** `verify-who-growth-1226.cjs`, 81 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
+- **Tests.** `verify-who-growth-1226.cjs`, 88 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
   chart under 42 weeks unchanged; 42 to 50 weeks Fenton alone on the longer axis; past 50 the axis, the two pieces, the size of the
   step and the note; 11 readings over the three measures and both sexes equal to the daily table's centile; 50+0 still Fenton;
   born at term, WHO alone from birth on an axis of age, the DOL-1 point still Fenton's; born at 36+6 and 42+3; every birth from
-  37+0 to 43+6 read at 26 weeks old; past the WHO rows counted as not shown. `verify-fenton-to-50-1227.cjs`, 52 checks: the
-  fixture, the tables, the rows against the solver, every knot and held-out point against the official z, Fenton's median at 50.0
+  37+0 to 43+6 read at 26 weeks old; past the WHO rows counted as not shown; the printed pages' title and foot and the velocity
+  line. `verify-fenton-to-50-1227.cjs`, 53 checks: the fixture (each point a cell of the reply), the tables, the rows against the solver, every knot and held-out point against the official z, Fenton's median at 50.0
   against WHO's at 9.5 weeks, and on the chart all 72 held-out points reading the official centile. On `f22bccc` every check of
   the WHO rows, the axis and a WHO reading fails; on `9403f30` (the line at 42) 33 checks of the new harness and 9 of the WHO one
   fail. Three older Fenton harnesses now read the rows of their own fixtures (to 42), with no expectation changed.
@@ -75,6 +75,11 @@ dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only
 - **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
   the `CONSTANTS_VERSION` exemption, all in this PR. Her second run, on that fix, was a BLOCK for the whole-days fault above; fixed
   here with her three tests.
+- **Vera's fourth run** (NO BLOCK, on the term-born and 50-week commits): the printed page's foot still said WHO begins past
+  PMA 42 weeks, and now names 50 from the chart's own constant; the printed title said "FENTON 2025 … by post-menstrual age" over
+  a term-born infant's WHO chart, and now names no reference or axis (each chart's heading does); the growth-velocity line past
+  42 weeks said the infant was "past the Fenton reference", and now says only that the ≥15 g/kg/d target is a preterm one, not
+  used past 42 weeks; two comments that said the 50-week rows were not in the app. Her three tests are §7 of the WHO harness.
 - **Not done.** No second clinician has reviewed this; Pp reviews the PR. No person has read the rows against WHO's printed tables.
   Not printed on the ward's printer.
 

@@ -153,6 +153,15 @@ const infant = (sex, measure, pma, v) => ({
     ok('264 points: per sex 48 weight, 24 length and 24 head at knots, and 12 held-out of each',
       FX.points.length === 264 && SEXES.every(s => points(s, 'weight', 'knot').length === 48 && points(s, 'length', 'knot').length === 24 && points(s, 'head', 'knot').length === 24
         && MEASURES.every(m => points(s, m, 'held-out').length === 12)), FX.points.length);
+    // Each point is a cell of the reply, not a second copy that could drift from it (Vera, 2026-12-27).
+    const COL = { weight: [1, 2, 4], head: [5, 6, 8], length: [9, 10, 12] };
+    const cells = new Set();
+    for (const sex of SEXES) for (const l of FX.raw[`${sex}-growth`].slice(4)) {
+      const c = l.split(',');
+      for (const [m, [v, z, pct]] of Object.entries(COL)) if (c[v] !== '') cells.add([sex, m, Number(c[0]).toFixed(4), Number(c[v]), Number(c[z]), Number(c[pct])].join('|'));
+    }
+    const stray = FX.points.filter(p => !cells.has([p.sex, p.measure, p.age.toFixed(4), p.value, p.z, p.pct].join('|')));
+    ok('every point is a cell of the reply: same sex, age, value, z and centile, and the reply holds no other', stray.length === 0 && cells.size === FX.points.length, [stray.slice(0, 2), cells.size]);
     ok('no held-out point sits on a knot', FX.points.filter(p => p.use === 'held-out').every(p => Math.abs(p.age * 2 - Math.round(p.age * 2)) > 0.1), null);
   });
 

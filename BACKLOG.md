@@ -505,8 +505,10 @@ clinical judgement. Everything else is engineering sequencing.
       1b. **Which age is 0 on WHO past 50 weeks: PMA 40 (built) or PMA 40.5.** Fenton's median at PMA 50.0 is
          WHO's at 9.5 weeks of age to the gram, so Fenton's chart joins WHO with age 0 at PMA 40.5. The app
          reads WHO at corrected age, PMA − 40 weeks, where WHO's curves sit half a week of growth higher
-         (weight 75–118 g): a weight on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day. Read at
-         PMA − 40.5 the two would meet and the line could go. Pp to say which.
+         (weight 75–118 g): a weight on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day, and one
+         on Fenton's 3rd reads about WHO's 2nd, so an infant at the 3rd or 4th can read "<3rd" a day later
+         from the change of reference alone (Vera, 2026-12-27). Read at PMA − 40.5 the two would meet and
+         the line could go. Pp to say which.
       2. ✅ **Which age on WHO: decided 2026-12-27.** Pp: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้". An infant born
          at 37+0 or later is on WHO from birth, at age since birth; one born before 37+0 is on Fenton and
          then on WHO at corrected age (PMA − 40 weeks). Before this a term-born infant was on Fenton by PMA

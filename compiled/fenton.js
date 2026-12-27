@@ -1,5 +1,6 @@
 "use strict";
 const D_F = window.NEOFEED_DATA;
+const FENTON_GROWTH_END_WK = 50;
 function Segmented({ value, onChange, options }) {
   return /* @__PURE__ */ React.createElement("div", { className: "seg" }, options.map(
     (o) => /* @__PURE__ */ React.createElement("button", { key: o.value, className: value === o.value ? "on" : "", onClick: () => onChange(o.value) }, o.label)
@@ -42,7 +43,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
     } }, /* @__PURE__ */ React.createElement("strong", null, "เพศในทะเบียนไม่ถูกต้อง — แก้ที่ Edit session"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, marginTop: 2 } }, "กราฟ Fenton แยกตามเพศ จึงแสดงไม่ได้จนกว่าจะระบุ Male หรือ Female", sex ? ` (ค่าที่บันทึกไว้: "${String(sex)}")` : "", " · ยังบันทึกน้ำหนัก/ความยาว/HC ได้ตามปกติ")), onUpdate && /* @__PURE__ */ React.createElement("div", { style: { maxWidth: 320 } }, /* @__PURE__ */ React.createElement(MeasurementLogger, { key: patient.sessionId, patient, currentDol, onUpdate }))));
   }
   const GA_MAX = 42;
-  const FENTON_END = 50;
+  const FENTON_END = FENTON_GROWTH_END_WK;
   const WHO_TERM = 40;
   const TERM_BORN_FROM = 37;
   const REF_AGE_OFFSET = 0.5;
@@ -566,7 +567,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
   if (!patient) return null;
   const sexOk = !!(patient.sex && D_F.FENTON_WEIGHT[patient.sex]);
   const cell = { padding: "1px 4px 1px 0", verticalAlign: "top" };
-  const idBlock = () => /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", borderBottom: "2px solid #000", paddingBottom: 4, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 13 } }, "GROWTH CHART · FENTON 2025"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11 } }, "Weight, length and head circumference by post-menstrual age")), /* @__PURE__ */ React.createElement("table", { className: "growth-print-id", style: { width: "100%", borderCollapse: "collapse", marginBottom: 6, fontSize: 10.5 } }, /* @__PURE__ */ React.createElement("tbody", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("td", { style: { ...cell, width: "45%" } }, "ชื่อ: ", /* @__PURE__ */ React.createElement("strong", null, D_F.patientName(patient) || "—"), patient.twinSuffix && /* @__PURE__ */ React.createElement("strong", null, " (Twin ", patient.twinSuffix, ")")), /* @__PURE__ */ React.createElement("td", { style: { ...cell, width: "30%" } }, "NeoFeed ID: ", /* @__PURE__ */ React.createElement("strong", null, patient.sessionId || "—")), /* @__PURE__ */ React.createElement("td", { style: cell }, "วันที่พิมพ์: ", /* @__PURE__ */ React.createElement("strong", null, D_F.todayLocal()))), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("td", { style: cell }, /* @__PURE__ */ React.createElement("div", { className: "growth-print-sticker-box", style: {
+  const idBlock = () => /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", borderBottom: "2px solid #000", paddingBottom: 4, marginBottom: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 13 } }, "GROWTH CHART"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11 } }, "Weight, length and head circumference")), /* @__PURE__ */ React.createElement("table", { className: "growth-print-id", style: { width: "100%", borderCollapse: "collapse", marginBottom: 6, fontSize: 10.5 } }, /* @__PURE__ */ React.createElement("tbody", null, /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("td", { style: { ...cell, width: "45%" } }, "ชื่อ: ", /* @__PURE__ */ React.createElement("strong", null, D_F.patientName(patient) || "—"), patient.twinSuffix && /* @__PURE__ */ React.createElement("strong", null, " (Twin ", patient.twinSuffix, ")")), /* @__PURE__ */ React.createElement("td", { style: { ...cell, width: "30%" } }, "NeoFeed ID: ", /* @__PURE__ */ React.createElement("strong", null, patient.sessionId || "—")), /* @__PURE__ */ React.createElement("td", { style: cell }, "วันที่พิมพ์: ", /* @__PURE__ */ React.createElement("strong", null, D_F.todayLocal()))), /* @__PURE__ */ React.createElement("tr", null, /* @__PURE__ */ React.createElement("td", { style: cell }, /* @__PURE__ */ React.createElement("div", { className: "growth-print-sticker-box", style: {
     width: "62mm",
     height: "21mm",
     border: "1px dashed #555",
@@ -579,7 +580,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
     fontSize: 10,
     lineHeight: 1.3
   } }, /* @__PURE__ */ React.createElement("div", null, "เขียนหรือติดสติกเกอร์"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9 } }, "HN · AN"))), /* @__PURE__ */ React.createElement("td", { style: cell, colSpan: 2 }, "อายุ: DOL ", /* @__PURE__ */ React.createElement("strong", null, currentDol || "—"), "   ตึก: ", /* @__PURE__ */ React.createElement("strong", null, window.NEOFEED_DATA.bedLabelOf(patient.currentBed) || "—"), /* @__PURE__ */ React.createElement("br", null), "GA แรกเกิด: ", /* @__PURE__ */ React.createElement("strong", null, D_F.fmtGA(patient.ga)), "   เพศ: ", /* @__PURE__ */ React.createElement("strong", null, patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—"), "   น้ำหนักแรกเกิด: ", /* @__PURE__ */ React.createElement("strong", null, !String(patient.bw == null ? "" : patient.bw).trim() || Number(patient.bw) === 0 ? "—" : Number.isFinite(Number(patient.bw)) ? `${D_F.displayNum(patient.bw, 0)} g` : String(patient.bw)))))));
-  const foot = /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "#555", marginTop: 4 } }, "NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · ทารกเกิดก่อนกำหนด หลัง PMA 42 สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006");
+  const foot = /* @__PURE__ */ React.createElement("div", { style: { fontSize: 9, color: "#555", marginTop: 4 } }, "NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · ทารกเกิดก่อนกำหนด หลัง PMA ", FENTON_GROWTH_END_WK, " สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006");
   return /* @__PURE__ */ React.createElement(
     "div",
     {

@@ -1,10 +1,13 @@
 // ============================================================
 // Fenton 2025 Growth Chart — third-generation preterm growth
 // Fenton TR, Elmrayed S, Alshaikh BN. PMID: 40534585
-// Born before 37+0: past 42 weeks PMA, WHO Child Growth Standards 2006 at
-// corrected age. Born at term: WHO from birth, at age since birth.
+// Born before 37+0: Fenton to 50 weeks PMA, then WHO Child Growth Standards
+// 2006 at corrected age. Born at term: WHO from birth, at age since birth.
 // ============================================================
 const D_F = window.NEOFEED_DATA;
+// Where Fenton's growth-monitoring rows end and WHO begins for an infant born
+// preterm (FentonChart's FENTON_END; the printed page's foot names it too).
+const FENTON_GROWTH_END_WK = 50;
 
 function Segmented({ value, onChange, options }) {
   return (
@@ -124,7 +127,7 @@ function FentonChart({ patient, entries, currentDol, onUpdate, printMetric, onPr
   // read at PMA − 40.5 past the line, as Fenton's chart does, is Pp's to say
   // (BACKLOG).
   const GA_MAX = 42;
-  const FENTON_END = 50;
+  const FENTON_END = FENTON_GROWTH_END_WK;
   const WHO_TERM = 40;
   const TERM_BORN_FROM = 37;
 
@@ -1115,8 +1118,11 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
   const idBlock = () => (
     <>
       <div style={{ textAlign: "center", borderBottom: "2px solid #000", paddingBottom: 4, marginBottom: 6 }}>
-        <div style={{ fontWeight: 700, fontSize: 13 }}>GROWTH CHART · FENTON 2025</div>
-        <div style={{ fontSize: 11 }}>Weight, length and head circumference by post-menstrual age</div>
+        {/* No reference and no axis is named here: a page may be Fenton's by PMA, Fenton then WHO, or
+            WHO alone by age since birth (born at term), and each chart's own heading says which
+            (Vera, 2026-12-27). */}
+        <div style={{ fontWeight: 700, fontSize: 13 }}>GROWTH CHART</div>
+        <div style={{ fontSize: 11 }}>Weight, length and head circumference</div>
       </div>
       <table className="growth-print-id" style={{ width: "100%", borderCollapse: "collapse", marginBottom: 6, fontSize: 10.5 }}>
         <tbody>
@@ -1149,7 +1155,7 @@ function GrowthPrintSheet({ patient, entries, currentDol }) {
   );
   const foot = (
     <div style={{ fontSize: 9, color: "#555", marginTop: 4 }}>
-      NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · ทารกเกิดก่อนกำหนด หลัง PMA 42 สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006
+      NeoFeed · Fenton TR et al. 2025 (PMID 40534585) · เส้น length และ HC คำนวณจาก fentongrowth.ca · ทารกเกิดก่อนกำหนด หลัง PMA {FENTON_GROWTH_END_WK} สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006
     </div>
   );
   return (

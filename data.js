@@ -2330,9 +2330,11 @@ const FENTON_HC_BIRTH_LMS = {
 // corrected age (PMA − 40 weeks) for an infant born before 37+0, at age since
 // birth for one born at term. Every day from 0 to 182 then reads within
 // 0.015 z of the daily table.
-// The two references do not meet at 42 weeks: WHO's 50th at 2 weeks is 229 g
-// (boys) and 234 g (girls) below Fenton's at 42.0. Fenton's own chart runs on
-// to 50 weeks, where it meets WHO; those rows are not in this app yet.
+// Since 2026-12-27 the Fenton rows above run to 50.0 weeks and WHO is read
+// past that. At 42 weeks, where the line was first built, the two did not
+// meet: WHO's 50th at 2 weeks is 229 g (boys) and 234 g (girls) below
+// Fenton's at 42.0. At 50.0 Fenton's median is WHO's at 9.5 weeks of age, so
+// read at corrected age WHO sits half a week of growth above it (fenton.jsx).
 // ============================================================
 const WHO_WEIGHT_LMS = {
   boys: [
@@ -3414,9 +3416,9 @@ function currentWeight(patient, entries, asOfDol) {
 //      birth weight — so that is where this starts measuring.
 //
 //   2. **No reference past term.** ≥15 g/kg/d is a PRETERM target (ESPGHAN
-//      2022, intrauterine growth). Past 42 weeks PMA the Fenton reference this
-//      app carries stops (fenton.jsx GA_MAX; since 2026-12-26 the chart reads
-//      WHO from there, which gives a centile and no g/kg/d target),
+//      2022, intrauterine growth). Past 42 weeks PMA the infant is past term
+//      (the chart still reads a centile there, on Fenton to 50 weeks and on
+//      WHO after, since 2026-12-27; neither gives a g/kg/d target),
 //      and a term infant growing a healthy ~20–30 g/day is well under 15 g/kg/d
 //      at 3 kg — so the same rule that false-alarmed in week one false-alarms
 //      again after term, from the opposite direction. Rather than grade against
@@ -3475,7 +3477,7 @@ function currentWeight(patient, entries, asOfDol) {
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
 // chart's readout says "Weight at/below birth weight" from these.
-const PMA_REFERENCE_MAX = 42;            // Fenton 2025 stops here (fenton.jsx GA_MAX)
+const PMA_REFERENCE_MAX = 42;            // past term: the preterm g/kg/d target stops here (the chart's curves run on)
 const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
@@ -3501,7 +3503,7 @@ function growthVelocity(patient, entries) {
   const pma = gaTotalDays(pmaShort(patient?.ga || 0, latest.dol)) / 7;
   if (patient?.ga && pma > PMA_REFERENCE_MAX) {
     return { status: "beyondReference", vel: null, days: 0, to: latest, pma,
-      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เกินช่วงอ้างอิง Fenton (${PMA_REFERENCE_MAX} สัปดาห์) และเป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้กับทารกครบกำหนด — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
+      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้หลัง PMA ${PMA_REFERENCE_MAX} สัปดาห์ (ครบกำหนด) — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
   }
 
   // Measure from the regain of birth weight, not from whatever row happens to

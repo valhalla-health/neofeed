@@ -25,6 +25,8 @@
 //       readout says why. The last WHO day (26 weeks old) reads the last row
 //       for every birth from 37+0 to 43+6.
 //   §6  Past the WHO rows (PMA 66) the chart says how many it is not showing.
+//   §7  The printed pages' title and foot, and the growth-velocity line past
+//       42 weeks, say the same as the chart (Vera, 2026-12-27).
 //
 // NEGATIVE CONTROL: on f22bccc (before any of this) all of §1 and §2 go red,
 // and every check of the axis, the WHO curves and a WHO reading. On 9403f30
@@ -333,6 +335,32 @@ const infant = (sex, points) => ({
     ok('the axis ends at 66, the last WHO week', xLabels().slice(-1)[0] === 66, xLabels());
     ok('the one weight past it is reported as not shown', /หลัง PMA 66 สัปดาห์ 1 ค่า ไม่ได้แสดงบนกราฟ/.test(probe().textContent.replace(/\s+/g, ' ')), probe().textContent.slice(0, 200));
     ok('the readout is the last plotted weight\'s, on WHO', readoutRef() === 'percentile band · WHO', readoutRef());
+  });
+
+  await section('§7 The printed pages and the velocity line say the same as the chart (Vera, 2026-12-27)', async () => {
+    const sheet = async (patient) => {
+      await act(async () => { root.render(null); });
+      await act(async () => { root.render(React.createElement(window.GrowthPrintSheet, { patient, entries: [], currentDol: 200 })); });
+      await flush();
+      return [...probe().querySelectorAll('.growth-print-page')];
+    };
+    // Born 30+0, last weighed at 46+0: on Fenton, four weeks short of WHO.
+    let pages = await sheet(infant('boys', { weight: [[40, 3300], [46, 4859]] }));
+    const text = (el) => el.textContent.replace(/\s+/g, ' ');
+    ok('three printed pages, one a measure', pages.map(p => p.getAttribute('data-metric')).join() === 'weight,length,hc', pages.length);
+    ok('the foot of each says WHO begins past PMA 50 weeks for an infant born preterm, not 42',
+      pages.every(p => /ทารกเกิดก่อนกำหนด หลัง PMA 50 สัปดาห์ และทารกเกิดครบกำหนด: WHO Child Growth Standards 2006/.test(text(p.lastElementChild)) && !/42/.test(text(p.lastElementChild))), text(pages[0].lastElementChild));
+    ok('…and at 46+0 the weight page is Fenton alone: no WHO curve, no WHO heading', pages[0].querySelectorAll('.fenton-curve-who').length === 0 && !/WHO 2006 หลัง/.test(text(pages[0])), null);
+    // Born at term: the weight page is WHO alone on an axis of age.
+    pages = await sheet({ sessionId: 'T-TERM', name: 'ทด', initials: 'ทด', sex: 'girls', bw: 3000, ga: 38.0, weights: [{ dol: 1, w: 3000 }, { dol: 8, w: 3100 }] });
+    const title = pages[0].firstElementChild.textContent;
+    ok('born at 38+0 with a weight on DOL 8: the page\'s title names neither Fenton nor post-menstrual age',
+      /^GROWTH CHART/.test(title) && !/FENTON/i.test(title) && !/post-menstrual/i.test(title), title);
+    ok('…above a chart headed WHO 2006, on an axis of age since birth', /WHO 2006 growth chart · Female/.test(text(pages[0])) && /Age since birth \(weeks\)/.test(text(pages[0])), null);
+    // Growth velocity at 46+0: not graded, and not because Fenton has ended.
+    const gv = D.growthVelocity({ ga: 30.0, bw: 1300, weights: [{ dol: 1, w: 1300 }, { dol: dolAt(45), w: 4640 }, { dol: dolAt(46), w: 4859 }] });
+    ok('velocity at PMA 46+0 is still not graded', gv.status === 'beyondReference' && gv.vel === null, gv.status);
+    ok('…for being past term, with no word that the Fenton reference has ended', /เป็นเป้าของทารกเกิดก่อนกำหนด/.test(gv.reason) && /ไม่ตัดสิน/.test(gv.reason) && !/Fenton/.test(gv.reason), gv.reason);
   });
 
   console.log(`\nWHO GROWTH PAST THE FENTON ROWS 2026-12-26: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`);
