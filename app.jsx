@@ -2028,7 +2028,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const id = active.sessionId;
     // The reason stays with its order: a calcInput key that goes missing reads as a
     // changed order in gas-backend.gs (_orderWithoutIo).
-    const entry = withEntrySkip(sent, (log[id] || []).find(e => e.entryId === entryId)?.calcInput?.entryLockSkip);
+    const replaced = (log[id] || []).find(e => e.entryId === entryId);
+    const entry = withEntrySkip(sent, replaced?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();   // local date, not UTC — see handleLogToGAS
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -2052,7 +2053,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             submittedBy: who, published: "", publishedBy: "",
             revisionNumber: res.revisionNumber, revisionOf: entryId, supersededAt: "" },
         ]) }));
-        showToast(`สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
+        // A row of its own on the sheet, and the same order when its number stayed (an
+        // I/O-only save, Current weight corrected with the TPN as it was): then the day
+        // was updated, no new version made (Vera, 2026-12-27).
+        showToast(D_A.savedSameOrder(replaced, res)
+          ? `อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว`
+          : `สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
       } else if (res.ok) {
         setLog(prev => ({ ...prev, [id]: (prev[id] || []).map(e =>
           e.entryId === entryId ? { ...e, ...entry, ts, lastModified: res.lastModified, lastModifiedBy: who } : e) }));
@@ -2065,6 +2071,45 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
 
     if (isLocalId(id)) return Promise.resolve(apply({ ok: true, lastModified: new Date().toISOString() }));
     return writeGAS({ action: "updateDailyNutrition", sessionId: id, entryId, expectedLastModified, entry: { ...entry, ts } }).then(apply);
+  };
+
+  // Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
+  // "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). One number goes out; the backend
+  // writes the stored order with it and keeps the order's number (gas-backend.gs
+  // correctCurrentWeight), so there is no Submit and no new version. Quiet: the
+  // dialog shows a refusal, with what was typed still in it.
+  const handleCorrectWeight = async (entry, wtG) => {
+    const id = active.sessionId;
+    const who = user?.email || "";
+    const blocked = blockedByUnknownWrite(true);
+    if (blocked) return blocked;
+    const readOnly = readOnlyRefusal(id, true);
+    if (readOnly) return readOnly;
+    const check = D_A.weightFixCheck(active, entry, wtG);
+    if (!check.ok) return { ok: false, error: check.why || "ใส่ Current weight ก่อน" };
+    const res = isLocalId(id)
+      ? { ok: true, revised: true, entryId: localEntryId("tmp_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
+          lastModified: new Date().toISOString(), revisionNumber: (Number(entry.revisionNumber) || 1) + 1,
+          weight: check.wtG, tpnWtOverrideG: check.heldG }
+      : await writeGAS({ action: "correctCurrentWeight", sessionId: id, entryId: entry.entryId,
+          expectedLastModified: entry.lastModified, curWtG: check.wtG }, { quiet: true });
+    if (res.conflict) {
+      syncFromGAS();
+      return { ok: false, error: `ใบสั่งนี้ถูกแก้จากอีกเครื่อง (${res.current?.lastModifiedBy || "ผู้ใช้อื่น"}) — ปิดแล้วเปิดใหม่อีกครั้ง` };
+    }
+    if (!res.ok) return res;
+    // A row of its own on the sheet, as every save on a submitted order is: the
+    // old one is superseded and the new one is the same order with the weight.
+    const weight = Number(res.weight) > 0 ? Number(res.weight) : check.wtG;
+    const held = res.tpnWtOverrideG == null ? check.heldG : Number(res.tpnWtOverrideG) || 0;
+    setLog(prev => ({ ...prev, [id]: D_A.normalizeLogEntries([
+      ...(prev[id] || []).map(e => e.entryId === entry.entryId ? { ...e, supersededAt: res.lastModified } : e),
+      { ...entry, weight, calcInput: { ...entry.calcInput, curWtG: weight, tpnWtOverrideG: held },
+        entryId: res.entryId, lastModified: res.lastModified, lastModifiedBy: who, published: "", publishedBy: "",
+        revisionNumber: res.revisionNumber, revisionOf: entry.entryId, supersededAt: "" },
+    ]) }));
+    showToast(`แก้ Current weight DOL ${D_A.entryDol(active, entry)} เป็น ${weight} g แล้ว · ใบสั่งฉบับเดิม`);
+    return res;
   };
 
   // Marks an existing Daily_Log row published — locks it against further
@@ -3030,6 +3075,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             // "New log" opens a new ORDER, which a nurse no longer writes (D5).
             onAddToday={ordersReadOnly ? undefined : startAddToday} onEditEntry={startEditEntry}
             onDeleteEntry={role === "admin" ? handleDeleteEntry : undefined}
+            // A doctor's (or an admin's) alone, whatever the nursing switch says.
+            onCorrectWeight={role === "doctor" || role === "admin" ? handleCorrectWeight : undefined}
             nursing={nursingLive ? (nursing[activeId] || []) : null}
             onSaveNursing={handleNursingSave}
             onDeleteNursing={role === "admin" ? handleNursingDelete : undefined} />}

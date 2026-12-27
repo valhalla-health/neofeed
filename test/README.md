@@ -2529,6 +2529,23 @@ time, and checks that the boot's `TODAY` is still the live day 1.5 s later: at m
 1 s before the growth day, and late on the growth day. No npm dependencies. Sources pass only, as it mounts no `.jsx`.
 Four of its five cases are red on the old boot.
 
+## Current weight corrected on a submitted order, 2026-12-27 — one harness added
+
+`verify-weight-same-order-1227.cjs`: a doctor's Submit that corrects Current weight and leaves the TPN calc. weight the
+one the order was dosed on keeps the order's ฉบับ, its author and its Submit time (Pp, 2026-12-27). §5 and §6 are the log
+page's correction with no Submit: the backend's `correctCurrentWeight` (one number, the stored order written with it, the
+dosed weight kept up to 20 % from the automatic one, and everyone and everything it refuses) and the real `<DailyLog>`'s
+button and dialog. The real
+`<Calculator>` in jsdom: the save-panel line, what is sent, and each case that stays a new version (a re-dosed bag, a dose
+changed beside it, a red line the stored reason does not name or names and no longer shows, the weight line whose gap
+grew under the same title, other constants, a row with
+no recorded dosing weight, a nurse account). Then the same saves against the real `gas-backend.gs`: the stored order
+written back with the new weight, the TPN room reading the same order, ten modified-client payloads never stored as the
+same order, a weight under a dosed weight that is not the birth weight, and a weight-only revision from before the rule
+still read as a signed version; a DOL that moved since Submit, and the panel's line when the server stores another number
+than the save was sent as. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
+React dev dependencies. Red on `main` (`8c18f1e`).
+
 ## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
 
 `verify-milk-check-1227.cjs` (94 checks). `calculator` mounts the real `<Calculator>`: a feeds-only order saved one day, the
