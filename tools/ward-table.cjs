@@ -79,6 +79,7 @@ function validate(D) {
       const flat = Number.isInteger(r.count) && r.count > 0;
       const rooms = Array.isArray(r.rooms) && r.rooms.length > 0 && r.rooms.every(n => Number.isInteger(n) && n > 0);
       if (r.bedLabel !== undefined && (rooms || typeof r.bedLabel !== 'string' || !r.bedLabel.trim())) out.push(`${at}: run "${p}" has a bedLabel that is blank or on rooms`);
+      if (r.pickLabel !== undefined && (typeof r.pickLabel !== 'string' || !r.pickLabel.trim())) out.push(`${at}: run "${p}" has a blank pickLabel`);
       if (flat === rooms) out.push(`${at}: run "${p}" needs either count (a whole number above 0) or rooms (a list of them)`);
     }
   }

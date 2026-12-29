@@ -1076,40 +1076,42 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 85365dde909d). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest cc77cb3b0179). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
     {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
     {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-    {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK18A","label":"สก 18A","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK18B","label":"สก 18B","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK17A","label":"สก 17A","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK17B","label":"สก 17B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK14B","label":"สก 14 (Ped Surgery)","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK15B","label":"สก 15B","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"SK16A","label":"สก 16A","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"SK16B","label":"สก 16B","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK15B","label":"สก 15B","stickerLabel":"","group":"สก","trialOnly":true},
-    {"key":"SK14B","label":"สก 14B","stickerLabel":"","group":"สก","trialOnly":true}
+    {"key":"SK17A","label":"สก 17A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK17B","label":"สก 17B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18A","label":"สก 18A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18B","label":"สก 18B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SKCVT","label":"สก CVT","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
   ],
   "runs": [
     {"prefix":"NICU","ward":"NICU","rooms":false},
     {"prefix":"iso","ward":"NICU","rooms":true},
     {"prefix":"SCN","ward":"SCN","rooms":false},
-    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
     {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
     {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
-    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"},
-    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A"},
-    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B"},
-    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A"},
-    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B"},
+    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14"},
+    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
+    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B"},
     {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A"},
     {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B"},
-    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B"},
-    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14B"}
+    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A"},
+    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B"},
+    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A"},
+    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B"},
+    {"prefix":"SKCVT","ward":"SKCVT","rooms":false,"bedLabel":"สก CVT"},
+    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
   ]
 };
 // ── end of the generated ward table ──
@@ -1224,7 +1226,7 @@ function _bedLabelOf(bed) {
 // before 37 weeks and under 44+0 weeks PMA. An older child needs rules that do not exist yet, so registerPatient
 // refuses one on those wards, whatever PAED_ENABLED says. NICU and SCN are as before, and a record already on the
 // unit may be moved to สก. Mirrors data.js pastNewbornLine; test/verify-sk-wards-1225.cjs compares the two.
-var OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+var OLDER_CHILD_MSG = "รายนี้เกินเส้น newborn แล้ว วันรับเข้าอายุครบ 28 วัน หรือเกิดก่อน 37 สัปดาห์และ PMA ครบ 44 สัปดาห์ ให้ลงทะเบียนด้วยฟอร์มเด็กโต";
 // null when the dates do not say.
 function _pastNewbornLine(dob, onDate, ga) {
   var a = Date.parse(String(_fmtDate(dob || "")).trim() + "T00:00:00Z");
@@ -1277,6 +1279,33 @@ var RULE_SET_EDIT_MSG = "บันทึกไม่ได้ — การแ�
 var RULE_SET_UNKNOWN_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ รีเฟรชหน้าแล้วบันทึกใหม่ ถ้ายังไม่ได้ ให้สั่งบนกระดาษแล้วแจ้ง admin";
 var RULE_SET_UNKNOWN_EDIT_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ ถ้าจะย้ายเตียงหรือแก้ข้อมูล ให้ admin เป็นผู้แก้";
 function _ruleSetIsKnown(set) { return RULE_SETS_GS.indexOf(set) >= 0; }
+// ── Older children on สก.: registered, not yet ordered for (Pp, 2026-12-29: "เปิดลงทะเบียนก่อน") ──
+// The form สก. asked for registers a child past the newborn line under the set "paed": weight at the start (stored
+// in grams like every weight), a date of birth, no GA and no multiples. The set has no tables, so RULE_SETS_GS does
+// not list it and every order under it is refused (_ruleSetRefusal). registerPatient takes it only as a new record
+// that says so, on a ward with a `group`, at 28 days or more on the admission date, and while PAED_ENABLED is open;
+// once stored it stays the record's set. A doctor or a nurse may edit, move within สก. and discharge such a record.
+// data.js keeps the same set name and limits (OLDER_CHILD_SET, OLDER_CHILD_LIMITS);
+// test/verify-sk-older-child-1229.cjs compares them.
+var PAED_SET = "paed";
+var PAED_LIMITS = { weightKgMax: 300, heightCmMax: 250, hcCmMax: 100 };
+var PAED_ORDER_MSG = "ยังไม่ได้บันทึก NeoFeed ยังสั่ง TPN ให้เด็กโตไม่ได้ ให้สั่งบนกระดาษไปก่อน";
+var PAED_WARD_MSG = "ยังไม่ได้บันทึก เด็กโตลงทะเบียนและย้ายเตียงได้เฉพาะวอร์ดของ สก.";
+var PAED_AGE_MSG = "ยังไม่ได้บันทึก วันรับเข้าอายุยังไม่ถึง 28 วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn";
+var PAED_STALE_MSG = "ยังไม่ได้บันทึก แอปในแท็บนี้ยังไม่รู้จักฟอร์มเด็กโต รีเฟรชหน้าแล้วบันทึกใหม่";
+var PAED_SET_FIXED_MSG = "ยังไม่ได้บันทึก รายนี้ลงทะเบียนเป็น newborn ไว้แล้ว ถ้าเป็นเด็กโต ให้ลงทะเบียนใหม่ด้วยฟอร์มเด็กโต";
+function _claimsPaed(p) {
+  return String(p && p.ruleSet != null ? p.ruleSet : "").trim().toLowerCase() === PAED_SET;
+}
+// An older child's record, checked on the merged record: a ward of สก. (by bed, or by the last bed once
+// discharged), and 28 days or more on the admission date, the newborn line's. The oldest date of birth taken is
+// _checkAdmissionDate's, as for every record.
+function _checkPaedRecord(m) {
+  if (!_wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
+  var past = _pastNewbornLine(m.dob, m.admissionDate, "");
+  if (past === null) throw new Error(DOB_REQUIRED_MSG);
+  if (past !== true) throw _codedError(PAED_AGE_MSG, "PaedAge", false);
+}
 // The switch on every set but newborn: the Script Property PAED_ENABLED, open only when it is exactly
 // "true". Absent, any other value, or unreadable is closed. Closed refuses a new registration on the set,
 // an edit that moves a record onto it, and a save or a Submit under it; what is stored stays readable.
@@ -1299,6 +1328,7 @@ var RULE_SET_STORED_ONLY = { publishLog: true, correctCurrentWeight: true };
 function _ruleSetRefusal(row, entry, checksEntry) {
   var derived = _ruleSetOfRow(row);
   var stored = _storedRuleSet(row);
+  if (stored === PAED_SET) return { error: PAED_ORDER_MSG, code: "RuleSet" };
   if (stored && !_ruleSetIsKnown(stored)) return { error: RULE_SET_UNKNOWN_MSG, code: "RuleSet" };
   if (!_ruleSetOpen(derived)) return { error: RULE_SET_CLOSED_MSG, code: "RuleSetClosed" };
   // A blank V reads as newborn and as nothing else: an order of another set needs that set in V first, or
@@ -2784,6 +2814,16 @@ function _checkPatientText(m, storedRow) {
 }
 
 function _validatePatient(p) {
+  // An older child's form (PAED_SET): the weight at the start, in grams on the record and read in kg, and neither a
+  // GA nor multiples. Whether the record may be one is registerPatient's question, asked on the stored row.
+  var paed = _claimsPaed(p);
+  if (paed) {
+    if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)) || !(Number(p.bw) > 0))
+      throw new Error("ต้องระบุ Weight at start (kg) เป็นตัวเลขที่มากกว่า 0");
+    _checkRange(Number(p.bw) / 1000, 0, PAED_LIMITS.weightKgMax, "Weight at start (kg)");
+    if (Number(p.ga) > 0 || String(p.twinSuffix == null ? "" : p.twinSuffix).trim() !== "" || Number(p.multiplesCount) > 0)
+      throw new Error("ฟอร์มเด็กโตไม่มีช่อง GA และ Multiples รีเฟรชหน้าแล้วบันทึกใหม่");
+  } else {
   if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)))
     throw new Error("ต้องระบุน้ำหนักแรกเกิด (g) เป็นตัวเลข");
   if (p.ga === "" || p.ga == null || !isFinite(Number(p.ga)))
@@ -2797,6 +2837,7 @@ function _validatePatient(p) {
   if (Math.abs(ga10 - Math.round(ga10)) > 0.000001 || gaDay > 6)
     throw new Error("GA ต้องอยู่ในรูป WW.D โดยวันเป็น 0–6: " + p.ga);
   _checkRange(p.multiplesCount, 0, 10, "multiplesCount");
+  }
   // The dates are checked against the STORED row, so they are validated in
   // registerPatient beside _checkSex rather than here. See _checkAdmissionDate.
   // The measurement arrays are part of the record every ward device renders.
@@ -2805,9 +2846,9 @@ function _validatePatient(p) {
   // device, and threw inside the registry render — one API call took the whole
   // ward's Patients screen down. Same validator as updateWeights, so neither
   // path accepts what the other would refuse.
-  _validateMeasureArray(p.weights, "weights", true);
-  _validateMeasureArray(p.lengths, "lengths", true);
-  _validateMeasureArray(p.hcs, "hcs", true);
+  _validateMeasureArray(p.weights, "weights", true, paed);
+  _validateMeasureArray(p.lengths, "lengths", true, paed);
+  _validateMeasureArray(p.hcs, "hcs", true, paed);
   _validateMeasureArray(p.bedHistory, "bedHistory", true);
 }
 
@@ -3056,7 +3097,9 @@ function _stopRefusal(ci, staleMsg) {
 // cover a 22-week infant through a long-stay infant past a year of age.
 //   bedHistory: objects whose values are short strings (a bed label, a date).
 var MEASURE_ARRAY_MAX = 400;
-function _validateMeasureArray(arr, kind, allowMissing) {
+//   An older child's record (`paed`, PAED_SET): w above 0 to 300 kg in grams, height to 250 cm, HC to 100 cm
+//   (PAED_LIMITS); its first row is the start of the stay, filed on dol 1 with the admission date beside it.
+function _validateMeasureArray(arr, kind, allowMissing, paed) {
   if (arr == null && allowMissing) return;
   if (!Array.isArray(arr)) throw new Error(kind + " must be an array");
   if (arr.length > MEASURE_ARRAY_MAX) throw new Error(kind + " has more than " + MEASURE_ARRAY_MAX + " entries");
@@ -3077,14 +3120,16 @@ function _validateMeasureArray(arr, kind, allowMissing) {
     if (el.dol === "" || el.dol == null || !isFinite(dol) || dol !== Math.floor(dol) || dol < 0 || dol > 400) {
       throw new Error(label + ".dol must be a whole number 0–400: " + String(el.dol).slice(0, 20));
     }
+    var lenMin = paed ? 1 : 20, lenMax = paed ? PAED_LIMITS.heightCmMax : 70;
+    var hcMin = paed ? 1 : 15, hcMax = paed ? PAED_LIMITS.hcCmMax : 50;
     if (kind === "weights") {
-      _checkRange(el.w, 200, 8000, label + ".w (g)");
-      _checkRange(el.l, 20, 70, label + ".l (cm)");
-      _checkRange(el.hc, 15, 50, label + ".hc (cm)");
+      _checkRange(el.w, paed ? 1 : 200, paed ? PAED_LIMITS.weightKgMax * 1000 : 8000, label + ".w (g)");
+      _checkRange(el.l, lenMin, lenMax, label + ".l (cm)");
+      _checkRange(el.hc, hcMin, hcMax, label + ".hc (cm)");
     } else if (kind === "lengths") {
-      _checkRange(el.v, 20, 70, label + ".v (cm)");
+      _checkRange(el.v, lenMin, lenMax, label + ".v (cm)");
     } else {
-      _checkRange(el.v, 15, 50, label + ".v (cm)");
+      _checkRange(el.v, hcMin, hcMax, label + ".v (cm)");
     }
   }
 }
@@ -5298,7 +5343,7 @@ function sheetHealthReport() {
         }
       }
       try {
-        _validateMeasureArray(_parseJson(cell, f === "weights" ? sp.weights : []), f, false);
+        _validateMeasureArray(_parseJson(cell, f === "weights" ? sp.weights : []), f, false, _storedRuleSet(pat[i]) === PAED_SET);
       } catch (e) {
         failed = true;
         var bwFallback = f === "weights" && !cell;
@@ -5419,6 +5464,7 @@ function _possibleDuplicate(data, p, seesArchive, scope) {
   if (scope === undefined) scope = null;
   var dob = _fmtDate(p.dob), bw = Number(p.bw);
   if (!dob || !(bw > 0)) return null;
+  var who = _claimsPaed(p) ? "มีเด็กน้ำหนัก " + bw / 1000 + " kg เกิดวันที่ " : "มีเด็ก BW " + bw + " g เกิดวันที่ ";
   var todayKey = _wardDateKey();
   var hiddenId = "", otherWardId = "";
   for (var i = 1; i < data.length; i++) {
@@ -5434,17 +5480,17 @@ function _possibleDuplicate(data, p, seesArchive, scope) {
       continue;
     }
     var bed = _normBed(r[10]);
-    return { matchedId: String(r[0]), message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว: " +
+    return { matchedId: String(r[0]), message: who + dob + " อยู่ในระบบแล้ว: " +
       String(r[1] || r[2] || "—") + " (" + _readStatus(r[9]) + " " +
       (bed ? "เตียง " + _bedLabelOf(bed) : "ยังไม่ระบุเตียง") + " ID " + String(r[0]) + ") " +
       "ถ้าเป็นคนเดียวกัน ให้เปิด record เดิมแทนการลงทะเบียนใหม่" };
   }
   if (otherWardId) {
-    return { matchedId: otherWardId, message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว " +
+    return { matchedId: otherWardId, message: who + dob + " อยู่ในระบบแล้ว " +
       "ในหออื่น ถ้าอาจเป็นคนเดียวกัน ให้ถามหอนั้นหรือ admin ก่อนลงทะเบียน" };
   }
   if (!hiddenId) return null;
-  return { matchedId: hiddenId, message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว " +
+  return { matchedId: hiddenId, message: who + dob + " อยู่ในระบบแล้ว " +
     "แต่เป็น record เก่าที่พ้นช่วงที่หอเปิดดูได้ ถ้าอาจเป็นคนเดียวกัน ให้ถาม admin ก่อนลงทะเบียน" };
 }
 
@@ -5776,10 +5822,17 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // record's orders are then re-saved under the new set (design D3).
     var ruleSet = _ruleSetOf(m.dob, m.admissionDate);
     var storedSet = stored ? _storedRuleSet(stored) : "";
-    // A stored set this version does not hold stays as it is, whoever edits.
-    if (storedSet && !_ruleSetIsKnown(storedSet)) {
+    // An older child's record (PAED_SET) keeps its set for the admission, whoever edits; a new record is one
+    // when its form says so. No edit turns a newborn record into one, or back.
+    if (storedSet === PAED_SET || (!stored && _claimsPaed(p))) {
+      ruleSet = PAED_SET;
+    } else if (storedSet && !_ruleSetIsKnown(storedSet)) {
+      // A stored set this version does not hold stays as it is, whoever edits.
       if (scope !== null) throw _codedError(RULE_SET_UNKNOWN_EDIT_MSG, "RuleSet", false);
       ruleSet = storedSet;
+    }
+    if (_claimsPaed(p) !== (ruleSet === PAED_SET)) {
+      throw _codedError(ruleSet === PAED_SET ? PAED_STALE_MSG : PAED_SET_FIXED_MSG, "RuleSet", false);
     }
     // While the switch is closed, an edit that leaves both dates as stored leaves the set as stored too: a
     // bed move or a discharge must not be refused because the dates now derive a closed set (Vera, 2026-12-23).
@@ -5796,13 +5849,14 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // and passes, and so does a corrected date or GA on a record already past the line,
     // unless it makes the child older still. A record that was on no ward
     // is asked as a new one.
+    if (ruleSet === PAED_SET) _checkPaedRecord(m);
     var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
     var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
     var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;
     var ageDays = function (dob, on) { return Date.parse(_fmtDate(on || "")) - Date.parse(_fmtDate(dob || "")); };
     var ageStands = fromAWard && (sameAge || (newLine === true && _pastNewbornLine(stored[6], stored[7], stored[4]) === true
       && ageDays(m.dob, m.admissionDate) <= ageDays(stored[6], stored[7])));
-    if (!ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
+    if (ruleSet !== PAED_SET && !ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
       throw _codedError(OLDER_CHILD_MSG, "OlderChild", false);
     }
     _checkPatientText(m, stored);

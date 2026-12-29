@@ -194,7 +194,7 @@ function TestTag({ p }) {
 function WardTile({ label, sub, list, log, today, onPick, trial = false }) {
   // D.needsEntryOn, as the ward's own Needs entry tile: a No TPN infant is
   // asked every 3 days (Pp, 2026-11-14), so this is not active − logged.
-  const needs  = list.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length;
+  const needs  = list.filter(p => D_R.entryAskedOf(p, log[p.sessionId], today)).length;
   return (
     <button className="ward-tile" onClick={onPick}
       style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6,
@@ -357,7 +357,7 @@ function WardGate({ patients, log, today, onPick, onPrintList, wards = null, use
         {/* สก.'s wards sit behind one tile: an account sees the ones it holds and has not pinned. */}
         {sk.length > 0 && (
           <SkWards cells={sk.map(cell)} active={skList.length} startOpen={plain.length + pinned.length === 0}
-            needs={skList.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length} />
+            needs={skList.filter(p => D_R.entryAskedOf(p, log[p.sessionId], today)).length} />
         )}
         {/* The test area (Pp, 2026-11-14; closed 2026-12-23), or the records the server holds with no
             bed, which no other tile reaches. No Print order: neither kind prints for the pharmacy. */}
@@ -418,7 +418,8 @@ function wardTpnFlagText(f, r) {
     case "noTpn": return {
       text: "No TPN",
       title: `คำสั่งล่าสุดไม่มี TPN · คำสั่งล่าสุดที่มี TPN ${wtpnDayMonth(r.lastTpnDate)} · อยู่ในหน้านี้ถึง ${wtpnDayMonth(r.listedUntil)}` };
-    case "ruleSet": return { text: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของรายนี้", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ เลยไม่ได้ตรวจค่าให้" };
+    case "ruleSet": if (r && D_R.isOlderChild(r.p)) return { text: "เด็กโต · สั่ง TPN บนกระดาษ", title: D_R.OLDER_CHILD_NOTICE.title };
+      return { text: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของรายนี้", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ เลยไม่ได้ตรวจค่าให้" };
     default: return { text: f.key, title: "" };
   }
 }
@@ -452,7 +453,19 @@ function wtpnSubmitted(r, today) {
   const day = ago === 0 ? "วันนี้" : ago === 1 ? "เมื่อวาน" : wtpnDayMonth(date);
   return day + time;
 }
+// An older child's line on the lists (data.js isOlderChild): the age today and the weight at the start, in kg.
+function olderWho(p) {
+  return { age: D_R.ageLabel(p.dob, D_R.todayLocal()) || "—", kg: D_R.kgLabel(p.bw) };
+}
+function WhoMeta({ p }) {
+  if (D_R.isOlderChild(p)) {
+    const o = olderWho(p);
+    return <span className="pmc-meta"><span className="num">{o.age}</span> · <span className="num">{o.kg}</span> kg</span>;
+  }
+  return <span className="pmc-meta"><span className="num">{D_R.fmtGA(p.ga)}</span> wk · <span className="num">{p.bw.toLocaleString()}</span> g</span>;
+}
 function wtpnWho(p) {
+  if (D_R.isOlderChild(p)) { const o = olderWho(p); return `อายุ ${o.age} · ${o.kg} kg`; }
   const admit = D_R.admissionDol(p);
   return `GA ${D_R.fmtGA(p.ga)} · BW ${Number(p.bw || 0).toLocaleString("en-US")} g${admit > 1 ? ` · admit DOL ${admit}` : ""}`;
 }
@@ -880,7 +893,7 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
   // Those the ward's Needs entry list shows (D.needsEntryOn). A No TPN infant
   // inside its 3 days, with no draft started today, is not listed and not
   // waiting: nothing is due today.
-  const waiting = active.filter(p => D_R.needsEntryOn(log[p.sessionId], today)).length;
+  const waiting = active.filter(p => D_R.entryAskedOf(p, log[p.sessionId], today)).length;
   // The rest of those not listed: No TPN, nothing due until their 3 days are
   // up. Named under the list so Submitted + waiting + these = the header's
   // "จาก N ราย" (Vera, 2026-11-14).
@@ -1197,7 +1210,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
   // order carries the feeds-below critical (D.needsEntryOn; Pp, 2026-11-14).
   // The Needs entry tile, its list and the NEEDS ENTRY badge read this one set.
   const needsSet = new Set(
-    wardPatients.filter(p => isActivePatient(p) && D_R.needsEntryOn(log[p.sessionId], today)).map(p => p.sessionId)
+    wardPatients.filter(p => isActivePatient(p) && D_R.entryAskedOf(p, log[p.sessionId], today)).map(p => p.sessionId)
   );
   // A draft today and no Submitted order today: the Draft tile, its list and
   // the DRAFT badge (Pp, 2026-11-14: the tile replaces Total sessions).
@@ -1405,6 +1418,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
           const hasToday  = loggedSet.has(p.sessionId);
           const draftToday = draftSet.has(p.sessionId);
           const needsToday = needsSet.has(p.sessionId);
+          const older = D_R.isOlderChild(p);
 
           return (
             <div key={p.sessionId}
@@ -1420,7 +1434,8 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                       were two identical cards on the phones nurses use
                       (2026-09-11 review, F9; desktop table + picker had it). */}
                   {p.twinSuffix && <span className="pmc-twin chip" style={{ fontSize: 11, fontWeight: 700 }}>{multiplesLabel(p)}</span>}
-                  <span className="pmc-dol">DOL {dol}</span>
+                  {/* An older child has no DOL: its age is in the row below. */}
+                  {!older && <span className="pmc-dol">DOL {dol}</span>}
                 </div>
                 <StatusChipButton p={p} onOpen={openStatus} />
               </div>
@@ -1428,10 +1443,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
               {/* Row 2: bed + GA · BW. The bed is the ⇄ button too. */}
               <div className="pmc-row">
                 <BedChipButton p={p} onOpen={openTransfer} />
-                <span className="pmc-meta">
-                  <span className="num">{D_R.fmtGA(p.ga)}</span> wk ·{" "}
-                  <span className="num">{p.bw.toLocaleString()}</span> g
-                </span>
+                <WhoMeta p={p} />
               </div>
 
               {/* Diagnosis */}
@@ -1439,6 +1451,9 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
 
               {/* Row 3: weight stats + log badge */}
               <div className="pmc-row pmc-stats">
+                {/* Grams and Δ from birth weight are the newborn's reading.
+                    An older child's kilograms are in the row above. */}
+                {!older && <>
                 <span>
                   <span className="pmc-lbl">Wt</span>
                   <span className="num">{last?.w?.toLocaleString() || "—"}</span> g
@@ -1449,6 +1464,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                     ? <><span className="num">{delta >= 0 ? "+" : ""}{delta}</span> g ({D_R.displayNum(deltaPct, 1)}%)</>
                     : <span className="num">—</span>}
                 </span>
+                </>}
                 {/* Today's entry, stated outright rather than as a quiet grey
                     hint — this is the one thing the round asks of the list. */}
                 {/* None for a No TPN infant inside its 3 days: nothing is due
@@ -1518,7 +1534,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                   <StatusChipButton p={p} onOpen={openStatus} />
                 </div>
                 <div className="pmc-row">
-                  <span className="pmc-meta"><span className="num">{D_R.fmtGA(p.ga)}</span> wk · <span className="num">{p.bw.toLocaleString()}</span> g</span>
+                  <WhoMeta p={p} />
                 </div>
                 {p.diagnosis && <div className="pmc-diagnosis">{p.diagnosis}</div>}
                 {/* Edit, as the desktop archive row has: it is how an infant
@@ -1602,6 +1618,8 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
               const lastEntry = entries[entries.length - 1];
               const hasToday  = loggedSet.has(p.sessionId);
               const draftToday = draftSet.has(p.sessionId);
+              // An older child (สก., 2026-12-29) has no GA, PMA or DOL to show, and no order to weigh against.
+              const olderRow = D_R.isOlderChild(p);
               const needsToday = needsSet.has(p.sessionId);
               const isSelected = p.sessionId === activeId;
 
@@ -1617,18 +1635,22 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{D_R.patientName(p) || "—"}<TestTag p={p} /></div>
                     {p.twinSuffix && <div style={{ fontSize: 10.5, color: "var(--ink-3)" }}>{multiplesLabel(p)}</div>}
                   </td>
+                  {olderRow ? (
+                    <td className="num older-age" colSpan={2} style={{ fontWeight: 600, color: "var(--brand-2)" }}>{olderWho(p).age}</td>
+                  ) : (<>
                   <td className="num" style={{ fontWeight: 600, color: "var(--brand-2)" }}>
                     {D_R.fmtGA(p.ga)}
                   </td>
                   <td className="num" style={{ fontWeight: 600, color: "var(--ok)" }}>
                     {D_R.fmtGA(D_R.pmaShort(p.ga, dol))}
                   </td>
-                  <td className="num">{p.bw.toLocaleString()}</td>
+                  </>)}
+                  <td className="num">{olderRow ? `${olderWho(p).kg} kg` : p.bw.toLocaleString()}</td>
                   <td style={{ color: "var(--ink-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.diagnosis}</td>
-                  <td className="num" style={{ fontWeight: 700, color: "var(--brand-2)", fontSize: 15 }}>{dol}</td>
-                  <td className="num">{last ? `${last.w.toLocaleString()} g` : "—"}</td>
-                  <td className="num" style={{ color: !last ? "var(--ink-3)" : deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)", fontWeight: 600 }}>
-                    {last ? <>
+                  <td className="num" style={{ fontWeight: 700, color: "var(--brand-2)", fontSize: 15 }}>{olderRow ? "—" : dol}</td>
+                  <td className="num">{olderRow ? "—" : last ? `${last.w.toLocaleString()} g` : "—"}</td>
+                  <td className="num" style={{ color: olderRow || !last ? "var(--ink-3)" : deltaPct < -10 ? "var(--crit)" : deltaPct < 0 ? "var(--warn-ink)" : "var(--ok)", fontWeight: 600 }}>
+                    {last && !olderRow ? <>
                       {delta >= 0 ? "+" : ""}{delta} g
                       <span style={{ fontWeight: 400, color: "var(--ink-3)", fontSize: 11, marginLeft: 3 }}>({D_R.displayNum(deltaPct, 1)}%)</span>
                     </> : "—"}
@@ -1685,9 +1707,11 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
                   onClick={() => onSelect(p.sessionId)}>
                 <td><BedChip p={p} stacked /></td>
                 <td style={{ fontWeight: 600, fontSize: 13 }}>{D_R.patientName(p) || "—"}<TestTag p={p} /></td>
+                {D_R.isOlderChild(p) ? <td className="num older-age" colSpan={2}>{olderWho(p).age}</td> : (<>
                 <td className="num">{D_R.fmtGA(p.ga)}</td>
                 <td className="num">{D_R.fmtGA(D_R.pmaShort(p.ga, D_R.liveDol(p)))}</td>
-                <td className="num">{p.bw.toLocaleString()}</td>
+                </>)}
+                <td className="num">{D_R.isOlderChild(p) ? `${olderWho(p).kg} kg` : p.bw.toLocaleString()}</td>
                 <td style={{ color: "var(--ink-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.diagnosis}</td>
                 {/* DOL · Wt now · Δ birth — three columns, matching the 11 in
                     <thead>. colSpan 4 pushed Status and the actions cell one
@@ -1741,7 +1765,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       {editPatient      && <EditPatientModal patient={editPatient} patients={patients} onClose={() => setEditPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} onDelete={onDelete}
         canDeleteHop={role === "doctor" || role === "admin"} />}
-      {transferPatient  && <TransferBedModal patient={transferPatient} patients={patients} onClose={() => setTransferPatient(null)}
+      {transferPatient  && <TransferBedModal patient={transferPatient} patients={patients} wards={heldWards(wards).map(w => w.key)} onClose={() => setTransferPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} />}
       {statusPatient    && <StatusModal patient={statusPatient} patients={patients} onClose={() => setStatusPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} />}
@@ -2045,6 +2069,114 @@ function PnIndicationFields({ indication, onIndication, liverDx, onLiverDx, rena
   );
 }
 
+// ── สก.'s Ward and Bed (2026-12-29) ──────────────────────────────
+// สก. asked for a Ward list and a Bed number 1–40, read together as "สก 15B-1", in place of one list of every
+// bed: thirteen runs of forty would be 520 lines. The record still holds "<prefix> <n>" (data.js normalizeBed).
+// `value` is the bed the form opened on; `onChange` gets the bed, or "" while the number is no bed of the ward.
+function SkBedFields({ value, onChange, wards, occupancy, quietTaken = false }) {
+  const runs = React.useMemo(() => D_R.groupBedRuns(wards), [wards]);
+  const start = D_R.normalizeBed(value).match(/^(\S+) (\d+)$/);
+  const [run, setRun] = React.useState(start && runs.some(r => r.prefix === start[1]) ? start[1] : (runs[0] || {}).prefix || "");
+  const [no, setNo] = React.useState(start ? start[2] : "");
+  const topOf = (prefix) => (runs.find(r => r.prefix === prefix) || {}).count || 0;
+  const bedOf = (prefix, v) => (/^\d+$/.test(String(v)) && Number(v) >= 1 && Number(v) <= topOf(prefix) ? `${prefix} ${Number(v)}` : "");
+  const bed = bedOf(run, no);
+  const holder = bed && occupancy ? occupancy.get(bed) : null;
+  const pick = (prefix, v) => { setRun(prefix); setNo(v); onChange(bedOf(prefix, v)); };
+  // A ward picked from the list starts on its first free bed, as New session does.
+  const firstFree = (prefix) => {
+    const b = D_R.BED_OPTIONS.find(x => D_R.bedWard(x) === prefix && !(occupancy && occupancy.get(x)));
+    return b ? b.slice(prefix.length + 1) : "";
+  };
+  const max = topOf(run);
+  return (
+    <div className="row-2">
+      <div className="field">
+        <label>Ward</label>
+        <select className="sel" value={run} onChange={e => pick(e.target.value, firstFree(e.target.value))}>
+          {runs.map(r => <option key={r.prefix} value={r.prefix}>{r.label}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label>Bed <span className="bed-range" style={{ fontWeight: 400, color: "var(--ink-3)" }}>1–{max}</span></label>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <input type="number" inputMode="numeric" className="inp" min={1} max={max} step={1} style={{ flex: 1 }}
+            value={no} onChange={e => pick(run, e.target.value.trim())} placeholder="เลขเตียง" />
+          <span className="bed-reads num" style={{ fontSize: 13, fontWeight: 600, color: "var(--brand-2)", whiteSpace: "nowrap" }}>{bed ? D_R.bedLabelOf(bed) : ""}</span>
+        </div>
+        {no !== "" && !bed && (
+          <div style={{ fontSize: 11, color: "var(--crit)", marginTop: 4 }}>วอร์ดนี้มีเตียง 1–{max}</div>
+        )}
+        {holder && !quietTaken && (
+          <div style={{ fontSize: 11, color: "var(--crit)", marginTop: 4 }}>{D_R.bedTakenMsg(bed, holder)}</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── An older child's own fields (สก., 2026-12-29) ─────────────────
+// What สก. asked for in place of Birth weight, GA, Multiples and DOL at admit: the weight, height and HC at the
+// start of the stay, and a date of birth whose age is worked out in years and months. `f` holds what is typed
+// (weightKg, sex, admitDate, dob, heightCm, hcCm); `on` takes the part that changed. New session and Edit share it.
+function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
+  const age = D_R.ageLabel(f.dob, today);
+  return (
+    <>
+      <div className="row-2">
+        <div className="field">
+          <label>Weight at start <span className="unit">(kg)</span></label>
+          <input type="number" min="0" step="0.01" inputMode="decimal" className="inp" value={f.weightKg}
+            onChange={e => on({ weightKg: e.target.value })} placeholder="0" />
+        </div>
+        <div className="field">
+          <label>Sex</label>
+          <select className="sel" value={f.sex} onChange={e => on({ sex: e.target.value })}>
+            {f.sex === "" && <option value="">— เลือก —</option>}
+            <option value="boys">Male</option><option value="girls">Female</option>
+          </select>
+        </div>
+      </div>
+      <div style={{ height: 10 }} />
+      <div className="row-2">
+        <div className="field">
+          <label>Admit date</label>
+          <input type="date" className="inp" max={today} min={D_R.ADMIT_DATE_MIN}
+            value={f.admitDate} onChange={e => on({ admitDate: e.target.value })} />
+          <AdmitDateIssue issue={admitIssue} correction={admitCE} onFix={(d) => on({ admitDate: d })} />
+        </div>
+        <div className="field">
+          <label>Date of birth</label>
+          <input type="date" className="inp" max={f.admitDate || today} min={D_R.ADMIT_DATE_MIN}
+            value={f.dob} onChange={e => on({ dob: e.target.value })} />
+          {age && <div className="age-reads" style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 4 }}>อายุ {age}</div>}
+        </div>
+      </div>
+      <div style={{ height: 10 }} />
+      <div className="row-2">
+        <div className="field">
+          <label>Height at start <span className="unit">(cm)</span></label>
+          <input type="number" min="0" step={0.1} inputMode="decimal" className="inp" value={f.heightCm}
+            onChange={e => on({ heightCm: e.target.value })} placeholder="0" />
+        </div>
+        <div className="field">
+          <label>HC at start <span className="unit">(cm)</span></label>
+          <input type="number" min="0" step={0.1} inputMode="decimal" className="inp" value={f.hcCm}
+            onChange={e => on({ hcCm: e.target.value })} placeholder="0" />
+        </div>
+      </div>
+    </>
+  );
+}
+// The start of an older child's stay as the record keeps it: grams, and the admission date beside the row.
+function olderChildStartRow(f) {
+  return { dol: 1, w: D_R.kgToGrams(f.weightKg), l: Number(f.heightCm) || null, hc: Number(f.hcCm) || null, date: f.admitDate };
+}
+// A red line under the form for what is wrong; what is only missing is said beside the button.
+function olderChildIssueShown(issue) {
+  return issue && !/^กรอก/.test(issue) ? issue : "";
+}
+
 function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   const today = D_R.todayLocal();   // local date, not UTC
   // ชื่อ + นามสกุล, two characters each (NameFields). Registration needs both.
@@ -2090,6 +2222,18 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   const [renalDx, setRenalDx]   = React.useState(false);
   const [admitDate, setAdmitDate] = React.useState(today);
   const [admitDol, setAdmitDol]   = React.useState(1);
+  // A ward of สก. has two forms (2026-12-29): เด็กโต, the one สก. asked for and the one it opens on, and Newborn,
+  // for a child under the newborn line, who still needs a GA and a birth weight. NICU and SCN have the one form.
+  const skWard = !!(D_R.wardByKey(ward) || {}).group;
+  const [mode, setMode] = React.useState(skWard ? "older" : "newborn");
+  const older = skWard && mode === "older";
+  const [oc, setOc] = React.useState({ weightKg: "", dob: "", heightCm: "", hcCm: "" });
+  const olderForm = { ...oc, sex, admitDate };
+  const onOlder = (part) => {
+    if ("sex" in part) setSex(part.sex);
+    if ("admitDate" in part) setAdmitDate(part.admitDate);
+    setOc(o => ({ ...o, ...Object.fromEntries(Object.entries(part).filter(([k]) => k in o)) }));
+  };
   // Nothing checked this date until 2026-09-23, and it is the anchor for every
   // DOL, PMA and DOL-indexed target the app computes. A blank, future or
   // Buddhist-era year (2569 for 2026 — the single likeliest typo on a ward
@@ -2131,11 +2275,22 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   }, [admitDate, admitDol]);
   // สก. takes no child past the newborn line (data.js olderChildStop). Asked once the GA is in: a preterm infant
   // over 28 days may still be under 44 weeks. The server refuses it too.
-  const olderStop = gaW !== "" && !admitIssue ? D_R.olderChildStop({ currentBed: bed, dob, admissionDate: admitDate, ga }) : "";
-  const canSubmit = nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue && !olderStop
-    && (D_R.TEST_AREA_OPEN || !!D_R.normalizeBed(bed));
+  const olderStop = !older && gaW !== "" && !admitIssue ? D_R.olderChildStop({ currentBed: bed, dob, admissionDate: admitDate, ga }) : "";
+  const olderIssue = older ? D_R.olderChildFormIssue({ weightKg: oc.weightKg, dob: oc.dob, admissionDate: admitDate, heightCm: oc.heightCm, hcCm: oc.hcCm }) : "";
+  const bedOk = D_R.TEST_AREA_OPEN && !skWard ? true : !!D_R.normalizeBed(bed);
+  const canSubmit = older
+    ? nameOk && sex !== "" && !olderIssue && !bedTaken && !admitIssue && !!D_R.normalizeBed(bed)
+    : nameOk && bw > 0 && gaW !== "" && sex !== "" && !bedTaken && !admitIssue && !olderStop && bedOk;
 
-  const registerPayload = () => ({
+  // An older child's record: the set it is filed under, the weight in grams, no GA and no twin letter.
+  const olderPayload = () => ({
+    sessionId, name, initials, bw: D_R.kgToGrams(oc.weightKg), ga: 0, twinSuffix: "", multiplesCount: 0, sex,
+    currentBed: D_R.normalizeBed(bed), diagnosis: dx, status: "Active",
+    pnIndication, liverDysfunction: liverDx, renalDysfunction: renalDx,
+    admissionDate: admitDate, dob: oc.dob, ruleSet: D_R.OLDER_CHILD_SET,
+    weights: [olderChildStartRow(olderForm)],
+  });
+  const newbornPayload = () => ({
     sessionId, name, initials, bw, ga, twinSuffix: twin,
     multiplesCount: twin ? (parseInt(multiplesCount) || 0) : 0, sex,
     currentBed: D_R.normalizeBed(bed), diagnosis: dx, status: "Active",
@@ -2149,6 +2304,7 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
     // (2026-09-24). DOL comes from `dob`, never from this row.
     weights: [{ dol: 1, w: bw, l: len || null, hc: hc || null }],
   });
+  const registerPayload = () => (older ? olderPayload() : newbornPayload());
 
   return (
     <div className="picker-backdrop" onClick={onClose} data-back-confirm="Register new session">
@@ -2158,8 +2314,27 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           <button className="icon-btn" onClick={onClose}><Icon name="x" size={14} /></button>
         </div>
         <div style={{ padding: 18 }}>
+          {skWard && (
+            <div className="seg reg-mode" role="group" aria-label="เลือกฟอร์ม" style={{ marginBottom: 12 }}>
+              <button type="button" className={older ? "on" : ""} onClick={() => setMode("older")}>เด็กโต</button>
+              <button type="button" className={older ? "" : "on"} onClick={() => setMode("newborn")}>Newborn</button>
+            </div>
+          )}
           <NameFields value={nameIn} onChange={setNameIn} />
           <div style={{ height: 10 }} />
+          {older && (
+            <>
+              <OlderChildFields f={olderForm} on={onOlder} today={today} admitIssue={admitIssue} admitCE={admitCE} />
+              <div style={{ height: 10 }} />
+              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} />
+              <div style={{ height: 10 }} />
+              <div className="field">
+                <label>Diagnosis</label>
+                <input className="inp" value={dx} onChange={e => setDx(e.target.value)} placeholder="Short bowel · Intestinal failure …" />
+              </div>
+            </>
+          )}
+          {!older && (<>
           <div className="row-2 pair-row">
             <div className="field">
               <label>Multiples <span className="unit">(optional)</span></label>
@@ -2244,6 +2419,17 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
             </div>
           </div>
           <div style={{ height: 10 }} />
+          {skWard && (
+            <>
+              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} />
+              <div style={{ height: 10 }} />
+              <div className="field">
+                <label>Diagnosis</label>
+                <input className="inp" value={dx} onChange={e => setDx(e.target.value)} placeholder="ELBW · RDS …" />
+              </div>
+            </>
+          )}
+          {!skWard && (
           <div className="row-2">
             <div className="field">
               <label>Bed</label>
@@ -2264,9 +2450,12 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
               <input className="inp" value={dx} onChange={e => setDx(e.target.value)} placeholder="ELBW · RDS …" />
             </div>
           </div>
+          )}
+          </>)}
           <PnIndicationFields indication={pnIndication} onIndication={setPnIndication}
             liverDx={liverDx} onLiverDx={setLiverDx} renalDx={renalDx} onRenalDx={setRenalDx} />
           {olderStop && <div className="older-child-stop" role="alert" style={{ marginTop: 14, fontSize: 13, lineHeight: 1.55, color: "var(--crit)" }}>{olderStop}</div>}
+          {olderChildIssueShown(olderIssue) && <div className="older-child-issue" role="alert" style={{ marginTop: 14, fontSize: 13, lineHeight: 1.55, color: "var(--crit)" }}>{olderIssue}</div>}
           {submitError && <div style={{ marginTop: 14 }}><SubmitError error={submitError} /></div>}
           {duplicateAskedFor(registerPayload()) && (
             <div className="duplicate-ask" role="group" style={{ marginTop: 8, padding: "8px 12px", border: "1px solid var(--warn-line, var(--line-2))",
@@ -2280,10 +2469,11 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 }}>
             {!canSubmit && (
               <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" }}>
-                {bedTaken || (!D_R.TEST_AREA_OPEN && !D_R.normalizeBed(bed)) ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
-                : olderStop ? "รายนี้ยังลงทะเบียนที่วอร์ดนี้ไม่ได้"
+                {bedTaken || !bedOk ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
+                : olderStop ? "รายนี้เกินเส้น newborn ให้กดเลือกฟอร์มเด็กโตด้านบน"
                 : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้"
                 : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน"
+                : older ? (olderChildIssueShown(olderIssue) ? "แก้ช่องที่ขึ้นข้อความสีแดงก่อนลงทะเบียน" : olderIssue || "เลือกเพศก่อนลงทะเบียน")
                 : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"}
               </span>
             )}
@@ -2355,8 +2545,8 @@ function PatientPicker({ patients, activeId, onSelect, onClose }) {
                     already show (multiplesLabel above); this is the one place it was missing. */}
                 {p.twinSuffix && <span style={{ display: "block", fontSize: 10.5, color: "var(--ink-3)" }}>{multiplesLabel(p)}</span>}
               </span>
-              <span className="mono" style={{ fontSize: 12, color: "var(--brand-2)", fontWeight: 600 }}>{D_R.fmtGA(p.ga)}</span>
-              <span className="mono" style={{ fontSize: 12, color: "var(--ink-2)" }}>{p.bw.toLocaleString()}g</span>
+              <span className="mono" style={{ fontSize: 12, color: "var(--brand-2)", fontWeight: 600 }}>{D_R.isOlderChild(p) ? olderWho(p).age : D_R.fmtGA(p.ga)}</span>
+              <span className="mono" style={{ fontSize: 12, color: "var(--ink-2)" }}>{D_R.isOlderChild(p) ? `${olderWho(p).kg} kg` : `${p.bw.toLocaleString()}g`}</span>
               <span style={{ color: "var(--ink-3)", fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.diagnosis || "—"}</span>
             </div>
           ))}
@@ -2369,7 +2559,100 @@ function PatientPicker({ patients, activeId, onSelect, onClose }) {
   );
 }
 
-function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, mergeBaseFor, canDeleteHop = false }) {
+// Edit of an older child's record (data.js isOlderChild): the fields its form registered, and nothing of the
+// newborn record's GA, DOL or growth rows. The bed and the status are changed from the ward list's two chips
+// (Transfer, Status), as for every record.
+function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFor }) {
+  const today = D_R.todayLocal();
+  const storedName = D_R.splitPatientName(patient.name);
+  const [nameIn, setNameIn] = React.useState(storedName
+    ? { first: storedName.first, last: storedName.last, foreign: storedName.foreign }
+    : { first: "", last: "", foreign: false });
+  const nameOk      = D_R.nameComplete(nameIn.first, nameIn.last, nameIn.foreign);
+  const nameKept    = !storedName && !nameIn.first && !nameIn.last;
+  const start = (patient.weights || [])[0] || {};
+  const sexKnown = patient.sex === "boys" || patient.sex === "girls";
+  const [f, setF] = React.useState({
+    weightKg: patient.bw > 0 ? D_R.kgLabel(patient.bw) : "", sex: sexKnown ? patient.sex : "",
+    admitDate: patient.admissionDate || "", dob: patient.dob || "",
+    heightCm: start.l ? String(start.l) : "", hcCm: start.hc ? String(start.hc) : "",
+  });
+  const on = (part) => setF(o => ({ ...o, ...part }));
+  const [dx, setDx]             = React.useState(patient.diagnosis || "");
+  const [pnIndication, setPnIndication] = React.useState(patient.pnIndication || "");
+  const [liverDx, setLiverDx]   = React.useState(patient.liverDysfunction === true);
+  const [renalDx, setRenalDx]   = React.useState(patient.renalDysfunction === true);
+  const admitIssue = D_R.admissionDateIssue(f.admitDate, today);
+  const admitCE    = D_R.toChristianEraDateStr(f.admitDate, today);
+  const mergeBase  = useMergeBase(mergeBaseFor, patient.sessionId);
+  const { busy, error: submitError, submit } = useModalSubmit(onSubmit, onClose);
+  const issue = D_R.olderChildFormIssue({ weightKg: f.weightKg, dob: f.dob, admissionDate: f.admitDate, heightCm: f.heightCm, hcCm: f.hcCm });
+  const canSave = (nameOk || nameKept) && f.sex !== "" && !issue && !admitIssue;
+  const save = () => {
+    const named = nameOk
+      ? { name: D_R.composePatientName(nameIn.first, nameIn.last, nameIn.foreign), initials: D_R.nameInitials(nameIn.first, nameIn.last) }
+      : {};
+    // The start row follows the corrected weight, height and HC; any later row stays as it is.
+    const rows = patient.weights || [];
+    const weights = [{ ...(rows[0] || {}), ...olderChildStartRow(f) }, ...rows.slice(1)];
+    submit({
+      ...patient, ...named,
+      bw: D_R.kgToGrams(f.weightKg), ga: 0, twinSuffix: "", multiplesCount: 0, sex: f.sex,
+      diagnosis: dx, pnIndication, liverDysfunction: liverDx, renalDysfunction: renalDx,
+      admissionDate: f.admitDate, dob: f.dob, ruleSet: D_R.OLDER_CHILD_SET, weights,
+    }, mergeBase);
+  };
+  const handleDelete = () => {
+    if (!onDelete) return;
+    const label = D_R.patientName(patient) || patient.sessionId;
+    window.NEOFEED_ASK.askThen(
+      `ลบ session ${label} ถาวรใช่หรือไม่? ข้อมูลผู้ป่วยและบันทึกประจำวันทั้งหมดของ session นี้จะถูกลบออกจากระบบ — การลบนี้ไม่สามารถย้อนกลับได้`,
+      () => { onDelete(patient); onClose(); });
+  };
+  return (
+    <div className="picker-backdrop" onClick={onClose} data-back-confirm="Edit session">
+      <div className="picker" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
+        <div className="picker-h" style={{ justifyContent: "space-between" }}>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>Edit session · {patient.sessionId}</div>
+          <button className="icon-btn" onClick={onClose}><Icon name="x" size={14} /></button>
+        </div>
+        <div style={{ padding: 18 }}>
+          <NameFields value={nameIn} onChange={setNameIn} />
+          <div style={{ height: 10 }} />
+          <OlderChildFields f={f} on={on} today={today} admitIssue={admitIssue} admitCE={admitCE} />
+          <div style={{ height: 10 }} />
+          <div className="field">
+            <label>Diagnosis</label>
+            <input className="inp" value={dx} onChange={e => setDx(e.target.value)} />
+          </div>
+          <PnIndicationFields indication={pnIndication} onIndication={setPnIndication}
+            liverDx={liverDx} onLiverDx={setLiverDx} renalDx={renalDx} onRenalDx={setRenalDx} />
+          <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 10 }}>
+            เตียง {D_R.bedLabelOf(patient.currentBed) || "—"} · ย้ายเตียงหรือ discharge กดที่ป้ายเตียงและป้ายสถานะในรายชื่อวอร์ด
+          </div>
+          {olderChildIssueShown(issue) && <div className="older-child-issue" role="alert" style={{ marginTop: 14, fontSize: 13, lineHeight: 1.55, color: "var(--crit)" }}>{issue}</div>}
+          <SubmitError error={submitError} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+            {onDelete && (
+              <button className="btn" style={{ marginRight: "auto", color: "var(--crit)", borderColor: "var(--crit-line)" }}
+                onClick={handleDelete} disabled={busy}>
+                <Icon name="trash" size={14} color="var(--crit)" /> Delete session
+              </button>
+            )}
+            <button className="btn" onClick={onClose}>Cancel</button>
+            <button className="btn primary" disabled={!canSave || busy} onClick={save}><Icon name="save" size={14} color="#fff" /> {busy ? "กำลังบันทึก…" : "Save changes"}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Edit session. An older child's record opens its own modal; every other record the one below.
+function EditPatientModal(props) {
+  return D_R.isOlderChild(props.patient) ? <EditOlderChildModal {...props} /> : <EditNewbornModal {...props} />;
+}
+function EditNewbornModal({ patient, patients, onClose, onSubmit, onDelete, mergeBaseFor, canDeleteHop = false }) {
   const today = D_R.todayLocal();   // local date, not UTC
   // ชื่อ + นามสกุล (NameFields). A name already in the two-part form opens in
   // its two boxes and must stay complete. One from before 2026-09-25 — the
@@ -2784,7 +3067,10 @@ function EditPatientModal({ patient, patients, onClose, onSubmit, onDelete, merg
 // the next free number in a ward instead of making the user read down a
 // 30-entry dropdown for the first gap. The dropdown is still there for a
 // deliberate pick; occupied beds are disabled in both paths.
-function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
+function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor, wards = null }) {
+  // An older child of สก. (data.js isOlderChild) moves inside สก. only: the server refuses NICU and SCN
+  // (PAED_WARD_MSG). Its dialog is the form's own Ward list and bed number, over the wards the account holds.
+  const older = D_R.isOlderChild(patient);
   // Both sides normalized so a legacy "NICU 1-1" record preselects "NICU 1"
   // and re-picking that same bed still counts as "no change" (rather than
   // writing a spurious bedHistory hop from "NICU 1-1" to "NICU 1").
@@ -2857,14 +3143,26 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
         </div>
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
 
+          {older && (
+            <div className="older-transfer">
+              <div style={{ fontSize: 13, color: "var(--ink-2)", marginBottom: 10 }}>
+                ตอนนี้อยู่ <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed) || "—"}</span>
+              </div>
+              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} quietTaken />
+            </div>
+          )}
+
+          {!older && (
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ink-2)" }}>
             <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed) || "—"}</span>
             <span style={{ color: "var(--ink-3)" }}>→</span>
             <BedSelect value={bed} onChange={setBed} style={{ flex: 1 }} occupancy={occupancy} occupiedSelectable />
           </div>
+          )}
 
           {/* Next free running number per ward — one tap for the common
               NICU → SCN step-down. */}
+          {!older && (
           <div>
             <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginBottom: 6 }}>ย้ายไปเตียงว่างถัดไป</div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -2878,6 +3176,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
               ))}
             </div>
           </div>
+          )}
 
           {bedTaken && (
             <div style={{ fontSize: 11.5, color: "var(--crit)" }}>

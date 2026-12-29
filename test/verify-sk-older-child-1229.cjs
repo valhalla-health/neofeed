@@ -1,0 +1,299 @@
+// verify-sk-older-child-1229.cjs — สก.'s own registration form, and the older child it registers (Pp, 2026-12-29:
+// "เปิดลงทะเบียนก่อน", "ตาม สก ทั้งหมด"). สก. asked on 2026-12-23 and again on 2026-12-29: no Multiples, How many or
+// GA; Weight, Height and HC "at start"; a Date of birth with the age in years and months; a Ward list of thirteen
+// and a Bed number 1–40, read together as "สก 15B-1".
+//
+//   § 1  data.js: the Ward list as สก. sent it, beds 1–40, the age in years and months, kilograms, the form's refusals
+//   § 2  the set's name and its limits, the same in data.js and gas-backend.gs
+//   § 3  the backend: an older child is registered on สก. only, only while PAED_ENABLED is open, stays one, may be
+//        edited, moved within สก. and discharged by its doctor, and can have no order
+//   § 4  screens: the form from a ward of สก. and from NICU, the ward list's row, and the notice on a patient page
+//
+// Made-up children and accounts. § 4 needs the jsdom set in test/README.md.
+//
+// NEGATIVE CONTROL — red against the tree before this form (7a7aab4):
+//   git archive 7a7aab4 | tar -x -C /tmp/before-form && NEOFEED_TREE=/tmp/before-form node test/verify-sk-older-child-1229.cjs
+process.env.TZ = process.env.TZ || 'Asia/Bangkok';
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+const W = require('./ward-screens.cjs');
+const { boot, recorder, wardToday, addDays } = require('./gas-vm-sandbox.cjs');
+const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..'));
+const read = (f) => fs.readFileSync(path.join(TREE, f), 'utf8');
+const T = recorder('สก.: THE OLDER CHILD\'S REGISTRATION');
+const box = { console, Math, Date, JSON, Intl }; box.window = box; box.globalThis = box;
+vm.createContext(box); vm.runInContext(read('data.js'), box, { filename: 'data.js' });
+const D = box.NEOFEED_DATA;
+const TODAY = wardToday();
+const PWD = 'Sk-Ward-Password-1';
+// สก.'s list, in its order: [ward key, run prefix, the Ward list's words, a bed as people read it].
+const LIST = [
+  ['SK6', 'SK6', 'สก 6 (สามัญ/พิเศษ)', 'สก 6-1'], ['SK6', 'IPCCU', 'สก 6 (IPCCU)', 'IPCCU-1'], ['SK14B', 'SK14B', 'สก 14 (Ped Surgery)', 'สก 14-1'],
+  ['SK15A', 'SK15A', 'สก 15A', 'สก 15A-1'], ['SK15B', 'SK15B', 'สก 15B', 'สก 15B-1'], ['SK16A', 'SK16A', 'สก 16A', 'สก 16A-1'],
+  ['SK16B', 'SK16B', 'สก 16B', 'สก 16B-1'], ['SK17A', 'SK17A', 'สก 17A', 'สก 17A-1'], ['SK17B', 'SK17B', 'สก 17B', 'สก 17B-1'],
+  ['SK18A', 'SK18A', 'สก 18A', 'สก 18A-1'], ['SK18B', 'SK18B', 'สก 18B', 'สก 18B-1'], ['SKCVT', 'SKCVT', 'สก CVT', 'สก CVT-1'],
+  ['PICU', 'PICU', 'PICU', 'PICU-1'],
+];
+const SK_KEYS = [...new Set(LIST.map(r => r[0]))];
+
+if (typeof D.olderChildFormIssue !== 'function') { T.ok('0 data.js holds the older child\'s form', false); T.done(); process.exit(1); }
+
+T.section('§ 1 the Ward list, the beds, the age', () => {
+  T.eq('1.1 NICU, SCN, then สก.\'s wards in the order it sent', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...SK_KEYS]);
+  T.eq('1.2 the Ward list reads as สก. wrote it, thirteen lines', D.groupBedRuns().map(r => [r.ward, r.prefix, r.label]), LIST.map(r => r.slice(0, 3)));
+  T.eq('1.3 an account sees only the runs of the wards it holds', D.groupBedRuns(['NICU', 'SK6', 'PICU']).map(r => r.label), ['สก 6 (สามัญ/พิเศษ)', 'สก 6 (IPCCU)', 'PICU']);
+  T.eq('1.4 every run has beds 1 to 40, and no bed 41', LIST.map(r => D.BED_OPTIONS.filter(b => D.bedWard(b) === r[1])),
+    LIST.map(r => Array.from({ length: 40 }, (_, i) => `${r[1]} ${i + 1}`)));
+  T.eq('1.5 a bed reads as its ward and its number', LIST.map(r => D.bedLabelOf(r[1] + ' 1')), LIST.map(r => r[3]));
+  T.eq('1.6 bed 40 is a bed; "สก 15B-1" is how SK15B 1 reads', [D.normalizeBed('skcvt-40'), D.wardGroup('SKCVT 40'), D.bedLabelOf('SK15B 1')], ['SKCVT 40', 'SKCVT', 'สก 15B-1']);
+  T.eq('1.7 สก 14 keeps the key and the records of สก 14B', [D.wardByKey('SK14B').label, D.wardGroup('SK14B 3')], ['สก 14 (Ped Surgery)', 'SK14B']);
+  T.eq('1.8 NICU and SCN are as they were', ['NICU', 'SCN'].map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [20, 30]);
+  T.eq('1.9 the age in years and months', [['2021-09-30', '2026-12-29'], ['2024-02-29', '2025-02-28'], ['2024-02-29', '2025-03-01'], ['2025-12-29', '2026-12-29'], ['2026-11-30', '2026-12-29'], ['2026-12-01', '2026-12-29']]
+    .map(([a, b]) => D.ageLabel(a, b)), ['5 ปี 2 เดือน', '0 ปี 11 เดือน', '1 ปี 0 เดือน', '1 ปี 0 เดือน', '29 วัน', '28 วัน']);
+  T.eq('1.10 no age from a date that does not say, or a birth after the day asked', [D.ageLabel('', '2026-12-29'), D.ageLabel('2027-01-01', '2026-12-29')], ['', '']);
+  T.eq('1.11 kilograms on the screen, grams on the record', [D.kgToGrams('50'), D.kgToGrams('3.45'), D.kgToGrams(''), D.kgLabel(50000), D.kgLabel(3450), D.kgLabel(0)], [50000, 3450, 0, '50', '3.45', '—']);
+  const ok = { weightKg: 50, dob: '2020-01-01', admissionDate: '2026-12-29', heightCm: 120, hcCm: 50 };
+  const issue = (over) => D.olderChildFormIssue({ ...ok, ...over });
+  T.eq('1.12 a ten-year-old of 50 kg passes, with or without height and HC', [issue({}), issue({ heightCm: '', hcCm: '' })], ['', '']);
+  T.ok('1.13 no weight, 0 kg, and 50000 typed as grams are refused; 300 kg is the last weight taken',
+    [issue({ weightKg: '' }), issue({ weightKg: 0 }), issue({ weightKg: 50000 }), issue({ weightKg: 300.1 })].every(Boolean) && issue({ weightKg: 300 }) === '');
+  T.ok('1.14 no date of birth, a birth after the admission, 27 days old, and a birth before 2000 are refused; 28 days is taken',
+    [issue({ dob: '' }), issue({ dob: '2027-01-01' }), issue({ dob: '2026-12-02' }), issue({ dob: '1999-12-31' })].every(Boolean) && issue({ dob: '2026-12-01' }) === '');
+  T.ok('1.15 …and the 27-day-old is sent to the Newborn form', /Newborn/.test(issue({ dob: '2026-12-02' })));
+  T.ok('1.16 height above 250 cm and HC above 100 cm are refused, the edges are taken',
+    [issue({ heightCm: 250.1 }), issue({ hcCm: 100.1 })].every(Boolean) && issue({ heightCm: 250, hcCm: 100 }) === '');
+  T.eq('1.17 an older child is told by the stored set alone', [{ ruleSet: 'paed' }, { ruleSet: ' PAED ' }, { ruleSet: 'newborn' }, { ruleSet: '' }, {}, null].map(D.isOlderChild), [true, true, false, false, false, false]);
+  T.eq('1.18 …and this release holds no tables for it', [D.ruleSetKnown({ ruleSet: 'paed' }), [...D.RULE_SETS]], [false, ['newborn']]);
+});
+
+function backend() {
+  const g = boot({ src: path.join(TREE, 'gas-backend.gs') });
+  g.tok = {};
+  for (const [who, role, wards] of [['admin', 'admin', ''], ['doc', 'doctor', 'NICU,SCN'], ['sk', 'doctor', 'SK15A,SK15B'], ['nurse', 'nurse', 'SK15B']]) {
+    g.addStaff(who + '@kcmh.test', role, PWD, { wards });
+    g.tok[who] = g.session(who + '@kcmh.test', role);
+  }
+  g.as = (who, body) => g.post(Object.assign({ token: g.tok[who] }, body));
+  return g;
+}
+// An older child as the form sends it: the weight in grams, no GA, and the start of the stay as the first weight row.
+const child = (sid, bed, years, over) => Object.assign({ sessionId: sid, name: 'กข คง', initials: 'กค', bw: 20000 + Number(sid.slice(-2)), ga: 0, sex: 'girls',
+  dob: addDays(TODAY, -Math.round(years * 365.25)), admissionDate: TODAY, twinSuffix: '', status: 'Active', currentBed: bed, diagnosis: 'x',
+  weights: [{ dol: 1, w: 20000 + Number(sid.slice(-2)), l: 110, hc: 50, date: TODAY }], lengths: [], hcs: [], bedHistory: [], statusDate: '', multiplesCount: 0,
+  ruleSet: 'paed' }, over || {});
+const baby = (sid, bed, age, over) => Object.assign({ sessionId: sid, name: 'จฉ ชซ', initials: 'จช', bw: 3000 + Number(sid.slice(-2)), ga: 39, sex: 'boys',
+  dob: addDays(TODAY, -age), admissionDate: TODAY, twinSuffix: '', status: 'Active', currentBed: bed, diagnosis: 'x', weights: [{ dol: 1, w: 3000 }],
+  lengths: [], hcs: [], bedHistory: [], statusDate: '', multiplesCount: 0 }, over || {});
+const row = (g, sid) => g.rows('Patient_Registry').find(r => r[0] === sid);
+const ORDER = (extra) => Object.assign({ ts: TODAY, dol: 13, weight: 1600, fluid: 150, gir: 7, pro: 2, kcal: 42, na: 2, k: 2.5,
+  ca: 0, p: 0, enVolPerKg: 0, route: 'TPN central', status: 'draft', constantsVersion: D.CONSTANTS_VERSION,
+  calcInput: { wtG: 1600, tpnWtG: 1600, stops: [] } }, extra || {});
+
+T.section('§ 2 one set, one set of limits', () => {
+  const g = boot({ src: path.join(TREE, 'gas-backend.gs') });
+  T.eq('2.1 the set is named the same on both sides', g.sb.PAED_SET, D.OLDER_CHILD_SET);
+  T.eq('2.2 the limits are the same on both sides', JSON.parse(JSON.stringify(g.sb.PAED_LIMITS)), JSON.parse(JSON.stringify(D.OLDER_CHILD_LIMITS)));
+  T.eq('2.3 the server holds no tables for it either', [...g.sb.RULE_SETS_GS], ['newborn']);
+  T.eq('2.4 the two refusals of a newborn form past the line are one', g.sb.OLDER_CHILD_MSG, D.OLDER_CHILD_MSG);
+});
+
+T.section('§ 3 the backend', () => {
+  const g = backend();
+  const add = (who, p) => g.as(who, { action: 'registerPatient', isNew: true, patient: p });
+  const edit = (who, p, base) => g.as(who, { action: 'updatePatient', patient: p, base });
+  const shut = add('sk', child('NF-510001', 'SK15B 1', 5));
+  T.ok('3.1 while PAED_ENABLED is closed no older child is registered', shut.code === 'RuleSetClosed' && !row(g, 'NF-510001'), shut);
+  g.props.set('PAED_ENABLED', 'true');
+  const five = add('sk', child('NF-510001', 'SK15B 1', 5));
+  const r = row(g, 'NF-510001') || [];
+  T.ok('3.2 open: a five-year-old is registered on สก 15B by its doctor', !five.error && r[10] === 'SK15B 1', five);
+  T.eq('3.3 the row holds the weight in grams, no GA, and the set "paed"', [Number(r[3]), Number(r[4]), String(r[21])], [20001, 0, 'paed']);
+  T.eq('3.4 the sync sends the set with the record', (g.as('sk', { action: 'getActivePatients' }).patients || []).filter(p => p.sessionId === 'NF-510001').map(p => [p.ruleSet, p.bw, p.ga]), [['paed', 20001, 0]]);
+  const heavy = add('admin', child('NF-510002', 'PICU 40', 15, { bw: 300000, weights: [{ dol: 1, w: 300000, l: 250, hc: 100, date: TODAY }] }));
+  T.ok('3.5 300 kg, 250 cm and HC 100 cm are taken, on bed 40 of PICU', !heavy.error && (row(g, 'NF-510002') || [])[10] === 'PICU 40', heavy);
+  const bad = [
+    add('admin', child('NF-510003', 'SK15B 3', 5, { bw: 300001 })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { bw: 0 })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { weights: [{ dol: 1, w: 300001 }] })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { weights: [{ dol: 1, w: 20003, l: 251 }] })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { weights: [{ dol: 1, w: 20003, hc: 101 }] })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { ga: 39 })),
+    add('admin', child('NF-510003', 'SK15B 3', 5, { twinSuffix: 'A', multiplesCount: 2 })),
+  ];
+  T.ok('3.6 above 300 kg, 0 kg, 251 cm, HC 101 cm, a GA or a twin letter: each is refused', bad.every(x => !!x.error) && !row(g, 'NF-510003'), bad.map(x => x.error));
+  const young = add('admin', child('NF-510004', 'SK15B 4', 0, { dob: addDays(TODAY, -27) }));
+  const edge = add('admin', child('NF-510005', 'SK15B 5', 0, { dob: addDays(TODAY, -28) }));
+  T.ok('3.7 27 days old is sent to the Newborn form; 28 days is taken', young.code === 'PaedAge' && !row(g, 'NF-510004') && !edge.error && !!row(g, 'NF-510005'), [young, edge]);
+  const old = [add('admin', child('NF-510006', 'SK15B 6', 0, { dob: '1999-12-31' })), add('admin', child('NF-510006', 'SK15B 6', 0, { dob: '2000-01-01' }))];
+  T.ok('3.8 a birth before 2000 is refused, as on every record; 1 January 2000 is taken', !!old[0].error && !old[1].error && !!row(g, 'NF-510006'), old);
+  const nicu = [add('admin', child('NF-510007', 'NICU 7', 5)), add('doc', child('NF-510007', 'SCN 7', 5))];
+  T.ok('3.9 NICU and SCN take no older child\'s form, an admin\'s too', nicu.every(x => x.code === 'PaedWard') && !row(g, 'NF-510007'), nicu);
+  const other = add('doc', child('NF-510008', 'SK15B 8', 5));
+  T.ok('3.10 a doctor who does not hold the ward cannot register there', other.code === 'WardScope' && !row(g, 'NF-510008'), other);
+  const nurse = add('nurse', child('NF-510009', 'SK15B 9', 2));
+  T.ok('3.11 a nurse of the ward registers one, as she does a newborn', !nurse.error && !!row(g, 'NF-510009'), nurse);
+
+  const was = child('NF-510001', 'SK15B 1', 5);
+  const dx = edit('sk', { ...was, diagnosis: 'short bowel' }, was);
+  T.ok('3.12 its doctor corrects the diagnosis', !dx.error && row(g, 'NF-510001')[11] === 'short bowel', dx);
+  const wt = edit('sk', { ...was, diagnosis: 'short bowel', bw: 21500, weights: [{ dol: 1, w: 21500, l: 110, hc: 50, date: TODAY }] }, { ...was, diagnosis: 'short bowel' });
+  T.ok('3.13 …and the weight at the start', !wt.error && Number(row(g, 'NF-510001')[3]) === 21500 && String(row(g, 'NF-510001')[21]) === 'paed', wt);
+  const now = { ...was, diagnosis: 'short bowel', bw: 21500, weights: [{ dol: 1, w: 21500, l: 110, hc: 50, date: TODAY }] };
+  const hop = [{ bed: 'SK15B 1', date: TODAY, at: new Date().toISOString() }];
+  const moved = edit('sk', { ...now, currentBed: 'SK15A 2', bedHistory: hop }, now);
+  T.ok('3.14 a move to another ward of สก. saves, and the record stays an older child\'s', !moved.error && row(g, 'NF-510001')[10] === 'SK15A 2' && String(row(g, 'NF-510001')[21]) === 'paed', moved);
+  const on15a = { ...now, currentBed: 'SK15A 2', bedHistory: hop };
+  const out = edit('admin', { ...on15a, currentBed: 'NICU 9', bedHistory: [...hop, { bed: 'SK15A 2', date: TODAY, at: new Date().toISOString() }] }, on15a);
+  T.ok('3.15 a move to NICU is refused, an admin\'s too', out.code === 'PaedWard' && row(g, 'NF-510001')[10] === 'SK15A 2', out);
+  const stale = edit('sk', { ...on15a, ruleSet: undefined, diagnosis: 'z' }, on15a);
+  T.ok('3.16 a tab that does not know the form cannot save the record', !!stale.error && row(g, 'NF-510001')[11] === 'short bowel', stale);
+  const young2 = edit('admin', { ...on15a, dob: addDays(TODAY, -10) }, on15a);
+  T.ok('3.17 a date of birth corrected to under 28 days is refused: that child is a newborn record', young2.code === 'PaedAge', young2);
+  const order = g.as('sk', { action: 'logDailyNutrition', sessionId: 'NF-510001', entry: ORDER({ ruleSet: 'paed', weight: 21500 }) });
+  const order2 = g.as('sk', { action: 'logDailyNutrition', sessionId: 'NF-510001', entry: ORDER() });
+  T.ok('3.18 no order is saved for an older child, whatever set the order names', [order, order2].every(o => o.code === 'RuleSet' && o.error === g.sb.PAED_ORDER_MSG)
+    && !g.rows('Daily_Log').some(x => x[0] === 'NF-510001'), [order, order2]);
+  g.props.set('PAED_ENABLED', 'false');
+  const gone = edit('sk', { ...on15a, status: 'Discharged', statusDate: TODAY, currentBed: '', bedHistory: [...hop, { bed: 'SK15A 2', date: TODAY, at: new Date().toISOString() }] }, on15a);
+  T.ok('3.19 with the switch closed again the child is still discharged', !gone.error && row(g, 'NF-510001')[9] === 'Discharged', gone);
+  T.ok('3.20 …and no new one comes in', add('sk', child('NF-510010', 'SK15B 10', 5)).code === 'RuleSetClosed');
+  g.props.set('PAED_ENABLED', 'true');
+
+  // A newborn record and the newborn form are as before.
+  const nb = add('sk', baby('NF-510020', 'SK15B 20', 5));
+  T.ok('3.21 a 5-day-old is registered on สก 15B from the Newborn form, as a newborn record', !nb.error && String(row(g, 'NF-510020')[21]) === 'newborn' && Number(row(g, 'NF-510020')[4]) === 39, nb);
+  const turned = edit('admin', { ...baby('NF-510020', 'SK15B 20', 5), ruleSet: 'paed', ga: 0, bw: 20000, weights: [{ dol: 1, w: 20000 }] }, baby('NF-510020', 'SK15B 20', 5));
+  T.ok('3.22 no edit turns a newborn record into an older child\'s', turned.code === 'RuleSet' && String(row(g, 'NF-510020')[21]) === 'newborn' && Number(row(g, 'NF-510020')[3]) === 3020, turned);
+  const past = add('admin', baby('NF-510021', 'SK15B 21', 40));
+  T.ok('3.23 the Newborn form still refuses a 40-day-old term infant there, and names the other form', past.code === 'OlderChild' && /ฟอร์มเด็กโต/.test(String(past.error)) && !row(g, 'NF-510021'), past);
+  const same = add('admin', child('NF-510022', 'SK15B 22', 5, { bw: 21500, dob: was.dob, weights: [{ dol: 1, w: 21500 }] }));
+  T.ok('3.24 the same weight and date of birth again is asked about, in kilograms', same.needsConfirm === true && same.code === 'PossibleDuplicate' && /21\.5 kg/.test(String(same.error)), same);
+  const health = g.sb.sheetHealthReport ? g.sb.sheetHealthReport() : null;
+  const failing = health && health.registry ? health.registry.measurementArraysFailingValidation : null;
+  T.ok('3.25 the health report does not count a child\'s 300 kg as a bad weight', Array.isArray(failing) ? failing.length === 0 : failing === 0 || failing == null, failing);
+});
+
+(async () => {
+  console.log('\n── § 4 screens ──');
+  const m = W.mount({ root: TREE });
+  const { G, h, render, flush, probe, window } = m;
+  const today = m.D.todayLocal();
+  const kid = { ...W.patients(today)[0], sessionId: 'NF-900088', name: 'ลง ลง', currentBed: 'SK15B 3', bw: 50000, ga: 0, twinSuffix: '', multiplesCount: 0,
+    dob: addDays(today, -3700), admissionDate: today, weights: [{ dol: 1, w: 50000, l: 120, hc: 50, date: today }], ruleSet: 'paed', diagnosis: 'ทดสอบเด็กโต' };
+  const infants = [...W.patients(today).filter(p => m.D.patientWard(p) !== 'other'), kid];
+  const noop = () => {};
+  const HELD = ['NICU', 'SCN', ...SK_KEYS];
+  let sent = null;
+  const form = async (ward, wards = HELD) => { sent = null; await render(h(G.NewPatientModal, { key: ward + wards.length, patients: infants, ward, wards, onClose: noop, onSubmit: (p) => { sent = p; } })); };
+  const labels = () => [...probe().querySelectorAll('.field > label')].map(l => W.norm(l));
+  const field = (label) => [...probe().querySelectorAll('.field')].find(f => W.norm(f.querySelector('label')).startsWith(label));
+  const set = async (el, v) => {
+    const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+    el.dispatchEvent(new window.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); await flush();
+  };
+  const tap = async (el) => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await flush(); };
+  const mode = (name) => [...probe().querySelectorAll('.reg-mode button')].find(b => W.norm(b) === name);
+  const register = () => [...probe().querySelectorAll('button')].find(b => /Register/.test(b.textContent));
+
+  await form('NICU');
+  T.eq('4.1 from NICU the form is the newborn one, with no choice of form', [!!probe().querySelector('.reg-mode'), labels().filter(l => /^(Multiples|How many|Birth weight|GA|DOL at admit|Length at birth|HC at birth|Bed)/.test(l)).length], [false, 8]);
+  T.ok('4.2 …and its Bed list is the one list, on a NICU bed', /^NICU /.test(field('Bed').querySelector('select').value) && !field('Ward'));
+
+  await form('SK15B');
+  T.eq('4.3 from สก 15B the form opens on เด็กโต, with Newborn beside it', [[...probe().querySelectorAll('.reg-mode button')].map(b => W.norm(b)), W.norm(probe().querySelector('.reg-mode button.on'))], [['เด็กโต', 'Newborn'], 'เด็กโต']);
+  T.eq('4.4 no Multiples, How many, GA or DOL at admit', labels().filter(l => /^(Multiples|How many|GA|DOL at admit|Birth weight|Length at birth|HC at birth)/.test(l)), []);
+  T.eq('4.5 the fields สก. asked for, by name', ['Weight at start', 'Sex', 'Admit date', 'Date of birth', 'Height at start', 'HC at start', 'Ward', 'Bed', 'Diagnosis', 'Indication for PN'].map(l => !!field(l)), Array(10).fill(true));
+  T.eq('4.6 weight in kg, height and HC in cm', ['Weight at start', 'Height at start', 'HC at start'].map(l => W.norm(field(l).querySelector('label .unit'))), ['(kg)', '(cm)', '(cm)']);
+  const ward = field('Ward').querySelector('select');
+  T.eq('4.7 Ward lists สก.\'s thirteen, in its order, and starts on the ward tapped', [[...ward.options].map(o => W.norm(o)), ward.value], [LIST.map(r => r[2]), 'SK15B']);
+  const bedNo = field('Bed').querySelector('input');
+  T.eq('4.8 Bed is a number 1–40, on the first free bed, read with its ward', [bedNo.type, bedNo.min, bedNo.max, bedNo.value, W.norm(field('Bed').querySelector('.bed-reads'))], ['number', '1', '40', '1', 'สก 15B-1']);
+  await set(bedNo, '3');
+  T.ok('4.9 a taken bed is named, and Register is off', /สก 15B-3/.test(W.norm(field('Bed'))) && /ไม่ว่าง|มีผู้ป่วย|อยู่แล้ว/.test(W.norm(field('Bed'))) && register().disabled, W.norm(field('Bed')));
+  await set(bedNo, '41');
+  T.ok('4.10 bed 41 is no bed', register().disabled && /1–40/.test(W.norm(field('Bed'))), W.norm(field('Bed')));
+  await set(ward, 'IPCCU'); await set(bedNo, '2');
+  T.eq('4.11 สก 6 (IPCCU) bed 2 reads IPCCU-2', W.norm(field('Bed').querySelector('.bed-reads')), 'IPCCU-2');
+  await set(ward, 'SK15B'); await set(bedNo, '1');
+  const names = probe().querySelectorAll('.name-fields input[type="text"], .name-fields input:not([type])');
+  const nameBoxes = names.length >= 2 ? names : [...probe().querySelectorAll('input')].filter(i => /ชื่อ|นามสกุล|เช่น/.test(i.placeholder || ''));
+  await set(nameBoxes[0], 'ลงทะเบียน'); await set(nameBoxes[1], 'ลองดู');
+  await set(field('Weight at start').querySelector('input'), '50');
+  await set(field('Sex').querySelector('select'), 'boys');
+  T.ok('4.12 without a date of birth Register stays off', register().disabled);
+  await set(field('Date of birth').querySelector('input'), addDays(today, -3700));
+  T.eq('4.13 the age is worked out in years and months', W.norm(field('Date of birth').querySelector('.age-reads')), 'อายุ ' + m.D.ageLabel(addDays(today, -3700), today));
+  await set(field('Height at start').querySelector('input'), '120');
+  await set(field('HC at start').querySelector('input'), '50');
+  T.ok('4.14 with name, weight, sex and date of birth, Register is on', !register().disabled, W.norm(probe()));
+  await tap(register());
+  T.eq('4.15 what is sent: grams, no GA, no twin, the bed of the ward, the set, the start filed with its date',
+    sent && [sent.bw, sent.ga, sent.twinSuffix, sent.multiplesCount, sent.currentBed, sent.ruleSet, sent.dob, sent.admissionDate, sent.weights, sent.sex],
+    [50000, 0, '', 0, 'SK15B 1', 'paed', addDays(today, -3700), today, [{ dol: 1, w: 50000, l: 120, hc: 50, date: today }], 'boys']);
+
+  await form('SK15B');
+  await set(field('Weight at start').querySelector('input'), '50000');
+  T.ok('4.16 50000 typed as grams is stopped with the unit named', /300 kg/.test(W.norm(probe().querySelector('.older-child-issue'))) && register().disabled, W.norm(probe().querySelector('.older-child-issue')));
+  await set(field('Weight at start').querySelector('input'), '4');
+  await set(field('Date of birth').querySelector('input'), addDays(today, -10));
+  T.ok('4.17 a 10-day-old is sent to the Newborn form', /Newborn/.test(W.norm(probe().querySelector('.older-child-issue'))) && register().disabled);
+  await tap(mode('Newborn'));
+  T.eq('4.18 Newborn there is the newborn form, with สก.\'s Ward and Bed', [labels().filter(l => /^(Multiples|How many|Birth weight|GA|DOL at admit|Length at birth|HC at birth)/.test(l)).length, !!field('Ward'), field('Bed').querySelector('input').max], [7, true, '40']);
+  await set(field('GA').querySelector('select'), '39');
+  await set(field('DOL at admit').querySelector('input'), '41');
+  T.eq('4.19 …and a 40-day-old term infant on it is sent to เด็กโต', W.norm(probe().querySelector('.older-child-stop')), m.D.OLDER_CHILD_MSG);
+
+  await form('PICU', ['PICU']);
+  T.eq('4.20 an account of PICU alone has PICU alone in Ward', [...field('Ward').querySelector('select').options].map(o => W.norm(o)), ['PICU']);
+
+  // The ward list's row and the patient page.
+  await render(h(G.PatientRegistry, { patients: infants, activeId: null, role: 'doctor', log: {}, ward: 'SK15B', onWardChange: noop, onSelect: noop, onAdd: noop, onEdit: noop,
+    onDelete: noop, onTransfer: noop, onStatus: noop, wards: HELD }));
+  const text = W.norm(probe());
+  const age = m.D.ageLabel(kid.dob, today);
+  T.ok('4.21 the ward list shows the child\'s age and kilograms, not a GA of 0 or 50,000 g', text.includes(age) && /50 kg/.test(text) && !/50,000/.test(text), text.slice(0, 600));
+  T.ok('4.21a …and no DOL, and no NEEDS ENTRY nobody could answer', !/DOL \d/.test(W.norm(probe().querySelector('.patient-card-list'))) && !/NEEDS ENTRY/.test(text), text.slice(0, 600));
+  T.eq('4.21b the lists ask an older child for no entry, and a newborn as before',
+    [m.D.entryAskedOf(kid, [], today), m.D.entryAskedOf({ sessionId: 'N1', bed: 'SK15B 2', ga: 39, bw: 3000 }, [], today)], [false, true]);
+  T.eq('4.22 a patient page shows that TPN is not ordered here yet', [m.D.OLDER_CHILD_NOTICE.title, typeof G.RuleSetUnknownCard], ['ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้', 'function']);
+  await render(h(G.RuleSetUnknownCard, { patient: kid }));
+  T.ok('4.23 …in the older child\'s own words', W.norm(probe()).includes(m.D.OLDER_CHILD_NOTICE.title) && W.norm(probe()).includes('สั่งบนกระดาษ'), W.norm(probe()));
+  await render(h(G.RuleSetUnknownCard, { patient: { ...kid, ruleSet: 'another' } }));
+  T.ok('4.24 a set from a later release keeps the notice it had', /แอปรุ่นนี้ยังไม่มีชุดเกณฑ์/.test(W.norm(probe())), W.norm(probe()));
+
+  // Seen on dev local on 2026-12-29: the strip above every patient page read "DOL 3692 · 50,000 g · PMA 527+2".
+  await render(h(G.PatientStrip, { patient: kid, entries: [], currentDol: m.D.liveDol(kid), open: true }));
+  const strip = W.norm(probe());
+  T.ok('4.24a the strip above a patient page gives the age and kilograms, never DOL, PMA, GA or grams',
+    strip.includes(age) && /50\s*kg/.test(strip) && !/DOL|PMA|GA at birth|Birth weight|50,000/.test(strip), strip);
+  T.eq('4.24c an older child raises no alert nobody could clear, on or off the unit', [G.computeAlerts(kid, []).length, G.computeAlerts({ ...kid, status: 'Discharged' }, []).length], [0, 0]);
+  await render(h(G.PatientStrip, { patient: infants.find(p => !m.D.isOlderChild(p)) || { sessionId: 'N1', hn: '', bed: 'NICU 1', currentBed: 'NICU 1', ga: 30, bw: 1200, sex: 'boys', weights: [], admissionDate: today, dob: today, diagnosis: 'x' }, entries: [], currentDol: 1, open: true }));
+  T.ok('4.24b a newborn\'s strip is the one it was', /DOL/.test(W.norm(probe())) && /PMA/.test(W.norm(probe())) && /Birth weight/i.test(W.norm(probe())), W.norm(probe()));
+
+  await render(h(G.EditPatientModal, { patient: kid, patients: infants, onClose: noop, onSubmit: (p) => { sent = p; }, mergeBaseFor: () => kid, wards: HELD }));
+  T.eq('4.25 Edit of an older child has the same fields, filled', [labels().filter(l => /^(Multiples|How many|GA|Birth weight|DOL)/.test(l)), field('Weight at start').querySelector('input').value,
+    field('Date of birth').querySelector('input').value, field('Height at start').querySelector('input').value, field('HC at start').querySelector('input').value], [[], '50', kid.dob, '120', '50']);
+  await set(field('Weight at start').querySelector('input'), '51.5');
+  await tap([...probe().querySelectorAll('button')].find(b => /Save|บันทึก/.test(b.textContent) && !/กำลัง/.test(b.textContent)));
+  T.eq('4.26 …and saves the corrected weight in grams, on the record and on its start row, with the set', sent && [sent.bw, sent.weights[0].w, sent.ruleSet, sent.ga, sent.currentBed], [51500, 51500, 'paed', 0, 'SK15B 3']);
+
+  // The bed-move dialog. Seen on dev local on 2026-12-29: it offered an older child NICU 5, iso 1-1 and SCN 3, which the server refuses.
+  sent = null;
+  await render(h(G.TransferBedModal, { patient: kid, patients: infants, wards: HELD, onClose: noop, onSubmit: (p) => { sent = p; }, mergeBaseFor: () => kid }));
+  const moveWard = field('Ward').querySelector('select');
+  T.eq('4.27 an older child\'s bed move has the Ward list and a bed number, on its own bed, and offers no NICU or SCN bed',
+    [[...moveWard.options].map(o => W.norm(o)), moveWard.value, field('Bed').querySelector('input').value, [...probe().querySelectorAll('button, option')].filter(e => /NICU|SCN|iso/.test(e.textContent)).length],
+    [LIST.map(r => r[2]), 'SK15B', '3', 0]);
+  const confirm = () => [...probe().querySelectorAll('button')].find(b => /Confirm transfer/.test(b.textContent));
+  T.ok('4.28 …Confirm waits for another bed', confirm().disabled);
+  await set(moveWard, 'SKCVT');
+  await set(field('Bed').querySelector('input'), '40');
+  await tap(confirm());
+  T.eq('4.29 …and a move to สก CVT bed 40 is sent with the bed it left', sent && [sent.currentBed, sent.ruleSet, (sent.bedHistory || []).map(x => x.bed)], ['SKCVT 40', 'paed', ['SK15B 3']]);
+  const baby = infants.find(p => !m.D.isOlderChild(p));
+  await render(h(G.TransferBedModal, { patient: baby, patients: infants, wards: HELD, onClose: noop, onSubmit: noop, mergeBaseFor: () => baby }));
+  T.ok('4.30 a newborn\'s bed move is the one list and the next-free buttons it was', !field('Ward') && !!probe().querySelector('select.sel option[value="NICU 5"]') && [...probe().querySelectorAll('button')].some(b => /^SCN · /.test(W.norm(b))), W.norm(probe()).slice(0, 300));
+  T.done();
+})().catch(e => { console.error(e); process.exit(1); });

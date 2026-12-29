@@ -16,6 +16,10 @@
 //        14B, beds 1–10 each (สก 15B 1–20 since 2026-12-27), on the same terms as the first three
 //        and with thirteen wards, a write whose version bump fails still reaches a doctor's next sync (9.12)
 //
+// Since 2026-12-29 (สก.'s request, Pp): the table is in สก.'s own order with สก CVT added, every run has beds 1–40,
+// SK14B reads "สก 14 (Ped Surgery)" with beds "สก 14-n", and New session on a ward of สก. opens on เด็กโต. The forms
+// below are its Newborn side, the form this file has always tested; the older child's is verify-sk-older-child-1229.cjs.
+//
 // Made-up infants and accounts. § 6 needs the jsdom set in test/README.md.
 //
 // NEGATIVE CONTROL — red against the tree before the wards (3c38a25):
@@ -34,36 +38,39 @@ const box = { console, Math, Date, JSON, Intl }; box.window = box; box.globalThi
 vm.createContext(box); vm.runInContext(read('data.js'), box, { filename: 'data.js' });
 const D = box.NEOFEED_DATA;
 const SK = ['SK15A', 'SK6', 'PICU'];
-// Beds 1–20 on สก 15A and สก 15B (Pp, 2026-12-27), 1–10 on the other wards of สก.
-const bedsOf = (k) => (k === 'SK15A' || k === 'SK15B' ? 20 : 10);
-// The eight of 2026-12-26, in Pp's order: [key, label, former name].
+// Beds 1–40 on every run of สก. (สก.'s request, 2026-12-29); 1–20 on สก 15A and สก 15B and 1–10 on the others before it.
+const bedsOf = () => 40;
+// The eight of 2026-12-26, in Pp's order: [key, label, former name, the label its beds read with when not the ward's].
 const REST_ROWS = [['SK18A', 'สก 18A', 'เดิม 21C'], ['SK18B', 'สก 18B', 'เดิม 19C1'], ['SK17A', 'สก 17A', 'เดิม 28B'], ['SK17B', 'สก 17B', 'เดิม 19C2'],
-  ['SK16A', 'สก 16A', 'เดิม 18C'], ['SK16B', 'สก 16B', 'Transplant'], ['SK15B', 'สก 15B', 'เดิม 15G1'], ['SK14B', 'สก 14B', 'PedSx']];
+  ['SK16A', 'สก 16A', 'เดิม 18C'], ['SK16B', 'สก 16B', 'Transplant'], ['SK15B', 'สก 15B', 'เดิม 15G1'], ['SK14B', 'สก 14 (Ped Surgery)', 'เดิม สก 14B', 'สก 14']];
 const REST = REST_ROWS.map(r => r[0]);
-const ALL_SK = [...SK, ...REST];
+// The table's order since 2026-12-29, as สก. listed its wards, and the name on each tile.
+const ALL_SK = ['SK6', 'SK14B', 'SK15A', 'SK15B', 'SK16A', 'SK16B', 'SK17A', 'SK17B', 'SK18A', 'SK18B', 'SKCVT', 'PICU'];
+const TILE = { SK6: 'สก 6 / IPCCU', SK14B: 'สก 14 (Ped Surgery)', SKCVT: 'สก CVT', PICU: 'PICU' };
+const tileOf = (k) => TILE[k] || 'สก ' + k.slice(2);
 const TODAY = wardToday();
 const PWD = 'Sk-Ward-Password-1';
 
 if (typeof D.bedLabelOf !== 'function') { T.ok('0 data.js holds the wards of สก.', false); T.done(); process.exit(1); }
 
 T.section('§ 1 the rows and the bed labels', () => {
-  T.eq('1.1 NICU, SCN, the first three, then the eight', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...SK, ...REST]);
+  T.eq('1.1 NICU, SCN, then สก.\'s twelve in its own order', D.WARDS.map(w => w.key), ['NICU', 'SCN', ...ALL_SK]);
   // Pp, 2026-12-27: "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม". The two former names were the other way round.
   T.eq('1.1b สก 15A is the former 15G2 and สก 15B the former 15G1', ['SK15A', 'SK15B'].map(k => (D.WARDS.find(w => w.key === k) || {}).sub),
-    ['เดิม 15G2 เด็กโต · เตียง 1–20', 'เดิม 15G1 · เตียง 1–20']);
-  T.eq('1.2 twenty beds on สก 15A, ten on สก 6 and PICU, and IPCCU\'s four on สก 6', SK.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [20, 14, 10]);
-  // Pp, 2026-12-27: "ให้วอรด 15A/B มีได้ 20 เตียง".
-  T.eq('1.2b สก 15A and สก 15B have beds 1 to 20, and no bed 21', ['SK15A', 'SK15B'].map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k)),
-    ['SK15A', 'SK15B'].map(k => Array.from({ length: 20 }, (_, i) => `${k} ${i + 1}`)));
+    ['เดิม 15G2 เด็กโต · เตียง 1–40', 'เดิม 15G1 · เตียง 1–40']);
+  T.eq('1.2 forty beds on สก 15A and on PICU, and eighty on สก 6: its own forty and IPCCU\'s', SK.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k).length), [40, 80, 40]);
+  // สก., 2026-12-29: "ช่อง Bed ให้กรอกเลข 1-40". Pp, 2026-12-27, had given the two wards twenty.
+  T.eq('1.2b สก 15A and สก 15B have beds 1 to 40, and no bed 41', ['SK15A', 'SK15B'].map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k)),
+    ['SK15A', 'SK15B'].map(k => Array.from({ length: 40 }, (_, i) => `${k} ${i + 1}`)));
   T.eq('1.3 beds as people read them', ['SK15A 1', 'SK6 10', 'IPCCU 2', 'PICU 3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', ''].map(D.bedLabelOf),
     ['สก 15A-1', 'สก 6-10', 'IPCCU-2', 'PICU-3', 'NICU 1', 'iso 1-2', 'SCN 30', 'OR 1', '']);
   T.eq('1.4 สก 6 and IPCCU are one ward', ['SK6 1', 'IPCCU 1', 'sk6-2', 'ipccu-3'].map(b => [D.normalizeBed(b), D.wardGroup(b)]),
     [['SK6 1', 'SK6'], ['IPCCU 1', 'SK6'], ['SK6 2', 'SK6'], ['IPCCU 3', 'SK6']]);
   T.eq('1.5 the next free bed', D.nextFreeBed([{ sessionId: 'a', status: 'Active', currentBed: 'SK15A 1' }], 'SK15A'), 'SK15A 2');
   const full = (k, n) => Array.from({ length: n }, (_, i) => ({ sessionId: `f${i}`, status: 'Active', currentBed: `${k} ${i + 1}` }));
-  T.eq('1.5b …is bed 11 with ten infants on สก 15A or สก 15B, none with twenty, and none on PICU with ten',
-    [D.nextFreeBed(full('SK15A', 10), 'SK15A'), D.nextFreeBed(full('SK15B', 10), 'SK15B'), D.nextFreeBed(full('SK15A', 20), 'SK15A'), D.nextFreeBed(full('PICU', 10), 'PICU')],
-    ['SK15A 11', 'SK15B 11', '', '']);
+  T.eq('1.5b …is bed 11 with ten infants on สก 15A, สก 15B or PICU, and none with forty',
+    [D.nextFreeBed(full('SK15A', 10), 'SK15A'), D.nextFreeBed(full('SK15B', 10), 'SK15B'), D.nextFreeBed(full('PICU', 10), 'PICU'), D.nextFreeBed(full('SK15A', 40), 'SK15A'), D.nextFreeBed(full('PICU', 40), 'PICU')],
+    ['SK15A 11', 'SK15B 11', 'PICU 11', '', '']);
   const ps = [{ sessionId: 'NF-1', name: 'กข คง', status: 'Active', currentBed: 'SK15A 4' }, { sessionId: 'NF-2', name: 'จฉ ชซ', status: 'Active', currentBed: 'SCN 4' }];
   T.eq('1.6 a search for "สก 15A" or "SK15A" finds the bed', ['สก 15A', 'sk15a'].map(q => D.searchPatients(ps, q).hits.map(p => p.sessionId)), [['NF-1'], ['NF-1']]);
   T.eq('1.7 the Need Entry lock stays on NICU and SCN', [...D.ENTRY_LOCK.wards], ['NICU', 'SCN']);
@@ -247,16 +254,16 @@ T.section('§ 8 the TPN room never sees a trial', () => {
 
 T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   const pick = (w) => w && [w.key, w.label, w.sub, w.group, w.tpnPending, w.trialOnly, w.stickerLabel, w.deadVolMl, JSON.stringify(w.beds)];
-  T.eq('9.1 eight rows, each with its former name, its beds (twenty on สก 15B, ten on the others), and the terms of the first three', REST.map(k => pick(D.wardByKey(k))),
-    REST_ROWS.map(([k, label, was]) => [k, label, `${was} · เตียง 1–${bedsOf(k)}`, 'สก', true, true, '', null, JSON.stringify([{ prefix: k, count: bedsOf(k), bedLabel: label }])]));
+  T.eq('9.1 eight rows, each with its former name, its forty beds, and the terms of the first three', REST.map(k => pick(D.wardByKey(k))),
+    REST_ROWS.map(([k, label, was, bedLabel]) => [k, label, `${was} · เตียง 1–${bedsOf(k)}`, 'สก', true, true, '', null, JSON.stringify([{ prefix: k, count: bedsOf(k), bedLabel: bedLabel || label }])]));
   T.eq('9.2 the beds of each, from 1', REST.map(k => D.BED_OPTIONS.filter(b => D.wardGroup(b) === k)), REST.map(k => Array.from({ length: bedsOf(k) }, (_, i) => `${k} ${i + 1}`)));
-  T.eq('9.3 beds as people read them', ['SK18A 1', 'SK17B 10', 'SK16B 4', 'SK14B 7'].map(D.bedLabelOf), ['สก 18A-1', 'สก 17B-10', 'สก 16B-4', 'สก 14B-7']);
+  T.eq('9.3 beds as people read them', ['SK18A 1', 'SK17B 10', 'SK16B 4', 'SK14B 7', 'SKCVT 40'].map(D.bedLabelOf), ['สก 18A-1', 'สก 17B-10', 'สก 16B-4', 'สก 14-7', 'สก CVT-40']);
   T.eq('9.4 สก 15A and สก 15B are two wards, however the bed is typed', ['SK15A 3', 'SK15B 3', 'sk15b-3', 'sk15a 3'].map(b => [D.normalizeBed(b), D.wardGroup(b)]),
     [['SK15A 3', 'SK15A'], ['SK15B 3', 'SK15B'], ['SK15B 3', 'SK15B'], ['SK15A 3', 'SK15A']]);
   T.eq('9.5 no dead space is filled in, and an older child is stopped, on each', REST.map(k => [D.defaultDeadVolFor({ currentBed: k + ' 1' }), D.deadVolPending({ currentBed: k + ' 1' }),
     !!D.olderChildStop({ currentBed: k + ' 1', dob: '2024-01-01', admissionDate: '2027-02-10', ga: 39 })]), REST.map(() => [0, true, true]));
   const C = W.loadCore ? W.loadCore(read('tpn-room-core.js')) : null;
-  if (C) T.eq('9.6 the room reads the bed as people do, with no sticker ward', REST.map(k => [C.bedText(k + ' 2'), C.wardLabel(k + ' 2')]), REST_ROWS.map(r => [r[1] + '-2', '']));
+  if (C) T.eq('9.6 the room reads the bed as people do, with no sticker ward', REST.map(k => [C.bedText(k + ' 2'), C.wardLabel(k + ' 2')]), REST_ROWS.map(r => [(r[3] || r[1]) + '-2', '']));
 
   const g = backend();
   g.addStaff('live@kcmh.test', 'doctor', PWD, { wards: ['NICU', 'SCN', ...SK].join(',') });
@@ -264,10 +271,10 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   const add = (who, sid, bed, age) => g.as(who, { action: 'registerPatient', isNew: true, patient: rec(sid, bed, age) });
   T.eq('9.7 a doctor who holds the first three cannot register on the eight yet', REST.map((k, i) => add('live', 'NF-9100' + (10 + i), k + ' 1', 5).code), REST.map(() => 'WardScope'));
   const dry = g.sb.grantSkWards();
-  T.eq('9.8 the dry run names the eleven wards and the rows to change', [dry.applied, dry.wards, dry.staffRowsToChange.length], [false, ALL_SK, 3]);
+  T.eq('9.8 the dry run names the twelve wards and the rows to change', [dry.applied, dry.wards, dry.staffRowsToChange.length], [false, ALL_SK, 3]);
   g.sb.applySkWardsGrant();
   const staff = g.sheet('Staff').data, col = staff[0].indexOf('wards');
-  T.eq('9.9 after the grant that doctor holds all eleven, and keeps NICU and SCN', String(staff.find(r => r[0] === 'live@kcmh.test')[col]), ['NICU', 'SCN', ...ALL_SK].join(','));
+  T.eq('9.9 after the grant that doctor holds all twelve, and keeps NICU and SCN', String(staff.find(r => r[0] === 'live@kcmh.test')[col]), ['NICU', 'SCN', ...ALL_SK].join(','));
   const young = REST.map((k, i) => add('live', 'NF-9100' + (10 + i), k + ' 1', 5));
   T.eq('9.10 a 5-day-old is registered on each, filed under that ward', young.map((r, i) => [r.error || 'ok', g.sb._patientWardOfRow(row(g, 'NF-9100' + (10 + i)))]), REST.map(k => ['ok', k]));
   T.eq('9.11 a 40-day-old term infant is refused on each, an admin\'s too', REST.map((k, i) => add('admin', 'NF-9100' + (30 + i), k + ' 2', 40).code), REST.map(() => 'OlderChild'));
@@ -311,9 +318,9 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   await gate(['NICU', 'SCN', ...SK], 'doctor');
   T.eq('6.2 closed at first, counting the infants inside', [tiles(), W.norm(sk())], [['NICU', 'SCN'], 'สก.3 วอร์ด · 1 active · 1 needs entry']);
   await tap(sk());
-  T.eq('6.3 a tap opens the wards', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU']);
+  T.eq('6.3 a tap opens the wards', tiles(), ['NICU', 'SCN', 'สก 6 / IPCCU', 'สก 15A', 'PICU']);
   T.ok('6.4 …with no list of wards to come, for a doctor', !probe().querySelector('.ward-soon-list'));
-  await tap([...probe().querySelectorAll('.ward-tile')][2]);
+  await tap([...probe().querySelectorAll('.ward-gate .ward-tile')].find(t => W.norm(t.firstElementChild) === 'สก 15A'));
   T.eq('6.5 a tap on สก 15A opens it', picks, ['SK15A']);
   await gate(['SK15A'], 'doctor');
   T.eq('6.6 an account with สก. alone finds it open', tiles(), ['สก 15A']);
@@ -326,7 +333,7 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   await page('a@kcmh.test');
   T.eq('6.15 no pin: the order as before', tiles(), ['NICU', 'SCN']);
   await tap(sk()); await tap(pin('PICU')); await tap(pin('SCN'));
-  T.eq('6.16 PICU then SCN pinned: first, in that order, out of สก.', tiles(), ['PICU', 'SCN', 'NICU', 'สก 15A', 'สก 6 / IPCCU']);
+  T.eq('6.16 PICU then SCN pinned: first, in that order, out of สก.', tiles(), ['PICU', 'SCN', 'NICU', 'สก 6 / IPCCU', 'สก 15A']);
   T.eq('6.17 the button says so', [pin('PICU').getAttribute('aria-pressed'), pin('NICU').getAttribute('aria-pressed')], ['true', 'false']);
   T.eq('6.17b a picture with no words, on the tile\'s corner and not inside its button', [W.norm(pin('PICU')) || '', !!pin('PICU').querySelector('svg'), !!pin('PICU').closest('.ward-tile')], ['', true, false]);
   await page('b@kcmh.test');
@@ -346,7 +353,10 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   T.eq('6.24 a broken note is no pin', tiles(), ['NICU', 'SCN']);
   window.localStorage.clear();
 
-  const form = async (ward) => { await render(h(G.NewPatientModal, { key: ward, patients: infants, ward, wards: ['NICU', 'SCN', ...SK], onClose: noop, onSubmit: noop })); };
+  // On a ward of สก. the form opens on เด็กโต (2026-12-29); Newborn beside it is the form these checks have always read.
+  const newborn = async () => { const b = [...probe().querySelectorAll('.reg-mode button')].find(x => W.norm(x) === 'Newborn'); if (b) await tap(b); };
+  const form = async (ward) => { await render(h(G.NewPatientModal, { key: ward, patients: infants, ward, wards: ['NICU', 'SCN', ...SK], onClose: noop, onSubmit: noop })); await newborn(); };
+  const skBed = () => [field('Ward').querySelector('select').value, field('Bed').querySelector('input').value, W.norm(field('Bed').querySelector('.bed-reads'))];
   const field = (label) => [...probe().querySelectorAll('.field')].find(f => W.norm(f.querySelector('label')).startsWith(label));
   const set = async (el, v) => {
     const proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
@@ -357,8 +367,7 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   await form('NICU');
   T.ok('6.7 from NICU, New session starts on a NICU bed', /^NICU /.test(field('Bed').querySelector('select').value));
   await form('SK15A');
-  const bed = field('Bed').querySelector('select');
-  T.eq('6.8 from สก 15A, on its first free bed, read as สก 15A-1', [bed.value, W.norm(bed.selectedOptions[0])], ['SK15A 1', 'สก 15A-1']);
+  T.eq('6.8 from สก 15A, on its first free bed, read as สก 15A-1', skBed(), ['SK15A', '1', 'สก 15A-1']);
   await set(field('GA').querySelector('select'), '39');
   T.eq('6.9 a newborn: nothing stops it', stop(), null);
   await set(field('DOL at admit').querySelector('input'), '41');
@@ -369,17 +378,17 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
 
   console.log('\n── § 9 the rest of สก. on the screens ──');
   await gate(['NICU', 'SCN', ...ALL_SK], 'doctor');
-  T.eq('9.16 closed, สก. counts eleven wards', W.norm(sk()), 'สก.11 วอร์ด · 1 active · 1 needs entry');
+  T.eq('9.16 closed, สก. counts twelve wards', W.norm(sk()), 'สก.12 วอร์ด · 1 active · 1 needs entry');
   await tap(sk());
-  T.eq('9.17 a tap opens the eleven, the eight after the first three in Pp\'s order', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU', ...REST_ROWS.map(r => r[1])]);
+  T.eq('9.17 a tap opens the twelve, in สก.\'s order', tiles(), ['NICU', 'SCN', ...ALL_SK.map(tileOf)]);
   const second = (label) => { const t = [...probe().querySelectorAll('.ward-gate .ward-tile')].find(x => W.norm(x.firstElementChild) === label); return t ? W.norm(t) : ''; };
   T.eq('9.18 each tile says the former name and its beds', REST_ROWS.map(r => second(r[1]).includes(`${r[2]} · เตียง 1–${bedsOf(r[0])}`)), REST_ROWS.map(() => true));
   await gate(['NICU', 'SCN', ...ALL_SK], 'admin');
   await tap(sk());
   T.ok('9.19 an admin is shown no list of wards to come', !probe().querySelector('.ward-soon-list') && !/ยังไม่เปิดใช้/.test(W.norm(probe().querySelector('.ward-gate'))));
   await render(h(G.NewPatientModal, { key: 'SK16B', patients: infants, ward: 'SK16B', wards: ['NICU', 'SCN', ...ALL_SK], onClose: noop, onSubmit: noop }));
-  const bed9 = field('Bed').querySelector('select');
-  T.eq('9.20 New session from สก 16B starts on its first bed, read as สก 16B-1', [bed9.value, W.norm(bed9.selectedOptions[0])], ['SK16B 1', 'สก 16B-1']);
+  await newborn();
+  T.eq('9.20 New session from สก 16B starts on its first bed, read as สก 16B-1', skBed(), ['SK16B', '1', 'สก 16B-1']);
   await set(field('GA').querySelector('select'), '39');
   await set(field('DOL at admit').querySelector('input'), '41');
   T.eq('9.21 …and a 40-day-old term infant is stopped there', stop(), m.D.OLDER_CHILD_MSG);
@@ -388,8 +397,8 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
   const census = (ps) => { const c = G.buildCensus(ps, {}, today); return [c.wards.map(w => w.ward), c.total.capacity, c.total.active]; };
   const bedded = infants.slice(0, -1).filter(p => p.status === 'Active');
   T.eq('6.13 dashboard, no infant on สก.: NICU and SCN, 50 beds', census(bedded).slice(0, 2), [['NICU', 'SCN'], 50]);
-  T.eq('6.14 …one on สก 15A: its card, its 20 beds, one more infant', census([...bedded, infants[infants.length - 1]]),
-    [['NICU', 'SCN', 'SK15A'], 70, census(bedded)[2] + 1]);
+  T.eq('6.14 …one on สก 15A: its card, its 40 beds, one more infant', census([...bedded, infants[infants.length - 1]]),
+    [['NICU', 'SCN', 'SK15A'], 90, census(bedded)[2] + 1]);
 
   // ── § 7 the Calculator: a bag on สก. needs a dead space typed for it, never one carried from NICU ──
   console.log('\n── § 7 the dead space of an order ──');
@@ -547,9 +556,9 @@ T.section('§ 9 the rest of สก.: the rows, the server, the grant', () => {
     const seg = probe().querySelector('.wtpn .seg');
     return [seg.querySelectorAll('button').length, W.norm(seg.querySelector('button.on')), seg.scrollLeft];
   };
-  T.eq('9.25 opened from สก 14B, its tab is brought to the middle of the strip', await strip('SK14B'), [13, 'สก 14B', 335]);
+  T.eq('9.25 opened from สก 14 (key SK14B), its tab is brought to the middle of the strip', await strip('SK14B'), [14, 'สก 14 (Ped Surgery)', 335]);
   wide = 364;
-  T.eq('9.26 …and a strip that fits is left where it is', await strip('SK14B'), [13, 'สก 14B', 0]);
+  T.eq('9.26 …and a strip that fits is left where it is', await strip('SK14B'), [14, 'สก 14 (Ped Surgery)', 0]);
   kept.forEach(([k, d]) => { if (d) Object.defineProperty(EP, k, d); else delete EP[k]; });
   EP.getBoundingClientRect = rect;
   T.done();

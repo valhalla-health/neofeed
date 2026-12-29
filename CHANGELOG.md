@@ -7,6 +7,54 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-29 — สก. registers an older child, on its own form; thirteen names in Ward, beds 1–40
+
+Branch `claude/sk-registry-form`. `data.js` (`WARDS`, `OLDER_CHILD_SET` and the helpers beside it, `entryAskedOf`),
+`registry.jsx`, `app.jsx`, `gas-backend.gs`, `tools/ward-table.cjs` and the two generated ward tables, `tools/dev-local.mjs`
+(`--paed`), `compiled/`, the `?v=` tokens, `test/verify-sk-older-child-1229.cjs` (new), five harnesses that pinned the old
+ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's order moves, so `CONSTANTS_VERSION` stays.
+**Backend and frontend both.**
+
+- **สก.'s request (2026-12-29, sent on by Pp: "fix neofeed phase SK").** On its Register form: no Multiples, How many or
+  GA; Weight at start, Height at start and HC at start for the three birth measurements; Date of birth for DOL at admit,
+  with the age in years and months; a Ward list of thirteen names; Bed typed as a number 1–40 and read with its ward
+  ("สก 15B-1"); Diagnosis, Indication, Liver and Renal dysfunction as they are. Its screenshot showed why: a 50 kg child
+  typed as 50000 was refused as outside 200–6000 g.
+- **Pp's two decisions (2026-12-29).** "เปิดลงทะเบียนก่อน": an older child is registered and listed, and the Calculator
+  for older children stays closed until its criteria exist. "ตาม สก ทั้งหมด": สก CVT is added, สก 14B reads
+  "สก 14 (Ped Surgery)", and every ward of สก. has beds 1–40.
+- **The ward table.** สก.'s rows are in the order สก. gave. `SK14B` keeps its key and its records; its label is
+  "สก 14 (Ped Surgery)" and its beds read "สก 14-n". `SKCVT` is new. Every run counts 40, IPCCU's too. A run may carry a
+  `pickLabel`, its name in the form's Ward list ("สก 6 (สามัญ/พิเศษ)", "สก 6 (IPCCU)"). The tiles and the tabs follow the
+  new order.
+- **The form.** From a ward of สก., New session opens on เด็กโต, with Newborn beside it (the form of before, for a child
+  under the newborn line). เด็กโต asks the fields above. Weight is typed in kg and saved in grams; the record is saved under
+  the set `paed`, with GA 0 and one start row of measurements. From NICU and SCN the form is the one it was.
+- **Registered, not ordered for.** `paed` is in neither `RULE_SETS` nor `RULE_SETS_GS`, so the floor of 2026-12-23 holds:
+  every patient page shows "ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้", and the server refuses an order. The ward list, the
+  desktop table, the picker and the strip above a patient page read the age and kilograms, with no DOL, GA, PMA or grams.
+  The lists ask an older child for no entry (`entryAskedOf`) and it raises no alert. Edit has the form's own fields. The
+  bed-move dialog has the Ward list and a bed number, over สก. only.
+- **The server.** It takes `paed` only for a new record, on a ward with a `group`, aged 28 days or more at admission, with
+  `PAED_ENABLED` exactly `true`. The set never changes on an edit, in either direction. A move to NICU or SCN is refused.
+  Limits, from สก.'s sheet of 2026-12-29: weight above 0 to 300 kg, height to 250 cm, HC to 100 cm. A date of birth before
+  2000-01-01 is refused by the floor every record has, so the sheet's "age to 100" is not reachable.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 82 checks: the table and the helpers, the server (the switch, the row, the
+  limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
+  It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
+  `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and
+  the Newborn side of the form.
+- **Seen on dev local** (`--paed`, Chromium at 390 px, a made-up child): registered on สก 15B bed 1, the card "10 ปี 1 เดือน
+  · 50 kg", the notice on Dashboard, Growth and Alerts, moved to สก CVT-40, weight corrected to 51.5 kg in Edit, and the
+  server's row at 51500 g on `paed`. Bed 41 is refused in the form. That run found three things the harness had passed and
+  now checks: the strip read "DOL 3692 · 50,000 g · PMA 527+2", the bed move offered NICU and SCN, and an alert nobody
+  could clear sat on the Alerts badge.
+- **At the release.** Deploy the backend, set Script Property `PAED_ENABLED` to `true`, and run `applySkWardsGrant` so
+  the doctors hold สก CVT (`REFERENCE.md` § Adding a ward).
+- **Not done.** No order for an older child: no paediatric amino acid, vitamin or heparin rule, no Thai growth chart, no
+  targets, and none of the Daily_Log limits in สก.'s sheet. Nobody tried a ward phone. Whether each ward has forty beds
+  was not checked against the hospital's list: the number is สก.'s.
+
 ## Session 2026-12-27 (5) — สก 15A and สก 15B have beds 1–20
 
 Branch `claude/sk15-former-names`, with entry (4). `data.js` (`WARDS`: the `count` and the `sub` of `SK15A` and of `SK15B`), the

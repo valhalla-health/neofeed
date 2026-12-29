@@ -243,6 +243,10 @@ function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
   // Every band below is a newborn one. A record of a rule set this release does not hold
   // is not graded on them; it says so, in red, so its tile never reads as clear.
+  // An older child of สก. (data.js isOlderChild) is registered and not ordered for. It raises nothing: every
+  // patient page already says its TPN is written on paper (RuleSetUnknownCard), and an amber line nobody can
+  // clear, on every older child of a ward, would teach the ward to pass over the Alerts badge (dev local, 2026-12-29).
+  if (D_A.isOlderChild(patient)) return [];
   if (!D_A.ruleSetKnown(patient)) {
     return [{ id: "rule-set-unknown", level: "crit", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้",
       body: RULE_SET_UNKNOWN_TEXT, dol: D_A.liveDol(patient), ref: "NeoFeed" }];
@@ -820,7 +824,16 @@ function NoPatientCard({ onPick }) {
 
 // In place of every patient page when the record's rule set is not in this release (data.js
 // ruleSetKnown): each of those pages draws, grades or prints on the newborn tables.
-function RuleSetUnknownCard() {
+function RuleSetUnknownCard({ patient = null }) {
+  // An older child of สก. (data.js isOlderChild): registered, and its TPN is written on paper for now.
+  if (D_A.isOlderChild(patient)) {
+    return (
+      <div className="card rule-set-unknown older-child-notice" role="status" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>{D_A.OLDER_CHILD_NOTICE.title}</div>
+        <div style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 }}>{D_A.OLDER_CHILD_NOTICE.body}</div>
+      </div>
+    );
+  }
   return (
     <div className="card rule-set-unknown" role="alert" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
       <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้</div>
@@ -984,7 +997,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     // entryGapsFor, not the bare rule: once today's order is begun, or a reason
     // given, the lock no longer asks for yesterday, and neither does this (Vera).
     if (entryGapsFor(p).some(g => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today, -1);
-    return D_A.needsEntryOn(log[p.sessionId], today) ? today : null;
+    return D_A.entryAskedOf(p, log[p.sessionId], today) ? today : null;
   };
   // A tap on a name in the notice: that infant's order for that day, or the draft
   // already there. Declared after the [activeId] reset, as printJob above.
@@ -1025,7 +1038,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const p = patients.find(x => x.sessionId === item.sessionId);
     if (p && !D_A.ruleSetKnown(p)) {
       setPrintQueue({ ...printQueue, index: printQueue.index + 1,
-        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }] });
+        skipped: [...printQueue.skipped, { item, reason: D_A.isOlderChild(p) ? D_A.OLDER_CHILD_NOTICE.title : "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }] });
       return;
     }
     const order = wardPrintableOrder(p, log[item.sessionId], printWard, D_A.todayLocal());
@@ -2986,7 +2999,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             }} />}
           {PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") &&
             <NoPatientCard onPick={() => setPickerOpen(true)} />}
-          {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard />}
+          {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard patient={active} />}
           {view === "calculator" && shown && (
             // One form per order: from a saved or back-filled order to a new one, the
             // form is built again, or the new one keeps the other's weight and
@@ -3631,7 +3644,74 @@ function RailItem({ icon, label, active, count, crit, warn, onClick }) {
 
 }
 
+// The strip of an older child of สก. (data.js isOlderChild): the bed, the age today and the weight at the
+// start in kg. DOL, GA at birth, PMA and the birth-weight class are a newborn's readings: on a 10-year-old the
+// strip below read "DOL 3692 · 50,000 g · PMA 527+2" (dev local, 2026-12-29). Five cells, as the newborn strip,
+// so the phone's two-column grid lays out the same.
+function OlderChildStrip({ patient, onEdit, open, onToggle }) {
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const age = D_A.ageLabel(patient.dob, D_A.todayLocal()) || "—";
+  const kg = D_A.kgLabel(patient.bw);
+  const sex = patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—";
+  const start = (patient.weights || [])[0] || {};
+  return (
+    <div className={`patient-head older-child-head${open ? " open" : ""}`}>
+    <button type="button" className="ps-compact" onClick={onToggle || undefined}
+      aria-expanded={open} aria-controls="patient-strip-full"
+      aria-label={open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"}>
+      <span className="psc-name">{D_A.patientName(patient) || "—"}</span>
+      <span className="psc-meta">
+        <span className="num">{bedText}</span>
+        <span className="psc-sep">·</span><span className="num psc-age">{age}</span>
+        <span className="psc-sep">·</span><span className="num psc-wt">{kg} kg</span>
+      </span>
+      <span className="psc-toggle" aria-hidden="true">
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={18} stroke={2.2} />
+      </span>
+    </button>
+    <div className="patient-strip" id="patient-strip-full">
+      <div className="lead">
+        <div className="lbl">Active session</div>
+        <div className="pid">
+          <div>
+            <div className="id">{D_A.patientName(patient) || "—"}</div>
+            <div className="bed">Bed <span className="num">{bedText}</span></div>
+            <div className="bed">Admit {fmtDate(patient.admissionDate)}</div>
+            {onEdit && (
+              <button className="btn sm" style={{ marginTop:6, fontSize:11 }} onClick={onEdit}>
+                <Icon name="edit" size={11} /> Edit session
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      <div>
+        <div className="lbl">Age</div>
+        <div className="val num" style={{ color:"var(--brand-2)" }}>{age}</div>
+        <div className="sub">{sex}</div>
+      </div>
+      <div>
+        <div className="lbl">Weight at start</div>
+        <div className="val num">{kg}<span style={{ fontSize:11, color:"var(--ink-3)", marginLeft:3 }}>kg</span></div>
+        {(start.l || start.hc) ? <div className="sub">{[start.l ? `Height ${start.l} cm` : "", start.hc ? `HC ${start.hc} cm` : ""].filter(Boolean).join(" · ")}</div> : null}
+      </div>
+      <div>
+        <div className="lbl">Date of birth</div>
+        <div className="val num">{fmtDate(patient.dob)}</div>
+      </div>
+      <div>
+        <div className="lbl">Diagnosis</div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div className="val" style={{ fontSize:13, lineHeight:1.3, fontWeight:700, minWidth:0, overflowWrap:"anywhere" }}>{patient.diagnosis}</div>
+          <span className={"chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : "")} style={{ fontSize:11 }}><span className="d" />{D_A.patientStatus(patient)}</span>
+        </div>
+      </div>
+    </div>
+    </div>);
+}
+
 function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
+  if (D_A.isOlderChild(patient)) return <OlderChildStrip patient={patient} onEdit={onEdit} open={open} onToggle={onToggle} />;
   // The infant's weight from the one place every screen reads it
   // (D_A.currentWeight with the log — Praew, 2026-09-24): the latest recorded
   // weight, from the growth chart or a saved order. It used to prefer the
@@ -4424,7 +4504,7 @@ function buildCensus(patients, log, today) {
     const item = { p, alerts, draft };
     w.active++; w.who.active.push(item);
     if (D_A.hasLogOnDate(entries, today)) { w.logged++; w.who.logged.push(item); }
-    else if (D_A.needsEntryOn(entries, today)) { w.needs++; w.who.needs.push(item); if (draft) w.draft++; }
+    else if (D_A.entryAskedOf(p, entries, today)) { w.needs++; w.who.needs.push(item); if (draft) w.draft++; }
     if (alerts.some(a => a.level === "crit")) { w.crit++; w.who.crit.push(item); }
     else if (alerts.length) { w.warn++; w.who.warn.push(item); }
     if (D_A.isParked(p)) { w.parked++; w.who.parked.push(item); continue; }

@@ -46,7 +46,7 @@ const T = recorder('USAGE LOG (NF-02)');
 
 const TODAY = wardToday();
 const USAGE_HEADER = ['ts', 'week', 'ward', 'type'];
-const WARDS = ['NICU', 'SCN', 'SK15A', 'SK6', 'PICU', 'SK18A', 'SK18B', 'SK17A', 'SK17B', 'SK16A', 'SK16B', 'SK15B', 'SK14B', 'other'];
+const WARDS = ['NICU', 'SCN', 'SK6', 'SK14B', 'SK15A', 'SK15B', 'SK16A', 'SK16B', 'SK17A', 'SK17B', 'SK18A', 'SK18B', 'SKCVT', 'PICU', 'other'];
 const TYPES = ['TPN', 'EN', 'NPO', 'other'];
 const E = (extra) => Object.assign({ dol: 5, weight: 1250, fluid: 150, gir: 6, pro: 3, kcal: 90,
   na: 3, k: 2, ca: 60, p: 40, enVolPerKg: 20, route: 'TPN central', status: 'submitted',
