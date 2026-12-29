@@ -207,13 +207,26 @@ T.section('§ 3 the backend', () => {
   // A newborn record, so the answer is the bed check's own: an older child is refused one step earlier (PaedWard).
   const glued = ['SK15B41A', 'PICU_7', 'ipccu7x'].map(b => add('admin', baby('NF-510032', b, 2)));
   const gluedKid = add('admin', child('NF-510032', 'SK15B41A', 5));
-  T.ok('3.27b …nor text that only starts with a ward of สก., for a newborn record or an older child', glued.every(x => x.code === 'BedNumber') && !!gluedKid.error && !row(g, 'NF-510032'), [glued, gluedKid]);
+  T.ok('3.27b …nor text that only starts with a ward of สก., for a newborn record or an older child', glued.every(x => x.code === 'BedNumber') && gluedKid.code === 'BedNumber' && !row(g, 'NF-510032'), [glued, gluedKid]);
   const spelt = [add('admin', child('NF-510038', 'sk15b-7', 5)), add('admin', child('NF-510039', 'SK15B 8-1', 7))];
   T.eq('3.27c a bed of สก. spelt another way is stored the one way', [spelt.map(x => !x.error), row(g, 'NF-510038')[10], row(g, 'NF-510039')[10]], [[true, true], 'SK15B 7', 'SK15B 8']);
   row(g, 'NF-510038')[10] = 'SK15B 45';   // a bed above 40 already in the Sheet
   const old45 = synced('NF-510038') || {};
   const keep45 = edit('admin', { ...old45, diagnosis: 'แก้ diagnosis' }, old45);
   T.ok('3.27d a bed already stored is not asked: the record still saves', old45.currentBed === 'SK15B 45' && !keep45.error && row(g, 'NF-510038')[11] === 'แก้ diagnosis' && row(g, 'NF-510038')[10] === 'SK15B 45', keep45);
+  const respelt = edit('admin', { ...(synced('NF-510039') || {}), currentBed: 'sk15b-8' });
+  const clash = add('admin', child('NF-510040', 'sk15b-8', 5));
+  T.ok('3.27e a save that spells the stored bed another way leaves the one spelling, and that spelling still holds the bed', !respelt.error && row(g, 'NF-510039')[10] === 'SK15B 8'
+    && !!clash.error && !row(g, 'NF-510040'), [respelt, clash]);
+  const at8 = synced('NF-510039') || {};
+  const toNine = edit('admin', { ...at8, currentBed: 'sk15b-29', bedHistory: [{ bed: 'SK15B 8', date: TODAY, at: new Date().toISOString() }] }, at8);
+  T.ok('3.27f a bed changed on an edit is stored the one way too', !toNine.error && row(g, 'NF-510039')[10] === 'SK15B 29', toNine);
+  row(g, 'NF-510039')[10] = 'SK15B41A';   // typed into the Sheet by hand
+  const typed = synced('NF-510039') || {};
+  const fixDx = edit('admin', { ...typed, diagnosis: 'แก้ diagnosis' }, typed);
+  const typedOut = edit('admin', { ...typed, currentBed: 'NICU 9', bedHistory: [...(typed.bedHistory || []), { bed: 'SK15B41A', date: TODAY, at: new Date().toISOString() }] }, typed);
+  T.ok('3.27g an older child whose bed was typed into the Sheet with no readable number still saves, and still cannot go to NICU', !fixDx.error && row(g, 'NF-510039')[11] === 'แก้ diagnosis'
+    && row(g, 'NF-510039')[10] === 'SK15B41A' && typedOut.code === 'PaedWard', [fixDx, typedOut]);
   const big = synced('NF-510002') || {};
   const far2 = edit('admin', { ...big, currentBed: 'PICU 99', bedHistory: [{ bed: 'PICU 40', date: TODAY, at: new Date().toISOString() }] }, big);
   T.ok('3.28 …nor a move to one', /1–40/.test(String(far2.error)) && row(g, 'NF-510002')[10] === 'PICU 40', far2);
@@ -228,13 +241,16 @@ T.section('§ 3 the backend', () => {
   const out35 = edit('sk', d35, k35);
   const in36 = add('sk', child('NF-510036', 'SK15B 35', 6));
   const backTaken = edit('nurse', { ...d35, status: 'Active', statusDate: null }, d35);
-  // As the Status dialog sends it: by a nurse of สก 15B alone, the line dated the discharge day, with no time.
-  const backWaiting = edit('nurse', { ...d35, status: 'Active', statusDate: null, currentBed: '', bedHistory: [{ bed: 'SK15B 35', date: TODAY }] }, d35);
+  // As the Status dialog sends it: by a nurse of สก 15B alone, the line dated the discharge day, with the moment it was made.
+  const hop35 = { bed: 'SK15B 35', date: TODAY, at: new Date().toISOString() };
+  const backWaiting = edit('nurse', { ...d35, status: 'Active', statusDate: null, currentBed: '', bedHistory: [hop35] }, d35);
   T.ok('3.31 a discharged child whose bed was given away comes back waiting for a bed, on the ward it left', !out35.error && !in36.error && !!backTaken.error && !backWaiting.error
     && row(g, 'NF-510035')[9] === 'Active' && row(g, 'NF-510035')[10] === '' && String(row(g, 'NF-510035')[21]) === 'paed'
     && (g.as('nurse', { action: 'getActivePatients' }).patients || []).some(p => p.sessionId === 'NF-510035'), [out35, in36, backTaken, backWaiting]);
-  const again = edit('nurse', { ...d35, status: 'Active', statusDate: null, currentBed: '', bedHistory: [{ bed: 'SK15B 35', date: TODAY }] }, d35);
+  const again = edit('nurse', { ...d35, status: 'Active', statusDate: null, currentBed: '', bedHistory: [hop35] }, d35);
   T.eq('3.31a …and the same save sent twice leaves one line in Previous beds', [!again.error, JSON.parse(row(g, 'NF-510035')[15] || '[]').map(x => x.bed)], [true, ['SK15B 35']]);
+  const later = edit('nurse', { ...d35, status: 'Active', statusDate: null, currentBed: '', bedHistory: [{ ...hop35, at: new Date(Date.now() + 60000).toISOString() }] }, d35);
+  T.eq('3.31b …while a second return to the same bed on the same day, made at another moment, is a second line', [!later.error, JSON.parse(row(g, 'NF-510035')[15] || '[]').map(x => x.bed)], [true, ['SK15B 35', 'SK15B 35']]);
   const peek = g.as('doc', { action: 'registerPatient', isNew: true, patient: { ...baby('NF-510002', 'NICU 3', 2), ga: 0 } });
   T.ok('3.32 a registration from another ward on an id an older child holds is told nothing about that record', !!peek.error && peek.error !== g.sb.PAED_STALE_MSG && peek.code !== 'RuleSet', peek);
   const taken = g.as('doc', { action: 'registerPatient', isNew: true, patient: baby('NF-510002', 'NICU 3', 2) });
@@ -401,7 +417,6 @@ T.section('§ 3 the backend', () => {
   const wait = [...probe().querySelectorAll('button')].find(b => /รอเตียง/.test(b.textContent));
   T.ok('4.37 back to Active onto a bed given away: an older child is offered to come back waiting for a bed, not sent to Edit', !!wait && !/กด Edit/.test(W.norm(probe())), W.norm(probe()));
   if (wait) await tap(wait);
-  const firstHop = sent && (sent.bedHistory || [])[0];
   T.eq('4.38 …and that is what is sent: Active, no bed, the bed it left until the day it was discharged', sent && [sent.status, sent.statusDate, sent.currentBed, (sent.bedHistory || []).map(x => [x.bed, x.date]), sent.ruleSet],
     ['Active', null, '', [['SK15B 3', addDays(today, -10)]], 'paed']);
   // The answer to the first tap is lost (onSubmit resolves to a failure), and the nurse taps again.

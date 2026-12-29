@@ -62,7 +62,12 @@ ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's orde
   are shut on such a record, with a line that says why. Also: a bed of สก. sent as "sk15b-7" is stored "SK15B 7";
   text that only starts with a ward of สก. ("SK15B41A") is refused; the Previous beds line keeps the moment it was
   made, so two returns to one bed on one day stay two lines.
-- **Tests.** `verify-sk-older-child-1229.cjs`, 119 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
+- **The last cold read** (the third re-check, the most the rule allows) found no error and three small things. Two are
+  fixed: an older child whose bed was typed into the Sheet with no readable number ("SK15B41A") could not be saved
+  until moved, and a new bed like that was answered with the ward message where the bed message fits; a save that
+  spelt the stored bed another way wrote that spelling back. One is left: an erased older child whose stored Admit
+  date is itself unreadable cannot be saved from Edit. These last lines were tested, not read by another agent.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 123 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
   limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
   It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
   `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and

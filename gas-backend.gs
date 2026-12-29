@@ -1308,8 +1308,13 @@ function _claimsPaed(p) {
 // _mergePatient keeps it blank): without this such a child could be neither moved nor discharged (Vera, 2026-12-29).
 // registerPatient says so only for an erased row, or a row whose stored date of birth is there and unchanged: a
 // cell blanked by hand is asked, or the date the app derives for it (the admission day) would be stored unasked.
+// A bed whose text names a ward of สก. and no readable number ("SK15B41A") counts as on สก. here: a new one is
+// then refused by _checkBedNumber with its own message, and one typed into the Sheet by hand still saves, so the
+// child can be corrected, moved or discharged (the cold reader, 2026-12-29).
 function _checkPaedRecord(m, ageStands) {
-  if (!_wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
+  var bed = _normBed(m.currentBed);
+  var onSk = bed ? _namesGroupWard(bed) : _wardHasGroup(_patientWardOf("", m.bedHistory));
+  if (!onSk) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
   if (ageStands) return;
   var past = _pastNewbornLine(m.dob, m.admissionDate, "");
   if (past === null) throw new Error(DOB_REQUIRED_MSG);
@@ -5531,15 +5536,18 @@ function _normBed(bed) {
 // no such number ("SK15B", "SK15B 41A") is refused too, and so is "SK15B 040": _bedConflict compares the text,
 // and two spellings of bed 40 would let two children hold it. Text that only starts with such a ward's run
 // ("SK15B41A", "PICU_7") names the ward too, though _wardOfBed reads no ward in it. Returns the bed as it is
-// to be stored ("sk15b-7" as "SK15B 7"), or null when the bed is not asked.
+// to be stored ("sk15b-7" as "SK15B 7"), or null when the bed is not one of สก. An unchanged bed is never
+// refused; on สก. it too is stored in the one spelling, as _mergePatient stores it.
+function _namesGroupWard(normBed) {
+  var low = String(normBed || "").toLowerCase();
+  return !!low && (_wardHasGroup(_wardOfBed(normBed)) || WARD_BED_RUNS.some(function (r) {
+    return _wardHasGroup(r.ward) && low.indexOf(r.prefix.toLowerCase()) === 0;
+  }));
+}
 function _checkBedNumber(bed, storedBed) {
   var b = _normBed(bed);
-  if (!b || b === _normBed(storedBed)) return null;
-  var low = b.toLowerCase();
-  var named = _wardHasGroup(_wardOfBed(b)) || WARD_BED_RUNS.some(function (r) {
-    return _wardHasGroup(r.ward) && low.indexOf(r.prefix.toLowerCase()) === 0;
-  });
-  if (!named) return null;
+  if (!b || !_namesGroupWard(b)) return null;
+  if (b === _normBed(storedBed)) return b;
   var m = b.match(WARD_BED_LABEL_RE);
   var run = m ? _wardBedRun(m[1]) : null;
   var count = run && !run.rooms && run.count ? run.count : 0;
