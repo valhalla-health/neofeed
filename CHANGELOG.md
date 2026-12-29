@@ -7,6 +7,37 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
+
+Branch `claude/paed-switch-editor`. `gas-backend.gs` (`paedSwitch`, `openPaedSwitch`, `closePaedSwitch`),
+`test/verify-sk-older-child-1229.cjs` (§ 3s, 31 checks), `REFERENCE.md`, `STATUS.md`, `STATUS-HISTORY.md`, `BACKLOG.md`. No frontend file,
+no dose, limit or printed figure. **Backend only.**
+
+- **Why.** After release #387 the last step was to set Script Property `PAED_ENABLED` to `true` (the entry below, "At the
+  release"). The editor's Project Settings page could not: it shows "Your script has more than 50 properties. The above
+  list shows the first 50 and is read-only. To manage or view all of your properties, do so programmatically using the
+  Properties service." The project holds a property per account's session epoch and sign-in record, and lockouts, so the page offers neither
+  Edit nor Delete. The same page was the documented way to close the switch, so the off switch could not be thrown either.
+- **The three functions.** `paedSwitch()` reads the property and changes nothing. `openPaedSwitch()` stores exactly `true`.
+  `closePaedSwitch()` deletes it, and also clears a value that is not `true`. A change writes its `Audit_Log` row first,
+  then the property, then reads it back and throws if it did not take; a run that finds the switch as asked writes
+  nothing. A PropertiesService error is thrown to the editor, where `_paedEnabled` reads it as closed. `doPost` and `doGet`
+  have no path to them. Each logs one fixed sentence, never the stored text: the `log-secret` ban (`tools/ci_bans.js`) lets
+  no value read from PropertiesService reach a log, and the first draft, which logged the stored value, was refused by it.
+- **Tests.** § 3s of the older-child harness, red against the tree before (`3s.1`): closed by default, opened, a second
+  run writes nothing, closed with the registered child still synced, corrected, moved inside สก. and discharged, a stored
+  value other than `true`, the line each run logs, a property that cannot be written, read or deleted, a write or a
+  delete that returns and does not take, no audit row no change (opening and closing), and no `doPost` or `doGet` path.
+- **Found by the cold read, not fixed here (`BACKLOG.md`).** The same read-only page blocks four other documented steps:
+  setting `SPREADSHEET_ID` in a recovery, deleting `MYBM_PUSH_ENABLED`, deleting a `fail_…` property to lift a lockout,
+  and setting `NURSING_LOG_ENABLED`. And `usageMetrics` counts an `editor:` actor as a user, these rows included.
+- **Also on 2026-12-29, on the live project.** `grantSkWards` then `applySkWardsGrant` ran from the editor after release
+  #387 (Pp: "ทำให้เลย"): `doctors` 94, `changed` 94; `grantSkWards` again read `alreadyHeld` 94 and nothing to change.
+  Every doctor row now holds all twelve ward keys of สก., สก CVT included. `PAED_ENABLED` was not among the first 50
+  properties the Settings page lists, which it shows in name order, so the switch is taken as closed.
+- **To go live.** `clasp push` from `main`, then `openPaedSwitch` in the editor. The editor runs the pushed code, so the
+  functions need no new version to run; a version and `update-deployment` keep the deployment and `main` one file.
+
 ## Session 2026-12-29 — สก. registers an older child, on its own form; thirteen names in Ward, beds 1–40
 
 Branch `claude/sk-registry-form`. `data.js` (`WARDS`, `OLDER_CHILD_SET` and the helpers beside it, `entryAskedOf`),

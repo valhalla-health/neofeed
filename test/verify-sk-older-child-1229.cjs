@@ -7,6 +7,7 @@
 //   § 2  the set's name and its limits, the same in data.js and gas-backend.gs
 //   § 3  the backend: an older child is registered on สก. only, only while PAED_ENABLED is open, stays one, may be
 //        edited, moved within สก. and discharged by its doctor, and can have no order
+//   § 3s the switch from the editor: paedSwitch reads it, openPaedSwitch and closePaedSwitch change it, each audited
 //   § 4  screens: the form from a ward of สก. and from NICU, the ward list's row, and the notice on a patient page
 //
 // Made-up children and accounts. § 4 needs the jsdom set in test/README.md.
@@ -255,6 +256,119 @@ T.section('§ 3 the backend', () => {
   T.ok('3.32 a registration from another ward on an id an older child holds is told nothing about that record', !!peek.error && peek.error !== g.sb.PAED_STALE_MSG && peek.code !== 'RuleSet', peek);
   const taken = g.as('doc', { action: 'registerPatient', isNew: true, patient: baby('NF-510002', 'NICU 3', 2) });
   T.ok('3.32a …and a valid one is told only that the id is taken', taken.code === 'IdTaken' && String(row(g, 'NF-510002')[21]) === 'paed', taken);
+});
+
+// The editor's Settings page is read-only once a project holds more than 50 Script Properties, and the live one does,
+// so the switch is opened and closed by these three (2026-12-29). RED against the tree before them: no such function.
+// The editor shows a run's Logger lines and nothing else, so each check of a run reads the line it logged.
+T.section('§ 3s the switch, from the editor', () => {
+  const g = backend();
+  const add = (sid, bed) => g.as('sk', { action: 'registerPatient', isNew: true, patient: child(sid, bed, 5) });
+  const edit = (p, base) => g.as('sk', { action: 'updatePatient', patient: p, base });
+  const audit = (gg) => (gg || g).rows('Audit_Log').filter(r => /^setPaedSwitch /.test(String(r[1]))).map(r => [r[1], r[2], r[3]]);
+  const plain = (x) => JSON.parse(JSON.stringify(x));
+  const said = (gg) => (gg || g).env.logs[(gg || g).env.logs.length - 1];
+  // A property store that fails in one named way, for a run of fn; the real one is put back after.
+  const withProps = (gg, over, fn) => {
+    const real = gg.sb.PropertiesService;
+    const api = real.getScriptProperties();
+    gg.sb.PropertiesService = { getScriptProperties: () => Object.assign({}, api, over) };
+    let threw = null;
+    try { fn(); } catch (e) { threw = e; }
+    gg.sb.PropertiesService = real;
+    return threw;
+  };
+  const has = typeof g.sb.openPaedSwitch === 'function' && typeof g.sb.closePaedSwitch === 'function' && typeof g.sb.paedSwitch === 'function';
+  T.ok('3s.1 the three functions are there', has);
+  if (!has) return;
+  T.eq('3s.2 a project that never set it reads closed, with nothing stored, and the log says so', [plain(g.sb.paedSwitch()), said()],
+    [{ open: false, stored: 'none' }, 'PAED_ENABLED is closed: nothing is stored.']);
+  T.eq('3s.3 …and reading it writes nothing', [g.props.has('PAED_ENABLED'), audit().length], [false, 0]);
+  T.ok('3s.4 closed, no older child is registered', add('NF-520001', 'SK15B 1').code === 'RuleSetClosed');
+
+  const opened = plain(g.sb.openPaedSwitch());
+  T.eq('3s.5 openPaedSwitch stores exactly "true" and says what it found', [opened, g.props.get('PAED_ENABLED'), said()],
+    [{ was: 'none', changed: true, open: true, stored: 'true' }, 'true', 'PAED_ENABLED is now open.']);
+  T.eq('3s.6 …with one audit row that names the property and the function', audit(), [['setPaedSwitch open', 'property:PAED_ENABLED', 'editor:openPaedSwitch']]);
+  T.ok('3s.7 …and now an older child is registered', !add('NF-520001', 'SK15B 1').error && String((row(g, 'NF-520001') || [])[21]) === 'paed');
+  T.eq('3s.8 a second run changes nothing, writes no row and says so', [plain(g.sb.openPaedSwitch()).changed, audit().length, g.props.get('PAED_ENABLED'), said()],
+    [false, 1, 'true', 'PAED_ENABLED was already open. Nothing was written.']);
+  T.eq('3s.9 paedSwitch reads it open', [plain(g.sb.paedSwitch()), said()], [{ open: true, stored: 'true' }, 'PAED_ENABLED is open: the stored value is true.']);
+
+  const closed = plain(g.sb.closePaedSwitch());
+  T.eq('3s.10 closePaedSwitch deletes the property', [closed, g.props.has('PAED_ENABLED'), said()],
+    [{ was: 'true', changed: true, open: false, stored: 'none' }, false, 'PAED_ENABLED is now closed.']);
+  T.eq('3s.11 …with its own audit row', audit()[1], ['setPaedSwitch closed', 'property:PAED_ENABLED', 'editor:closePaedSwitch']);
+  T.ok('3s.12 …and no new older child comes in', add('NF-520002', 'SK15B 2').code === 'RuleSetClosed' && !row(g, 'NF-520002'));
+  // The child registered while it was open is still read, corrected, moved inside สก. and discharged.
+  const kid = child('NF-520001', 'SK15B 1', 5);
+  T.eq('3s.12a closed, the sync still sends the registered child with its set', (g.as('sk', { action: 'getActivePatients' }).patients || []).filter(p => p.sessionId === 'NF-520001').map(p => p.ruleSet), ['paed']);
+  const dx = edit({ ...kid, diagnosis: 'short bowel' }, kid);
+  T.ok('3s.12b …its doctor corrects the diagnosis', !dx.error && row(g, 'NF-520001')[11] === 'short bowel' && String(row(g, 'NF-520001')[21]) === 'paed', dx);
+  const now = { ...kid, diagnosis: 'short bowel' };
+  const hop = [{ bed: 'SK15B 1', date: TODAY, at: new Date().toISOString() }];
+  const moved = edit({ ...now, currentBed: 'SK15A 2', bedHistory: hop }, now);
+  T.ok('3s.12c …moves it to another ward of สก.', !moved.error && row(g, 'NF-520001')[10] === 'SK15A 2' && String(row(g, 'NF-520001')[21]) === 'paed', moved);
+  const on15a = { ...now, currentBed: 'SK15A 2', bedHistory: hop };
+  const gone = edit({ ...on15a, status: 'Discharged', statusDate: TODAY, currentBed: '', bedHistory: [...hop, { bed: 'SK15A 2', date: TODAY, at: new Date().toISOString() }] }, on15a);
+  T.ok('3s.12d …and discharges it', !gone.error && row(g, 'NF-520001')[9] === 'Discharged', gone);
+  T.eq('3s.13 closing a closed switch writes nothing and says so', [plain(g.sb.closePaedSwitch()).changed, audit().length, said()],
+    [false, 2, 'PAED_ENABLED was already closed. Nothing was written.']);
+
+  // A value that is not exactly "true" reads closed; opening replaces it, closing clears it. The stored text is never logged.
+  g.props.set('PAED_ENABLED', 'TRUE-9f3');
+  T.eq('3s.14 a stored value other than "true" reads closed', [plain(g.sb.paedSwitch()), said()],
+    [{ open: false, stored: 'other' }, 'PAED_ENABLED is closed: a value other than true is stored. closePaedSwitch clears it.']);
+  T.eq('3s.15 …opening replaces it with "true"', [plain(g.sb.openPaedSwitch()).was, g.props.get('PAED_ENABLED')], ['other', 'true']);
+  g.props.set('PAED_ENABLED', 'false-9f3');
+  T.eq('3s.16 …and closing clears it', [plain(g.sb.closePaedSwitch()).changed, g.props.has('PAED_ENABLED')], [true, false]);
+  T.ok('3s.16a no log line of this section carries the stored text', !g.env.logs.some(l => /9f3/.test(l)), g.env.logs.filter(l => /9f3/.test(l)));
+
+  // A failure is thrown to the person at the editor, never swallowed, and no line says the change was made.
+  let rowsBefore = audit().length, logsBefore = g.env.logs.length;
+  g.env.propSetThrows = true;
+  let threw = null;
+  try { g.sb.openPaedSwitch(); } catch (e) { threw = e; }
+  g.env.propSetThrows = false;
+  T.ok('3s.17 a property that cannot be written throws, the switch stays closed, and nothing is logged', !!threw && !g.props.has('PAED_ENABLED')
+    && add('NF-520003', 'SK15B 3').code === 'RuleSetClosed' && g.env.logs.length === logsBefore, threw && threw.message);
+  T.eq('3s.18 …its audit row was written before the property was tried', audit().length, rowsBefore + 1);
+  g.env.propsThrow = true;
+  let threw2 = null;
+  try { g.sb.paedSwitch(); } catch (e) { threw2 = e; }
+  g.env.propsThrow = false;
+  T.ok('3s.19 a property that cannot be read throws from paedSwitch, where _paedEnabled reads closed', !!threw2);
+  // The read-back: a write or a delete that returns and changes nothing is not reported as done.
+  logsBefore = g.env.logs.length;
+  const deaf = withProps(g, { setProperty: () => {} }, () => g.sb.openPaedSwitch());
+  T.ok('3s.19a a write that does not take throws, and no line says "now open"', !!deaf && /did not take/.test(deaf.message) && !g.props.has('PAED_ENABLED') && g.env.logs.length === logsBefore, deaf && deaf.message);
+  g.sb.openPaedSwitch();
+  logsBefore = g.env.logs.length;
+  const deaf2 = withProps(g, { deleteProperty: () => {} }, () => g.sb.closePaedSwitch());
+  T.ok('3s.19b a delete that does not take throws, and no line says "now closed"', !!deaf2 && /did not take/.test(deaf2.message) && g.props.get('PAED_ENABLED') === 'true' && g.env.logs.length === logsBefore, deaf2 && deaf2.message);
+  const loud = withProps(g, { deleteProperty: () => { throw new Error('Service error: PropertiesService'); } }, () => g.sb.closePaedSwitch());
+  T.ok('3s.19c a delete that throws is thrown on, and the switch stays open', !!loud && /Service error/.test(loud.message) && g.props.get('PAED_ENABLED') === 'true', loud && loud.message);
+
+  // The audit row comes first: with no audit row there is no change, opening or closing.
+  const g2 = backend();
+  const realAudit = g2.sb.getSheetAudit;
+  g2.sb.getSheetAudit = () => { throw new Error('Service error: Spreadsheets'); };
+  let threw3 = null;
+  try { g2.sb.openPaedSwitch(); } catch (e) { threw3 = e; }
+  T.ok('3s.20 with no audit row the switch is not opened', !!threw3 && !g2.props.has('PAED_ENABLED'), threw3 && threw3.message);
+  g2.props.set('PAED_ENABLED', 'true');
+  let threw4 = null;
+  try { g2.sb.closePaedSwitch(); } catch (e) { threw4 = e; }
+  g2.sb.getSheetAudit = realAudit;
+  T.ok('3s.20a …and not closed', !!threw4 && g2.props.get('PAED_ENABLED') === 'true', threw4 && threw4.message);
+  g2.props.delete('PAED_ENABLED');
+
+  // No request reaches them.
+  const names = ['paedSwitch', 'openPaedSwitch', 'closePaedSwitch', '_setPaedSwitch'];
+  const viaPost = names.map(a => g2.as('admin', { action: a, open: true }));
+  T.ok('3s.21 doPost has no action for any of them', viaPost.every(r => /Unknown action/.test(String(r.error))) && !g2.props.has('PAED_ENABLED'), viaPost);
+  const viaGet = names.map(a => { try { return String(JSON.stringify(g2.sb.doGet({ parameter: { action: a, open: 'true' } }))); } catch (e) { return 'threw: ' + e.message; } });
+  T.ok('3s.22 …and neither has doGet', viaGet.every(x => !/threw/.test(x)) && !g2.props.has('PAED_ENABLED') && audit(g2).length === 0, viaGet);
 });
 
 (async () => {
