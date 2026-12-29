@@ -5529,17 +5529,24 @@ function _normBed(bed) {
 // of a new or a changed bed only: a bed already stored is never refused, so an old record still saves. NICU and SCN
 // are as before. The form refuses the same number first (registry.jsx SkBedFields). A bed that names the ward and
 // no such number ("SK15B", "SK15B 41A") is refused too, and so is "SK15B 040": _bedConflict compares the text,
-// and two spellings of bed 40 would let two children hold it.
+// and two spellings of bed 40 would let two children hold it. Text that only starts with such a ward's run
+// ("SK15B41A", "PICU_7") names the ward too, though _wardOfBed reads no ward in it. Returns the bed as it is
+// to be stored ("sk15b-7" as "SK15B 7"), or null when the bed is not asked.
 function _checkBedNumber(bed, storedBed) {
   var b = _normBed(bed);
-  if (!b || b === _normBed(storedBed)) return;
-  if (!_wardHasGroup(_wardOfBed(b))) return;
+  if (!b || b === _normBed(storedBed)) return null;
+  var low = b.toLowerCase();
+  var named = _wardHasGroup(_wardOfBed(b)) || WARD_BED_RUNS.some(function (r) {
+    return _wardHasGroup(r.ward) && low.indexOf(r.prefix.toLowerCase()) === 0;
+  });
+  if (!named) return null;
   var m = b.match(WARD_BED_LABEL_RE);
   var run = m ? _wardBedRun(m[1]) : null;
   var count = run && !run.rooms && run.count ? run.count : 0;
   if (!count || !/^[1-9]\d*$/.test(m[2]) || Number(m[2]) > count) {
     throw _codedError("ยังไม่ได้บันทึก " + (count ? "วอร์ดนี้มีเตียง 1–" + count : "เลขเตียงนี้อ่านไม่ได้") + " เช็กเลขเตียงอีกครั้ง", "BedNumber", false);
   }
+  return b;
 }
 
 // Only a patient still on the unit holds a bed — a discharged/transferred/
@@ -5901,7 +5908,8 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // Inside the lock and after the read, so the census it checks is the one
     // this write is about to land in — and on the MERGED record, so a stale
     // device's old "Active" status cannot claim a bed for a discharged patient.
-    _checkBedNumber(m.currentBed, stored ? stored[10] : null);
+    var bedAsRead = _checkBedNumber(m.currentBed, stored ? stored[10] : null);
+    if (bedAsRead) m.currentBed = bedAsRead;
     var bedTaken = _bedConflict(data, m, scope);
     if (bedTaken) throw new Error(bedTaken);
     // A record that is new here lands in one of the caller's wards (its bed's).

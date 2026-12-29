@@ -289,7 +289,8 @@ with a `group`, aged 28 days or more at admission, with `PAED_ENABLED` exactly `
 a move to NICU or SCN is refused. Limits, from สก.'s sheet: weight above 0 to 300 kg, height to 250 cm, HC to 100 cm; a date
 of birth before 2000-01-01 is refused (`ADMIT_DATE_MIN`). The Newborn button on the same form is the form above, for a child
 under the newborn line. A new or changed bed on a ward with a `group` must be a number from 1 to its run's count: the
-generated table carries `count`, and `_checkBedNumber` refuses the rest (a bed already stored is not asked). A bed move of
+generated table carries `count`, and `_checkBedNumber` refuses the rest (a bed already stored is not asked), stores "sk15b-7" as "SK15B 7", and
+refuses text that only starts with such a ward ("SK15B41A"). A bed move of
 an older child lists every ward of สก., held or not, as a newborn's lists every ward. A discharged older child whose bed
 was given away comes back from the Status dialog waiting for a bed, then takes one with ⇄.
 

@@ -193,7 +193,7 @@ T.section('§ 3 the backend', () => {
   const eNicu = edit('admin', { ...e1, currentBed: 'NICU 9', bedHistory: [...(e1.bedHistory || []), { bed: 'SK15B 31', date: TODAY, at: new Date().toISOString() }] }, e1);
   T.ok('3.26a …and still not to NICU', eNicu.code === 'PaedWard', eNicu);
   const eDate = edit('admin', { ...e1, status: 'Active', statusDate: null, admissionDate: addDays(TODAY, -1) }, e1);
-  T.ok('3.26b …and a changed admission date is asked the age, which an erased record cannot give', !!eDate.error && row(g, 'NF-510030')[7] !== addDays(TODAY, -1), eDate);
+  T.ok('3.26b …and a changed admission date is asked the age, which an erased record cannot give', eDate.error === g.sb.DOB_REQUIRED_MSG && row(g, 'NF-510030')[7] !== addDays(TODAY, -1), eDate);
   add('admin', child('NF-510037', 'SK15B 37', 5));
   row(g, 'NF-510037')[6] = '';   // the date-of-birth cell cleared by hand; the name is not erased
   const h0 = synced('NF-510037') || {};
@@ -204,6 +204,16 @@ T.section('§ 3 the backend', () => {
   T.ok('3.27 the server takes no bed 41 and no bed 0 on a ward of สก.', [far, zero].every(x => /1–40/.test(String(x.error))) && !row(g, 'NF-510032'), [far, zero]);
   const odd = ['SK15B', 'SK15B 41A', 'SK15B 40.5', 'SK15B 040'].map(b => add('admin', child('NF-510032', b, 5)));
   T.ok('3.27a …nor a bed of สก. with no number, a number and a letter, a half bed, or bed 40 written 040', odd.every(x => x.code === 'BedNumber') && !row(g, 'NF-510032'), odd);
+  // A newborn record, so the answer is the bed check's own: an older child is refused one step earlier (PaedWard).
+  const glued = ['SK15B41A', 'PICU_7', 'ipccu7x'].map(b => add('admin', baby('NF-510032', b, 2)));
+  const gluedKid = add('admin', child('NF-510032', 'SK15B41A', 5));
+  T.ok('3.27b …nor text that only starts with a ward of สก., for a newborn record or an older child', glued.every(x => x.code === 'BedNumber') && !!gluedKid.error && !row(g, 'NF-510032'), [glued, gluedKid]);
+  const spelt = [add('admin', child('NF-510038', 'sk15b-7', 5)), add('admin', child('NF-510039', 'SK15B 8-1', 7))];
+  T.eq('3.27c a bed of สก. spelt another way is stored the one way', [spelt.map(x => !x.error), row(g, 'NF-510038')[10], row(g, 'NF-510039')[10]], [[true, true], 'SK15B 7', 'SK15B 8']);
+  row(g, 'NF-510038')[10] = 'SK15B 45';   // a bed above 40 already in the Sheet
+  const old45 = synced('NF-510038') || {};
+  const keep45 = edit('admin', { ...old45, diagnosis: 'แก้ diagnosis' }, old45);
+  T.ok('3.27d a bed already stored is not asked: the record still saves', old45.currentBed === 'SK15B 45' && !keep45.error && row(g, 'NF-510038')[11] === 'แก้ diagnosis' && row(g, 'NF-510038')[10] === 'SK15B 45', keep45);
   const big = synced('NF-510002') || {};
   const far2 = edit('admin', { ...big, currentBed: 'PICU 99', bedHistory: [{ bed: 'PICU 40', date: TODAY, at: new Date().toISOString() }] }, big);
   T.ok('3.28 …nor a move to one', /1–40/.test(String(far2.error)) && row(g, 'NF-510002')[10] === 'PICU 40', far2);
@@ -227,6 +237,8 @@ T.section('§ 3 the backend', () => {
   T.eq('3.31a …and the same save sent twice leaves one line in Previous beds', [!again.error, JSON.parse(row(g, 'NF-510035')[15] || '[]').map(x => x.bed)], [true, ['SK15B 35']]);
   const peek = g.as('doc', { action: 'registerPatient', isNew: true, patient: { ...baby('NF-510002', 'NICU 3', 2), ga: 0 } });
   T.ok('3.32 a registration from another ward on an id an older child holds is told nothing about that record', !!peek.error && peek.error !== g.sb.PAED_STALE_MSG && peek.code !== 'RuleSet', peek);
+  const taken = g.as('doc', { action: 'registerPatient', isNew: true, patient: baby('NF-510002', 'NICU 3', 2) });
+  T.ok('3.32a …and a valid one is told only that the id is taken', taken.code === 'IdTaken' && String(row(g, 'NF-510002')[21]) === 'paed', taken);
 });
 
 (async () => {
@@ -389,8 +401,16 @@ T.section('§ 3 the backend', () => {
   const wait = [...probe().querySelectorAll('button')].find(b => /รอเตียง/.test(b.textContent));
   T.ok('4.37 back to Active onto a bed given away: an older child is offered to come back waiting for a bed, not sent to Edit', !!wait && !/กด Edit/.test(W.norm(probe())), W.norm(probe()));
   if (wait) await tap(wait);
+  const firstHop = sent && (sent.bedHistory || [])[0];
   T.eq('4.38 …and that is what is sent: Active, no bed, the bed it left until the day it was discharged', sent && [sent.status, sent.statusDate, sent.currentBed, (sent.bedHistory || []).map(x => [x.bed, x.date]), sent.ruleSet],
     ['Active', null, '', [['SK15B 3', addDays(today, -10)]], 'paed']);
+  // The answer to the first tap is lost (onSubmit resolves to a failure), and the nurse taps again.
+  const taps = [];
+  await render(h(G.StatusModal, { key: 'back-twice', patient: left, patients: [...infants.filter(p => p !== kid), left, taker], onClose: noop, onSubmit: (p) => { taps.push(p); return { ok: false, error: 'x' }; }, mergeBaseFor: () => left }));
+  await tap([...probe().querySelectorAll('.status-pick button')].find(b => W.norm(b) === 'Active'));
+  for (let i = 0; i < 2; i++) { const b = probe().querySelector('.older-back-waiting button'); if (b) await tap(b); await flush(); }
+  T.ok('4.38a a second tap in the same dialog sends the same line, with the moment it was first made', taps.length === 2 && !!taps[0].bedHistory[0].at
+    && JSON.stringify(taps[0].bedHistory) === JSON.stringify(taps[1].bedHistory), taps.map(p => p.bedHistory));
   await form('NICU');
   await set(field('Bed').querySelector('select'), 'SK15B 2');
   await set(field('GA').querySelector('select'), '39');
@@ -401,7 +421,10 @@ T.section('§ 3 the backend', () => {
   await set(field('Weight at start').querySelector('input'), '');
   T.ok('4.40 Edit says why Save is off', /กรอก Weight at start \(kg\) ก่อนบันทึก/.test(W.norm(probe())), W.norm(probe()).slice(-300));
   const erasedKid = { ...kid, name: '[PDPA-erased ' + today + ']', initials: '', dob: '' };
-  T.eq('4.41 an erased older child is given no date of birth by the app, and a newborn with none still is', [m.D.withDerivedDob(erasedKid).dob, !!m.D.withDerivedDob({ ...erasedKid, ruleSet: 'newborn' }).dob], ['', true]);
+  const noDob = { ...W.patients(today)[0], dob: '' };
+  T.eq('4.41 an erased older child is given no date of birth by the app, and a newborn with none gets the one its admission encodes, as before',
+    [m.D.withDerivedDob(erasedKid).dob, m.D.withDerivedDob(noDob).dob, m.D.withDerivedDob(kid) === kid], ['', m.D.dobFromAdmission(noDob), true]);
+  T.ok('4.41a …and the app\'s sync is what calls it', /incoming\.map\(D_A\.withDerivedDob\)/.test(read('app.jsx')) && !!m.D.dobFromAdmission(noDob));
   sent = null;
   await render(h(G.EditPatientModal, { key: 'erased', patient: erasedKid, patients: infants.map(p => (p === kid ? erasedKid : p)), onClose: noop, onSubmit: (p) => { sent = p; }, mergeBaseFor: () => erasedKid, wards: HELD }));
   const dxBox = field('Diagnosis').querySelector('input');
@@ -410,5 +433,11 @@ T.section('§ 3 the backend', () => {
   T.ok('4.42 …and its Edit still saves a corrected diagnosis, with no date of birth asked', !!saveErased && !saveErased.disabled, W.norm(probe()).slice(-300));
   if (saveErased && !saveErased.disabled) await tap(saveErased);
   T.eq('4.43 …sent with the date of birth still blank', sent && [sent.diagnosis, sent.dob, sent.ruleSet], ['แก้ diagnosis', '', 'paed']);
+  await render(h(G.EditPatientModal, { key: 'erased-dates', patient: erasedKid, patients: infants.map(p => (p === kid ? erasedKid : p)), onClose: noop, onSubmit: noop, mergeBaseFor: () => erasedKid, wards: HELD }));
+  T.eq('4.44 its two dates are shut, with a line that says why', [field('Admit date').querySelector('input').disabled, field('Date of birth').querySelector('input').disabled, /PDPA/.test(W.norm(probe().querySelector('.older-erased-note')))], [true, true, true]);
+  const blankDob = { ...kid, dob: '' };
+  await render(h(G.EditPatientModal, { key: 'blank-dob', patient: blankDob, patients: infants.map(p => (p === kid ? blankDob : p)), onClose: noop, onSubmit: noop, mergeBaseFor: () => blankDob, wards: HELD }));
+  T.eq('4.45 a child who is not erased and has no date of birth is still asked for one, on open dates', [field('Date of birth').querySelector('input').disabled, /กรอก Date of birth ก่อนบันทึก/.test(W.norm(probe())),
+    [...probe().querySelectorAll('button')].find(b => /Save/.test(b.textContent)).disabled, !!probe().querySelector('.older-erased-note')], [false, true, true, false]);
   T.done();
 })().catch(e => { console.error(e); process.exit(1); });

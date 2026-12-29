@@ -57,7 +57,12 @@ ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's orde
   taken id is told nothing about the record that holds it; the line the Status dialog adds to Previous beds is dated the
   discharge day and made once; the app derives no date of birth for an older child, so an erased one no longer reads
   "0 วัน", and its Edit still saves.
-- **Tests.** `verify-sk-older-child-1229.cjs`, 111 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
+- **A third cold read**, of those six, again found nothing reached from the screens but one dead end: Edit of an erased
+  older child let the Admit date be changed, and the server then asked for a date of birth nobody can give. The two dates
+  are shut on such a record, with a line that says why. Also: a bed of สก. sent as "sk15b-7" is stored "SK15B 7";
+  text that only starts with a ward of สก. ("SK15B41A") is refused; the Previous beds line keeps the moment it was
+  made, so two returns to one bed on one day stay two lines.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 119 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
   limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
   It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
   `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and

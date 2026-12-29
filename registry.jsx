@@ -2128,7 +2128,7 @@ function SkBedFields({ value, onChange, wards, occupancy, quietTaken = false, st
 // What สก. asked for in place of Birth weight, GA, Multiples and DOL at admit: the weight, height and HC at the
 // start of the stay, and a date of birth whose age is worked out in years and months. `f` holds what is typed
 // (weightKg, sex, admitDate, dob, heightCm, hcCm); `on` takes the part that changed. New session and Edit share it.
-function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
+function OlderChildFields({ f, on, today, admitIssue, admitCE, datesLocked = false }) {
   const age = D_R.ageLabel(f.dob, today);
   return (
     <>
@@ -2150,13 +2150,13 @@ function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
       <div className="row-2">
         <div className="field">
           <label>Admit date</label>
-          <input type="date" className="inp" max={today} min={D_R.ADMIT_DATE_MIN}
+          <input type="date" className="inp" max={today} min={D_R.ADMIT_DATE_MIN} disabled={datesLocked}
             value={f.admitDate} onChange={e => on({ admitDate: e.target.value })} />
           <AdmitDateIssue issue={admitIssue} correction={admitCE} onFix={(d) => on({ admitDate: d })} />
         </div>
         <div className="field">
           <label>Date of birth</label>
-          <input type="date" className="inp" max={f.admitDate || today} min={D_R.ADMIT_DATE_MIN}
+          <input type="date" className="inp" max={f.admitDate || today} min={D_R.ADMIT_DATE_MIN} disabled={datesLocked}
             value={f.dob} onChange={e => on({ dob: e.target.value })} />
           {age && <div className="age-reads" style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 4 }}>อายุ {age}</div>}
         </div>
@@ -2603,8 +2603,11 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
   const admitCE    = D_R.toChristianEraDateStr(f.admitDate, today);
   const mergeBase  = useMergeBase(mergeBaseFor, patient.sessionId);
   const { busy, error: submitError, submit } = useModalSubmit(onSubmit, onClose);
+  // A record erased under PDPA keeps no date of birth, and the server refuses a changed admission date on it (it
+  // cannot ask the age again): both dates are shut, with a line that says why (the cold reader, 2026-12-29).
+  const erased = D_R.isPdpaErased(patient) && !patient.dob;
   const issue = D_R.olderChildFormIssue({ weightKg: f.weightKg, dob: f.dob, admissionDate: f.admitDate, heightCm: f.heightCm, hcCm: f.hcCm,
-    dobErased: D_R.isPdpaErased(patient) && !patient.dob });
+    dobErased: erased });
   const canSave = (nameOk || nameKept) && f.sex !== "" && !issue && !admitIssue;
   const save = () => {
     const named = nameOk
@@ -2637,7 +2640,12 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
         <div style={{ padding: 18 }}>
           <NameFields value={nameIn} onChange={setNameIn} />
           <div style={{ height: 10 }} />
-          <OlderChildFields f={f} on={on} today={today} admitIssue={admitIssue} admitCE={admitCE} />
+          <OlderChildFields f={f} on={on} today={today} admitIssue={admitIssue} admitCE={admitCE} datesLocked={erased} />
+          {erased && (
+            <div className="older-erased-note" style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 6, lineHeight: 1.5 }}>
+              รายนี้ลบข้อมูลระบุตัวตาม PDPA แล้ว Admit date และ Date of birth แก้ไม่ได้ และระบบจะไม่บันทึกชื่อที่กรอกใหม่
+            </div>
+          )}
           <div style={{ height: 10 }} />
           <div className="field">
             <label>Diagnosis</label>
@@ -3283,10 +3291,11 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
   // comes back to the list waiting for a bed, on the ward it left, and takes one with ⇄ as a parked child does.
   // The line it adds to "Previous beds" is dated the day the child left the unit, not today (as Edit session
   // reads a bed left on discharge), and is made once, so a second tap after a lost answer re-sends the same line.
+  // It keeps bedHop's `at`, which is what tells two returns to one bed on one day apart (data.js bedHop).
   const older = D_R.isOlderChild(patient);
   const backHop = React.useRef(null);
   const backWaiting = () => {
-    backHop.current = backHop.current || { bed, date: D_R.normalizeDateStr(patient.statusDate) || today };
+    backHop.current = backHop.current || { ...D_R.bedHop(bed), date: D_R.normalizeDateStr(patient.statusDate) || today };
     submit({ ...patient, ...D_R.statusChange(patient, "Active", today), currentBed: "",
       bedHistory: [...(patient.bedHistory || []), backHop.current] }, mergeBase);
   };

@@ -1334,7 +1334,7 @@ function SkBedFields({ value, onChange, wards, occupancy, quietTaken = false, st
     }
   ), /* @__PURE__ */ React.createElement("span", { className: "bed-reads num", style: { fontSize: 13, fontWeight: 600, color: "var(--brand-2)", whiteSpace: "nowrap" } }, bed ? D_R.bedLabelOf(bed) : "")), no !== "" && !bed && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--crit)", marginTop: 4 } }, "วอร์ดนี้มีเตียง 1–", max), holder && !quietTaken && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--crit)", marginTop: 4 } }, D_R.bedTakenMsg(bed, holder))));
 }
-function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
+function OlderChildFields({ f, on, today, admitIssue, admitCE, datesLocked = false }) {
   const age = D_R.ageLabel(f.dob, today);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "row-2" }, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Weight at start ", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(kg)")), /* @__PURE__ */ React.createElement(
     "input",
@@ -1355,6 +1355,7 @@ function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
       className: "inp",
       max: today,
       min: D_R.ADMIT_DATE_MIN,
+      disabled: datesLocked,
       value: f.admitDate,
       onChange: (e) => on({ admitDate: e.target.value })
     }
@@ -1365,6 +1366,7 @@ function OlderChildFields({ f, on, today, admitIssue, admitCE }) {
       className: "inp",
       max: f.admitDate || today,
       min: D_R.ADMIT_DATE_MIN,
+      disabled: datesLocked,
       value: f.dob,
       onChange: (e) => on({ dob: e.target.value })
     }
@@ -1639,13 +1641,14 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
   const admitCE = D_R.toChristianEraDateStr(f.admitDate, today);
   const mergeBase = useMergeBase(mergeBaseFor, patient.sessionId);
   const { busy, error: submitError, submit } = useModalSubmit(onSubmit, onClose);
+  const erased = D_R.isPdpaErased(patient) && !patient.dob;
   const issue = D_R.olderChildFormIssue({
     weightKg: f.weightKg,
     dob: f.dob,
     admissionDate: f.admitDate,
     heightCm: f.heightCm,
     hcCm: f.hcCm,
-    dobErased: D_R.isPdpaErased(patient) && !patient.dob
+    dobErased: erased
   });
   const canSave = (nameOk || nameKept) && f.sex !== "" && !issue && !admitIssue;
   const save = () => {
@@ -1681,7 +1684,7 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
       }
     );
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Edit session" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 560 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Edit session · ", patient.sessionId), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18 } }, /* @__PURE__ */ React.createElement(NameFields, { value: nameIn, onChange: setNameIn }), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement(OlderChildFields, { f, on, today, admitIssue, admitCE }), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Diagnosis"), /* @__PURE__ */ React.createElement("input", { className: "inp", value: dx, onChange: (e) => setDx(e.target.value) })), /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Edit session" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 560 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Edit session · ", patient.sessionId), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18 } }, /* @__PURE__ */ React.createElement(NameFields, { value: nameIn, onChange: setNameIn }), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement(OlderChildFields, { f, on, today, admitIssue, admitCE, datesLocked: erased }), erased && /* @__PURE__ */ React.createElement("div", { className: "older-erased-note", style: { fontSize: 11.5, color: "var(--ink-3)", marginTop: 6, lineHeight: 1.5 } }, "รายนี้ลบข้อมูลระบุตัวตาม PDPA แล้ว Admit date และ Date of birth แก้ไม่ได้ และระบบจะไม่บันทึกชื่อที่กรอกใหม่"), /* @__PURE__ */ React.createElement("div", { style: { height: 10 } }), /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", null, "Diagnosis"), /* @__PURE__ */ React.createElement("input", { className: "inp", value: dx, onChange: (e) => setDx(e.target.value) })), /* @__PURE__ */ React.createElement(
     PnIndicationFields,
     {
       indication: pnIndication,
@@ -1998,7 +2001,7 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
   const older = D_R.isOlderChild(patient);
   const backHop = React.useRef(null);
   const backWaiting = () => {
-    backHop.current = backHop.current || { bed, date: D_R.normalizeDateStr(patient.statusDate) || today };
+    backHop.current = backHop.current || { ...D_R.bedHop(bed), date: D_R.normalizeDateStr(patient.statusDate) || today };
     submit({
       ...patient,
       ...D_R.statusChange(patient, "Active", today),
