@@ -3938,7 +3938,8 @@ function freezeWards(rows) {
 // for a two-part "<room>-<bed>" label. The transfer dialog offers one button
 // per run, and the ward list and the TPN room sort beds by run.
 const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms,
-  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}), ...(r.pickLabel ? { pickLabel: r.pickLabel } : {}) }))));
+  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}), ...(r.pickLabel ? { pickLabel: r.pickLabel } : {}),
+  ...(Number.isInteger(r.count) ? { count: r.count } : {}) }))));
 function bedRunOf(prefix) {
   const p = String(prefix || "").toLowerCase();
   return WARD_BED_RUNS.find(r => r.prefix.toLowerCase() === p) || null;
@@ -4055,7 +4056,7 @@ function pastNewbornLine(dob, onDate, ga) {
   }
   return true;
 }
-const OLDER_CHILD_MSG = "รายนี้เกินเส้น newborn แล้ว วันรับเข้าอายุครบ 28 วัน หรือเกิดก่อน 37 สัปดาห์และ PMA ครบ 44 สัปดาห์ ให้ลงทะเบียนด้วยฟอร์มเด็กโต";
+const OLDER_CHILD_MSG = "รายนี้พ้นช่วง newborn แล้ว ให้ลงทะเบียนด้วยฟอร์มเด็กโต ฟอร์ม Newborn รับเด็กอายุตอน admit ไม่ถึง 28 วัน ส่วนเด็กเกิดก่อน 37 สัปดาห์รับถ้า PMA ยังไม่ถึง 44 สัปดาห์";
 function olderChildStop(p) {
   if (isOlderChild(p)) return "";   // registered from the older child's form, which has its own checks
   const ward = wardByKey(patientWard(p));
@@ -4073,7 +4074,7 @@ function isOlderChild(p) {
 }
 const OLDER_CHILD_NOTICE = Object.freeze({
   title: "ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้",
-  body: "รายนี้ลงทะเบียนไว้แล้ว ย้ายเตียงและ discharge ได้ตามปกติ ส่วน TPN ให้สั่งบนกระดาษไปก่อน จนกว่าเกณฑ์เด็กโตจะเปิดใช้",
+  body: "รายนี้ลงทะเบียนไว้แล้ว ย้ายเตียงและ discharge ได้ตามปกติ ส่วน TPN ให้สั่งบนกระดาษไปก่อน จนกว่าจะเปิดใช้ชุดเกณฑ์เด็กโต",
 });
 // What the form refuses, from สก.'s sheet "tolerable values" of 2026-12-29: weight above 0 to 300 kg, height to
 // 250 cm, HC to 100 cm. They catch a slip of the hand or of the unit; they are no clinical target. The oldest date
@@ -4090,11 +4091,11 @@ function ageYearsMonths(dob, onDate) {
   const months = (by - ay) * 12 + (bm - am) - (bd < ad ? 1 : 0);
   return { years: Math.floor(months / 12), months: months % 12, days };
 }
-// "5 ปี 3 เดือน"; under one month, the days. "" when the dates do not say.
+// "5 ปี 3 เดือน"; under one year the months alone, under one month the days. "" when the dates do not say.
 function ageLabel(dob, onDate) {
   const a = ageYearsMonths(dob, onDate);
   if (!a) return "";
-  return a.years === 0 && a.months === 0 ? `${a.days} วัน` : `${a.years} ปี ${a.months} เดือน`;
+  return a.years > 0 ? `${a.years} ปี ${a.months} เดือน` : a.months > 0 ? `${a.months} เดือน` : `${a.days} วัน`;
 }
 // A record keeps every weight in grams, an older child's too; people read kilograms.
 function kgToGrams(kg) {
@@ -4111,14 +4112,23 @@ function olderChildFormIssue(f) {
   const L = OLDER_CHILD_LIMITS;
   const kg = Number(f.weightKg);
   if (!(kg > 0)) return "กรอก Weight at start (kg) ก่อนลงทะเบียน";
-  if (kg > L.weightKgMax) return `Weight at start ${f.weightKg} kg เกิน ${L.weightKgMax} kg ตรวจหน่วยอีกครั้ง ช่องนี้เป็นกิโลกรัม`;
+  if (kg > L.weightKgMax) return `Weight at start ${f.weightKg} kg เกิน ${L.weightKgMax} kg ช่องนี้กรอกเป็นกิโลกรัม เช็กหน่วยอีกครั้ง`;
   if (!normalizeDateStr(f.dob)) return "กรอก Date of birth ก่อนลงทะเบียน";
   const age = ageYearsMonths(f.dob, f.admissionDate);
-  if (!age) return "Date of birth อยู่หลัง Admit date ตรวจวันและปี ค.ศ. อีกครั้ง";
-  if (age.days < NEWBORN_LINE.ageDays) return `วันรับเข้าอายุ ${age.days} วัน ยังไม่ถึง ${NEWBORN_LINE.ageDays} วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn`;
-  if (normalizeDateStr(f.dob) < ADMIT_DATE_MIN) return `Date of birth ก่อนปี ค.ศ. ${ADMIT_DATE_MIN.slice(0, 4)} ระบบยังไม่รับ ตรวจปีเกิดอีกครั้ง ช่องนี้เป็นปี ค.ศ.`;
-  const cm = (v, max, name) => (v === "" || v == null || Number(v) === 0 ? "" : !(Number(v) > 0) || Number(v) > max ? `${name} ${v} cm เกิน ${max} cm ตรวจอีกครั้ง` : "");
+  if (!age) return "Date of birth เป็นวันหลัง Admit date เช็กวันที่อีกครั้ง ปีต้องเป็น ค.ศ.";
+  if (age.days < NEWBORN_LINE.ageDays) return `อายุตอน admit ${age.days} วัน ยังไม่ถึง ${NEWBORN_LINE.ageDays} วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn`;
+  if (normalizeDateStr(f.dob) < ADMIT_DATE_MIN) return `ระบบยังไม่รับ Date of birth ก่อนปี ค.ศ. ${ADMIT_DATE_MIN.slice(0, 4)} ช่องนี้กรอกเป็นปี ค.ศ. เช็กปีเกิดอีกครั้ง`;
+  const cm = (v, max, name) => (v === "" || v == null || Number(v) === 0 ? "" : !(Number(v) > 0) || Number(v) > max ? `${name} ${v} cm ต้องมากกว่า 0 และไม่เกิน ${max} cm เช็กตัวเลขอีกครั้ง` : "");
   return cm(f.heightCm, L.heightCmMax, "Height at start") || cm(f.hcCm, L.hcCmMax, "HC at start");
+}
+// The older child's form asks no GA, so it cannot tell the one child of 28 days or more who is still a newborn here:
+// born before 37 weeks and under 44+0 weeks PMA. From 28 days until 154 (44+0 weeks less 22+0, the lowest GA the
+// Newborn form takes) the form says so, and the person registering, who knows the GA, picks the form. A note and
+// no refusal (Vera, 2026-12-29). "" outside those days.
+function olderChildPretermNote(f) {
+  const age = ageYearsMonths(f.dob, f.admissionDate);
+  if (!age || age.days < NEWBORN_LINE.ageDays || age.days >= NEWBORN_LINE.pmaDays - 22 * 7) return "";
+  return `ถ้าเกิดก่อน ${NEWBORN_LINE.termWk} สัปดาห์ และ PMA ยังไม่ถึง ${NEWBORN_LINE.pmaDays / 7} สัปดาห์ ให้ใช้ฟอร์ม Newborn`;
 }
 // The runs of beds on the wards with a `group` that an account holds (every one when `wards` is no list), as
 // the form's Ward list reads them: a run's pickLabel, else its ward's label when it is the ward's only run.
@@ -5030,7 +5040,7 @@ window.NEOFEED_DATA = {
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
   WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG,
-  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
+  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, olderChildPretermNote, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,

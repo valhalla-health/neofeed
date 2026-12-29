@@ -288,7 +288,16 @@ is on the ward list with its age and kilograms, a notice says TPN is written on 
 with a `group`, aged 28 days or more at admission, with `PAED_ENABLED` exactly `true`; the set never changes afterwards, and
 a move to NICU or SCN is refused. Limits, from สก.'s sheet: weight above 0 to 300 kg, height to 250 cm, HC to 100 cm; a date
 of birth before 2000-01-01 is refused (`ADMIT_DATE_MIN`). The Newborn button on the same form is the form above, for a child
-under the newborn line.
+under the newborn line. A new or changed bed on a ward with a `group` must be a number from 1 to its run's count: the
+generated table carries `count`, and `_checkBedNumber` refuses the rest (a bed already stored is not asked). A bed move of
+an older child lists every ward of สก., held or not, as a newborn's lists every ward. A discharged older child whose bed
+was given away comes back from the Status dialog waiting for a bed, then takes one with ⇄.
+
+**The one child the เด็กโต form cannot tell.** The form asks no GA, and the newborn line keeps an infant born before 37
+weeks on the newborn rules until 44+0 weeks PMA. So an infant of 28 to 153 days at admission may still belong on the
+Newborn form. The form shows a note for those ages (`olderChildPretermNote`) and the person registering picks the form;
+the server cannot check it, having no GA. A record filed on `paed` by mistake stays there: delete the session and
+register it again on Newborn. Whether the note should become a tick the user must give is Pp's to decide.
 
 **At the release that carries it:** deploy the backend, set Script Property `PAED_ENABLED` to `true` (unset or deleted, the
 server refuses a new older child and keeps the ones registered: that is the off switch), and run `applySkWardsGrant` again
@@ -760,7 +769,10 @@ older child is registered (2026-12-29), no record has one and nothing below is u
 - **For the release that adds the set:** a record with a blank column V takes no order of the new set until it is saved
   once with the switch open, which writes its set. While the switch is closed, a bed move or a discharge keeps V as it is.
 - **Rolling back below this release** while any record is on a set other than newborn is not safe on its own: an older
-  version reads that child as a newborn. First, from the Apps Script editor:
+  version reads that child as a newborn. The same holds for a rollback below the release of 2026-12-29 (the older child's
+  form) once a child is registered on `paed`, though the version before it has the 2026-12-23 floor: that backend applies
+  the newborn's GA 22–44 and 200–6000 g checks to every save, so nobody, an admin included, could move or discharge the
+  child, and the bed would stay taken. First, from the Apps Script editor:
   1. `parkOlderChildRows` (dry run: `toPark` is the count), then `applyParkOlderChildRows`. `parked` must equal it and
      `idTaken` must be 0; a row counted there is still in the registry.
   2. Tell the ward: those infants leave every screen, and their orders go on paper.

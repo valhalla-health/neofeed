@@ -96,7 +96,8 @@ function tableCopy(D) {
   return {
     wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel,
       ...(w.group ? { group: w.group } : {}), ...(w.trialOnly ? { trialOnly: true } : {}) })),
-    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) })),
+    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}),
+      ...(Number.isInteger(r.count) ? { count: r.count } : {}) })),
   };
 }
 const digest = (copy) => crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex').slice(0, 12);

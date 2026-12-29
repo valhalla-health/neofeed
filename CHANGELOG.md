@@ -39,7 +39,19 @@ ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's orde
   `PAED_ENABLED` exactly `true`. The set never changes on an edit, in either direction. A move to NICU or SCN is refused.
   Limits, from สก.'s sheet of 2026-12-29: weight above 0 to 300 kg, height to 250 cm, HC to 100 cm. A date of birth before
   2000-01-01 is refused by the floor every record has, so the sheet's "age to 100" is not reachable.
-- **Tests.** `verify-sk-older-child-1229.cjs`, 82 checks: the table and the helpers, the server (the switch, the row, the
+- **What the readers found, fixed before the PR** (Vera, a cold reader on Opus, the Thai editor; 2026-12-29). A child
+  waiting for a bed, a full ward, or a bed number that was no bed opened Ward on สก 6, the first ward held, and the next
+  number typed filed the child there: Ward now opens on the ward tapped or the ward the child left, and keeps the ward
+  picked across the two forms. A discharged older child whose bed was given away was sent to Edit, which has no bed: the
+  Status dialog now brings the child back waiting for a bed. A child erased under PDPA could be neither moved nor
+  discharged, because the save asked for the erased date of birth: an edit that leaves both dates as stored is not asked
+  the age again. The server took any bed number: a new or changed bed on สก. must be 1 to the run's count. The bed move
+  listed only the wards the account holds: it lists all of สก. The print page counted an older child as "No TPN
+  ยังไม่ถึงวันลงนม": it has its own count. The form says which infant of 28 to 153 days still belongs on Newborn
+  (`olderChildPretermNote`). A tab from before this release is told to reload, where it was told its birth weight was
+  out of range. `updateWeights` refuses an older child's row, and a GA or a count below 0 is refused. Under one year the
+  age reads in months alone. Twenty lines of Thai were reworded.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 102 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
   limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
   It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
   `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and

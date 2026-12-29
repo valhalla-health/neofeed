@@ -418,7 +418,7 @@ function wardTpnFlagText(f, r) {
     case "noTpn": return {
       text: "No TPN",
       title: `คำสั่งล่าสุดไม่มี TPN · คำสั่งล่าสุดที่มี TPN ${wtpnDayMonth(r.lastTpnDate)} · อยู่ในหน้านี้ถึง ${wtpnDayMonth(r.listedUntil)}` };
-    case "ruleSet": if (r && D_R.isOlderChild(r.p)) return { text: "เด็กโต · สั่ง TPN บนกระดาษ", title: D_R.OLDER_CHILD_NOTICE.title };
+    case "ruleSet": if (r && D_R.isOlderChild(r.p)) return { text: "เด็กโต สั่ง TPN บนกระดาษ", title: D_R.OLDER_CHILD_NOTICE.title };
       return { text: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของรายนี้", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ เลยไม่ได้ตรวจค่าให้" };
     default: return { text: f.key, title: "" };
   }
@@ -897,7 +897,10 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
   // The rest of those not listed: No TPN, nothing due until their 3 days are
   // up. Named under the list so Submitted + waiting + these = the header's
   // "จาก N ราย" (Vera, 2026-11-14).
-  const notDue = active.length - rows.length - waiting;
+  // An older child has no order here and is asked for none (D.entryAskedOf). Counted by name: left in the
+  // remainder it read as a No TPN infant, which nobody recorded (Vera, 2026-12-29).
+  const olderNoOrder = active.filter(p => D_R.isOlderChild(p) && !rows.some(r => r.p === p)).length;
+  const notDue = active.length - rows.length - waiting - olderNoOrder;
   // Print ทั้งหมด (Pp, 2026-10-28: "ให้หน้านี้ ทางขวาบนมีปุ่ม ปรินท์ทั้งหมด"):
   // every row a tap would open straight to print, in the list's bed order.
   // App opens them one at a time, each as a tap on its row would (app.jsx
@@ -1025,12 +1028,14 @@ function WardPrintList({ patients, log, today, ward, onBack, onPrint, onPrintAll
           </div>
         )}
 
-        {(waiting > 0 || notDue > 0) && (
+        {(waiting > 0 || notDue > 0 || olderNoOrder > 0) && (
           <div className="print-waiting">
             <span>
               {waiting > 0 && <>ยังไม่ Submit <span className="num">{waiting}</span> ราย — ไม่อยู่ในรายการพิมพ์</>}
               {waiting > 0 && notDue > 0 && " · "}
               {notDue > 0 && <>No TPN ยังไม่ถึงวันลงนม <span className="num">{notDue}</span> ราย</>}
+              {(waiting > 0 || notDue > 0) && olderNoOrder > 0 && " · "}
+              {olderNoOrder > 0 && <>เด็กโต <span className="num">{olderNoOrder}</span> ราย สั่ง TPN ในแอปยังไม่ได้</>}
             </span>
             {waiting > 0 && <button type="button" className="btn sm" onClick={onShowNeeds}>ดูรายชื่อ Needs entry →</button>}
           </div>
@@ -1765,7 +1770,7 @@ function PatientRegistry({ patients, activeId, role, log = {}, ward, onWardChang
       {editPatient      && <EditPatientModal patient={editPatient} patients={patients} onClose={() => setEditPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} onDelete={onDelete}
         canDeleteHop={role === "doctor" || role === "admin"} />}
-      {transferPatient  && <TransferBedModal patient={transferPatient} patients={patients} wards={heldWards(wards).map(w => w.key)} onClose={() => setTransferPatient(null)}
+      {transferPatient  && <TransferBedModal patient={transferPatient} patients={patients} onClose={() => setTransferPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} />}
       {statusPatient    && <StatusModal patient={statusPatient} patients={patients} onClose={() => setStatusPatient(null)}
         onSubmit={(p, base) => onEdit?.(p, base)} mergeBaseFor={mergeBaseFor} />}
@@ -2073,16 +2078,20 @@ function PnIndicationFields({ indication, onIndication, liverDx, onLiverDx, rena
 // สก. asked for a Ward list and a Bed number 1–40, read together as "สก 15B-1", in place of one list of every
 // bed: thirteen runs of forty would be 520 lines. The record still holds "<prefix> <n>" (data.js normalizeBed).
 // `value` is the bed the form opened on; `onChange` gets the bed, or "" while the number is no bed of the ward.
-function SkBedFields({ value, onChange, wards, occupancy, quietTaken = false }) {
+// `startAt`: with no bed to start from, the ward the list opens on, as a run's prefix or a ward's key: the ward
+// tapped, or the ward a waiting child left. It used to fall to the first ward held, สก 6, and a bed number typed
+// next filed the child there (Vera and the cold reader, 2026-12-29). `onWard` hears each ward picked.
+function SkBedFields({ value, onChange, wards, occupancy, quietTaken = false, startAt = "", onWard = null }) {
   const runs = React.useMemo(() => D_R.groupBedRuns(wards), [wards]);
   const start = D_R.normalizeBed(value).match(/^(\S+) (\d+)$/);
-  const [run, setRun] = React.useState(start && runs.some(r => r.prefix === start[1]) ? start[1] : (runs[0] || {}).prefix || "");
+  const home = runs.find(r => r.prefix === startAt) || runs.find(r => r.ward === startAt) || runs[0] || {};
+  const [run, setRun] = React.useState(start && runs.some(r => r.prefix === start[1]) ? start[1] : home.prefix || "");
   const [no, setNo] = React.useState(start ? start[2] : "");
   const topOf = (prefix) => (runs.find(r => r.prefix === prefix) || {}).count || 0;
   const bedOf = (prefix, v) => (/^\d+$/.test(String(v)) && Number(v) >= 1 && Number(v) <= topOf(prefix) ? `${prefix} ${Number(v)}` : "");
   const bed = bedOf(run, no);
   const holder = bed && occupancy ? occupancy.get(bed) : null;
-  const pick = (prefix, v) => { setRun(prefix); setNo(v); onChange(bedOf(prefix, v)); };
+  const pick = (prefix, v) => { setRun(prefix); setNo(v); if (onWard) onWard(prefix); onChange(bedOf(prefix, v)); };
   // A ward picked from the list starts on its first free bed, as New session does.
   const firstFree = (prefix) => {
     const b = D_R.BED_OPTIONS.find(x => D_R.bedWard(x) === prefix && !(occupancy && occupancy.get(x)));
@@ -2277,6 +2286,10 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
   // over 28 days may still be under 44 weeks. The server refuses it too.
   const olderStop = !older && gaW !== "" && !admitIssue ? D_R.olderChildStop({ currentBed: bed, dob, admissionDate: admitDate, ga }) : "";
   const olderIssue = older ? D_R.olderChildFormIssue({ weightKg: oc.weightKg, dob: oc.dob, admissionDate: admitDate, heightCm: oc.heightCm, hcCm: oc.hcCm }) : "";
+  const olderNote = older ? D_R.olderChildPretermNote({ dob: oc.dob, admissionDate: admitDate }) : "";
+  // The ward last picked in Ward, kept while the bed number typed is no bed and across the two forms.
+  const pickedRun = React.useRef("");
+  const keepRun = (prefix) => { pickedRun.current = prefix; };
   const bedOk = D_R.TEST_AREA_OPEN && !skWard ? true : !!D_R.normalizeBed(bed);
   const canSubmit = older
     ? nameOk && sex !== "" && !olderIssue && !bedTaken && !admitIssue && !!D_R.normalizeBed(bed)
@@ -2325,8 +2338,12 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           {older && (
             <>
               <OlderChildFields f={olderForm} on={onOlder} today={today} admitIssue={admitIssue} admitCE={admitCE} />
+              {olderNote && (
+                <div className="older-preterm-note" style={{ marginTop: 8, padding: "6px 10px", borderRadius: 8, fontSize: 12, lineHeight: 1.5,
+                  background: "var(--warn-bg)", color: "var(--warn-ink)", border: "1px solid var(--warn-line)" }}>{olderNote}</div>
+              )}
               <div style={{ height: 10 }} />
-              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} />
+              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} startAt={pickedRun.current || ward} onWard={keepRun} />
               <div style={{ height: 10 }} />
               <div className="field">
                 <label>Diagnosis</label>
@@ -2421,7 +2438,7 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           <div style={{ height: 10 }} />
           {skWard && (
             <>
-              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} />
+              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} startAt={pickedRun.current || ward} onWard={keepRun} />
               <div style={{ height: 10 }} />
               <div className="field">
                 <label>Diagnosis</label>
@@ -2469,11 +2486,11 @@ function NewPatientModal({ patients, ward, wards = null, onClose, onSubmit }) {
           <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 }}>
             {!canSubmit && (
               <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginRight: "auto" }}>
-                {bedTaken || !bedOk ? "เลือกเตียงที่ว่างก่อนลงทะเบียน"
-                : olderStop ? "รายนี้เกินเส้น newborn ให้กดเลือกฟอร์มเด็กโตด้านบน"
+                {bedTaken || !bedOk ? (skWard ? "ใส่เลขเตียงที่ว่างก่อนลงทะเบียน" : "เลือกเตียงที่ว่างก่อนลงทะเบียน")
+                : olderStop ? (skWard ? "รายนี้พ้นช่วง newborn แล้ว กดเลือกฟอร์มเด็กโตด้านบน" : "รายนี้พ้นช่วง newborn แล้ว ให้เปิด New session จากวอร์ดของ สก แล้วใช้ฟอร์มเด็กโต")
                 : admitIssue ? "แก้วันที่รับเข้าก่อนลงทะเบียน — ทุกเป้าหมายสารอาหารคิดจากวันนี้"
                 : !nameOk ? "กรอกชื่อ + นามสกุล อย่างละ 2 ตัวอักษรก่อนลงทะเบียน"
-                : older ? (olderChildIssueShown(olderIssue) ? "แก้ช่องที่ขึ้นข้อความสีแดงก่อนลงทะเบียน" : olderIssue || "เลือกเพศก่อนลงทะเบียน")
+                : older ? (olderChildIssueShown(olderIssue) ? "แก้ตามข้อความสีแดงก่อนลงทะเบียน" : olderIssue || "เลือก Sex ก่อนลงทะเบียน")
                 : "กรอกน้ำหนักแรกเกิด · GA · เพศ ให้ครบก่อนลงทะเบียน"}
               </span>
             )}
@@ -2628,9 +2645,15 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
           <PnIndicationFields indication={pnIndication} onIndication={setPnIndication}
             liverDx={liverDx} onLiverDx={setLiverDx} renalDx={renalDx} onRenalDx={setRenalDx} />
           <div style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 10 }}>
-            เตียง {D_R.bedLabelOf(patient.currentBed) || "—"} · ย้ายเตียงหรือ discharge กดที่ป้ายเตียงและป้ายสถานะในรายชื่อวอร์ด
+            <div>{D_R.normalizeBed(patient.currentBed) ? <>เตียง {D_R.bedLabelOf(patient.currentBed)}</> : "รอเตียง"}</div>
+            <div>ถ้าจะย้ายเตียงหรือ discharge ให้ไปหน้ารายชื่อผู้ป่วย แล้วกดที่เตียงหรือสถานะของรายนี้</div>
           </div>
           {olderChildIssueShown(issue) && <div className="older-child-issue" role="alert" style={{ marginTop: 14, fontSize: 13, lineHeight: 1.55, color: "var(--crit)" }}>{issue}</div>}
+          {!canSave && !olderChildIssueShown(issue) && (issue || f.sex === "") && (
+            <div className="older-edit-hint" style={{ fontSize: 11.5, color: "var(--ink-3)", marginTop: 10 }}>
+              {issue ? issue.replace("ก่อนลงทะเบียน", "ก่อนบันทึก") : "เลือก Sex ก่อนบันทึก"}
+            </div>
+          )}
           <SubmitError error={submitError} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
             {onDelete && (
@@ -3067,9 +3090,10 @@ function EditNewbornModal({ patient, patients, onClose, onSubmit, onDelete, merg
 // the next free number in a ward instead of making the user read down a
 // 30-entry dropdown for the first gap. The dropdown is still there for a
 // deliberate pick; occupied beds are disabled in both paths.
-function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor, wards = null }) {
+function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
   // An older child of สก. (data.js isOlderChild) moves inside สก. only: the server refuses NICU and SCN
-  // (PAED_WARD_MSG). Its dialog is the form's own Ward list and bed number, over the wards the account holds.
+  // (PAED_WARD_MSG). Its dialog is the form's own Ward list and bed number, over every ward of สก.: a move may
+  // go to a ward the account does not hold, as a newborn's may (BedSelect), and the server allows it.
   const older = D_R.isOlderChild(patient);
   // Both sides normalized so a legacy "NICU 1-1" record preselects "NICU 1"
   // and re-picking that same bed still counts as "no change" (rather than
@@ -3146,9 +3170,11 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor, 
           {older && (
             <div className="older-transfer">
               <div style={{ fontSize: 13, color: "var(--ink-2)", marginBottom: 10 }}>
-                ตอนนี้อยู่ <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed) || "—"}</span>
+                {currentBed
+                  ? <>ตอนนี้อยู่ <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed)}</span></>
+                  : <>ตอนนี้รอเตียง{D_R.lastBed(patient) ? <> (จาก {D_R.bedLabelOf(D_R.lastBed(patient))})</> : null}</>}
               </div>
-              <SkBedFields value={bed} onChange={setBed} wards={wards} occupancy={occupancy} quietTaken />
+              <SkBedFields value={bed} onChange={setBed} wards={null} occupancy={occupancy} quietTaken startAt={D_R.bedWard(D_R.lastBed(patient))} />
             </div>
           )}
 
@@ -3252,6 +3278,11 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
     if (!changed) { onClose(); return; }
     confirmStatusChange(patient, status, () => submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase));
   };
+  // An older child's Edit has no bed, so "กด Edit" below led nowhere (the cold reader, 2026-12-29). Such a child
+  // comes back to the list waiting for a bed, on the ward it left, and takes one with ⇄ as a parked child does.
+  const older = D_R.isOlderChild(patient);
+  const backWaiting = () => submit({ ...patient, ...D_R.statusChange(patient, "Active", today), currentBed: "",
+    bedHistory: [...(patient.bedHistory || []), D_R.bedHop(bed)] }, mergeBase);
 
   return (
     <div className="picker-backdrop" onClick={onClose} data-back-confirm="Status">
@@ -3283,7 +3314,13 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
           {bedTaken && (
             <div style={{ fontSize: 11.5, color: "var(--crit)", lineHeight: 1.5 }}>
               {D_R.bedTakenMsg(bed, bedTaken)}
-              <div style={{ color: "var(--ink-3)", marginTop: 4 }}>หรือกด Edit เพื่อเลือกเตียงอื่นพร้อมกับเปลี่ยน status</div>
+              {!older && <div style={{ color: "var(--ink-3)", marginTop: 4 }}>หรือกด Edit เพื่อเลือกเตียงอื่นพร้อมกับเปลี่ยน status</div>}
+              {older && status === "Active" && (
+                <div className="older-back-waiting" style={{ marginTop: 8 }}>
+                  <div style={{ color: "var(--ink-3)", marginBottom: 6 }}>ให้กลับเข้ารายชื่อแบบรอเตียงก่อน แล้วเลือกเตียงใหม่ด้วย ⇄</div>
+                  <button type="button" className="btn" disabled={busy} onClick={backWaiting}>กลับเข้ารายชื่อ รอเตียง</button>
+                </div>
+              )}
             </div>
           )}
 

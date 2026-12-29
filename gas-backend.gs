@@ -1076,7 +1076,7 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest cc77cb3b0179). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9cfd7d6ba3b5). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
@@ -1096,22 +1096,22 @@ var WARD_TABLE = {
     {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
   ],
   "runs": [
-    {"prefix":"NICU","ward":"NICU","rooms":false},
+    {"prefix":"NICU","ward":"NICU","rooms":false,"count":12},
     {"prefix":"iso","ward":"NICU","rooms":true},
-    {"prefix":"SCN","ward":"SCN","rooms":false},
-    {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
-    {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
-    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14"},
-    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
-    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B"},
-    {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A"},
-    {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B"},
-    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A"},
-    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B"},
-    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A"},
-    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B"},
-    {"prefix":"SKCVT","ward":"SKCVT","rooms":false,"bedLabel":"สก CVT"},
-    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
+    {"prefix":"SCN","ward":"SCN","rooms":false,"count":30},
+    {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6","count":40},
+    {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU","count":40},
+    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14","count":40},
+    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A","count":40},
+    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B","count":40},
+    {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A","count":40},
+    {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B","count":40},
+    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A","count":40},
+    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B","count":40},
+    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A","count":40},
+    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B","count":40},
+    {"prefix":"SKCVT","ward":"SKCVT","rooms":false,"bedLabel":"สก CVT","count":40},
+    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU","count":40}
   ]
 };
 // ── end of the generated ward table ──
@@ -1224,9 +1224,10 @@ function _bedLabelOf(bed) {
 
 // The newborn age line for the wards with a `group` (สก.; Pp, 2026-12-23 and 2026-12-25): under 28 days, or born
 // before 37 weeks and under 44+0 weeks PMA. An older child needs rules that do not exist yet, so registerPatient
-// refuses one on those wards, whatever PAED_ENABLED says. NICU and SCN are as before, and a record already on the
+// refuses one registered from the Newborn form on those wards; the older child's own form is below (PAED_SET).
+// NICU and SCN are as before, and a record already on the
 // unit may be moved to สก. Mirrors data.js pastNewbornLine; test/verify-sk-wards-1225.cjs compares the two.
-var OLDER_CHILD_MSG = "รายนี้เกินเส้น newborn แล้ว วันรับเข้าอายุครบ 28 วัน หรือเกิดก่อน 37 สัปดาห์และ PMA ครบ 44 สัปดาห์ ให้ลงทะเบียนด้วยฟอร์มเด็กโต";
+var OLDER_CHILD_MSG = "รายนี้พ้นช่วง newborn แล้ว ให้ลงทะเบียนด้วยฟอร์มเด็กโต ฟอร์ม Newborn รับเด็กอายุตอน admit ไม่ถึง 28 วัน ส่วนเด็กเกิดก่อน 37 สัปดาห์รับถ้า PMA ยังไม่ถึง 44 สัปดาห์";
 // null when the dates do not say.
 function _pastNewbornLine(dob, onDate, ga) {
   var a = Date.parse(String(_fmtDate(dob || "")).trim() + "T00:00:00Z");
@@ -1289,10 +1290,12 @@ function _ruleSetIsKnown(set) { return RULE_SETS_GS.indexOf(set) >= 0; }
 // test/verify-sk-older-child-1229.cjs compares them.
 var PAED_SET = "paed";
 var PAED_LIMITS = { weightKgMax: 300, heightCmMax: 250, hcCmMax: 100 };
-var PAED_ORDER_MSG = "ยังไม่ได้บันทึก NeoFeed ยังสั่ง TPN ให้เด็กโตไม่ได้ ให้สั่งบนกระดาษไปก่อน";
-var PAED_WARD_MSG = "ยังไม่ได้บันทึก เด็กโตลงทะเบียนและย้ายเตียงได้เฉพาะวอร์ดของ สก.";
-var PAED_AGE_MSG = "ยังไม่ได้บันทึก วันรับเข้าอายุยังไม่ถึง 28 วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn";
-var PAED_STALE_MSG = "ยังไม่ได้บันทึก แอปในแท็บนี้ยังไม่รู้จักฟอร์มเด็กโต รีเฟรชหน้าแล้วบันทึกใหม่";
+var PAED_ORDER_MSG = "ยังไม่ได้บันทึก เพราะยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้ ให้สั่งบนกระดาษไปก่อน";
+var PAED_WARD_MSG = "ยังไม่ได้บันทึก เด็กโตลงทะเบียนและย้ายเตียงได้เฉพาะในวอร์ดของ สก. ให้เลือกเตียงในวอร์ดของ สก. แล้วบันทึกใหม่";
+var PAED_AGE_MSG = "ยังไม่ได้บันทึก อายุตอน admit ยังไม่ถึง 28 วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn";
+var PAED_STALE_MSG = "ยังไม่ได้บันทึก แอปที่เปิดอยู่เป็นรุ่นเก่า ยังไม่มีฟอร์มเด็กโต รีเฟรชหน้าแล้วบันทึกใหม่";
+// The newborn weight save (updateWeights) has the newborn limits and no screen of an older child sends it.
+var PAED_WEIGHTS_MSG = "ยังไม่ได้บันทึก หน้านี้ยังไม่เปิดให้เด็กโต ถ้าจะแก้น้ำหนัก ให้แก้ใน Edit session";
 var PAED_SET_FIXED_MSG = "ยังไม่ได้บันทึก รายนี้ลงทะเบียนเป็น newborn ไว้แล้ว ถ้าเป็นเด็กโต ให้ลงทะเบียนใหม่ด้วยฟอร์มเด็กโต";
 function _claimsPaed(p) {
   return String(p && p.ruleSet != null ? p.ruleSet : "").trim().toLowerCase() === PAED_SET;
@@ -1300,8 +1303,12 @@ function _claimsPaed(p) {
 // An older child's record, checked on the merged record: a ward of สก. (by bed, or by the last bed once
 // discharged), and 28 days or more on the admission date, the newborn line's. The oldest date of birth taken is
 // _checkAdmissionDate's, as for every record.
-function _checkPaedRecord(m) {
+// `sameDates`: an edit that leaves both dates as stored is not asked the age again. It was asked when the record was
+// registered, and a record erased under PDPA has no date of birth left to ask (pseudonymizePatient blanks it, and
+// _mergePatient keeps it blank): without this such a child could be neither moved nor discharged (Vera, 2026-12-29).
+function _checkPaedRecord(m, sameDates) {
   if (!_wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
+  if (sameDates) return;
   var past = _pastNewbornLine(m.dob, m.admissionDate, "");
   if (past === null) throw new Error(DOB_REQUIRED_MSG);
   if (past !== true) throw _codedError(PAED_AGE_MSG, "PaedAge", false);
@@ -2819,10 +2826,11 @@ function _validatePatient(p) {
   var paed = _claimsPaed(p);
   if (paed) {
     if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)) || !(Number(p.bw) > 0))
-      throw new Error("ต้องระบุ Weight at start (kg) เป็นตัวเลขที่มากกว่า 0");
+      throw new Error("กรอก Weight at start (kg) เป็นตัวเลขที่มากกว่า 0");
     _checkRange(Number(p.bw) / 1000, 0, PAED_LIMITS.weightKgMax, "Weight at start (kg)");
-    if (Number(p.ga) > 0 || String(p.twinSuffix == null ? "" : p.twinSuffix).trim() !== "" || Number(p.multiplesCount) > 0)
-      throw new Error("ฟอร์มเด็กโตไม่มีช่อง GA และ Multiples รีเฟรชหน้าแล้วบันทึกใหม่");
+    var blankOrZero = function (v) { return v == null || String(v).trim() === "" || Number(v) === 0; };
+    if (!blankOrZero(p.ga) || String(p.twinSuffix == null ? "" : p.twinSuffix).trim() !== "" || !blankOrZero(p.multiplesCount))
+      throw new Error("ยังไม่ได้บันทึก มีค่า GA หรือ Multiples ติดมากับฟอร์มเด็กโต ฟอร์มนี้ไม่มีสองช่องนี้ รีเฟรชหน้าแล้วบันทึกใหม่");
   } else {
   if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)))
     throw new Error("ต้องระบุน้ำหนักแรกเกิด (g) เป็นตัวเลข");
@@ -5515,6 +5523,21 @@ function _normBed(bed) {
   return run.prefix + " " + m[2];
 }
 
+// A bed on a ward with a `group` (สก.) is a number from 1 to its run's count (สก., 2026-12-29: "กรอกเลข 1-40"). Asked
+// of a new or a changed bed only: a bed already stored is never refused, so an old record still saves. NICU and SCN
+// are as before. The form refuses the same number first (registry.jsx SkBedFields).
+function _checkBedNumber(bed, storedBed) {
+  var b = _normBed(bed);
+  if (!b || b === _normBed(storedBed)) return;
+  var m = b.match(WARD_BED_LABEL_RE);
+  var run = m ? _wardBedRun(m[1]) : null;
+  if (!run || run.rooms || !run.count || !_wardHasGroup(run.ward)) return;
+  var n = Number(m[2]);
+  if (!(n >= 1 && n <= run.count)) {
+    throw _codedError("ยังไม่ได้บันทึก วอร์ดนี้มีเตียง 1–" + run.count + " เช็กเลขเตียงอีกครั้ง", "BedNumber", false);
+  }
+}
+
 // Only a patient still on the unit holds a bed — a discharged/transferred/
 // expired row keeps the bed it was in, but the bed itself is free. Same rule
 // as isOnUnit() in data.js, read through _onUnitStatus. It applies to the
@@ -5758,7 +5781,11 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
   if (!p || typeof p !== "object" || !_requiredString(p.sessionId) || !p.sessionId.trim()) {
     throw new Error("sessionId is required");
   }
-  _validatePatient(p);
+  // A tab opened before the older child's form sends such a record without its set, and the newborn checks then
+  // refuse its GA of 0 in words that explain nothing. That refusal waits for the stored row, a few lines down, so
+  // the tab is told to reload; any other payload is refused here as before.
+  var invalid = null;
+  try { _validatePatient(p); } catch (e) { if (_claimsPaed(p)) throw e; invalid = e; }
   if (base != null && (typeof base !== "object" || Array.isArray(base))) base = null;
   // Serialised: the read (getDataRange) and the write (setValues/appendRow) are
   // a read-modify-write over the whole tab, so two nurses registering at once
@@ -5785,6 +5812,7 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     if (stored && !_inScope(scope, _patientWardOfRow(stored)) && (isNew !== true || confirmOverwrite === true)) {
       return { error: WARD_SCOPE_MSG, code: "WardScope" };
     }
+    if (invalid) throw (stored && _storedRuleSet(stored) === PAED_SET ? _codedError(PAED_STALE_MSG, "RuleSet", false) : invalid);
     // An edit that carries `base` is an edit of a record this device saw. If
     // the row is gone, it was deleted elsewhere — writing would resurrect it.
     if (!stored && base && isNew !== true) {
@@ -5849,7 +5877,7 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // and passes, and so does a corrected date or GA on a record already past the line,
     // unless it makes the child older still. A record that was on no ward
     // is asked as a new one.
-    if (ruleSet === PAED_SET) _checkPaedRecord(m);
+    if (ruleSet === PAED_SET) _checkPaedRecord(m, sameDates);
     var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
     var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
     var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;
@@ -5867,6 +5895,7 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // Inside the lock and after the read, so the census it checks is the one
     // this write is about to land in — and on the MERGED record, so a stale
     // device's old "Active" status cannot claim a bed for a discharged patient.
+    _checkBedNumber(m.currentBed, stored ? stored[10] : null);
     var bedTaken = _bedConflict(data, m, scope);
     if (bedTaken) throw new Error(bedTaken);
     // A record that is new here lands in one of the caller's wards (its bed's).
@@ -5952,6 +5981,7 @@ function updateWeights(sessionId, weights, baseWeights, dob, seesArchive) {
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(sessionId)) {
         if (_outsideWardList(data[i], seesArchive)) return { error: OUTSIDE_WARD_LIST_MSG };
+        if (_storedRuleSet(data[i]) === PAED_SET) return { error: PAED_WEIGHTS_MSG, code: "RuleSet" };
         var toWrite = Array.isArray(baseWeights)
           ? _mergeByDol(_storedPatient(data[i]).weights, baseWeights, weights)
           : weights;
