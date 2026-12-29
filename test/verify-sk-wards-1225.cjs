@@ -124,7 +124,8 @@ T.section('§ 3 the backend', () => {
   const add = (who, p) => g.as(who, { action: 'registerPatient', isNew: true, patient: p });
   const young = add('sk', rec('NF-410001', 'SK15A 1', 5));
   T.ok('3.1 a 5-day-old is registered on สก 15A', !young.error && row(g, 'NF-410001')[10] === 'SK15A 1', young);
-  // The server's ward table holds no bed count, so beds 11 to 20 need no backend change.
+  // On 2026-12-25 the server's ward table held no bed count, so beds 11 to 20 needed no backend change. Since 2026-12-29 it
+  // holds each run's count, and refuses a new bed of สก. outside it (verify-sk-older-child-1229.cjs 3.27).
   const far = [add('admin', rec('NF-410020', 'SK15A 20', 5)), add('admin', rec('NF-410021', 'SK15B 20', 5))];
   T.ok('3.1b the server takes bed 20 of สก 15A and of สก 15B', far.every(r => !r.error) && row(g, 'NF-410020')[10] === 'SK15A 20' && row(g, 'NF-410021')[10] === 'SK15B 20', far);
   for (const k of SK) {

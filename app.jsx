@@ -1541,11 +1541,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       // pair encodes (dob = admitDate − (admitDol − 1)), so deriving it once
       // here puts every record on the anchor that cannot move. The first
       // edit of that record persists it for real.
-      const withDob = incoming.map(p => {
-        if (p.dob) return p;
-        const dob = D_A.dobFromAdmission(p);
-        return dob ? { ...p, dob } : p;
-      });
+      const withDob = incoming.map(D_A.withDerivedDob);
       // The server's patients replace the server's; the test ones stay.
       const fromServer = withDob.filter(p => !D_A.isTestSession(p.sessionId));
       setPatients(prev => [...fromServer, ...prev.filter(p => D_A.isTestSession(p.sessionId))]);

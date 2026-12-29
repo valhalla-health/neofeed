@@ -1303,12 +1303,14 @@ function _claimsPaed(p) {
 // An older child's record, checked on the merged record: a ward of สก. (by bed, or by the last bed once
 // discharged), and 28 days or more on the admission date, the newborn line's. The oldest date of birth taken is
 // _checkAdmissionDate's, as for every record.
-// `sameDates`: an edit that leaves both dates as stored is not asked the age again. It was asked when the record was
+// `ageStands`: the edit leaves both dates as stored, so the age is not asked again. It was asked when the record was
 // registered, and a record erased under PDPA has no date of birth left to ask (pseudonymizePatient blanks it, and
 // _mergePatient keeps it blank): without this such a child could be neither moved nor discharged (Vera, 2026-12-29).
-function _checkPaedRecord(m, sameDates) {
+// registerPatient says so only for an erased row, or a row whose stored date of birth is there and unchanged: a
+// cell blanked by hand is asked, or the date the app derives for it (the admission day) would be stored unasked.
+function _checkPaedRecord(m, ageStands) {
   if (!_wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
-  if (sameDates) return;
+  if (ageStands) return;
   var past = _pastNewbornLine(m.dob, m.admissionDate, "");
   if (past === null) throw new Error(DOB_REQUIRED_MSG);
   if (past !== true) throw _codedError(PAED_AGE_MSG, "PaedAge", false);
@@ -5525,16 +5527,18 @@ function _normBed(bed) {
 
 // A bed on a ward with a `group` (สก.) is a number from 1 to its run's count (สก., 2026-12-29: "กรอกเลข 1-40"). Asked
 // of a new or a changed bed only: a bed already stored is never refused, so an old record still saves. NICU and SCN
-// are as before. The form refuses the same number first (registry.jsx SkBedFields).
+// are as before. The form refuses the same number first (registry.jsx SkBedFields). A bed that names the ward and
+// no such number ("SK15B", "SK15B 41A") is refused too, and so is "SK15B 040": _bedConflict compares the text,
+// and two spellings of bed 40 would let two children hold it.
 function _checkBedNumber(bed, storedBed) {
   var b = _normBed(bed);
   if (!b || b === _normBed(storedBed)) return;
+  if (!_wardHasGroup(_wardOfBed(b))) return;
   var m = b.match(WARD_BED_LABEL_RE);
   var run = m ? _wardBedRun(m[1]) : null;
-  if (!run || run.rooms || !run.count || !_wardHasGroup(run.ward)) return;
-  var n = Number(m[2]);
-  if (!(n >= 1 && n <= run.count)) {
-    throw _codedError("ยังไม่ได้บันทึก วอร์ดนี้มีเตียง 1–" + run.count + " เช็กเลขเตียงอีกครั้ง", "BedNumber", false);
+  var count = run && !run.rooms && run.count ? run.count : 0;
+  if (!count || !/^[1-9]\d*$/.test(m[2]) || Number(m[2]) > count) {
+    throw _codedError("ยังไม่ได้บันทึก " + (count ? "วอร์ดนี้มีเตียง 1–" + count : "เลขเตียงนี้อ่านไม่ได้") + " เช็กเลขเตียงอีกครั้ง", "BedNumber", false);
   }
 }
 
@@ -5812,7 +5816,9 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     if (stored && !_inScope(scope, _patientWardOfRow(stored)) && (isNew !== true || confirmOverwrite === true)) {
       return { error: WARD_SCOPE_MSG, code: "WardScope" };
     }
-    if (invalid) throw (stored && _storedRuleSet(stored) === PAED_SET ? _codedError(PAED_STALE_MSG, "RuleSet", false) : invalid);
+    // Not for a new registration on an id that is taken: that caller may be of another ward, and learns nothing
+    // about the record that holds the id.
+    if (invalid) throw (stored && isNew !== true && _storedRuleSet(stored) === PAED_SET ? _codedError(PAED_STALE_MSG, "RuleSet", false) : invalid);
     // An edit that carries `base` is an edit of a record this device saw. If
     // the row is gone, it was deleted elsewhere — writing would resurrect it.
     if (!stored && base && isNew !== true) {
@@ -5877,7 +5883,7 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // and passes, and so does a corrected date or GA on a record already past the line,
     // unless it makes the child older still. A record that was on no ward
     // is asked as a new one.
-    if (ruleSet === PAED_SET) _checkPaedRecord(m, sameDates);
+    if (ruleSet === PAED_SET) _checkPaedRecord(m, sameDates && (!!storedDob || _isPdpaErased(stored)));
     var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
     var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
     var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;

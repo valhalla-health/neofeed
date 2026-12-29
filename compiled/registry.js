@@ -1639,7 +1639,14 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
   const admitCE = D_R.toChristianEraDateStr(f.admitDate, today);
   const mergeBase = useMergeBase(mergeBaseFor, patient.sessionId);
   const { busy, error: submitError, submit } = useModalSubmit(onSubmit, onClose);
-  const issue = D_R.olderChildFormIssue({ weightKg: f.weightKg, dob: f.dob, admissionDate: f.admitDate, heightCm: f.heightCm, hcCm: f.hcCm });
+  const issue = D_R.olderChildFormIssue({
+    weightKg: f.weightKg,
+    dob: f.dob,
+    admissionDate: f.admitDate,
+    heightCm: f.heightCm,
+    hcCm: f.hcCm,
+    dobErased: D_R.isPdpaErased(patient) && !patient.dob
+  });
   const canSave = (nameOk || nameKept) && f.sex !== "" && !issue && !admitIssue;
   const save = () => {
     const named = nameOk ? { name: D_R.composePatientName(nameIn.first, nameIn.last, nameIn.foreign), initials: D_R.nameInitials(nameIn.first, nameIn.last) } : {};
@@ -1938,7 +1945,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
     const bedHistory = [...patient.bedHistory || [], hop()];
     submit({ ...patient, currentBed: "", bedHistory }, mergeBase);
   };
-  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Transfer bed" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 400 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Transfer bed · ", D_R.patientName(patient)), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 14 } }, older && /* @__PURE__ */ React.createElement("div", { className: "older-transfer" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--ink-2)", marginBottom: 10 } }, currentBed ? /* @__PURE__ */ React.createElement(React.Fragment, null, "ตอนนี้อยู่ ", /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_R.bedLabelOf(currentBed))) : /* @__PURE__ */ React.createElement(React.Fragment, null, "ตอนนี้รอเตียง", D_R.lastBed(patient) ? /* @__PURE__ */ React.createElement(React.Fragment, null, " (จาก ", D_R.bedLabelOf(D_R.lastBed(patient)), ")") : null)), /* @__PURE__ */ React.createElement(SkBedFields, { value: bed, onChange: setBed, wards: null, occupancy, quietTaken: true, startAt: D_R.bedWard(D_R.lastBed(patient)) })), !older && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ink-2)" } }, /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_R.bedLabelOf(currentBed) || "—"), /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement(BedSelect, { value: bed, onChange: setBed, style: { flex: 1 }, occupancy, occupiedSelectable: true })), !older && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 6 } }, "ย้ายไปเตียงว่างถัดไป"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, RUNS.map((w) => /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Transfer bed" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 400 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Transfer bed · ", D_R.patientName(patient)), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 14 } }, older && /* @__PURE__ */ React.createElement("div", { className: "older-transfer" }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--ink-2)", marginBottom: 10 } }, currentBed ? /* @__PURE__ */ React.createElement(React.Fragment, null, "ตอนนี้อยู่ ", /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_R.bedLabelOf(currentBed))) : /* @__PURE__ */ React.createElement(React.Fragment, null, "ตอนนี้รอเตียง", D_R.lastBed(patient) ? /* @__PURE__ */ React.createElement(React.Fragment, null, " (จาก ", D_R.bedLabelOf(D_R.lastBed(patient)), ")") : null)), /* @__PURE__ */ React.createElement(SkBedFields, { value: bed, onChange: setBed, wards: null, occupancy, quietTaken: true, startAt: D_R.bedWard(currentBed || D_R.lastBed(patient)) })), !older && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "var(--ink-2)" } }, /* @__PURE__ */ React.createElement("span", { className: "chip" }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_R.bedLabelOf(currentBed) || "—"), /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)" } }, "→"), /* @__PURE__ */ React.createElement(BedSelect, { value: bed, onChange: setBed, style: { flex: 1 }, occupancy, occupiedSelectable: true })), !older && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--ink-3)", marginBottom: 6 } }, "ย้ายไปเตียงว่างถัดไป"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, RUNS.map((w) => /* @__PURE__ */ React.createElement(
     "button",
     {
       key: w,
@@ -1989,12 +1996,16 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
     confirmStatusChange(patient, status, () => submit({ ...patient, ...D_R.statusChange(patient, status, today) }, mergeBase));
   };
   const older = D_R.isOlderChild(patient);
-  const backWaiting = () => submit({
-    ...patient,
-    ...D_R.statusChange(patient, "Active", today),
-    currentBed: "",
-    bedHistory: [...patient.bedHistory || [], D_R.bedHop(bed)]
-  }, mergeBase);
+  const backHop = React.useRef(null);
+  const backWaiting = () => {
+    backHop.current = backHop.current || { bed, date: D_R.normalizeDateStr(patient.statusDate) || today };
+    submit({
+      ...patient,
+      ...D_R.statusChange(patient, "Active", today),
+      currentBed: "",
+      bedHistory: [...patient.bedHistory || [], backHop.current]
+    }, mergeBase);
+  };
   return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: onClose, "data-back-confirm": "Status" }, /* @__PURE__ */ React.createElement("div", { className: "picker", style: { width: 400 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "Status · ", D_R.patientName(patient) || patient.sessionId), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", "aria-label": "ปิด", onClick: onClose }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))), /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "status-pick", role: "radiogroup", "aria-label": "Status" }, D_R.PATIENT_STATUSES.map((s) => /* @__PURE__ */ React.createElement(
     "button",
     {

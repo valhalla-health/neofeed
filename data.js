@@ -3902,7 +3902,7 @@ const WARDS = freezeWards([
   // Since 2026-12-29 the list is the one สก. sent with its registration form (Pp: "ตาม สก ทั้งหมด"): in its order,
   // with สก CVT added, สก 14B read as "สก 14 (Ped Surgery)" (its key and its records keep SK14B), and beds 1–40 on
   // every run, IPCCU and PICU too. สก 6 and IPCCU stay one ward; `pickLabel` is how each run reads in the form's
-  // Ward list. The server's copy of this table holds no bed count and no pickLabel.
+  // Ward list. The server's copy of this table holds each run's `count` (since 2026-12-29, for _checkBedNumber) and no pickLabel.
   { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–40 · IPCCU เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
     stickerLabel: "", beds: [{ prefix: "SK6", count: 40, bedLabel: "สก 6", pickLabel: "สก 6 (สามัญ/พิเศษ)" },
       { prefix: "IPCCU", count: 40, bedLabel: "IPCCU", pickLabel: "สก 6 (IPCCU)" }], deadVolMl: null },
@@ -4113,13 +4113,32 @@ function olderChildFormIssue(f) {
   const kg = Number(f.weightKg);
   if (!(kg > 0)) return "กรอก Weight at start (kg) ก่อนลงทะเบียน";
   if (kg > L.weightKgMax) return `Weight at start ${f.weightKg} kg เกิน ${L.weightKgMax} kg ช่องนี้กรอกเป็นกิโลกรัม เช็กหน่วยอีกครั้ง`;
+  // A record erased under PDPA has no date of birth and takes none back (the server keeps the cell blank): its
+  // Edit asks for none, so the rest of the record can still be corrected.
+  if (!normalizeDateStr(f.dob) && f.dobErased) return cmIssue(f);
   if (!normalizeDateStr(f.dob)) return "กรอก Date of birth ก่อนลงทะเบียน";
   const age = ageYearsMonths(f.dob, f.admissionDate);
   if (!age) return "Date of birth เป็นวันหลัง Admit date เช็กวันที่อีกครั้ง ปีต้องเป็น ค.ศ.";
   if (age.days < NEWBORN_LINE.ageDays) return `อายุตอน admit ${age.days} วัน ยังไม่ถึง ${NEWBORN_LINE.ageDays} วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn`;
   if (normalizeDateStr(f.dob) < ADMIT_DATE_MIN) return `ระบบยังไม่รับ Date of birth ก่อนปี ค.ศ. ${ADMIT_DATE_MIN.slice(0, 4)} ช่องนี้กรอกเป็นปี ค.ศ. เช็กปีเกิดอีกครั้ง`;
+  return cmIssue(f);
+}
+function cmIssue(f) {
+  const L = OLDER_CHILD_LIMITS;
   const cm = (v, max, name) => (v === "" || v == null || Number(v) === 0 ? "" : !(Number(v) > 0) || Number(v) > max ? `${name} ${v} cm ต้องมากกว่า 0 และไม่เกิน ${max} cm เช็กตัวเลขอีกครั้ง` : "");
   return cm(f.heightCm, L.heightCmMax, "Height at start") || cm(f.hcCm, L.hcCmMax, "HC at start");
+}
+// A record whose identifiers were erased under PDPA: the server marks the name cell (gas-backend.gs _isPdpaErased).
+function isPdpaErased(p) {
+  return String(p && p.name != null ? p.name : "").startsWith("[PDPA-erased");
+}
+// A synced record with no date of birth gets the one its admission row encodes (dobFromAdmission), so DOL has an
+// anchor. Never an older child: its first row is the start of the stay, not a birth, and the only such record
+// with no date of birth is an erased one, which then read "0 วัน" on its admission day (the cold reader, 2026-12-29).
+function withDerivedDob(p) {
+  if (!p || p.dob || isOlderChild(p)) return p;
+  const dob = dobFromAdmission(p);
+  return dob ? { ...p, dob } : p;
 }
 // The older child's form asks no GA, so it cannot tell the one child of 28 days or more who is still a newborn here:
 // born before 37 weeks and under 44+0 weeks PMA. From 28 days until 154 (44+0 weeks less 22+0, the lowest GA the
@@ -5040,7 +5059,7 @@ window.NEOFEED_DATA = {
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
   WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG,
-  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, olderChildPretermNote, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
+  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, olderChildPretermNote, isPdpaErased, withDerivedDob, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,

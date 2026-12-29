@@ -966,11 +966,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         bedHistory: cleanMeasures(p.bedHistory)
       }));
       serverPatientsRef.current = new Map(incoming.map((p) => [p.sessionId, p]));
-      const withDob = incoming.map((p) => {
-        if (p.dob) return p;
-        const dob = D_A.dobFromAdmission(p);
-        return dob ? { ...p, dob } : p;
-      });
+      const withDob = incoming.map(D_A.withDerivedDob);
       const fromServer = withDob.filter((p) => !D_A.isTestSession(p.sessionId));
       setPatients((prev) => [...fromServer, ...prev.filter((p) => D_A.isTestSession(p.sessionId))]);
       setActiveId((prev) => D_A.isTestSession(prev) || data.patients.some((p) => p.sessionId === prev) ? prev : null);

@@ -2603,7 +2603,8 @@ function EditOlderChildModal({ patient, onClose, onSubmit, onDelete, mergeBaseFo
   const admitCE    = D_R.toChristianEraDateStr(f.admitDate, today);
   const mergeBase  = useMergeBase(mergeBaseFor, patient.sessionId);
   const { busy, error: submitError, submit } = useModalSubmit(onSubmit, onClose);
-  const issue = D_R.olderChildFormIssue({ weightKg: f.weightKg, dob: f.dob, admissionDate: f.admitDate, heightCm: f.heightCm, hcCm: f.hcCm });
+  const issue = D_R.olderChildFormIssue({ weightKg: f.weightKg, dob: f.dob, admissionDate: f.admitDate, heightCm: f.heightCm, hcCm: f.hcCm,
+    dobErased: D_R.isPdpaErased(patient) && !patient.dob });
   const canSave = (nameOk || nameKept) && f.sex !== "" && !issue && !admitIssue;
   const save = () => {
     const named = nameOk
@@ -3174,7 +3175,7 @@ function TransferBedModal({ patient, patients, onClose, onSubmit, mergeBaseFor }
                   ? <>ตอนนี้อยู่ <span className="chip"><span className="d" />{D_R.bedLabelOf(currentBed)}</span></>
                   : <>ตอนนี้รอเตียง{D_R.lastBed(patient) ? <> (จาก {D_R.bedLabelOf(D_R.lastBed(patient))})</> : null}</>}
               </div>
-              <SkBedFields value={bed} onChange={setBed} wards={null} occupancy={occupancy} quietTaken startAt={D_R.bedWard(D_R.lastBed(patient))} />
+              <SkBedFields value={bed} onChange={setBed} wards={null} occupancy={occupancy} quietTaken startAt={D_R.bedWard(currentBed || D_R.lastBed(patient))} />
             </div>
           )}
 
@@ -3280,9 +3281,15 @@ function StatusModal({ patient, patients, onClose, onSubmit, mergeBaseFor }) {
   };
   // An older child's Edit has no bed, so "กด Edit" below led nowhere (the cold reader, 2026-12-29). Such a child
   // comes back to the list waiting for a bed, on the ward it left, and takes one with ⇄ as a parked child does.
+  // The line it adds to "Previous beds" is dated the day the child left the unit, not today (as Edit session
+  // reads a bed left on discharge), and is made once, so a second tap after a lost answer re-sends the same line.
   const older = D_R.isOlderChild(patient);
-  const backWaiting = () => submit({ ...patient, ...D_R.statusChange(patient, "Active", today), currentBed: "",
-    bedHistory: [...(patient.bedHistory || []), D_R.bedHop(bed)] }, mergeBase);
+  const backHop = React.useRef(null);
+  const backWaiting = () => {
+    backHop.current = backHop.current || { bed, date: D_R.normalizeDateStr(patient.statusDate) || today };
+    submit({ ...patient, ...D_R.statusChange(patient, "Active", today), currentBed: "",
+      bedHistory: [...(patient.bedHistory || []), backHop.current] }, mergeBase);
+  };
 
   return (
     <div className="picker-backdrop" onClick={onClose} data-back-confirm="Status">

@@ -51,7 +51,13 @@ ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's orde
   (`olderChildPretermNote`). A tab from before this release is told to reload, where it was told its birth weight was
   out of range. `updateWeights` refuses an older child's row, and a GA or a count below 0 is refused. Under one year the
   age reads in months alone. Twenty lines of Thai were reworded.
-- **Tests.** `verify-sk-older-child-1229.cjs`, 102 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
+- **A second cold read of those fixes** found no fault a ward user reaches from the screens, and six smaller ones, fixed:
+  the age is skipped only for an erased row or a stored date of birth left unchanged (a cell blanked by hand is asked);
+  a bed of สก. with no readable number, or bed 40 written "040", is refused; a registration from another ward on a
+  taken id is told nothing about the record that holds it; the line the Status dialog adds to Previous beds is dated the
+  discharge day and made once; the app derives no date of birth for an older child, so an erased one no longer reads
+  "0 วัน", and its Edit still saves.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 111 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
   limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
   It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
   `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and
