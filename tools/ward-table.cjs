@@ -79,6 +79,7 @@ function validate(D) {
       const flat = Number.isInteger(r.count) && r.count > 0;
       const rooms = Array.isArray(r.rooms) && r.rooms.length > 0 && r.rooms.every(n => Number.isInteger(n) && n > 0);
       if (r.bedLabel !== undefined && (rooms || typeof r.bedLabel !== 'string' || !r.bedLabel.trim())) out.push(`${at}: run "${p}" has a bedLabel that is blank or on rooms`);
+      if (r.pickLabel !== undefined && (typeof r.pickLabel !== 'string' || !r.pickLabel.trim())) out.push(`${at}: run "${p}" has a blank pickLabel`);
       if (flat === rooms) out.push(`${at}: run "${p}" needs either count (a whole number above 0) or rooms (a list of them)`);
     }
   }
@@ -95,7 +96,8 @@ function tableCopy(D) {
   return {
     wards: D.WARDS.map(w => ({ key: w.key, label: w.label, stickerLabel: w.stickerLabel,
       ...(w.group ? { group: w.group } : {}), ...(w.trialOnly ? { trialOnly: true } : {}) })),
-    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) })),
+    runs: D.WARD_BED_RUNS.map(r => ({ prefix: r.prefix, ward: r.ward, rooms: !!r.rooms, ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}),
+      ...(Number.isInteger(r.count) ? { count: r.count } : {}) })),
   };
 }
 const digest = (copy) => crypto.createHash('sha256').update(JSON.stringify(copy)).digest('hex').slice(0, 12);
