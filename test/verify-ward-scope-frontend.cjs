@@ -70,13 +70,13 @@ const TREE = path.resolve(process.env.NEOFEED_TREE || path.join(__dirname, '..')
   await render(h(G.WardGate, { patients: bedded, log: LOG, today, onPick: (w) => picks.push(w), onPrintList: noop, wards: ['NICU', 'SCN', ...SK_KEYS], role: 'admin' }));
   const sk = () => probe().querySelector('button.ward-sk');
   const tap = async (el) => { el.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await flush(); };
-  T.eq('1b.1 closed at first: a button counting the eleven wards', [!!sk(), sk() && sk().getAttribute('aria-expanded'), /^สก\.11 วอร์ด/.test(W.norm(sk()))], [true, 'false', true]);
+  T.eq('1b.1 closed at first: a button counting the twelve wards', [!!sk(), sk() && sk().getAttribute('aria-expanded'), /^สก\.12 วอร์ด/.test(W.norm(sk()))], [true, 'false', true]);
   if (sk()) await tap(sk());
-  T.eq('1b.2 a tap opens them: the first three, then the eight in Pp\'s order', tiles(), ['NICU', 'SCN', 'สก 15A', 'สก 6 / IPCCU', 'PICU',
-    'สก 18A', 'สก 18B', 'สก 17A', 'สก 17B', 'สก 16A', 'สก 16B', 'สก 15B', 'สก 14B']);
+  T.eq('1b.2 a tap opens them, in สก.\'s order (2026-12-29)', tiles(), ['NICU', 'SCN', 'สก 6 / IPCCU', 'สก 14 (Ped Surgery)',
+    'สก 15A', 'สก 15B', 'สก 16A', 'สก 16B', 'สก 17A', 'สก 17B', 'สก 18A', 'สก 18B', 'สก CVT', 'PICU']);
   T.ok('1b.3 …with no list of wards to come, and nothing called not open', !probe().querySelector('.ward-soon-list') && !/ยังไม่เปิดใช้|ยังไม่มีวอร์ด/.test(W.norm(probe().querySelector('.ward-gate'))));
-  await tap([...probe().querySelectorAll('.ward-tile')].find(t => W.norm(t.firstElementChild) === 'สก 14B'));
-  T.eq('1b.4 a tap on สก 14B picks it', picks, ['SK14B']);
+  await tap([...probe().querySelectorAll('.ward-tile')].find(t => W.norm(t.firstElementChild) === 'สก 14 (Ped Surgery)'));
+  T.eq('1b.4 a tap on สก 14 (Ped Surgery) picks its key', picks, ['SK14B']);
   if (sk()) await tap(sk());
   T.eq('1b.5 a second tap closes สก.', [tiles(), sk() && sk().getAttribute('aria-expanded')], [['NICU', 'SCN'], 'false']);
 

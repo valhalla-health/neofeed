@@ -174,6 +174,7 @@ function previousLogEntry(entries, targetDate) {
 const RULE_SET_UNKNOWN_TEXT = "ข้อมูลที่บันทึกไว้ยังอยู่ครบ รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin";
 function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
+  if (D_A.isOlderChild(patient)) return [];
   if (!D_A.ruleSetKnown(patient)) {
     return [{
       id: "rule-set-unknown",
@@ -518,7 +519,10 @@ const PATIENT_VIEWS = ["log", "calculator", "fenton", "alerts"];
 function NoPatientCard({ onPick }) {
   return /* @__PURE__ */ React.createElement("div", { className: "card", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "ยังไม่ได้เลือกผู้ป่วย"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", marginBottom: 16, lineHeight: 1.5 } }, "หน้านี้แสดงข้อมูลของผู้ป่วยทีละราย — เลือกผู้ป่วยก่อน"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: onPick, style: { justifyContent: "center", minWidth: 160 } }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 14, color: "#fff" }), " เลือกผู้ป่วย"));
 }
-function RuleSetUnknownCard() {
+function RuleSetUnknownCard({ patient = null }) {
+  if (D_A.isOlderChild(patient)) {
+    return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown older-child-notice", role: "status", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, D_A.OLDER_CHILD_NOTICE.title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, D_A.OLDER_CHILD_NOTICE.body));
+  }
   return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown", role: "alert", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, RULE_SET_UNKNOWN_TEXT));
 }
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
@@ -605,7 +609,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     if (!p || !D_A.isOnUnit(p)) return null;
     const today2 = D_A.todayLocal();
     if (entryGapsFor(p).some((g) => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today2, -1);
-    return D_A.needsEntryOn(log[p.sessionId], today2) ? today2 : null;
+    return D_A.entryAskedOf(p, log[p.sessionId], today2) ? today2 : null;
   };
   const [entryDayJob, setEntryDayJob] = React.useState(null);
   const openEntryDay = (sessionId, date) => {
@@ -647,7 +651,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       setPrintQueue({
         ...printQueue,
         index: printQueue.index + 1,
-        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }]
+        skipped: [...printQueue.skipped, { item, reason: D_A.isOlderChild(p) ? D_A.OLDER_CHILD_NOTICE.title : "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }]
       });
       return;
     }
@@ -962,11 +966,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         bedHistory: cleanMeasures(p.bedHistory)
       }));
       serverPatientsRef.current = new Map(incoming.map((p) => [p.sessionId, p]));
-      const withDob = incoming.map((p) => {
-        if (p.dob) return p;
-        const dob = D_A.dobFromAdmission(p);
-        return dob ? { ...p, dob } : p;
-      });
+      const withDob = incoming.map(D_A.withDerivedDob);
       const fromServer = withDob.filter((p) => !D_A.isTestSession(p.sessionId));
       setPatients((prev) => [...fromServer, ...prev.filter((p) => D_A.isTestSession(p.sessionId))]);
       setActiveId((prev) => D_A.isTestSession(prev) || data.patients.some((p) => p.sessionId === prev) ? prev : null);
@@ -1990,7 +1990,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         syncFromGAS();
       }
     }
-  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), PATIENT_VIEWS.includes(view) && active && !shown && /* @__PURE__ */ React.createElement(RuleSetUnknownCard, null), view === "calculator" && shown && // One form per order: from a saved or back-filled order to a new one, the
+  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), PATIENT_VIEWS.includes(view) && active && !shown && /* @__PURE__ */ React.createElement(RuleSetUnknownCard, { patient: active }), view === "calculator" && shown && // One form per order: from a saved or back-filled order to a new one, the
   // form is built again, or the new one keeps the other's weight and
   // starts from the order before that day (2026-12-24).
   /* @__PURE__ */ React.createElement(
@@ -2448,7 +2448,29 @@ function fmtGA(ga) {
 function RailItem({ icon, label, active, count, crit, warn, onClick }) {
   return /* @__PURE__ */ React.createElement("div", { className: `rail-item ${active ? "active" : ""} ${crit ? "crit" : warn ? "warn" : ""}`, onClick }, /* @__PURE__ */ React.createElement(Icon, { name: icon, size: 15 }), /* @__PURE__ */ React.createElement("span", null, label), count && /* @__PURE__ */ React.createElement("span", { className: "count" }, count));
 }
+function OlderChildStrip({ patient, onEdit, open, onToggle }) {
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const age = D_A.ageLabel(patient.dob, D_A.todayLocal()) || "—";
+  const kg = D_A.kgLabel(patient.bw);
+  const sex = patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—";
+  const start = (patient.weights || [])[0] || {};
+  return /* @__PURE__ */ React.createElement("div", { className: `patient-head older-child-head${open ? " open" : ""}` }, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ps-compact",
+      onClick: onToggle || void 0,
+      "aria-expanded": open,
+      "aria-controls": "patient-strip-full",
+      "aria-label": open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"
+    },
+    /* @__PURE__ */ React.createElement("span", { className: "psc-name" }, D_A.patientName(patient) || "—"),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-meta" }, /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-age" }, age), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-wt" }, kg, " kg")),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-toggle", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(Icon, { name: open ? "chevronUp" : "chevronDown", size: 18, stroke: 2.2 }))
+  ), /* @__PURE__ */ React.createElement("div", { className: "patient-strip", id: "patient-strip-full" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—"), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement("button", { className: "btn sm", style: { marginTop: 6, fontSize: 11 }, onClick: onEdit }, /* @__PURE__ */ React.createElement(Icon, { name: "edit", size: 11 }), " Edit session")))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Age"), /* @__PURE__ */ React.createElement("div", { className: "val num", style: { color: "var(--brand-2)" } }, age), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sex)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Weight at start"), /* @__PURE__ */ React.createElement("div", { className: "val num" }, kg, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 3 } }, "kg")), start.l || start.hc ? /* @__PURE__ */ React.createElement("div", { className: "sub" }, [start.l ? `Height ${start.l} cm` : "", start.hc ? `HC ${start.hc} cm` : ""].filter(Boolean).join(" · ")) : null), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Date of birth"), /* @__PURE__ */ React.createElement("div", { className: "val num" }, fmtDate(patient.dob))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Diagnosis"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("div", { className: "val", style: { fontSize: 13, lineHeight: 1.3, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" } }, patient.diagnosis), /* @__PURE__ */ React.createElement("span", { className: "chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : ""), style: { fontSize: 11 } }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_A.patientStatus(patient))))));
+}
 function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
+  if (D_A.isOlderChild(patient)) return /* @__PURE__ */ React.createElement(OlderChildStrip, { patient, onEdit, open, onToggle });
   const last = D_A.currentWeight(patient, entries);
   const currentW = last?.w ?? patient.bw;
   const displayDol = currentDol;
@@ -2930,7 +2952,7 @@ function buildCensus(patients, log, today) {
     if (D_A.hasLogOnDate(entries, today)) {
       w.logged++;
       w.who.logged.push(item);
-    } else if (D_A.needsEntryOn(entries, today)) {
+    } else if (D_A.entryAskedOf(p, entries, today)) {
       w.needs++;
       w.who.needs.push(item);
       if (draft) w.draft++;

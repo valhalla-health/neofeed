@@ -12,6 +12,9 @@
 //   node tools/dev-local.mjs                      # this checkout, http://127.0.0.1:8155
 //   node tools/dev-local.mjs --port 8156          # another port
 //   node tools/dev-local.mjs --tree <dir>         # another tree, e.g. a release PR's head
+//   node tools/dev-local.mjs --paed               # PAED_ENABLED is "true", as after Pp opens it on the live
+//                                                 # project: สก.'s older-child form registers. Without it the
+//                                                 # switch is unset, as a new deploy leaves it.
 //
 // Open http://127.0.0.1:<port>, not localhost: the fetch is same-origin only
 // there. Sign in with "เข้าด้วย email อื่น" and an account the server prints at
@@ -132,9 +135,10 @@ function seed(tree) {
 
 // Start the server. `port` 0 picks a free one. Resolves to { url, accounts, pharmacy,
 // constants, today, g, stop, dir } (`dir`: the served copy, removed by stop).
-export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet = false } = {}) {
+export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet = false, paed = false } = {}) {
   tree = path.resolve(tree);
   const { g, accounts, pharmacy, wardAccounts, constants, today } = seed(tree);
+  if (paed) g.props.set("PAED_ENABLED", "true");
   // The TPN room's pages run under the hosts' real policy, with only the backend's
   // address swapped: a page that breaks under it fails here, not on the host.
   const headersFile = path.join(tree, "_headers");
@@ -173,6 +177,7 @@ export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet =
     for (const a of [...accounts, pharmacy]) console.log(`  ${a.role.padEnd(8)} ${a.email}  ${a.password}`);
     for (const a of wardAccounts) console.log(`  ${a.role.padEnd(8)} ${a.email}  ${a.password}  (wards: ${a.wards || "none"})`);
     console.log(`  TPN room: ${url}/tpn-room.html (the pharmacy account)`);
+    if (paed) console.log("  PAED_ENABLED true: the older-child form of สก. registers (the admin account holds every ward).");
     console.log("  Ctrl+C stops it. Made-up infants AA–DD (NICU) and SS–TT (SCN); see the header of this file.");
   }
   return { url, accounts, pharmacy, wardAccounts, constants, today, g, stop, dir };
@@ -180,6 +185,6 @@ export async function start({ tree = path.join(HERE, ".."), port = 8155, quiet =
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-  start({ tree: arg("--tree") || path.join(HERE, ".."), port: Number(arg("--port") || 8155) })
+  start({ tree: arg("--tree") || path.join(HERE, ".."), port: Number(arg("--port") || 8155), paed: process.argv.includes("--paed") })
     .catch(e => { console.error("dev-local: " + e.message); process.exit(1); });
 }

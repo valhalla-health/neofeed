@@ -2901,6 +2901,14 @@ function needsEntryOn(entries, date) {
   const due = noTpnEntryDueOn(entries);
   return !(due && target < due);
 }
+// Whether the lists ask this child for an entry on `date`. A record nobody can
+// order for (ruleSetKnown: an older child of สก., a parked record) is asked for
+// none, as entryGapsOf already reads it: a NEEDS ENTRY badge nobody can answer
+// would sit on the ward list every day. The Needs entry tile, the ward tiles,
+// the dashboard's count and the order-owed mark read this one rule.
+function entryAskedOf(p, entries, date) {
+  return ruleSetKnown(p) && needsEntryOn(entries, date);
+}
 // Yesterday's Need Entry holds the ward's new work (Pp, 2026-12-25: "ถ้าวันก่อนหน้า
 // ยังลง Need Entry ได้ไม่ครบวันถัดไปจะไม่สามารถเริ่มต้นเซสชันใดได้เลย"): while an infant
 // of the ward was asked for an entry yesterday and has none Submitted, nobody
@@ -3884,41 +3892,42 @@ const WARDS = freezeWards([
     beds: [{ prefix: "NICU", count: 12 }, { prefix: "iso", rooms: [2, 2, 4] }], deadVolMl: NEWBORN_DEAD_VOL_ML },
   { key: "SCN", label: "SCN", sub: "SCN 1–30", stickerLabel: "9B1(SCN)",
     beds: [{ prefix: "SCN", count: 30 }], deadVolMl: NEWBORN_DEAD_VOL_ML },
-  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). สก 6 and IPCCU are one ward, IPCCU's beds 1–4.
-  // `tpnPending`: the TPN room has not given
-  // the sticker label and dead space, so neither is guessed: the room cannot print the sticker, and a TPN order
-  // needs its dead space typed. Fill both and drop the flag when the room answers.
+  // The wards of สก. The first three on 2026-12-25 (Pp), the other eight on 2026-12-26 ("เปิดวอร์ด สก. อื่นๆ ให้หมดเลย").
+  // `tpnPending`: the TPN room has not given the sticker label and dead space, so neither is guessed: the room
+  // cannot print the sticker, and a TPN order needs its dead space typed. Fill both and drop the flag when the
+  // room answers.
   // `trialOnly`: "ห้อง TPN ยังไม่ได้ใช้ ในสก ตอนนี้แค่ให้ลองคำนวณ" (Pp, 2026-12-25). Drop it when the room starts taking the
   // ward's orders; an order saved before that stays a trial until it is Submitted again.
   // สก 15A is the former 15G2 and สก 15B the former 15G1 (Pp, 2026-12-27: "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม").
-  // Until then the two former names were the other way round. Only the line under the ward's name changes.
-  // The two have beds 1–20 (Pp, 2026-12-27: "ให้วอรด 15A/B มีได้ 20 เตียง"); the other wards of สก. keep 1–10.
-  // The server's copy of this table holds no bed count, so it does not change.
-  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G2 เด็กโต · เตียง 1–20", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK15A", count: 20, bedLabel: "สก 15A" }], deadVolMl: null },
-  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–10 · IPCCU เตียง 1–4", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
-  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
-  // The rest of สก. (Pp, 2026-12-26: "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย"), in the order and with the former names she gave on
-  // 2026-12-25 (สก 15B's was corrected on 2026-12-27, above). Beds 1–10 each, as the first wards started, except สก 15B (1–20 since
-  // 2026-12-27, above); trial only and pending like them.
-  { key: "SK18A", label: "สก 18A", sub: "เดิม 21C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK18A", count: 10, bedLabel: "สก 18A" }], deadVolMl: null },
-  { key: "SK18B", label: "สก 18B", sub: "เดิม 19C1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK18B", count: 10, bedLabel: "สก 18B" }], deadVolMl: null },
-  { key: "SK17A", label: "สก 17A", sub: "เดิม 28B · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK17A", count: 10, bedLabel: "สก 17A" }], deadVolMl: null },
-  { key: "SK17B", label: "สก 17B", sub: "เดิม 19C2 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK17B", count: 10, bedLabel: "สก 17B" }], deadVolMl: null },
-  { key: "SK16A", label: "สก 16A", sub: "เดิม 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK16A", count: 10, bedLabel: "สก 16A" }], deadVolMl: null },
-  { key: "SK16B", label: "สก 16B", sub: "Transplant · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK16B", count: 10, bedLabel: "สก 16B" }], deadVolMl: null },
-  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G1 · เตียง 1–20", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK15B", count: 20, bedLabel: "สก 15B" }], deadVolMl: null },
-  { key: "SK14B", label: "สก 14B", sub: "PedSx · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK14B", count: 10, bedLabel: "สก 14B" }], deadVolMl: null },
+  // Since 2026-12-29 the list is the one สก. sent with its registration form (Pp: "ตาม สก ทั้งหมด"): in its order,
+  // with สก CVT added, สก 14B read as "สก 14 (Ped Surgery)" (its key and its records keep SK14B), and beds 1–40 on
+  // every run, IPCCU and PICU too. สก 6 and IPCCU stay one ward; `pickLabel` is how each run reads in the form's
+  // Ward list. The server's copy of this table holds each run's `count` (since 2026-12-29, for _checkBedNumber) and no pickLabel.
+  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–40 · IPCCU เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK6", count: 40, bedLabel: "สก 6", pickLabel: "สก 6 (สามัญ/พิเศษ)" },
+      { prefix: "IPCCU", count: 40, bedLabel: "IPCCU", pickLabel: "สก 6 (IPCCU)" }], deadVolMl: null },
+  { key: "SK14B", label: "สก 14 (Ped Surgery)", sub: "เดิม สก 14B · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK14B", count: 40, bedLabel: "สก 14" }], deadVolMl: null },
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G2 เด็กโต · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15A", count: 40, bedLabel: "สก 15A" }], deadVolMl: null },
+  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G1 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15B", count: 40, bedLabel: "สก 15B" }], deadVolMl: null },
+  { key: "SK16A", label: "สก 16A", sub: "เดิม 18C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16A", count: 40, bedLabel: "สก 16A" }], deadVolMl: null },
+  { key: "SK16B", label: "สก 16B", sub: "Transplant · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16B", count: 40, bedLabel: "สก 16B" }], deadVolMl: null },
+  { key: "SK17A", label: "สก 17A", sub: "เดิม 28B · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17A", count: 40, bedLabel: "สก 17A" }], deadVolMl: null },
+  { key: "SK17B", label: "สก 17B", sub: "เดิม 19C2 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17B", count: 40, bedLabel: "สก 17B" }], deadVolMl: null },
+  { key: "SK18A", label: "สก 18A", sub: "เดิม 21C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18A", count: 40, bedLabel: "สก 18A" }], deadVolMl: null },
+  { key: "SK18B", label: "สก 18B", sub: "เดิม 19C1 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18B", count: 40, bedLabel: "สก 18B" }], deadVolMl: null },
+  { key: "SKCVT", label: "สก CVT", sub: "เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SKCVT", count: 40, bedLabel: "สก CVT" }], deadVolMl: null },
+  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "PICU", count: 40, bedLabel: "PICU" }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({
@@ -3929,7 +3938,8 @@ function freezeWards(rows) {
 // for a two-part "<room>-<bed>" label. The transfer dialog offers one button
 // per run, and the ward list and the TPN room sort beds by run.
 const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms,
-  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) }))));
+  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}), ...(r.pickLabel ? { pickLabel: r.pickLabel } : {}),
+  ...(Number.isInteger(r.count) ? { count: r.count } : {}) }))));
 function bedRunOf(prefix) {
   const p = String(prefix || "").toLowerCase();
   return WARD_BED_RUNS.find(r => r.prefix.toLowerCase() === p) || null;
@@ -4029,9 +4039,10 @@ function wardGroup(bed) {
 // test/verify-rule-set.cjs compares the two.
 // ============================================================
 // The newborn age line (Pp, 2026-12-23): under 28 days, or born before 37 weeks and under 44+0 weeks PMA.
-// Older than that needs the older-child rules, which do not exist yet, so no such child may be registered on a
-// ward with a `group` (สก.). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs
-// keeps the same rule (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
+// Older than that needs the older-child rules, which do not exist yet, so no such child is registered as a newborn
+// record on a ward with a `group` (สก.): since 2026-12-29 the form there has a second mode for it (the older-child
+// block below). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs keeps the same rule
+// (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
 const NEWBORN_LINE = Object.freeze({ ageDays: 28, termWk: 37, pmaDays: 44 * 7 });
 // null when the dates do not say.
 function pastNewbornLine(dob, onDate, ga) {
@@ -4045,10 +4056,105 @@ function pastNewbornLine(dob, onDate, ga) {
   }
   return true;
 }
-const OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+const OLDER_CHILD_MSG = "รายนี้พ้นช่วง newborn แล้ว ให้ลงทะเบียนด้วยฟอร์มเด็กโต ฟอร์ม Newborn รับเด็กอายุตอน admit ไม่ถึง 28 วัน ส่วนเด็กเกิดก่อน 37 สัปดาห์รับถ้า PMA ยังไม่ถึง 44 สัปดาห์";
 function olderChildStop(p) {
+  if (isOlderChild(p)) return "";   // registered from the older child's form, which has its own checks
   const ward = wardByKey(patientWard(p));
   return ward && ward.group && pastNewbornLine(p.dob, p.admissionDate, p.ga) === true ? OLDER_CHILD_MSG : "";
+}
+// ── Older children on สก.: registered, not yet ordered for (Pp, 2026-12-29: "เปิดลงทะเบียนก่อน") ──
+// สก. asked for its own registration form (2026-12-23, again 2026-12-29): weight, height and HC at the start, a date
+// of birth with the age in years and months, no GA and no multiples. A child registered from it is past the newborn
+// line and is stored under the set "paed". That set has no tables yet, so RULE_SETS below does not list it:
+// ruleSetKnown stays false for such a record, every patient page shows OLDER_CHILD_NOTICE in place of the newborn
+// screens, and gas-backend.gs refuses an order under it. The registry is the only place that holds the child.
+const OLDER_CHILD_SET = "paed";
+function isOlderChild(p) {
+  return String(p && p.ruleSet != null ? p.ruleSet : "").trim().toLowerCase() === OLDER_CHILD_SET;
+}
+const OLDER_CHILD_NOTICE = Object.freeze({
+  title: "ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้",
+  body: "รายนี้ลงทะเบียนไว้แล้ว ย้ายเตียงและ discharge ได้ตามปกติ ส่วน TPN ให้สั่งบนกระดาษไปก่อน จนกว่าจะเปิดใช้ชุดเกณฑ์เด็กโต",
+});
+// What the form refuses, from สก.'s sheet "tolerable values" of 2026-12-29: weight above 0 to 300 kg, height to
+// 250 cm, HC to 100 cm. They catch a slip of the hand or of the unit; they are no clinical target. The oldest date
+// of birth taken is ADMIT_DATE_MIN, as for every record. gas-backend.gs keeps the same three (PAED_LIMITS);
+// test/verify-sk-older-child-1229.cjs compares them.
+const OLDER_CHILD_LIMITS = Object.freeze({ weightKgMax: 300, heightCmMax: 250, hcCmMax: 100 });
+// Age in whole years and months on a date, by the calendar; null when the dates do not say.
+function ageYearsMonths(dob, onDate) {
+  const a = normalizeDateStr(dob), b = normalizeDateStr(onDate);
+  const days = daysBetweenDateStr(a, b);
+  if (days == null || days < 0) return null;
+  const [ay, am, ad] = a.split("-").map(Number);
+  const [by, bm, bd] = b.split("-").map(Number);
+  const months = (by - ay) * 12 + (bm - am) - (bd < ad ? 1 : 0);
+  return { years: Math.floor(months / 12), months: months % 12, days };
+}
+// "5 ปี 3 เดือน"; under one year the months alone, under one month the days. "" when the dates do not say.
+function ageLabel(dob, onDate) {
+  const a = ageYearsMonths(dob, onDate);
+  if (!a) return "";
+  return a.years > 0 ? `${a.years} ปี ${a.months} เดือน` : a.months > 0 ? `${a.months} เดือน` : `${a.days} วัน`;
+}
+// A record keeps every weight in grams, an older child's too; people read kilograms.
+function kgToGrams(kg) {
+  const n = Number(kg);
+  return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0;
+}
+function kgLabel(grams) {
+  const n = Number(grams);
+  return isFinite(n) && n > 0 ? String(Math.round(n) / 1000) : "—";
+}
+// The first thing wrong with an older child's form, in the words shown under it; "" when nothing is.
+// Height and HC may be left blank.
+function olderChildFormIssue(f) {
+  const L = OLDER_CHILD_LIMITS;
+  const kg = Number(f.weightKg);
+  if (!(kg > 0)) return "กรอก Weight at start (kg) ก่อนลงทะเบียน";
+  if (kg > L.weightKgMax) return `Weight at start ${f.weightKg} kg เกิน ${L.weightKgMax} kg ช่องนี้กรอกเป็นกิโลกรัม เช็กหน่วยอีกครั้ง`;
+  // A record erased under PDPA has no date of birth and takes none back (the server keeps the cell blank): its
+  // Edit asks for none, so the rest of the record can still be corrected.
+  if (!normalizeDateStr(f.dob) && f.dobErased) return cmIssue(f);
+  if (!normalizeDateStr(f.dob)) return "กรอก Date of birth ก่อนลงทะเบียน";
+  const age = ageYearsMonths(f.dob, f.admissionDate);
+  if (!age) return "Date of birth เป็นวันหลัง Admit date เช็กวันที่อีกครั้ง ปีต้องเป็น ค.ศ.";
+  if (age.days < NEWBORN_LINE.ageDays) return `อายุตอน admit ${age.days} วัน ยังไม่ถึง ${NEWBORN_LINE.ageDays} วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn`;
+  if (normalizeDateStr(f.dob) < ADMIT_DATE_MIN) return `ระบบยังไม่รับ Date of birth ก่อนปี ค.ศ. ${ADMIT_DATE_MIN.slice(0, 4)} ช่องนี้กรอกเป็นปี ค.ศ. เช็กปีเกิดอีกครั้ง`;
+  return cmIssue(f);
+}
+function cmIssue(f) {
+  const L = OLDER_CHILD_LIMITS;
+  const cm = (v, max, name) => (v === "" || v == null || Number(v) === 0 ? "" : !(Number(v) > 0) || Number(v) > max ? `${name} ${v} cm ต้องมากกว่า 0 และไม่เกิน ${max} cm เช็กตัวเลขอีกครั้ง` : "");
+  return cm(f.heightCm, L.heightCmMax, "Height at start") || cm(f.hcCm, L.hcCmMax, "HC at start");
+}
+// A record whose identifiers were erased under PDPA: the server marks the name cell (gas-backend.gs _isPdpaErased).
+function isPdpaErased(p) {
+  return String(p && p.name != null ? p.name : "").startsWith("[PDPA-erased");
+}
+// A synced record with no date of birth gets the one its admission row encodes (dobFromAdmission), so DOL has an
+// anchor. Never an older child: its first row is the start of the stay, not a birth, and the only such record
+// with no date of birth is an erased one, which then read "0 วัน" on its admission day (the cold reader, 2026-12-29).
+function withDerivedDob(p) {
+  if (!p || p.dob || isOlderChild(p)) return p;
+  const dob = dobFromAdmission(p);
+  return dob ? { ...p, dob } : p;
+}
+// The older child's form asks no GA, so it cannot tell the one child of 28 days or more who is still a newborn here:
+// born before 37 weeks and under 44+0 weeks PMA. From 28 days until 154 (44+0 weeks less 22+0, the lowest GA the
+// Newborn form takes) the form says so, and the person registering, who knows the GA, picks the form. A note and
+// no refusal (Vera, 2026-12-29). "" outside those days.
+function olderChildPretermNote(f) {
+  const age = ageYearsMonths(f.dob, f.admissionDate);
+  if (!age || age.days < NEWBORN_LINE.ageDays || age.days >= NEWBORN_LINE.pmaDays - 22 * 7) return "";
+  return `ถ้าเกิดก่อน ${NEWBORN_LINE.termWk} สัปดาห์ และ PMA ยังไม่ถึง ${NEWBORN_LINE.pmaDays / 7} สัปดาห์ ให้ใช้ฟอร์ม Newborn`;
+}
+// The runs of beds on the wards with a `group` that an account holds (every one when `wards` is no list), as
+// the form's Ward list reads them: a run's pickLabel, else its ward's label when it is the ward's only run.
+function groupBedRuns(wards) {
+  return WARDS.filter(w => w.group && (!Array.isArray(wards) || wards.includes(w.key)))
+    .flatMap(w => w.beds.map(r => ({ prefix: r.prefix, ward: w.key, count: r.count || 0,
+      label: r.pickLabel || (w.beds.length === 1 ? w.label : r.bedLabel || r.prefix) })));
 }
 const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
@@ -4952,7 +5058,8 @@ window.NEOFEED_DATA = {
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
-  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
+  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG,
+  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, olderChildPretermNote, isPdpaErased, withDerivedDob, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,
@@ -4974,7 +5081,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, ENTRY_LOCK, entryLockGaps, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, entryAskedOf, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, ENTRY_LOCK, entryLockGaps, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,

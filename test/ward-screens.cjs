@@ -187,7 +187,10 @@ async function screenViews(m, { extraBeds = [] } = {}) {
   for (const k of keys) {
     await render(h(G.NewPatientModal, { patients: P, ward: k, onClose: noop, onSubmit: noop }));
     const f = [...probe().querySelectorAll('.field')].find(d => (d.querySelector('label')?.textContent || '').trim().startsWith('Bed'));
-    v.newSessionBed[k] = f ? f.querySelector('select').value : null;
+    // On a ward of สก. the form opens on เด็กโต since 2026-12-29: Bed is a number beside a Ward list, read here as the bed it makes.
+    const wardSel = [...probe().querySelectorAll('.field')].find(d => (d.querySelector('label')?.textContent || '').trim() === 'Ward');
+    v.newSessionBed[k] = !f ? null : f.querySelector('select') ? f.querySelector('select').value
+      : `${wardSel.querySelector('select').value} ${f.querySelector('input').value}`.trim();
   }
 
   v.transfer = {};
