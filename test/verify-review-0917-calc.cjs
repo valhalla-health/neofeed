@@ -12,7 +12,7 @@
 //   §6     UP-C1  every printed figure is unchanged (Praew: no change to r1 yet)
 //   §7     UP-C3  ingredients with TPN volume 0 block Save and Print
 //   §8     UP-C5  yesterday's Intake / Output never counts as today's
-//   §9     UP-C2  a birth-weight edit that re-doses a saved order blocks Print
+//   §9     UP-C2  a birth-weight edit leaves a saved order on its dosing weight (Pp, 2026-12-30; it re-dosed it and blocked Print until then)
 //   §10    UP-C6  a critical alert the saved reason doesn't name blocks Print
 //   §11    UP-C9  a tmp_ (not yet confirmed) row cannot be opened or printed
 //   §12    UP-C12 central osmolarity tile range = the 1800 threshold
@@ -553,7 +553,7 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
   });
 
   // ═══════════════════════ UP-C2 · the dosing weight moved ══════════════════
-  await section('§9 UP-C2 · a birth-weight edit that re-doses a saved order blocks Print', async () => {
+  await section('§9 UP-C2 · a birth-weight edit never moves the weight a saved order was dosed on', async () => {
     const P900 = pt('BW-900', 900, { admissionDate: '2026-09-08' });
     // Dextrose 12.5 % + lipid 3: no critical value, so only the weight is under test.
     // The current stamp keeps calcMoved out of it: an unstamped row is held anyway.
@@ -577,15 +577,17 @@ const pt = (sid, bw, extra) => ({ sessionId: sid, name: sid.slice(0, 2), bw, cur
     ok('reopened at BW 900 it is printable', !!printForm());
     const upd = [];
     render({ patient: { ...P900, bw: 1000 }, editEntry: saved, logDate: null, onUpdate: (id, lm, e) => { upd.push(e); return Promise.resolve({ ok: true, lastModified: 'lm-2' }); } });
-    ok('BW corrected to 1000: the print form is withheld', !printForm());
-    const banner = container.querySelector('.print-blocked')?.textContent || '';
-    ok('…with a banner saying the dosing weight changed', /น้ำหนักที่ใช้คำนวณเปลี่ยนไปหลังบันทึก \(birth weight แก้ไข\)/.test(banner), banner);
-    ok('…from 900 g to 1000 g', /900 g · ตอนนี้ 1000 g/.test(banner.replace(/\s+/g, ' ')), banner);
+    // Pp, 2026-12-30: "แก้ไข birth weight หรือ current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight".
+    eq('BW corrected to 1000: the order stays on the 900 g it was dosed on', inputFor('TPN calc. weight')?.value, '900');
+    ok('…and is still printable, on 900 g', !!printForm() && /0\.9/.test(printForm().textContent), printForm()?.textContent?.slice(0, 200));
+    ok('…with no line saying the dosing weight changed', !container.querySelector('.print-blocked'));
+    ok('…and the form names both weights', /คงไว้ที่ 900 g.*อัตโนมัติ = 1,?000 g/.test(container.querySelector('.tpn-wt-manual')?.textContent || ''));
     const p = await tryPrint();
-    eq('Print order does not print', p.printed, 0);
-    ok('…toast: check and save again before printing', p.toasts.some(t => /ตรวจสอบและบันทึกใหม่ก่อนพิมพ์/.test(t)), p.toasts);
+    eq('Print order prints', p.printed, 1);
+    setField('TPN calc. weight', 1000);
+    ok('1,000 g typed in TPN calc. weight: withheld until it is saved', !printForm());
     await save('x');
-    eq('saving again records the new dosing weight', upd[0] && upd[0].calcInput.tpnWtG, 1000);
+    eq('…saving records the new dosing weight', upd[0] && upd[0].calcInput.tpnWtG, 1000);
     ok('…and the order is printable again', !!printForm());
 
     // A row saved before tpnWtG existed: its own GIR column is the evidence.

@@ -106,6 +106,11 @@ const DOCTOR = { userLabel: 'Dr Test (doc@kcmh.test)', userEmail: 'doc@kcmh.test
 const NURSE = { userLabel: 'Nurse Test (nurse@kcmh.test)', userEmail: 'nurse@kcmh.test', nurseAccount: true };
 const BASE = { patient: PT, dol: 10, editEntry: null, baselineEntry: null, previousEntry: null, logDate: TODAY,
   onSaved() {}, onWeightChange() {} };
+// An order from before 2026-09-17: no dosing weight and no printed figures recorded, its GIR worked on 1,500 g.
+const noWeight = (e) => {
+  const { tpnWtG, printedFigures, ...ci } = e.calcInput;
+  return { ...e, gir: e.gir * tpnWtG / 1500, calcInput: ci };
+};
 // Saves only: a Submit also locks what it saved (onPublish), which writes no order.
 const rec = () => {
   const all = [];
@@ -186,10 +191,12 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
   eq('…and Submit saves nothing', s.calls.length, 0);
 
   s = rec(); mount({ ...NURSE, editEntry: byDoc({ ...bag, calcInput: { ...bag.calcInput, tpnWtG: 1500 } }), ...s });
-  eq('the dosing weight moved since the Submit: the line says a doctor must Submit', nurseNote().includes(NURSE_TEXT), true);
+  eq('the order on its own recorded 1,500 g (Pp, 2026-12-30): nothing for a doctor to Submit', nurseNote(), '');
   setField('Input', 70);
   await settle(submitBtn());
   eq('…her I/O saves, with the dosing weight as stored', [s.calls.length, s.calls[0]?.[3].calcInput.tpnWtG], [1, 1500]);
+  mount({ ...NURSE, editEntry: byDoc(noWeight(bag)), ...rec() });
+  eq('the dosing weight moved on an order that recorded none: the line says a doctor must Submit', nurseNote().includes(NURSE_TEXT), true);
 
   s = rec(); mount({ ...NURSE, editEntry: byDoc(unconfirmed), ...s });
   setField('Input', 70);
@@ -458,8 +465,10 @@ const oldVersion = (e) => ({ ...e, constantsVersion: OLD_VERSION, calcInput: { .
     heldRows().length === 1 && heldRows()[0].includes('GIR') && heldRows()[0].includes('99 →'), true);
 
   mount({ ...DOCTOR, editEntry: row(tampered({ ...bag, calcInput: { ...bag.calcInput, tpnWtG: 1500 } }, { wtKg: '1.5' })), ...rec() });
-  eq('held because the dosing weight moved: the weight is listed, old against new',
-    heldRows().some(t => t.includes('Weight for calculation') && t.includes('1.5 → 1.6')), true);
+  eq('an order on its own recorded 1,500 g is not held (Pp, 2026-12-30)', !!heldBox(), false);
+  mount({ ...DOCTOR, editEntry: row(noWeight(bag)), ...rec() });
+  eq('held because the dosing weight moved on an order that recorded none: the GIR is listed, old against new',
+    [!!heldBox(), heldRows().some(t => t.includes('GIR') && t.includes('→'))], [true, true]);
 
   mount({ ...DOCTOR, editEntry: row(bag), ...rec() });
   eq('a settled order shows no box', !!heldBox(), false);
