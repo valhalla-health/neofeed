@@ -1249,6 +1249,36 @@ const LIPID_GKGH = { max: 0.17, pumpMax: 0.2 };
 // Total elemental zinc reaching the infant per day — Peditrace plus ZnSO₄ —
 // above which an order is a critical alert (KCMH TPN team, 2026-09-22).
 const MAX_ZN_MG_DAY = 5;
+// Zinc in the bag, mg/L, above which it may precipitate (Thai CPG 2565 p. 96, PDF p. 116,
+// Q11: "ไม่เกิน 10 มก./ลิตร"). An amber line under the zinc total; it moves no dose.
+const ZN_BAG_MAX_MG_L = 10;
+// PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null. Two rows
+// (ESPGHAN 2018, Domellöf R 7.8; the first also Thai CPG 2565 Table 7.1, p. 35, PDF p. 55):
+//   before PMA 37 weeks   400–500 mcg/kg/d, preterm
+//   from PMA 37 weeks     250, "infants from term to 3 months"
+// The switch is by PMA on the day of the order, as Na and K (_jochumTerm): Pp,
+// 2026-12-30, "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม". Neither guideline says
+// when the preterm row ends; UC Davis's NICU table does ("from birth to term"), though its
+// dosing table keeps a preterm infant of 2.5–3 kg on 400 (CR-TGT-ZN).
+// The term row covers 3 months, counted here from PMA 37 weeks (ZN_TERM_DAYS); after
+// it no target shows, since the next row (100) is an older infant's.
+// By PMA alone, whatever the weight. With no GA there is no PMA: birth weight and
+// today's both below 2,500 g is the preterm row, else none. It moves no dose.
+const ZN_TERM_DAYS = 91;
+function znTargetFor(dol, wtG, bwG, ga) {
+  const zn = ESPGHAN_TARGETS.pn.micronutrients.zn, mg = row => row.map(mcg => mcg / 1000);
+  const born = gaTotalDays(Number(ga)), term = PRETERM_GA_WK * 7;
+  if (!(born > 0)) return (bwG > 0 ? bwG : wtG) < 2500 && wtG < 2500 ? mg(zn.preterm) : null;
+  if (born >= term) return null;
+  const pastTerm = gaTotalDays(pmaShort(Number(ga), dol)) - term;
+  return pastTerm < 0 ? mg(zn.preterm) : pastTerm < ZN_TERM_DAYS ? mg(zn.term) : null;
+}
+// The ZnSO₄ (mg/kg/d) that brings the total to the middle of the target on top of
+// what Peditrace gives, to 0.05; 0 when the total has reached the target's floor.
+function znTopUp(band, peditracePerKg, totalPerKg) {
+  if (!band || !(gradeNum(totalPerKg) < band[0])) return 0;
+  return Number((Math.round(((band[0] + band[1]) / 2 - peditracePerKg) / 0.05) * 0.05).toFixed(2));
+}
 // The TPN calc. weight, which the attending may type over the automatic one
 // (calculator.jsx, since 2026-09-15); every dose and mL on the order follows
 // it. Pp, 2026-10-08, after an outside review saved a 900 g infant's order
@@ -5019,7 +5049,7 @@ window.NEOFEED_DATA = {
   // The printed order at up to 115 %, shrunk a step at a time to one A4 page
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
-  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
+  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, ZN_BAG_MAX_MG_L, ZN_TERM_DAYS, znTargetFor, znTopUp, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL, CAP_NO_P_GRACE_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,

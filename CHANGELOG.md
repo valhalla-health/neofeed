@@ -7,6 +7,29 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 (3) — A preterm infant's zinc shows its target, with one tap to reach it, and drops to the term one at PMA 37 weeks
+
+Branch `claude/zinc-target`, PR #369, begun on 2026-12-25. `data.js` (`znTargetFor`, `znTopUp`, `ZN_TERM_DAYS`, `ZN_BAG_MAX_MG_L`), `calculator.jsx`
+(Step 5), `app.jsx` (Reference), rule `CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
+
+Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย" (2026-12-25). Peditrace 1 mL/kg gives 0.25 mg/kg/d,
+and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35, PDF p. 55) and says to add zinc for them (Q11, p. 96, PDF p. 116).
+
+- **The target** shows under the zinc total for an infant born before 37 weeks: 0.4–0.5 before PMA 37 weeks. It turns amber
+  outside that, and the folded Step 5 says so (above it too: Vera and a cold reader, 2026-12-30). No alert line, as decided on 2026-12-18.
+- **From PMA 37 weeks it is the term 0.25** (Pp, 2026-12-30: "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม"), which Peditrace alone gives. The
+  first draft of this branch had no end. ZnSO₄ still on the order then reads "เกินเป้า ลด ZnSO₄ ได้". After 91 days on the term row no target shows.
+- **The source of the switch.** ESPGHAN 2018 and the Thai CPG give the preterm dose no end. UC Davis's NICU PN guideline (PDF p. 23) heads it "from birth
+  to term", and its dosing table keeps a preterm infant of 2.5–3 kg on 400 mcg/kg/d. The US zinc sulfate label gives "preterm neonates" below 3 kg 400.
+  Neither says what an infant past PMA 37 weeks and under 3 kg takes, so the 250 mcg here is NeoFeed's reading, for the TPN team to look at.
+- **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
+- **The Reference page** shows 250 from PMA 37 weeks beside the preterm 400–500.
+- **The bag** shows an amber line above 10 mg/L as shown, 1 decimal (p. 96, precipitation), and the button says so before it is pressed. The folded
+  Step 5 says it too (Vera).
+- **Not on Center Point:** the target shows and the button does not, because its packet has no ZnSO₄ slot.
+- **Second clinician:** none yet. Pp asked for it in chat; the TPN team has not seen it.
+- **`BACKLOG.md`** still said a bag whose components exceed it could be ordered with a reason. It has been a stop since 2026-10-28; the line now says so.
+
 ## Session 2026-12-30 (2) — A scenario's last lines are written before its process exits
 
 Branch `claude/fervent-cannon-m3prbi`. `test/review-0917-boot.cjs`, `test/compiled-loader.cjs`,
