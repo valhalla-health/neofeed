@@ -36,7 +36,8 @@ order prints as it did, `CONSTANTS_VERSION` stays.
   A kept weight prints as "กำหนดเอง — current … g, อัตโนมัติ … g", as before; that note will now be on most sheets where nobody pressed.
 - Tests: `verify-save-draft.cjs` (the ward's own case; the 10 % cases now expect the last weight),
   `verify-weight-same-order-1227.cjs` (the submitted order, both corrections, the real backend), `verify-review-0917-calc.cjs` § 9 and
-  `verify-dosing-weight-1008.cjs` § 8 (they expected a birth-weight correction to re-dose the order), `CR-WT-HOLD`'s cases.
+  `verify-dosing-weight-1008.cjs` § 8 (they expected a birth-weight correction to re-dose the order), `verify-walk-1107.cjs` and
+  `verify-revise-phone-1103.cjs` (an order that recorded its weight is not held; one that recorded none still is), `CR-WT-HOLD`'s cases.
 
 ## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
 
