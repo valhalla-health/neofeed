@@ -569,20 +569,22 @@ Source: Pp, 2026-10-08: "ต่างเกิน 20%". Not a clinical threshold
 {"case": "1,201 g typed: critical", "side": "outside", "infant": {"g": 1000}, "order": {"TPN calc. weight": 1201, "Volume(mL/feed)": 13, "Frequency": 8}, "tick": {"No TPN": true}, "expect": {"alert": "TPN calc. weight far from automatic", "level": "crit", "submit": "asks_reason"}}
 ```
 
-### CR-WT-HOLD · typing Current weight never moves the TPN calc. weight
+### CR-WT-HOLD · the TPN calc. weight stays on the last dosed weight until someone chooses
 
 A new order's TPN calc. weight is the weight the last order was dosed on, and it stays there when Current weight is typed,
 at any gap. While the automatic weight (`CR-U-DOSING-WEIGHT`) is another figure, Step 1 names both and one press
 takes the automatic one; the doctor can also type any weight in the box. It applies to a new order and to a draft still being
-filled in. Correcting Current weight after pressing for today's goes back to the last order's weight and offers again.
+filled in. The press (or the same figure typed) answers for that Current weight only: correcting Current weight after it goes
+back to the last order's weight and offers again, so a dose never stands on a reading that was corrected.
 More than 15 % away, a dialog asks which of the two to dose on once Current weight has been typed, and Submit waits for
 the answer; exactly 15 % does not ask. A draft saves without it. Past 20 % it is critical (`CR-WT-MANUAL`).
 A submitted order stays on the weight it was dosed on when its Current weight is corrected, so that correction alone
 is the same order, not a new version (`CR-U-DOSING-WEIGHT`).
 An infant's first order has no earlier dosing weight to keep, so its TPN calc. weight still follows Current weight
 (birth weight while below it); so does Quick calc.
-Until someone presses, a growing infant is dosed on the older, lower weight: the line and its button show from
-the first gram, the dialog comes past 15 %.
+Until someone presses, a growing infant is dosed on the older, lower weight, and one who lost weight on the older, higher
+one (last 1,400 g, today 1,270 g: 10 % above today's), and every per-kg figure is graded on the kept weight: the line and
+its button show from the first gram, the dialog comes past 15 %.
 Source: the ward, passed on by Pp, 2026-12-30: "เวลากด current weight จะไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ" (1,300 g
 used last, 1,400 g typed). From 2026-12-24 until then today's weight filled the box unless it was more than 10 % away
 (Pp, for oedematous infants, hydrops: "ต่างจากที่ใช้เมื่อวาน มากกว่า 10%"); the 15 % dialog is from that day: "ถ้าน้ำหนักต่างเกิน
@@ -593,6 +595,7 @@ used last, 1,400 g typed). From 2026-12-24 until then today's weight filled the 
 {"case": "1,400 g today, 1,300 g used last (7.7 %, the ward's case): stays on 1,300 g (GIR 5.3)", "infant": {"g": 1400, "bw": 900, "prior": 1300}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": ["GIR5.3mg/kg/min", "ใช้น้ำหนัก"]}}
 {"case": "…1,400 g typed in TPN calc. weight: doses on 1,400 g (GIR 5)", "infant": {"g": 1400, "bw": 900, "prior": 1300}, "route": "Central", "order": {"TPN calc. weight": 1400, "Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": "GIR5mg/kg/min", "hides": "ตอนนี้ยังคิดจาก"}}
 {"case": "1,101 g today, 1,000 g used last: stays on 1,000 g (GIR 6.9)", "infant": {"g": 1101, "bw": 900, "prior": 1000}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": ["GIR6.9mg/kg/min", "ถ้าไม่ได้บวม"]}}
+{"case": "a fall, 1,270 g today, 1,400 g used last (9 %): stays on 1,400 g (GIR 5)", "infant": {"g": 1270, "bw": 900, "prior": 1400}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": ["GIR5mg/kg/min", "น้อยกว่า"]}}
 {"case": "the first order, nothing used before: 1,400 g today doses on 1,400 g (GIR 5)", "infant": {"g": 1400, "bw": 900}, "route": "Central", "order": {"Volume(mL/day)": 100, "Dextrose final": 10, "10% Amino acid": 3}, "expect": {"shows": "GIR5mg/kg/min"}}
 ```
 

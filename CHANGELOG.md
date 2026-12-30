@@ -25,6 +25,7 @@ order prints as it did, `CONSTANTS_VERSION` stays.
 - **Source.** The ward's request through Pp, 2026-12-30; no guideline, and no second clinician named.
 - **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.
 - **The cost:** a growing infant stays on the older, lower weight until someone presses, every day. Before, it moved by itself within 10 %.
+  An infant who lost weight stays on the older, higher one the same way (last 1,400 g, today 1,270 g: doses 10 % above today's weight).
   A kept weight prints as "กำหนดเอง — current … g, อัตโนมัติ … g", as before; that note will now be on most sheets where nobody pressed.
 - Tests: `verify-save-draft.cjs` (the ward's own case; the 10 % cases now expect the last weight),
   `verify-weight-same-order-1227.cjs` (the submitted order), `CR-WT-HOLD`'s cases.
