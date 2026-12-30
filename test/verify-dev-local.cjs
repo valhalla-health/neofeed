@@ -14,6 +14,7 @@
 //              rewrite, rather than serve it
 //   #4 stop    removes the copy
 //   #5 launch  .claude/launch.json starts it by name from a checkout
+//   #6 nursing the nurses' I/O form is off by default and on with `nursing: true` (--nursing)
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -129,6 +130,22 @@ const post = async (url, body) => (await fetch(url, { method: 'POST', headers: {
   ok('5.0 .claude/launch.json runs tools/dev-local.mjs on 127.0.0.1', !!entry && entry.runtimeExecutable === 'node'
     && entry.runtimeArgs[0] === 'tools/dev-local.mjs' && entry.url === `http://127.0.0.1:${entry.port}`
     && entry.runtimeArgs[entry.runtimeArgs.indexOf('--port') + 1] === String(entry.port), entry);
+
+  console.log('\n── #6 the nurses\' I/O form, off as on the live project, on with `nursing: true` (--nursing) ──');
+  // The frontend shows the I/O card only when the sync carries `nursing`, and the
+  // backend sends it only with NURSING_LOG_ENABLED "true" (_nursingEnabled).
+  const nursingSync = async (opts) => {
+    const d = await start({ tree: ROOT, port: 0, quiet: true, ...opts });
+    try {
+      const nurse = d.accounts.find(a => a.role === 'nurse');
+      const inn = await post(d.url + '/gas', { action: 'login', email: nurse.email, password: nurse.password });
+      return await post(d.url + '/gas', { action: 'getActivePatients', token: inn.token });
+    } finally { await d.stop(); }
+  };
+  const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const [off, on] = [await nursingSync({}), await nursingSync({ nursing: true })];
+  ok('6.0 by default the nurse\'s sync carries no `nursing`', Array.isArray(off.patients) && !('nursing' in off), Object.keys(off));
+  ok('6.1 with nursing on it carries the list, so the I/O card shows', Array.isArray(on.patients) && isMap(on.nursing), Object.keys(on));
 
   console.log(`\n${fail === 0 ? 'DEV-LOCAL: ALL PASS' : `DEV-LOCAL: ${fail} FAILED`} (${pass} passed, ${fail} failed)`);
   process.exit(fail === 0 ? 0 : 1);

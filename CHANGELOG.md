@@ -7,6 +7,19 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 (4) — Dev local can show the nurses' I/O form
+
+Branch `pulse/2026-12-30-dev-local-nursing`. `tools/dev-local.mjs` (`--nursing`), `test/verify-dev-local.cjs` § 6, `REFERENCE.md`.
+Test tooling only: nothing either host serves changes, and `CONSTANTS_VERSION` stays.
+
+- **The defect.** Dev local seeds no `NURSING_LOG_ENABLED`, so its sync carries no `nursing` and no page has the I/O card. That
+  matches the live project, where the form waits for the DPO, but it left no way to look at the form before a release (met while walking
+  the save toast of PR #379).
+- **The fix.** `--nursing` sets the property to `true` in the sandbox, as `--paed` does for the older-child switch. Without
+  it dev local is as it was.
+- **Checked.** § 6 is red without the change (the sync's keys are `patients`, `log`, `wards`, `ts`). With it, the card and "บันทึก I/O"
+  show for the made-up nurse at 375 × 812.
+
 ## Session 2026-12-30 (3) — A preterm infant's zinc shows its target, with one tap to reach it, and drops to the term one at PMA 37 weeks
 
 Branch `claude/zinc-target`, PR #369, begun on 2026-12-25. `data.js` (`znTargetFor`, `znTopUp`, `ZN_TERM_DAYS`, `ZN_BAG_MAX_MG_L`), `calculator.jsx`

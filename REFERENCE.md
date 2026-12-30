@@ -812,6 +812,8 @@ until the Script Property **`NURSING_LOG_ENABLED`** is set to exactly `true`:
    sync, the card appears and nurses stop saving orders, together.
 3. **To switch it off, delete the property.** It takes effect on the next sync.
 
+`node tools/dev-local.mjs --nursing` opens the switch on dev local, for a walk of the I/O card on made-up infants.
+
 **Never switch it on while an old frontend is still served.** An old frontend has no I/O card, and
 the backend then refuses a nurse's order save (D5), which leaves nurses nowhere to record I/O.
 
