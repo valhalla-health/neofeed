@@ -258,14 +258,20 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     day(63);
     ok('GA 28, DOL 63 (PMA 36+6): still 0.4–0.5', /เด็กเกิดก่อนกำหนด: 0\.4–0\.5 mg\/kg\/d/.test(target()) && /ยังไม่ถึงเป้า/.test(target()), box());
     day(64);
-    ok('DOL 64 (PMA 37+0): 0.25, reached by Peditrace alone, no button', /PMA ครบ 37 wk แล้ว ใช้เป้าเด็กครบกำหนด: 0\.25 mg\/kg\/d/.test(target()) && !/ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
+    ok('DOL 64 (PMA 37+0): 0.25, reached by Peditrace alone, no button', /ใช้ของเด็กครบกำหนด เพราะ PMA ครบ 37 wk แล้ว: 0\.25 mg\/kg\/d/.test(target()) && !/ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
     setField('ZnSO₄', 0.2);
     ok('…yesterday\u2019s ZnSO₄ 0.2 reads above it and says it can come down', /เกินเป้า ลด ZnSO₄ ได้/.test(target()) && !alertOf('Zinc'), box());
+    const head5 = () => [...container.querySelectorAll('.card-h.clickable')].find(h => /Step 5/.test(h.textContent));
+    click(head5());
+    ok('…and folded, Step 5 says so', /Zinc 0\.45 · เกินเป้า 0\.25 mg\/kg\/d/.test(text(head5())), text(head5()));
+    click(head5());
     setField('ZnSO₄', 0); setChk('Peditrace', false);
     ok('…Peditrace off: below it, and the button offers 0.25', /ยังไม่ถึงเป้า/.test(target()) && /ใส่ ZnSO₄ 0\.25 mg Zn\/kg\/d/.test(text(add())), box());
     day(155);
     ok('91 days past PMA 37 weeks: no target, no button', !target() && !add(), box());
 
+    at({ ga: null });
+    ok('no GA: the line names the weight, not a preterm birth', /น้ำหนัก < 2,500 g \(ไม่มี GA\): 0\.4–0\.5/.test(target()), box());
     at({ ga: 38, bw: 1400 });
     ok('born at 38 wk weighing 1,400 g: term, no target', !target() && !add(), box());
     at({ ga: 30 }); setField('Volume(mL/day)', 80);
@@ -279,6 +285,9 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     ok('1 mg in 100 mL = 10 mg/L: no line', !container.querySelector('.zn-conc'), box());
     setField('Volume(mL/day)', 90);
     ok('1 mg in 90 mL = 11.1 mg/L: the line shows', /11\.1 mg\/L/.test(text(container.querySelector('.zn-conc'))) && /ลด ZnSO₄/.test(text(container.querySelector('.zn-conc'))), box());
+    setField('ZnSO₄', 0.2); setField('Volume(mL/day)', 89.7);
+    ok('0.9 mg in 89.7 mL = 10.03 mg/L, shown as 10: no line', !container.querySelector('.zn-conc'), box());
+    setField('ZnSO₄', 0.25); setField('Volume(mL/day)', 90);
     click(head());
     ok('…and folded, Step 5 still names it', /Zinc ในถุง 11\.1 mg\/L/.test(text(head())), text(head()));
     click(head());

@@ -1253,16 +1253,17 @@ const MAX_ZN_MG_DAY = 5;
 // Q11: "ไม่เกิน 10 มก./ลิตร"). An amber line under the zinc total; it moves no dose.
 const ZN_BAG_MAX_MG_L = 10;
 // PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null. Two rows
-// (Thai CPG 2565 Table 7.1, p. 35, PDF p. 55; Domellöf 2018 R 7.8 the same):
-//   before PMA 37 weeks   400–500 mcg/kg/d, "ทารกเกิดก่อนกำหนด"
-//   from PMA 37 weeks     250, the term row ("0-3 เดือน")
+// (ESPGHAN 2018, Domellöf R 7.8; the first also Thai CPG 2565 Table 7.1, p. 35, PDF p. 55):
+//   before PMA 37 weeks   400–500 mcg/kg/d, preterm
+//   from PMA 37 weeks     250, "infants from term to 3 months"
 // The switch is by PMA on the day of the order, as Na and K (_jochumTerm): Pp,
 // 2026-12-30, "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม". Neither guideline says
-// when the preterm row ends; UC Davis's NICU table does ("from birth to term").
+// when the preterm row ends; UC Davis's NICU table does ("from birth to term"), though its
+// dosing table keeps a preterm infant of 2.5–3 kg on 400 (CR-TGT-ZN).
 // The term row covers 3 months, counted here from PMA 37 weeks (ZN_TERM_DAYS); after
 // it no target shows, since the next row (100) is an older infant's.
-// By PMA alone, whatever the weight. With no GA there is no PMA: today's weight below
-// 2,500 g is the preterm row, else none. It moves no dose.
+// By PMA alone, whatever the weight. With no GA there is no PMA: birth weight and
+// today's both below 2,500 g is the preterm row, else none. It moves no dose.
 const ZN_TERM_DAYS = 91;
 function znTargetFor(dol, wtG, bwG, ga) {
   const zn = ESPGHAN_TARGETS.pn.micronutrients.zn, mg = row => row.map(mcg => mcg / 1000);

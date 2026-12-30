@@ -812,7 +812,7 @@ async function run(scIn) {
   { // the bag's zinc, shown above 10 mg/L only (Thai CPG 2565 p. 96; 2026-12-25)
     const conc = sc.tpn > 0 ? Number((e.znTot / sc.tpn * 1000).toPrecision(12)) : 0;
     const line = container.querySelector('.zn-conc .num');
-    if (conc > 10) near(sc, 'Zinc in the bag mg/L', num(line?.textContent), conc, 1);
+    if (Math.round(conc * 10) / 10 > 10) near(sc, 'Zinc in the bag mg/L', num(line?.textContent), conc, 1);
     else if (line) near(sc, 'Zinc in the bag: no line at 10 mg/L or less', 1, 0, 0);
   }
   // heparin hint

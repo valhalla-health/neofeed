@@ -2475,10 +2475,13 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const znAdd = tZn ? D.znTopUp(tZn, calc.znPeditrace_mg / calc.wtKg, znPerKgTotal) : 0;
   const znTermRow = !!tZn && tZn[0] === tZn[1]; // one figure, 0.25: past PMA 37 weeks
   const znGoal = tZn ? (znTermRow ? String(tZn[0]) : tZn.join("–")) : "";
+  const znFor = znTermRow ? `ใช้ของเด็กครบกำหนด เพราะ PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว`
+    : D.gaTotalDays(Number(patient?.ga)) > 0 ? "เด็กเกิดก่อนกำหนด" : "น้ำหนัก < 2,500 g (ไม่มี GA)";
   const znLow = !!tZn && znPerKgTotal < tZn[0];
   const znHigh = !!tZn && znPerKgTotal > tZn[1];
-  const znMgPerL = totalTPN_mL > 0 ? D.gradeNum(calc.znTotal_mg / totalTPN_mL * 1000) : 0;
-  const znAddMgPerL = znAdd > 0 ? D.gradeNum((calc.znPeditrace_mg + znAdd * calc.wtKg) / totalTPN_mL * 1000) : 0;
+  // Graded as shown, 1 decimal, so the line never reads "10 mg/L เกิน 10" (Vera, 2026-12-30).
+  const znMgPerL = totalTPN_mL > 0 ? Number(D.displayNum(calc.znTotal_mg / totalTPN_mL * 1000, 1)) : 0;
+  const znAddMgPerL = znAdd > 0 ? Number(D.displayNum((calc.znPeditrace_mg + znAdd * calc.wtKg) / totalTPN_mL * 1000, 1)) : 0;
   // Mg is typed, graded and printed in elemental mg/kg/d (TPN team, 2026-09-28
   // and 2026-10-28; Pp chose mg entry and ESPGHAN's mg figures on 2026-10-28):
   // 2.5–5 in the first days (DOL 1–7, D.FIRST_DAYS_LAST_DOL), 5–7.5 growing, term 2.4–5.
@@ -4914,9 +4917,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               {calc.soluvitVol    > 0 && <span className="step-summary-chip">Soluvit {S.soluvit.mlPerKg} mL/kg</span>}
               {calc.peditrace_vol > 0 && <span className="step-summary-chip">Peditrace {S.peditrace.mlPerKg} mL/kg</span>}
               {znPerKg > 0 && <span className="step-summary-chip">ZnSO₄ {znPerKg} mg Zn/kg</span>}
-              {/* Step 5 starts folded, so the shortfall is said here too. */}
+              {/* Step 5 starts folded, so off target is said here too: above it is yesterday's
+                  ZnSO₄ on the day PMA reaches 37 weeks (Vera, 2026-12-30). */}
               {znLow && <span className="step-summary-chip zn-low-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · ยังไม่ถึงเป้า {znGoal} mg/kg/d</span>}
-              {znMgPerL > D.ZN_BAG_MAX_MG_L && <span className="step-summary-chip zn-conc-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc ในถุง {fmt(znMgPerL, 1)} mg/L · เกิน {D.ZN_BAG_MAX_MG_L}</span>}
+              {znHigh && <span className="step-summary-chip zn-high-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · เกินเป้า {znGoal} mg/kg/d</span>}
+              {znMgPerL > D.ZN_BAG_MAX_MG_L && <span className="step-summary-chip zn-conc-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc ในถุง {fmt(znMgPerL, 1)} mg/L · เกิน max {D.ZN_BAG_MAX_MG_L}</span>}
               <span className="step-summary-chip">Heparin {heparinUmL} U/mL</span>
             </div>
           )}
@@ -4956,7 +4961,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                     </div>
                     {tZn && (
                       <div className="zn-target" style={{ marginTop:4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" }}>
-                        เป้า zinc ทาง PN (ไม่นับนม) {znTermRow ? `PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว ใช้เป้าเด็กครบกำหนด` : "เด็กเกิดก่อนกำหนด"}: <span className="num">{znGoal}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? (znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า") : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
+                        เป้า zinc ทาง PN (ไม่นับนม) {znFor}: <span className="num">{znGoal}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? (znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า") : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
                       </div>
                     )}
                     {znAdd > 0 && !centerPoint && (
@@ -4966,12 +4971,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                     )}
                     {znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && (
                       <div className="zn-add-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
-                        ถ้าใส่เท่านี้ zinc ในถุงจะเป็น <span className="num">{fmt(znAddMgPerL, 1)}</span> mg/L เกิน {D.ZN_BAG_MAX_MG_L} mg/L เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume
+                        ถ้าใส่เท่านี้ zinc ในถุงจะขึ้นเป็น <span className="num">{fmt(znAddMgPerL, 1)}</span> mg/L เกิน max {D.ZN_BAG_MAX_MG_L} mg/L · เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume
                       </div>
                     )}
                     {znMgPerL > D.ZN_BAG_MAX_MG_L && (
                       <div className="zn-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
-                        Zinc ในถุง <span className="num">{fmt(znMgPerL, 1)}</span> mg/L เกิน {D.ZN_BAG_MAX_MG_L} mg/L เสี่ยงตกตะกอน {znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"}
+                        Zinc ในถุง <span className="num">{fmt(znMgPerL, 1)}</span> mg/L เกิน max {D.ZN_BAG_MAX_MG_L} mg/L · เสี่ยงตกตะกอน {znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"}
                       </div>
                     )}
                   </div>
