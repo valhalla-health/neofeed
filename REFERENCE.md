@@ -151,7 +151,8 @@ confirmed at Submit, "✔ แพทย์ยืนยันคำสั่ง" w
 Since 2026-12-27 a Current weight corrected with the TPN as it was, by a Submit in the Calculator or from the log
 page's weight button, reprints under the same ฉบับ (`CR-U-DOSING-WEIGHT`). Two sheets of one ฉบับ can then differ in the small note beside the weight for
 calculation: it reads the corrected weight, and "กำหนดเอง — current … g, อัตโนมัติ … g" can appear or go. Every kg
-and mL is the same. Pp, 2026-12-27: "หมายเหตุต่างกันได้". The log page's button corrects an earlier day's weight too
+and mL is the same. Pp, 2026-12-27: "หมายเหตุต่างกันได้". Since 2026-12-30 a reprint after only the birth weight was corrected can
+differ in that note too, and the note also prints for a weight kept from the last order that nobody typed (`CR-WT-HOLD`). The log page's button corrects an earlier day's weight too
 (Pp, the same day: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"); the order stays on the day it was written for.
 
 **A No TPN order** (Step 3's tick, 2026-11-01, Pp) prints only a short sheet, and only when pharmacy must
@@ -300,9 +301,10 @@ Newborn form. The form shows a note for those ages (`olderChildPretermNote`) and
 the server cannot check it, having no GA. A record filed on `paed` by mistake stays there: delete the session and
 register it again on Newborn. Whether the note should become a tick the user must give is Pp's to decide.
 
-**At the release that carries it:** deploy the backend, set Script Property `PAED_ENABLED` to `true` (unset or deleted, the
-server refuses a new older child and keeps the ones registered: that is the off switch), and run `applySkWardsGrant` again
-so the doctors hold สก CVT. `node tools/dev-local.mjs --paed` opens the switch on dev local.
+**At the release that carries it:** deploy the backend, run `openPaedSwitch` in the editor (it stores Script Property
+`PAED_ENABLED` as `true`; unset or deleted, the server refuses a new older child and keeps the ones registered: that is the
+off switch, and `closePaedSwitch` is how to throw it), and run `applySkWardsGrant` again so the doctors hold สก CVT.
+`node tools/dev-local.mjs --paed` opens the switch on dev local.
 
 **No older-child order yet.** The rules an order follows come from the child's set (`ruleSetFor`), never the ward, and only
 the newborn set has tables: a child registered with the newborn form on a สก. bed is offered Aminoven only and graded on the
@@ -764,9 +766,18 @@ either order: an older frontend ignores the sync's `ruleSet`, and this frontend 
 older child is registered (2026-12-29), no record has one and nothing below is used.
 
 - **The switch.** Script Property `PAED_ENABLED`, exactly `true` to open every set but newborn. Since 2026-12-29 the set `paed`
-  is such a set (§ Adding a ward, "Older children: registered, not ordered for"): Pp sets the property to `true` at the
-  release that carries the older-child form, and it stays unset until then. A rollback
-  of the code does not roll the property back: check it by hand.
+  is such a set (§ Adding a ward, "Older children: registered, not ordered for"): it stays unset, and the set closed,
+  until `openPaedSwitch` has run. Release #387, which carries the older-child form, went live on 2026-12-29 with it
+  unset. A rollback of the code does not roll the property back: read it with `paedSwitch`.
+- **Opening and closing it (2026-12-29).** Three functions, run from the Apps Script editor: `paedSwitch` reads the
+  property and changes nothing, `openPaedSwitch` stores `true`, `closePaedSwitch` deletes it. Each logs one fixed
+  sentence (open, closed with nothing stored, or closed with a value other than `true` stored; "now open", "already
+  open" and so on) and never the stored text. The editor's Project Settings page cannot do either: it lists a project's
+  first 50 Script Properties and is read-only past that, and this project holds more (one per account's session epoch
+  and sign-in record, and lockouts). A change writes an `Audit_Log` row first (`setPaedSwitch open` or `closed`,
+  `property:PAED_ENABLED`, `editor:` and the function), then the property, then reads it back and throws if it did not
+  take. A run that finds the switch as asked writes nothing. The editor runs the code last pushed with `clasp push`,
+  whatever version the deployment is on. `doPost` and `doGet` have no path to them.
 - **For the release that adds the set:** a record with a blank column V takes no order of the new set until it is saved
   once with the switch open, which writes its set. While the switch is closed, a bed move or a discharge keeps V as it is.
 - **Rolling back below this release** while any record is on a set other than newborn is not safe on its own: an older

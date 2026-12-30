@@ -2566,6 +2566,7 @@ same order, a weight under a dosed weight that is not the birth weight, and a we
 still read as a signed version; a DOL that moved since Submit, and the panel's line when the server stores another number
 than the save was sent as. Last, on a Monday it moves to: a length-and-HC reason given and not stored is a new version. Needs the jsdom, Babel and
 React dev dependencies. Red on `main` (`8c18f1e`).
+Since 2026-12-30 typing Current weight leaves the TPN calc. weight on the order's own, so the re-dosed cases here type both.
 
 ## The milk tick and the weight-only notice, 2026-12-27 — one harness added, 14 changed
 

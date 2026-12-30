@@ -1333,6 +1333,49 @@ function _paedEnabled() {
   }
 }
 function _ruleSetOpen(set) { return set === "newborn" || _paedEnabled(); }
+// ── paedSwitch / openPaedSwitch / closePaedSwitch — run from the editor ──
+// The editor's Project Settings page lists a project's first 50 Script Properties and is read-only past that
+// ("To manage or view all of your properties, do so programmatically"). This project holds more: one per
+// account's session epoch and sign-in record, and lockouts. So PAED_ENABLED can be neither set nor deleted on
+// that page (found on 2026-12-29, the night the older-child form went live). These three are the way:
+//   paedSwitch()        reads only, and logs which of three states the switch is in
+//   openPaedSwitch()    stores exactly "true"
+//   closePaedSwitch()   deletes the property; a child already registered stays readable, as above
+// A change writes its audit row first, then the property, then reads the property back and throws if it did
+// not take. Unlike _paedEnabled, a PropertiesService error is thrown here, so the person at the editor sees it.
+// Safe to re-run: a run that finds the switch as asked writes nothing. Editor only: doPost has no action for them.
+// The log lines are fixed sentences and the state is one of three words, never the stored text: no value read
+// from PropertiesService goes to a log (tools/ci_bans.js, log-secret).
+function _paedSwitchState() {
+  var v = PropertiesService.getScriptProperties().getProperty("PAED_ENABLED");
+  return v === "true" ? "true" : v === null ? "none" : "other";
+}
+function paedSwitch() {
+  var stored = _paedSwitchState();
+  if (stored === "true") Logger.log("PAED_ENABLED is open: the stored value is true.");
+  else if (stored === "none") Logger.log("PAED_ENABLED is closed: nothing is stored.");
+  else Logger.log("PAED_ENABLED is closed: a value other than true is stored. closePaedSwitch clears it.");
+  return { open: stored === "true", stored: stored };
+}
+function _setPaedSwitch(open, ranAs) {
+  var was = _paedSwitchState();
+  // Closing also clears a value that is not "true" (it already reads as closed), so one state is left.
+  var change = open ? was !== "true" : was !== "none";
+  if (change) {
+    _logAuditStrict("setPaedSwitch " + (open ? "open" : "closed"), "property:PAED_ENABLED", "editor:" + ranAs);
+    var props = PropertiesService.getScriptProperties();
+    if (open) props.setProperty("PAED_ENABLED", "true"); else props.deleteProperty("PAED_ENABLED");
+    if (_paedSwitchState() !== (open ? "true" : "none")) throw new Error("PAED_ENABLED did not take. Run paedSwitch to read what is stored.");
+  }
+  if (open) {
+    if (change) Logger.log("PAED_ENABLED is now open."); else Logger.log("PAED_ENABLED was already open. Nothing was written.");
+  } else {
+    if (change) Logger.log("PAED_ENABLED is now closed."); else Logger.log("PAED_ENABLED was already closed. Nothing was written.");
+  }
+  return { was: was, changed: change, open: open, stored: open ? "true" : "none" };
+}
+function openPaedSwitch() { return _setPaedSwitch(true, "openPaedSwitch"); }
+function closePaedSwitch() { return _setPaedSwitch(false, "closePaedSwitch"); }
 var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true, correctCurrentWeight: true };
 // The two that send no order and are checked on the stored set alone.
 var RULE_SET_STORED_ONLY = { publishLog: true, correctCurrentWeight: true };
@@ -3730,9 +3773,8 @@ function _birthWeightOf(sessionId) {
 // that the Calculator's red weight line asks for a reason, which is a new
 // version. Refused, each with where to go instead: a draft, a row from before
 // tpnWtG or printedFigures, an order whose stored reason names the weight line
-// (WEIGHT_LINE_TITLE), an order whose stored weights no longer give the weight
-// it was dosed on (a birth weight corrected since Submit), and a weight that is
-// not a whole number of grams in the range _validateLogEntry takes.
+// (WEIGHT_LINE_TITLE), and a weight that is not a whole number of grams in the
+// range _validateLogEntry takes.
 var WEIGHT_FIX_MAX_DIFF = 0.2;
 var WEIGHT_FIX_FORBIDDEN = { error: "แก้ Current weight ที่หน้า log ได้เฉพาะแพทย์", code: "WeightFixRole" };
 var WEIGHT_FIX_OPEN_MSG = "ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
@@ -3753,17 +3795,10 @@ function _weightFixEntry(sessionId, cur, curWtG) {
   if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) {
     return _weightFixRefusal("ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
   }
-  // The order's own two weight boxes must still give the weight it was dosed on:
-  // a birth weight corrected since Submit moves the automatic weight, and the
-  // Calculator holds such an order for a new Submit (dosingWeightChanged). Keeping
-  // the old weight as a typed one here would let it print with nobody having
-  // looked (Vera, 2026-12-27, fourth run).
+  // A birth weight corrected since Submit moves the automatic weight, never the
+  // weight the order was dosed on (Pp, 2026-12-30: "แก้ไข birth weight หรือ current
+  // weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight"). Until then such an order was refused here.
   var bw = _birthWeightOf(sessionId);
-  var wasCur = Number(was.curWtG), wasTyped = Number(was.tpnWtOverrideG) || 0;
-  var wasAuto = bw > 0 && wasCur < bw ? bw : wasCur;
-  if (wasTyped > 0 ? wasTyped !== dosed : wasAuto !== dosed) {
-    return _weightFixRefusal("น้ำหนักที่ใช้คำนวณของใบสั่งนี้เปลี่ยนไปหลัง Submit (birth weight แก้ไข) — เปิดใบสั่งใน Calculator ตรวจสอบแล้ว Submit ใหม่");
-  }
   var auto = bw > 0 && w < bw ? bw : w;
   var typed = 0;
   if (auto !== dosed) {

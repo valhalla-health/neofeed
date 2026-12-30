@@ -468,6 +468,20 @@ clinical judgement. Everything else is engineering sequencing.
 
 ## ⏭ Next
 
+- [ ] 🛠 **Ops · The Settings page cannot edit Script Properties, and four documented steps still send the reader there
+      (found 2026-12-29).** The editor's Project Settings page is read-only once a project holds more than 50 Script
+      Properties, and the live project does. `PAED_ENABLED` has its own functions since then (`paedSwitch`,
+      `openPaedSwitch`, `closePaedSwitch`). These steps in `REFERENCE.md` cannot be done on that page either:
+      (1) **recovery:** set `SPREADSHEET_ID` to the copy's ID (disaster recovery, step 4); `setConfig(spreadsheetId,
+      clientId)` takes arguments, which the editor's Run button cannot give. First of the four: a damaged Sheet waits on
+      it. (2) **MyBreastmilk push:** delete `MYBM_PUSH_ENABLED` to stop it, set it to `true` to start it. (3) **Lockout:**
+      delete the `fail_…` property to lift one at once (also `docs/MAINTAINER_SETUP.md`). (4) **Nursing log:** set
+      `NURSING_LOG_ENABLED` to `true`. Bringing the count under 50 (a property per account's session epoch and sign-in
+      record) is a second way out, and a larger change.
+- [ ] 📊 **QI · `usageMetrics` counts an `editor:` actor as a user (found 2026-12-29, cold read of the switch functions).**
+      It skips `trigger:` actors and the actions in `NON_USAGE_AUDIT_ACTIONS`; an `editor:applySkWardsGrant`,
+      `editor:openPaedSwitch` or plain `editor` row adds one "user" to its week. No ward screen reads the figure. Skipping
+      `editor` actors changes weeks already counted, so it gets its own PR and Pp's word.
 - [ ] ⚖️ **PDPA · The QI export (2026-11-07) waits on two answers — Praew / DPO.** `exportQi()` is built and
       tested, not deployed (`CHANGELOG.md` 2026-11-07 (2)).
       1. **Lawful basis.** `REFERENCE.md` § PDPA: the Sec 26(6) treatment basis does not cover a QI export. QI

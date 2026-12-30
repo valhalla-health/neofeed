@@ -1259,13 +1259,11 @@ const MAX_ZN_MG_DAY = 5;
 // Alert thresholds: they move no dose, so CONSTANTS_VERSION stays.
 const TPN_WT_RANGE_G = [200, 8000];
 const TPN_WT_MANUAL_MAX_DIFF = 0.2;
-// A new order's TPN calc. weight is the automatic one, unless that is more than
-// this fraction away from the weight the last order was dosed on: then the last
-// order's is kept until someone chooses (Pp, 2026-12-24: an oedematous infant,
-// hydrops for one, weighs more than the weight to dose on).
-const TPN_WT_HOLD_DIFF = 0.1;
-// More than this fraction away, a dialog asks which of the two weights to dose
-// on, and Submit waits for the answer (Pp, 2026-12-24: "ต่างเกิน 15%").
+// A new order's TPN calc. weight stays the one the last order was dosed on until
+// someone takes today's (the ward and Pp, 2026-12-30; from 2026-12-24 until then
+// only when the two were more than 10 % apart). More than this fraction apart, a
+// dialog asks which of the two to dose on, and Submit waits for the answer (Pp,
+// 2026-12-24: "ต่างเกิน 15%").
 const TPN_WT_ASK_DIFF = 0.15;
 // Elemental Mg, MW 24.305 g/mol ÷ valence 2 = mg per mEq. Since 2026-10-28 the
 // Mg box takes mg/kg/d and divides by this to store mEq (calcInput.mgPerKg);
@@ -4385,8 +4383,7 @@ function savedSameOrder(replaced, res) {
 // was dosed on (calcInput.tpnWtG), so no figure on it moves and it stays the same
 // version; gas-backend.gs _weightFixEntry decides, and this is the same reading
 // for the dialog. `closed`: this row cannot be corrected there at all (a draft, a
-// row from before tpnWtG or printedFigures, a stored reason for the weight line,
-// stored weights that no longer give the dosed weight).
+// row from before tpnWtG or printedFigures, a stored reason for the weight line).
 // Otherwise `why` says what is wrong with the weight typed: not a whole number
 // of grams, outside TPN_WT_RANGE_G, the weight the order already has, or one
 // whose automatic TPN calc. weight (the larger of it and the birth weight) is
@@ -4408,14 +4405,9 @@ function weightFixCheck(patient, entry, newWtG) {
   if (named != null && (!Array.isArray(named) || named.includes(WEIGHT_LINE_TITLE))) {
     return closed(`ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)`);
   }
-  // The order's own two weight boxes must still give the weight it was dosed on: a
-  // birth weight corrected since Submit moves the automatic weight, and the
-  // Calculator holds such an order for a new Submit (dosingWeightChanged).
+  // A birth weight corrected since Submit moves the automatic weight, not the order's
+  // (Pp, 2026-12-30), so it does not close the row.
   const bw = Number(patient && patient.bw) || 0;
-  const wasCur = Number(ci.curWtG), wasTyped = Number(ci.tpnWtOverrideG) || 0;
-  if (wasTyped > 0 ? wasTyped !== dosedG : (bw > 0 && wasCur < bw ? bw : wasCur) !== dosedG) {
-    return closed(`น้ำหนักที่ใช้คำนวณของใบสั่งนี้เปลี่ยนไปหลัง Submit (birth weight แก้ไข) — เปิดใบสั่งใน Calculator ตรวจสอบแล้ว Submit ใหม่`);
-  }
   const typed = typeof newWtG === "number" ? String(newWtG) : String(newWtG == null ? "" : newWtG).trim();
   if (typed === "") return { ok: false, why: "", dosedG };
   if (!/^\d+$/.test(typed)) return { ok: false, why: `Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)`, dosedG };
@@ -5027,7 +5019,7 @@ window.NEOFEED_DATA = {
   // The printed order at up to 115 %, shrunk a step at a time to one A4 page
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
-  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
+  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL, CAP_NO_P_GRACE_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,

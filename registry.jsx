@@ -661,8 +661,8 @@ function wardPrintableOrder(p, entries, ward, today) {
 // row of its log, as the calculator that rendered it was given them (app.jsx
 // CalculatorView). A copy waiting in Print ทั้งหมด's job prints only while
 // this is unchanged (Vera, 2026-11-06, BLOCK): a correction to the record keeps
-// the entry id yet can move the dosing weight (a birth weight above the current
-// weight, UP-C2), the name or the bed on the sheet, and a revised earlier order
+// the entry id yet can move the note beside the dosing weight (its automatic
+// weight), the name or the bed on the sheet, and a revised earlier order
 // moves the sheet's "changes since" — any of them leaves the job, and the
 // order is opened again from the list.
 function printSheetBasis(p, entries) {

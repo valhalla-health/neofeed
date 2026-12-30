@@ -247,8 +247,9 @@ function order(curG, tpnG) {
   // ═══════════════════════════ §8 re-dosed after a weight correction ══════
   // Code review, 2026-11-19 (H1): a submitted order with a confirmed critical value, then the birth
   // weight corrected, so the dosing weight moves with the inputs unchanged. Submit used to take the
-  // doctor's I/O-only path and send the old reason with the new figures, asking nothing.
-  await section('§8 a corrected birth weight re-doses the order: Submit asks the critical reason again', async () => {
+  // doctor's I/O-only path and send the old reason with the new figures, asking nothing. Since 2026-12-30 the
+  // correction alone moves nothing (Pp); the order is re-dosed when someone takes the new weight.
+  await section('§8 a corrected birth weight leaves the order as dosed; taken, Submit asks the critical reason again', async () => {
     const log = logger();
     const GIR_HI = 'GIR critically high';
     const upd = { entry: null, calls: 0 };
@@ -263,7 +264,9 @@ function order(curG, tpnG) {
     ok('…and the override names the GIR line', (log.entry?.calcInput?.critOverride?.alerts || []).includes(GIR_HI), log.entry?.calcInput?.critOverride);
     // The registry's birth weight is corrected to 1,200 g; the form keeps every input.
     act(() => { root.render(React.createElement(window.Calculator, { ...BASE, ...props, patient: pt('DW-1000', 1200) })); });
-    eq('the order now doses at 1,200 g', inputFor('TPN calc. weight')?.value, '1200');
+    eq('the birth weight alone moves nothing: still 1,000 g', inputFor('TPN calc. weight')?.value, '1000');
+    await act(async () => { container.querySelector('.tpn-wt-manual button').click(); });
+    eq('"ใช้ค่าอัตโนมัติ" pressed: the order now doses at 1,200 g', inputFor('TPN calc. weight')?.value, '1200');
     eq('GIR is still critical on the new weight', alertNamed(GIR_HI)?.level, 'crit');
     await submit('re-checked at 1.2 kg, still intended');
     eq('Submit asks the reason again', prompts, 1);
