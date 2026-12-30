@@ -270,6 +270,8 @@ async function snapshot(o) {
       if (s.oCa) { selectOption('CA_CACO3_350'); setField('ปริมาณ elem Ca', s.oCa); }
       if (s.oP) { selectOption('PO4_PHOSPHATE'); setField('ปริมาณ elem P', s.oP); }
       if (s.noTpn) tick('No TPN', true);
+      // Since 2026-12-27 a feeds-only order also waits for this tick; without it none reached Submit here.
+      if (container.querySelector('label.milk-check')) tick('เช็กนมแล้ว', true);
       // What the form really holds, so the report counts orders that were entered,
       // not orders that were only generated.
       const held = (l) => Number(inputFor(l)?.value || 0);
@@ -282,7 +284,8 @@ async function snapshot(o) {
       const screen = screenFigures();
       const submit = button('Submit');
       if (submit && !submit.disabled) await clickAsync(submit);
-      out.cases.push({ i: s.i, saved: !!saved, kinds, fields: { ...screen, ...orderFigures(saved) } });
+      // `entry`: the order as the app sends it, for test/verify-calc-check-1230.cjs.
+      out.cases.push({ i: s.i, saved: !!saved, entry: saved, kinds, fields: { ...screen, ...orderFigures(saved) } });
     } catch (e) {
       out.cases.push({ i: s.i, error: e.message });
     }
@@ -438,4 +441,5 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(`calc-compare: ${e instanceof Stop ? e.message : e.stack}`); process.exitCode = 2; });
+module.exports = { makeCases };
+if (require.main === module) main().catch(e => { console.error(`calc-compare: ${e instanceof Stop ? e.message : e.stack}`); process.exitCode = 2; });
