@@ -357,6 +357,8 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     const note = () => container.querySelector('.men-note');
     ok('MEN ticked with a feed: a note under the tiles', !!note());
     ok('…saying the MEN feed is not counted', /MEN/.test(text(note())) && /ไม่นับ/.test(text(note())), text(note()));
+    // The Remaining tile joined them on 2026-12-30, and its Prescribed leaves MEN out too.
+    ok('…nor in the fluid tile above it', /สารน้ำด้านบน/.test(text(note())), text(note()));
     const tiles = container.querySelector('.metric-tiles-4');
     ok('…right after the Step 3 tiles', !!tiles && !!note() && tiles.nextElementSibling === note(), text(tiles?.nextElementSibling));
     setChk('MEN', false);

@@ -7,6 +7,21 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 (6) — Remaining fluid shows in Step 3 as well as under Step 6
+
+Branch `claude/remaining-step3`. `calculator.jsx` (`FluidRemaining`), `compiled/`, both shells (hash and one CSS comment),
+`test/verify-tpn-meeting-0928.cjs` § 7. No figure, limit or printed-order code moves; `CONSTANTS_VERSION` stays.
+
+- **Why.** Pp, 2026-12-30, on a phone screenshot of Step 3 with the empty cell beside Osmolarity circled: "อยากให้ remaining volume
+  อยู่ตรงที่วงกลม", or in both places if that is better. The box left Step 1 for the foot of the page on 2026-12-18, so
+  someone changing the TPN or lipid volume in Step 3 had to scroll past Steps 4, 5 and 6 to see what was left.
+- **What.** The Remaining / "สารน้ำเกินแผน" box is now the sixth tile of Step 3. The one under Step 6, which the ward asked
+  for, stays as the last look before the alerts and Submit. Both are drawn by `FluidRemaining` from the same figures.
+- **Layout.** Six tiles fill the row at every width: 6 across, 3 + 3 up to 1100 px, 2 + 2 + 2 on a phone.
+- **The MEN note under the tiles** names the fluid too: a MEN feed is in neither Prescribed nor Remaining (found by Vera's review).
+- **Tests.** `verify-tpn-team-0922.cjs` § 3 checks that note. § 7 checks that the tile is last in Step 3, that its words, figures and tone equal the lower box's over and within
+  the plan, and that the lower box is still between Step 6 and the alerts. It failed on 4 checks before the change.
+
 ## Session 2026-12-30 (5) — The backend computes a submitted order itself, and records whether it agrees
 
 Branch `claude/backend-shadow-recompute`. `data.js` (`computeOrder`, `orderFeeds`, `orderTotalsOf`), `calculator.jsx`, `gas-backend.gs`

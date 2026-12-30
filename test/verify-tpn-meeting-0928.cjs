@@ -339,6 +339,15 @@ function baseOrder({ tf = 120 } = {}) {
     ok('the Remaining box exists once', container.querySelectorAll('.fluid-remaining').length === 1);
     ok('…it is not inside Step 1', !!box && !!step1Card && !step1Card.contains(box));
     ok('…it comes after Step 6 and before the alerts row', after(step6Card, box) && after(box, bottom));
+    // Pp, 2026-12-30: and again as the sixth tile of Step 3, beside the volumes that move it.
+    const tiles = container.querySelector('.metric-tiles-4');
+    const tile = tiles?.querySelector('.fluid-remaining-tile');
+    ok('Step 3 shows it too, once, as the last tile', container.querySelectorAll('.fluid-remaining-tile').length === 1 && !!tile && tiles.lastElementChild === tile && tiles.children.length === 6);
+    ok('…with the words and figures of the box under Step 6 (over the plan)', !!tile && !!box && text(tile) === text(box) && /สารน้ำเกินแผน\s*\+88/.test(text(tile)), [text(tile), text(box)]);
+    ok('…and its tone', !!tile && !!box && tile.dataset.tone === 'crit' && box.dataset.tone === 'crit', [tile?.dataset.tone, box?.dataset.tone]);
+    setField('Target fluid', 120);
+    ok('…and it follows the plan back to 32 mL left', /Remaining\s*32\s*mL\/d left/.test(text(tile)) && text(tile) === text(box) && tile.dataset.tone === 'left', [text(tile), text(box)]);
+    setField('Target fluid', 60);
     ok('Step 5 says the IV is over the fluid plan', /IV เกินแผนสารน้ำ 88 mL/.test(screenText()), screenText().match(/IV เกิน.{0,30}/));
   });
 
