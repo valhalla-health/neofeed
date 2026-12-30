@@ -498,7 +498,7 @@ const isPendingEntryId = (id) => /^(local_)?tmp_/.test(String(id || ""));
 function savedDosingWeightOf(entry) {
   const ci = entry?.calcInput || {};
   const num = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, cur: num(ci.curWtG), typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1000 / (1440 * gir) * 1000, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -980,14 +980,18 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
   // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
   // null = nothing saved from this form, or a legacy row with no evidence.
-  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact }
+  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact, cur, typed }: cur and typed are the two weight boxes as saved
   // A submitted order whose Current weight is corrected stays on the weight it was
   // dosed on, as saved: never on another one left in the form (Vera, 2026-12-30).
   // `curCorrectedFrom` is set at the first keystroke: the weight on the form then,
-  // which stands in only for a row that did not record its own.
+  // which stands in only for a row that did not record its own. As on the log page
+  // (D.weightFixCheck), the two boxes as saved must still give that weight: with the
+  // birth weight corrected since Submit they do not, and keeping it would lift the
+  // hold on Print (dosingWeightChanged) with nobody having looked.
   const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
-  const orderWtG = savedStatus === "submitted" && curCorrectedFrom > 0
-    ? (savedDosingWt?.exact ? savedDosingWt.g : curCorrectedFrom) : 0;
+  const savedWtStands = !!savedDosingWt?.exact && savedDosingWt.g === (savedDosingWt.typed > 0 ? savedDosingWt.typed : Math.max(savedDosingWt.cur, bwG));
+  const orderWtG = savedStatus !== "submitted" || !(curCorrectedFrom > 0) ? 0
+    : !savedDosingWt?.exact ? curCorrectedFrom : savedWtStands ? savedDosingWt.g : 0;
   // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
   // weight only: a corrected Current weight is read by the rule again.
   const [todayTaken, setTodayTaken] = useState(false);
@@ -3652,6 +3656,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;   // what every dose on this save was computed from (UP-C2)
+    const savedWtRecord = { g: wtG, exact: true, cur: curWtG, typed: tpnWtToSave };
     // Center Point saves pass the same required-field gate and F1 stop above.
     // The F1 override goes with the order: CP's snapshot carries it to CP's
     // review and print, as the prompt promises (PR #57 review, finding 3).
@@ -3664,7 +3669,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           critOverride:override});
         setSavedEntryId(result.sourceRecordId);setSavedLastModified(result.recordedAt);
         // What CP now holds is what was on the form when Save was pressed.
-        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setSavedNoWtKey(noWtKeyAtSave);setCritOverride(override);setSavedDosingWt({ g: dosingWtAtSave, exact: true });setSavedCalcVersion(D.CONSTANTS_VERSION);
+        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setSavedNoWtKey(noWtKeyAtSave);setCritOverride(override);setSavedDosingWt(savedWtRecord);setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) { centerPoint.failed?.(error);showToast('บันทึกไป Center Point ไม่สำเร็จ กรุณาตรวจสถานะและลองใหม่','error'); }
       finally { setSaving(false); }
       return;
@@ -3821,7 +3826,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       setCritOverride(override);
       setSavedGrowthSkip(growthSkipSent);
       setCritReasonTyped(""); setGrowthReasonTyped("");
-      setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+      setSavedDosingWt(savedWtRecord);
       setSavedCalcVersion(D.CONSTANTS_VERSION);
       setSavedFiguresV(figures ? figures.v : null);
     }

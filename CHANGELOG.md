@@ -19,7 +19,8 @@ order prints as it did, `CONSTANTS_VERSION` stays.
 - **Now** the weight the last order was dosed on stays at any gap. Step 1 names both weights from the first gram, and one press takes
   today's (`CR-WT-HOLD`). `TPN_WT_HOLD_DIFF` is gone. The dialog past 15 % and the reason past 20 % are unchanged.
 - **A submitted order** whose Current weight is corrected stays on the weight it was dosed on, so that correction alone
-  keeps its ฉบับ (2026-12-27's rule), as the log page's button already did. The weight kept is the saved one, not another left in the form (Vera). Until now a weight above birth weight
+  keeps its ฉบับ (2026-12-27's rule), as the log page's button already did. The weight kept is the saved one, not another left in the form, and
+  only while the order's own boxes still give it: with the birth weight corrected since Submit, Print stays held as before (Vera, both). Until now a weight above birth weight
   re-dosed the bag and made ฉบับ 2 unless the old weight was typed back. The agent's reading of the same words, for Pp to confirm.
 - **Source.** The ward's request through Pp, 2026-12-30; no guideline, and no second clinician named.
 - **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.

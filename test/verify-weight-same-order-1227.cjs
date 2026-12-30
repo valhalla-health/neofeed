@@ -224,6 +224,18 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('1,900 g typed on the 1,700 g order, then Current weight 2,000 g: called typed, not the order\'s own',
     [calcWt(), /แก้เอง/.test(wtHint()), /น้ำหนักเดิมของใบสั่งนี้/.test(wtHint())], ['1900', true, false]);
 
+  // The birth weight corrected after Submit: the saved weight no longer follows from the order's own boxes, so
+  // retyping Current weight must not put it back and lift the hold on Print (Vera, 2026-12-30, second run).
+  const printForm = () => !!require('./print-acks-helper.cjs').printFormTicked(container);
+  s = rec(); mount({ ...DOCTOR, editEntry: row(below), ...s });
+  eq('the order as saved can be printed', printForm(), true);
+  for (const [bw, off, want] of [[1800, 1505, '1800'], [1400, 1505, '1500']]) {
+    s = rec(); mount({ ...DOCTOR, patient: { ...PT, bw }, editEntry: row(below), ...s });
+    eq(`birth weight 1,600 → ${bw} g after Submit: the print form is withheld`, [calcWt(), printForm()], [want, false]);
+    setField('Current weight', off); setField('Current weight', 1500);
+    eq('…Current weight retyped: still not the saved 1,600 g, and still withheld', [calcWt(), sameNote(), printForm()], [want, '', false]);
+  }
+
   // Submitted, corrected and submitted again without leaving the page.
   s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
   setField('Current weight', 1750); setField('TPN calc. weight', 1750); await settle(submitBtn());

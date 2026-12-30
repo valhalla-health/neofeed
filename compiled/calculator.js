@@ -349,7 +349,7 @@ function savedDosingWeightOf(entry) {
     const x = Number(v);
     return isFinite(x) ? x : 0;
   };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, cur: num(ci.curWtG), typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1e3 / (1440 * gir) * 1e3, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -634,7 +634,8 @@ function Calculator({
   const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const [savedDosingWt, setSavedDosingWt] = useState(null);
   const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
-  const orderWtG = savedStatus === "submitted" && curCorrectedFrom > 0 ? savedDosingWt?.exact ? savedDosingWt.g : curCorrectedFrom : 0;
+  const savedWtStands = !!savedDosingWt?.exact && savedDosingWt.g === (savedDosingWt.typed > 0 ? savedDosingWt.typed : Math.max(savedDosingWt.cur, bwG));
+  const orderWtG = savedStatus !== "submitted" || !(curCorrectedFrom > 0) ? 0 : !savedDosingWt?.exact ? curCorrectedFrom : savedWtStands ? savedDosingWt.g : 0;
   const [todayTaken, setTodayTaken] = useState(false);
   const [wtKeptFor, setWtKeptFor] = useState(0);
   const [wtBoxOn, setWtBoxOn] = useState(false);
@@ -2396,6 +2397,7 @@ function Calculator({
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
+    const savedWtRecord = { g: wtG, exact: true, cur: curWtG, typed: tpnWtToSave };
     if (centerPoint) {
       setSaving(true);
       try {
@@ -2444,7 +2446,7 @@ function Calculator({
         setSavedOrderKey(orderKeyAtSave);
         setSavedNoWtKey(noWtKeyAtSave);
         setCritOverride(override);
-        setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+        setSavedDosingWt(savedWtRecord);
         setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) {
         centerPoint.failed?.(error);
@@ -2606,7 +2608,7 @@ function Calculator({
       setSavedGrowthSkip(growthSkipSent);
       setCritReasonTyped("");
       setGrowthReasonTyped("");
-      setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+      setSavedDosingWt(savedWtRecord);
       setSavedCalcVersion(D.CONSTANTS_VERSION);
       setSavedFiguresV(figures ? figures.v : null);
     }
