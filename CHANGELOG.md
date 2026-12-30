@@ -7,6 +7,30 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 — A scenario's last lines are written before its process exits
+
+Branch `claude/fervent-cannon-m3prbi`. `test/review-0917-boot.cjs`, `test/compiled-loader.cjs`,
+`test/verify-scenario-tally-1230.cjs` (new), `tools/checks.json`, `test/README.md`, `STATUS.md`. Test tooling only:
+nothing either host serves changes, and `CONSTANTS_VERSION` stays.
+
+- **The defect.** `runScenarios` runs each scenario in a child process and reads its `__TALLY__` line from the child's
+  stdout, a pipe. The child printed the tally with `console.log` and called `process.exit` straight after. On Linux a
+  pipe takes lines only while it has room, about 170 of these, and `process.exit` drops what is still waiting. When the
+  parent read late, the end was lost, and a scenario that had passed read as `did not finish (exit 0)`: seen on
+  2026-12-30 in `verify-en-db-sources.cjs`, whose `sources` scenario prints about 230 lines, 1 run in 4 of `9a92ee0`.
+- **The fix.** The child exits from the callback of the tally's own write, so the tally and every line before it are
+  out first. The parent's summary and the "unknown scenario" exit do the same. The parent's test is unchanged: no tally
+  line is still a FAIL, with no retry.
+- **The compiled loader's exit line.** `compiled-loader.cjs` prints which modules it swapped with `writeSync` as the
+  process exits, and on a full pipe that threw `EAGAIN` and lost the line the runner's `compiled-swapped` guard looks
+  for. It could still happen with the tally written, when the tally took the last room. It now waits for the reader.
+- **The other harnesses.** `verify-newborn-unmoved-wards.cjs --part`, the only other one that spawns itself, already
+  exits from the write's callback. `calc-compare.cjs --snapshot` hands its result over in a file. Not changed.
+- **Checked.** The new harness reads late on purpose, so it does not depend on luck: 5 of its 10 checks are red on
+  `9a92ee0` every time, and the four that pin a scenario that exits early, stalls or throws pass on both.
+  `verify-en-db-sources.cjs` passed 20 runs in a row in the sources pass and 20 in the compiled pass (443 checks each
+  time), with three other harnesses running beside it on four cores.
+
 ## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
 
 Branch `claude/paed-switch-editor`. `gas-backend.gs` (`paedSwitch`, `openPaedSwitch`, `closePaedSwitch`),

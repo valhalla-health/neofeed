@@ -249,8 +249,8 @@ on its clean checkout and fails if that changes anything (stale or hand-edited `
 shell tokens), and checks shell byte-identity. Alongside it, parallel shards (§ CI in parallel shards, the
 last section) run every `verify-*.cjs` (plus `DEAD=0` for the Factor harness) **twice**: against the
 sources, and with the compiled preload, where a harness that mounts modules but swapped none fails the step.
-`verify-calc-compare.cjs`, `verify-babel-cache.cjs` and `verify-boot-midnight-1225.cjs` run once, in the
-sources pass, for the reason each has in `tools/checks.json`. CI runs
+`verify-calc-compare.cjs`, `verify-babel-cache.cjs`, `verify-boot-midnight-1225.cjs` and
+`verify-scenario-tally-1230.cjs` run once, in the sources pass, for the reason each has in `tools/checks.json`. CI runs
 on each pull request and on pushes to `main`; a push to `release` runs nothing, since its tree is always a
 `main` commit already passed.
 The sources pass installs no browser, so there `verify-sync-gate-and-poll.cjs`'s Chromium measurement
@@ -2580,3 +2580,13 @@ feeds-only order tick it after "No TPN": `verify-calc-oracle`, `verify-calc-sum`
 `verify-no-tpn-1101`, `verify-required-log-fields`, `verify-review-0917-calc`, `-drafts` and `-sync`,
 `verify-revise-phone-1103`, `verify-sticker-figures-1030`, `verify-tpn-answers-1027`, `verify-tpn-calc-weight` and
 `verify-ward-requests-0918`. No expectation in them changed.
+
+## A scenario's last lines, 2026-12-30 — one harness added
+
+`verify-scenario-tally-1230.cjs` (10 checks) runs small planted harnesses through `review-0917-boot.cjs`'s `runScenarios`
+and reads none of their output for 1.5 s, so the pipe fills. All 600 lines, the tally and the summary must arrive; a scenario that calls
+`process.exit(0)` early, waits for ever with nothing left to run, or throws must still turn the harness red; and
+`compiled-loader.cjs`'s exit line must arrive on a full pipe. No npm dependencies. Sources pass only, as it mounts no
+`.jsx`. Five checks are red on the old boot and loader (Linux; a pipe write waits on Windows). In a harness that prints and then exits, put
+`process.exit` in the callback of the last `process.stdout.write`, never on the line after a `console.log`, when another process
+reads its output.
