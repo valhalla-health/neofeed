@@ -7,6 +7,38 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 — Correcting a weight no longer moves TPN calc. weight
+
+Branch `claude/practical-thompson-lvf2ov`. `calculator.jsx`, `data.js`, `gas-backend.gs`: **a backend deploy too**, in either order (until both
+are live the log page refuses, as today, an order whose birth weight was corrected). It changes which weight an
+order is dosed on by default, so a release records before-and-after numbers. No limit or dose formula moves, a saved
+order prints as it did, `CONSTANTS_VERSION` stays.
+
+- **Why.** The ward, passed on by Pp with a phone photo (2026-12-30): "เวลากด current weight จะไม่อยากให้ sync ไป tpn cal weight
+  อัตโนมัติ". The last order was dosed on 1,300 g; typing 1,400 g (7.7 % more) moved TPN calc. weight to 1,400 g by itself, as
+  the 10 % rule of 2026-12-24 (3) said it should, and the doctor typed 1,300 back.
+- **Now** the weight the last order was dosed on stays at any gap. Step 1 names both weights from the first gram, and one press takes
+  today's (`CR-WT-HOLD`). `TPN_WT_HOLD_DIFF` is gone. The dialog past 15 % and the reason past 20 % are unchanged.
+- **A submitted order** stays on the weight it was dosed on, as saved, when its Current weight or the infant's birth weight is
+  corrected (Pp, 2026-12-30: "ใบที่ submit แล้วให้เขาใช้ตามน้ำหนัก TPN calculator … submit current weight ใหม่ได้และแก้ไข birth weight หรือ
+  current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight เพื่อให้สูตรคำนวณเป็นเหมือนเดิม"). The order keeps its ฉบับ and can be printed. Until now
+  a Current weight above birth weight re-dosed the bag as ฉบับ 2, and a corrected birth weight re-dosed the form and held Print for a new Submit
+  (UP-C2, 2026-09-17). Step 1 names both weights; more than 20 % apart the red line still asks for a reason before Print.
+  The log page's button takes such an order too, where it refused it (`weightFixCheck`, `gas-backend.gs` `_weightFixEntry`).
+  A row from before 2026-09-17, which did not record its dosing weight, is held as before.
+- **A draft goes back on the weight it was worked on.** A browser draft now stores it (`tpnWtG`), and a saved draft is read by its own: a
+  stored "nothing typed" was read against today's automatic weight, so "กู้คืน" on a submitted order would have dropped a weight the doctor
+  had taken, and a corrected birth weight moved a held draft (Vera).
+- **Source.** The ward's request through Pp, 2026-12-30; no guideline, and no second clinician named. Pp's answer the same day for the submitted order.
+- **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.
+- **The cost:** a growing infant stays on the older, lower weight until someone presses, every day. Before, it moved by itself within 10 %.
+  An infant who lost weight stays on the older, higher one the same way (last 1,400 g, today 1,270 g: doses 10 % above today's weight).
+  A kept weight prints as "กำหนดเอง — current … g, อัตโนมัติ … g", as before; that note will now be on most sheets where nobody pressed.
+- Tests: `verify-save-draft.cjs` (the ward's own case; the 10 % cases now expect the last weight),
+  `verify-weight-same-order-1227.cjs` (the submitted order, both corrections, the real backend), `verify-review-0917-calc.cjs` § 9 and
+  `verify-dosing-weight-1008.cjs` § 8 (they expected a birth-weight correction to re-dose the order), `verify-walk-1107.cjs` and
+  `verify-revise-phone-1103.cjs` (an order that recorded its weight is not held; one that recorded none still is), `CR-WT-HOLD`'s cases.
+
 ## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
 
 Branch `claude/paed-switch-editor`. `gas-backend.gs` (`paedSwitch`, `openPaedSwitch`, `closePaedSwitch`),

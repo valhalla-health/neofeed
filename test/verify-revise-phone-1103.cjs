@@ -163,8 +163,14 @@ const tickNoTpn = () => {
   const oldVersion = (e) => ({ ...e, constantsVersion: '2026-09-18.1', calcInput: { ...e.calcInput, constantsVersion: '2026-09-18.1' } });
   mount({ editEntry: row(oldVersion(bag), { published: '' }), ...rec() });
   eq('nothing typed, but the calculation moved since the save: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
+  // A submitted order stays on the weight it recorded (Pp, 2026-12-30); one from before 2026-09-17 recorded none.
+  mount({ editEntry: row(bag, { published: '' }), ...rec() });
+  const untouched = [noteShown(), submitBtn().disabled];
   mount({ editEntry: row({ ...bag, calcInput: { ...bag.calcInput, tpnWtG: 1500 } }, { published: '' }), ...rec() });
-  eq('nothing typed, but the dosing weight changed: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
+  eq('nothing typed, the order on its own 1,500 g: as an untouched order, nothing to phone about', [[noteShown(), submitBtn().disabled], noteShown()], [untouched, false]);
+  const { tpnWtG, ...noWtCi } = bag.calcInput;
+  mount({ editEntry: row({ ...bag, gir: bag.gir * tpnWtG / 1500, calcInput: noWtCi }, { published: '' }), ...rec() });
+  eq('nothing typed, but the dosing weight changed on an order that recorded none: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
   mount({ editEntry: row(critical, { published: '' }), ...rec() });
   eq('nothing typed, but a critical value is unconfirmed: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
   mount({ editEntry: row(bag, { published: '' }), ...rec() });

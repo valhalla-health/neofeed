@@ -349,7 +349,7 @@ function savedDosingWeightOf(entry) {
     const x = Number(v);
     return isFinite(x) ? x : 0;
   };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1e3 / (1440 * gir) * 1e3, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -628,11 +628,13 @@ function Calculator({
   const standInWtG = scratch || curWtG > 0 ? 0 : Number(recordedWeight?.w) || bwG;
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG ? bwG : calcFromWtG;
+  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const [priorWt, setPriorWt] = useState(null);
-  const priorWtG = scratch ? 0 : priorWt?.g || 0;
+  const priorWtG = scratch || savedStatus === "submitted" ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
-  const priorIsFar = farFromPrior(holdDiff);
+  const [savedDosingWt, setSavedDosingWt] = useState(null);
+  const orderWtG = savedStatus === "submitted" && savedDosingWt?.exact ? savedDosingWt.g : 0;
+  const orderTyped = orderWtG > 0 && savedDosingWt.typed === orderWtG ? orderWtG : 0;
   const [todayTaken, setTodayTaken] = useState(false);
   const [wtKeptFor, setWtKeptFor] = useState(0);
   const [wtBoxOn, setWtBoxOn] = useState(false);
@@ -644,15 +646,16 @@ function Calculator({
   };
   const typeCurWt = (v) => {
     if (todayTaken) {
-      setTpnWtOverrideG(0);
+      setTpnWtOverrideG(orderTyped);
       setTodayTaken(false);
     }
     setWtKeptFor(0);
     setCurWtG(v);
   };
-  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const prefillWtG = orderWtG || priorWtG || autoWtG;
   const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
-  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const tpnWtHeld = holdDiff !== 0 && wtG === priorWtG;
+  const tpnWtAsOrdered = !tpnWtHeld && orderWtG > 0 && wtG === orderWtG;
   const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
   const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
   const wtBoxFocus = {
@@ -849,7 +852,6 @@ function Calculator({
   const [prefilledFrom, setPrefilledFrom] = useState(null);
   const [savedEntryId, setSavedEntryId] = useState(editEntry?.entryId || null);
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
-  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const saverOf = (e) => {
     const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
     if (by) return by;
@@ -944,7 +946,6 @@ function Calculator({
   const [critReasonTyped, setCritReasonTyped] = useState("");
   const [growthReasonTyped, setGrowthReasonTyped] = useState("");
   const [draftOffer, setDraftOffer] = useState(null);
-  const [savedDosingWt, setSavedDosingWt] = useState(null);
   const [savedCalcVersion, setSavedCalcVersion] = useState(null);
   const [savedFiguresV, setSavedFiguresV] = useState(() => savedFiguresVOf(editEntry));
   const fluidMidpoint = (weightG) => {
@@ -956,12 +957,11 @@ function Calculator({
     const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
     return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
   };
-  const draftWeights = (src, prior) => {
+  const draftWeights = (src, keptG, keptTyped = 0) => {
     const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
-    const auto = bwG > 0 && cur < bwG ? bwG : cur;
-    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
-    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
-    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+    if (!(keptG > 0) || !(cur > 0)) return { ...src, tpnWtOverrideG: typed };
+    const auto = Math.max(cur, bwG), used = Number(src.tpnWtG) || typed || auto;
+    return used === keptG ? { ...src, tpnWtOverrideG: keptTyped } : { ...src, tpnWtOverrideG: used, todayTaken: used === auto };
   };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
@@ -1137,7 +1137,7 @@ function Calculator({
       let src = { ...saved, route: bagRouteFrom(saved) };
       const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
       setPriorWt(prior);
-      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior.g);
       if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
@@ -1272,13 +1272,14 @@ function Calculator({
   const pendingSave = isPendingEntryId(savedEntryId);
   const userKey = typedKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
   const userEdited = prefillKey !== null && userKey !== prefillKey && formKey !== savedKey;
-  const writeDraft = (inputs) => {
+  const writeDraft = (inputs, inUseG = wtG) => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
     try {
       localStorage.setItem(
         draftStorageKey(patient.sessionId, orderDateKey),
         JSON.stringify({
           ...inputs,
+          tpnWtG: inUseG,
           dol,
           savedAt: (/* @__PURE__ */ new Date()).toISOString(),
           by: draftOwner,
@@ -1313,12 +1314,12 @@ function Calculator({
   const restoreDraft = () => {
     if (!draftOffer) return;
     setNursingApplied(null);
-    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, orderWtG || priorWtG, orderTyped) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     setMilkChecked(false);
-    const nAutoG = Math.max(n.curWtG, bwG);
-    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
-    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
+    const nWtG = n.tpnWtOverrideG || orderWtG || priorWtG || Math.max(n.curWtG, bwG);
+    const nHeld = n.curWtG > 0 && nWtG !== Math.max(n.curWtG, bwG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? nWtG : n.tpnWtOverrideG }, nWtG);
     setDraftOffer(null);
   };
   const orderChanges = useMemo(() => {
@@ -1877,7 +1878,7 @@ function Calculator({
   ].filter(([holds]) => holds).map(([, id]) => id);
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : tpnWtAsOrdered ? "kept from this order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;
   if (calc.totalTPN_mL > 0 && (sGir === "crit" || dexOverMax)) alerts.push({
     level: "crit",
@@ -2393,6 +2394,7 @@ function Calculator({
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtOverrideG };
     if (centerPoint) {
       setSaving(true);
       try {
@@ -2441,7 +2443,7 @@ function Calculator({
         setSavedOrderKey(orderKeyAtSave);
         setSavedNoWtKey(noWtKeyAtSave);
         setCritOverride(override);
-        setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+        setSavedDosingWt(savedWtRecord);
         setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) {
         centerPoint.failed?.(error);
@@ -2603,7 +2605,7 @@ function Calculator({
       setSavedGrowthSkip(growthSkipSent);
       setCritReasonTyped("");
       setGrowthReasonTyped("");
-      setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+      setSavedDosingWt(savedWtRecord);
       setSavedCalcVersion(D.CONSTANTS_VERSION);
       setSavedFiguresV(figures ? figures.v : null);
     }
@@ -2860,12 +2862,12 @@ function Calculator({
       seedZero: seedsZero("tpnWtG"),
       onBlankChange: reportBlank,
       onChange: (v) => {
-        setTpnWtOverrideG(v === prefillWtG ? 0 : v);
+        setTpnWtOverrideG(v === prefillWtG ? orderTyped : v);
         setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG);
       },
-      hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
+      hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
     }
-  ))), tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-held", role: "status", style: { marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 } }, /* @__PURE__ */ React.createElement("span", null, autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`, " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(autoWtG, 0)), " g ", holdDiff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", fmt(Math.abs(holdDiff) * 100, 0), "% ตอนนี้ยังคิดจาก ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g ", holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้", heldName), /* @__PURE__ */ React.createElement(
+  ))), tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-held", role: "status", style: { marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 } }, /* @__PURE__ */ React.createElement("span", null, autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`, " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(autoWtG, 0)), " g ", holdDiff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", Math.abs(holdDiff) < 0.01 ? "ไม่ถึง 1" : fmt(Math.abs(holdDiff) * 100, 0), "% ตอนนี้ยังคิดจาก ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g ", holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้", heldName), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
@@ -2877,13 +2879,13 @@ function Calculator({
     " ",
     fmt(autoWtG, 0),
     " g"
-  )), tpnWtManual && !tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(automaticWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
+  )), tpnWtManual && !tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ", tpnWtAsOrdered ? "คงไว้ที่" : "ถูกแก้เป็น", " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(automaticWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
       style: { fontSize: 11.5, padding: "3px 10px" },
       onClick: () => {
-        if (prefillWtG === automaticWtG) setTpnWtOverrideG(0);
+        if (prefillWtG === automaticWtG) setTpnWtOverrideG(orderTyped);
         else takeToday();
       }
     },

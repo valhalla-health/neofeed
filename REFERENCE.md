@@ -151,7 +151,8 @@ confirmed at Submit, "✔ แพทย์ยืนยันคำสั่ง" w
 Since 2026-12-27 a Current weight corrected with the TPN as it was, by a Submit in the Calculator or from the log
 page's weight button, reprints under the same ฉบับ (`CR-U-DOSING-WEIGHT`). Two sheets of one ฉบับ can then differ in the small note beside the weight for
 calculation: it reads the corrected weight, and "กำหนดเอง — current … g, อัตโนมัติ … g" can appear or go. Every kg
-and mL is the same. Pp, 2026-12-27: "หมายเหตุต่างกันได้". The log page's button corrects an earlier day's weight too
+and mL is the same. Pp, 2026-12-27: "หมายเหตุต่างกันได้". Since 2026-12-30 a reprint after only the birth weight was corrected can
+differ in that note too, and the note also prints for a weight kept from the last order that nobody typed (`CR-WT-HOLD`). The log page's button corrects an earlier day's weight too
 (Pp, the same day: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"); the order stays on the day it was written for.
 
 **A No TPN order** (Step 3's tick, 2026-11-01, Pp) prints only a short sheet, and only when pharmacy must
