@@ -485,11 +485,11 @@ function savedAtLabelOf(at) {
 const isPendingEntryId = (id) => /^(local_)?tmp_/.test(String(id || ""));
 
 // The TPN dosing weight (g) a saved row was calculated with (UP-C2). Every
-// per-kg dose follows the dosing weight, and that weight can move without the
-// form changing: it floors at `patient.bw`, so correcting a birth weight
-// re-doses a reopened order that still looked "saved" and printed the new mL
-// under the old entry id. Rows saved from 2026-09-17 carry it as
-// calcInput.tpnWtG (exact). Older rows don't, so it is recovered only from
+// per-kg dose follows the dosing weight. Rows saved from 2026-09-17 carry it as
+// calcInput.tpnWtG (exact), and a submitted one stays on it whatever is
+// corrected later (orderWtG). Older rows don't, and the automatic weight they
+// reopen on floors at `patient.bw`, so a corrected birth weight re-doses them
+// with the form unchanged. Their weight is recovered only from
 // columns whose formula has not changed and depends on nothing but the dosing
 // weight: GIR (delivered dextrose g × 1000 ÷ 1440 ÷ kg) or EN mL/kg/d. No such
 // evidence → null → this rule never blocks (it holds a row back only when the
@@ -498,7 +498,7 @@ const isPendingEntryId = (id) => /^(local_)?tmp_/.test(String(id || ""));
 function savedDosingWeightOf(entry) {
   const ci = entry?.calcInput || {};
   const num = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, cur: num(ci.curWtG), typed: num(ci.tpnWtOverrideG) };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1000 / (1440 * gir) * 1000, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -969,29 +969,25 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;
   // The weight the last order was dosed on (Pp, 2026-12-24), set when a new
-  // order opens; null on a submitted order, which keeps its own (orderWtG). Typing
+  // order opens; not read on a submitted order, which keeps its own (orderWtG). Typing
   // Current weight never moves the TPN calc. weight off it (the ward and Pp,
   // 2026-12-30: "ไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ"): the form names both
   // weights, and today's is used once someone presses for it. From 2026-12-24
   // until then today's filled the box whenever it was within 10 %.
-  const [priorWt, setPriorWt] = useState(null);
-  const priorWtG = scratch ? 0 : priorWt?.g || 0;
-  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
   const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
+  const [priorWt, setPriorWt] = useState(null);
+  const priorWtG = scratch || savedStatus === "submitted" ? 0 : priorWt?.g || 0;
+  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
   // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
   // null = nothing saved from this form, or a legacy row with no evidence.
-  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact, cur, typed }: cur and typed are the two weight boxes as saved
-  // A submitted order whose Current weight is corrected stays on the weight it was
-  // dosed on, as saved: never on another one left in the form (Vera, 2026-12-30).
-  // `curCorrectedFrom` is set at the first keystroke: the weight on the form then,
-  // which stands in only for a row that did not record its own. As on the log page
-  // (D.weightFixCheck), the two boxes as saved must still give that weight: with the
-  // birth weight corrected since Submit they do not, and keeping it would lift the
-  // hold on Print (dosingWeightChanged) with nobody having looked.
-  const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
-  const savedWtStands = !!savedDosingWt?.exact && savedDosingWt.g === (savedDosingWt.typed > 0 ? savedDosingWt.typed : Math.max(savedDosingWt.cur, bwG));
-  const orderWtG = savedStatus !== "submitted" || !(curCorrectedFrom > 0) ? 0
-    : !savedDosingWt?.exact ? curCorrectedFrom : savedWtStands ? savedDosingWt.g : 0;
+  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact, typed }: typed is the TPN calc. weight box as saved
+  // A submitted order stays on the weight it was dosed on, as saved, whichever of
+  // Current weight and birth weight is corrected afterwards (Pp, 2026-12-30: "แก้ไข birth
+  // weight หรือ current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight"). Only the TPN calc.
+  // weight box moves it. A row from before that weight was recorded has none to keep.
+  // `orderTyped`: that weight as the order's own box held it, typed or 0 for automatic.
+  const orderWtG = savedStatus === "submitted" && savedDosingWt?.exact ? savedDosingWt.g : 0;
+  const orderTyped = orderWtG > 0 && savedDosingWt.typed === orderWtG ? orderWtG : 0;
   // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
   // weight only: a corrected Current weight is read by the rule again.
   const [todayTaken, setTodayTaken] = useState(false);
@@ -1003,8 +999,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [wtAskClosed, setWtAskClosed] = useState(false);
   const takeToday = () => { setTpnWtOverrideG(autoWtG); setTodayTaken(true); setWtKeptFor(0); };
   const typeCurWt = (v) => {
-    if (savedStatus === "submitted" && !(curCorrectedFrom > 0) && wtG > 0) setCurCorrectedFrom(wtG);
-    if (todayTaken) { setTpnWtOverrideG(0); setTodayTaken(false); }
+    if (todayTaken) { setTpnWtOverrideG(orderTyped); setTodayTaken(false); }
     setWtKeptFor(0);
     setCurWtG(v);
   };
@@ -1569,7 +1564,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
     setTodayTaken(src.todayTaken === true);
-    setCurCorrectedFrom(0);
     setWtKeptFor(0); setWtAskClosed(false); setWtBoxOn(false);
     setCurWtG(n.curWtG);
     setTpnWtOverrideG(n.tpnWtOverrideG);
@@ -2998,8 +2992,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // (review 2026-09-17):
   //  • UP-C9  a row still under its optimistic tmp_ id is not saved at all;
   //  • UP-C3  a bag with ingredients and no volume cannot be compounded;
-  //  • UP-C2  the dosing weight moved after the save (a corrected birth
-  //           weight re-doses every mL while the inputs stay identical);
+  //  • UP-C2  the dosing weight moved after the save (since 2026-12-30 only on a
+  //           row that never recorded it: a corrected birth weight re-doses it);
   //  • UP-C6  a critical alert on screen that the saved override reason does
   //           not name — a legacy row, or one saved before the alert existed;
   //  • 2026-09-18 (review, finding 1) the calculation changed after the save.
@@ -3656,7 +3650,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;   // what every dose on this save was computed from (UP-C2)
-    const savedWtRecord = { g: wtG, exact: true, cur: curWtG, typed: tpnWtToSave };
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtToSave };
     // Center Point saves pass the same required-field gate and F1 stop above.
     // The F1 override goes with the order: CP's snapshot carries it to CP's
     // review and print, as the prompt promises (PR #57 review, finding 3).
@@ -4109,7 +4103,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 a number that merely matched it once. */}
             <div className="s1-tpnwt" {...wtBoxFocus}><NumField label="TPN calc. weight" unit="g" value={wtG} step={5}
               key={`${formIdentity}·tpnWtG`} name="tpnWtG" required seedZero={seedsZero("tpnWtG")} onBlankChange={reportBlank}
-              onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? 0 : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
+              onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? orderTyped : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
               hint={tpnWtHeld ? <span className="one-line">= น้ำหนักที่ใช้คิดครั้งก่อน{priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}</span>
                 : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
                 : usingBirthWeight ? "= birth weight (not yet regained)"
@@ -4131,7 +4125,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 ด้านล่างคิดจากค่านี้ (อัตโนมัติ = {fmt(automaticWtG, 0)} g)
               </span>
               <button className="btn" style={{ fontSize: 11.5, padding: "3px 10px" }}
-                onClick={() => { if (prefillWtG === automaticWtG) setTpnWtOverrideG(0); else takeToday(); }}>ใช้ค่าอัตโนมัติ</button>
+                onClick={() => { if (prefillWtG === automaticWtG) setTpnWtOverrideG(orderTyped); else takeToday(); }}>ใช้ค่าอัตโนมัติ</button>
             </div>
           )}
         </div></StepBody>

@@ -6,7 +6,7 @@
 //      the TPN calc. weight is the one the order was dosed on (still below birth weight, or that weight
 //      typed in the TPN calc. weight box), nothing else differs and the red lines are the ones the stored
 //      reason names. The save panel says so. Any weight that re-doses the bag is a new version, as before.
-//      Since 2026-12-30 typing Current weight never moves the TPN calc. weight by itself (CR-WT-HOLD).
+//      Since 2026-12-30 correcting Current weight or the birth weight never moves the TPN calc. weight by itself (CR-WT-HOLD).
 //   §2 end to end: the real calculator's saves against the real gas-backend.gs. The backend writes the
 //      stored order with the new weight, keeps whose order it is, its ฉบับ and its Submit time, and the TPN
 //      room reads the same order. A modified client cannot use it to change a figure.
@@ -224,17 +224,27 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('1,900 g typed on the 1,700 g order, then Current weight 2,000 g: called typed, not the order\'s own',
     [calcWt(), /แก้เอง/.test(wtHint()), /น้ำหนักเดิมของใบสั่งนี้/.test(wtHint())], ['1900', true, false]);
 
-  // The birth weight corrected after Submit: the saved weight no longer follows from the order's own boxes, so
-  // retyping Current weight must not put it back and lift the hold on Print (Vera, 2026-12-30, second run).
+  // The birth weight corrected after Submit leaves the TPN calc. weight as it was (Pp, 2026-12-30: "แก้ไข birth weight
+  // หรือ current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight"). Until then the order moved to it and Print was held (UP-C2).
   const printForm = () => !!require('./print-acks-helper.cjs').printFormTicked(container);
-  s = rec(); mount({ ...DOCTOR, editEntry: row(below), ...s });
-  eq('the order as saved can be printed', printForm(), true);
-  for (const [bw, off, want] of [[1800, 1505, '1800'], [1400, 1505, '1500']]) {
+  for (const bw of [1800, 1400]) {
     s = rec(); mount({ ...DOCTOR, patient: { ...PT, bw }, editEntry: row(below), ...s });
-    eq(`birth weight 1,600 → ${bw} g after Submit: the print form is withheld`, [calcWt(), printForm()], [want, false]);
-    setField('Current weight', off); setField('Current weight', 1500);
-    eq('…Current weight retyped: still not the saved 1,600 g, and still withheld', [calcWt(), sameNote(), printForm()], [want, '', false]);
+    eq(`birth weight 1,600 → ${bw} g after Submit: still 1,600 g, nothing to submit, printable`, [calcWt(), phoneNote(), printForm()], ['1600', false, true]);
+    eq('…and the form names both weights', new RegExp(`คงไว้ที่ 1,?600 g.*อัตโนมัติ = ${bw === 1800 ? '1,?800' : '1,?500'} g`).test(container.querySelector('.tpn-wt-manual')?.textContent || ''), true);
+    setField('Current weight', 1505);
+    eq('…Current weight corrected as well: still 1,600 g, the same order', [calcWt(), sameNote(), phoneNote()], ['1600', SAME, false]);
+    await settle(submitBtn());
+    eq('…sent as ฉบับ 1, the 1,600 g stored as typed, every printed figure as it was', [rev(s), ...weights(s), JSON.stringify(s.sent?.calcInput.printedFigures)],
+      [1, 1505, 1505, 1600, 1600, JSON.stringify(below.calcInput.printedFigures)]);
   }
+  s = rec(); mount({ ...DOCTOR, patient: { ...PT, bw: 2100 }, editEntry: row(below), ...s });
+  eq('birth weight → 2,100 g, more than 20 % away: still 1,600 g, but the red weight line asks for a reason before Print',
+    [calcWt(), hasAlert(FAR), printForm()], ['1600', true, false]);
+
+  // The order's own typed weight, taken off and put back: the saved order again.
+  s = rec(); mount({ ...DOCTOR, editEntry: row(typedWt), ...s });
+  setField('TPN calc. weight', 1800); setField('TPN calc. weight', 1700);
+  eq('1,700 g typed on the order, changed and typed back: nothing left to save', [calcWt(), phoneNote(), printForm()], ['1700', false, true]);
 
   // Submitted, corrected and submitted again without leaving the page.
   s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
@@ -630,16 +640,21 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
     const onFar = fix(NOON + HOUR, dt, 'NF-900457', fr, 2100);
     eq('an order whose stored reason names the weight line is refused: that reason is asked again in the Calculator',
       [onFar.code, /Calculator.*ฉบับใหม่/.test(onFar.error || ''), rowsOf('NF-900457'), live(fr.entryId)], [FIX, true, 1, true]);
-    // Vera, 2026-12-27 (fourth run): a birth weight corrected since Submit. The Calculator holds such an
-    // order for a new Submit (UP-C2); keeping its old weight as a typed one here would release it.
+    // A birth weight corrected since Submit moves the automatic weight, not the order's (Pp, 2026-12-30). It was refused until then.
     register('NF-900458', 'SCN 13', 'XI');
     const bwMoved = order('NF-900458', below);
-    { const reg = g.sheet('Patient_Registry').data.find(r => r[0] === 'NF-900458'); reg[3] = 1800; }
+    const setBw = (v) => { g.sheet('Patient_Registry').data.find(r => r[0] === 'NF-900458')[3] = v; };
+    setBw(2100);
+    const onFarBw = fix(NOON + HOUR, dt, 'NF-900458', bwMoved, 1550);
+    eq('dosed on 1,600 g, the birth weight since corrected to 2,100 g, more than 20 % away: refused, Submit in the Calculator',
+      [onFarBw.code, /เกิน 20%.*Calculator/.test(onFarBw.error || ''), rowsOf('NF-900458'), live(bwMoved.entryId)], [FIX, true, 1, true]);
+    setBw(1800);
     const onMoved = fix(NOON + HOUR, dt, 'NF-900458', bwMoved, 1550);
-    eq('born 1,600 g when dosed, the birth weight since corrected to 1,800 g: refused, the order is checked in the Calculator',
-      [onMoved.code, /birth weight.*Calculator.*Submit ใหม่/.test(onMoved.error || ''), rowsOf('NF-900458'), live(bwMoved.entryId)], [FIX, true, 1, true]);
-    { const r = D.weightFixCheck({ ...PT, bw: 1800 }, { ...below, entryId: 'x', lastModified: 'lm', ts: TODAY }, 1550);
-      eq('…and data.js closes the dialog on it', [r.ok, !!r.closed], [false, true]); }
+    eq('…corrected to 1,800 g: the same ฉบับ, still dosed on 1,600 g, kept as typed',
+      [onMoved.ok, onMoved.orderRev, rowOf(onMoved.entryId)?.[3], ciOf(onMoved.entryId).tpnWtG, ciOf(onMoved.entryId).tpnWtOverrideG], [true, 1, 1550, 1600, 1600]);
+    eq('…every printed figure as it was', JSON.stringify(ciOf(onMoved.entryId).printedFigures), JSON.stringify(below.calcInput.printedFigures));
+    { const chkBw = (bw) => { const r = D.weightFixCheck({ ...PT, bw }, { ...below, entryId: 'x', lastModified: 'lm', ts: TODAY }, 1550); return [r.ok, !!r.closed, r.heldG ?? null]; };
+      eq('…and data.js reads both alike', [chkBw(1800), chkBw(2100)], [[true, false, 1600], [false, false, null]]); }
     // A past day's weight (Pp, 2026-12-27: "ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย"): three days on, the order of that day is
     // corrected the same way and stays on its own day.
     register('NF-900459', 'SCN 14', 'XJ');

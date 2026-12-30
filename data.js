@@ -4383,8 +4383,7 @@ function savedSameOrder(replaced, res) {
 // was dosed on (calcInput.tpnWtG), so no figure on it moves and it stays the same
 // version; gas-backend.gs _weightFixEntry decides, and this is the same reading
 // for the dialog. `closed`: this row cannot be corrected there at all (a draft, a
-// row from before tpnWtG or printedFigures, a stored reason for the weight line,
-// stored weights that no longer give the dosed weight).
+// row from before tpnWtG or printedFigures, a stored reason for the weight line).
 // Otherwise `why` says what is wrong with the weight typed: not a whole number
 // of grams, outside TPN_WT_RANGE_G, the weight the order already has, or one
 // whose automatic TPN calc. weight (the larger of it and the birth weight) is
@@ -4406,14 +4405,9 @@ function weightFixCheck(patient, entry, newWtG) {
   if (named != null && (!Array.isArray(named) || named.includes(WEIGHT_LINE_TITLE))) {
     return closed(`ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)`);
   }
-  // The order's own two weight boxes must still give the weight it was dosed on: a
-  // birth weight corrected since Submit moves the automatic weight, and the
-  // Calculator holds such an order for a new Submit (dosingWeightChanged).
+  // A birth weight corrected since Submit moves the automatic weight, not the order's
+  // (Pp, 2026-12-30), so it does not close the row.
   const bw = Number(patient && patient.bw) || 0;
-  const wasCur = Number(ci.curWtG), wasTyped = Number(ci.tpnWtOverrideG) || 0;
-  if (wasTyped > 0 ? wasTyped !== dosedG : (bw > 0 && wasCur < bw ? bw : wasCur) !== dosedG) {
-    return closed(`น้ำหนักที่ใช้คำนวณของใบสั่งนี้เปลี่ยนไปหลัง Submit (birth weight แก้ไข) — เปิดใบสั่งใน Calculator ตรวจสอบแล้ว Submit ใหม่`);
-  }
   const typed = typeof newWtG === "number" ? String(newWtG) : String(newWtG == null ? "" : newWtG).trim();
   if (typed === "") return { ok: false, why: "", dosedG };
   if (!/^\d+$/.test(typed)) return { ok: false, why: `Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)`, dosedG };

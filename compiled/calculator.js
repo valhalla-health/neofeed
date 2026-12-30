@@ -349,7 +349,7 @@ function savedDosingWeightOf(entry) {
     const x = Number(v);
     return isFinite(x) ? x : 0;
   };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, cur: num(ci.curWtG), typed: num(ci.tpnWtOverrideG) };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1e3 / (1440 * gir) * 1e3, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -628,14 +628,13 @@ function Calculator({
   const standInWtG = scratch || curWtG > 0 ? 0 : Number(recordedWeight?.w) || bwG;
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG ? bwG : calcFromWtG;
-  const [priorWt, setPriorWt] = useState(null);
-  const priorWtG = scratch ? 0 : priorWt?.g || 0;
-  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
   const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
+  const [priorWt, setPriorWt] = useState(null);
+  const priorWtG = scratch || savedStatus === "submitted" ? 0 : priorWt?.g || 0;
+  const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
   const [savedDosingWt, setSavedDosingWt] = useState(null);
-  const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
-  const savedWtStands = !!savedDosingWt?.exact && savedDosingWt.g === (savedDosingWt.typed > 0 ? savedDosingWt.typed : Math.max(savedDosingWt.cur, bwG));
-  const orderWtG = savedStatus !== "submitted" || !(curCorrectedFrom > 0) ? 0 : !savedDosingWt?.exact ? curCorrectedFrom : savedWtStands ? savedDosingWt.g : 0;
+  const orderWtG = savedStatus === "submitted" && savedDosingWt?.exact ? savedDosingWt.g : 0;
+  const orderTyped = orderWtG > 0 && savedDosingWt.typed === orderWtG ? orderWtG : 0;
   const [todayTaken, setTodayTaken] = useState(false);
   const [wtKeptFor, setWtKeptFor] = useState(0);
   const [wtBoxOn, setWtBoxOn] = useState(false);
@@ -646,9 +645,8 @@ function Calculator({
     setWtKeptFor(0);
   };
   const typeCurWt = (v) => {
-    if (savedStatus === "submitted" && !(curCorrectedFrom > 0) && wtG > 0) setCurCorrectedFrom(wtG);
     if (todayTaken) {
-      setTpnWtOverrideG(0);
+      setTpnWtOverrideG(orderTyped);
       setTodayTaken(false);
     }
     setWtKeptFor(0);
@@ -969,7 +967,6 @@ function Calculator({
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
     setTodayTaken(src.todayTaken === true);
-    setCurCorrectedFrom(0);
     setWtKeptFor(0);
     setWtAskClosed(false);
     setWtBoxOn(false);
@@ -2397,7 +2394,7 @@ function Calculator({
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
-    const savedWtRecord = { g: wtG, exact: true, cur: curWtG, typed: tpnWtToSave };
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtToSave };
     if (centerPoint) {
       setSaving(true);
       try {
@@ -2865,7 +2862,7 @@ function Calculator({
       seedZero: seedsZero("tpnWtG"),
       onBlankChange: reportBlank,
       onChange: (v) => {
-        setTpnWtOverrideG(v === prefillWtG ? 0 : v);
+        setTpnWtOverrideG(v === prefillWtG ? orderTyped : v);
         setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG);
       },
       hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
@@ -2888,7 +2885,7 @@ function Calculator({
       className: "btn",
       style: { fontSize: 11.5, padding: "3px 10px" },
       onClick: () => {
-        if (prefillWtG === automaticWtG) setTpnWtOverrideG(0);
+        if (prefillWtG === automaticWtG) setTpnWtOverrideG(orderTyped);
         else takeToday();
       }
     },

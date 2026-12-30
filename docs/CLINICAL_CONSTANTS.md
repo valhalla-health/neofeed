@@ -149,7 +149,8 @@ so a bump would only make the ward re-save every old order. No second clinician'
 alone.
 
 On 2026-12-30 `TPN_WT_HOLD_DIFF` was removed on the same grounds, with `CONSTANTS_VERSION` as it was: typing Current
-weight no longer moves TPN calc. weight at any gap (`CR-WT-HOLD`). A saved order prints as it did.
+weight no longer moves TPN calc. weight at any gap (`CR-WT-HOLD`). A saved order prints as it did, and since the same
+day also when the birth weight is corrected after Submit (Pp); until then it moved to that weight and waited for a new Submit.
 
 A seventh, 2026-12-25, keeps `2026-12-25.1`: energy above 160 kcal/kg/d is amber, not critical (`KCAL_HARD_HI` is gone,
 Q38), and the trend graph's fluid band joins Fanaroff Table 96.1 with Thai CPG 2565 Tables 5.1 and 5.2
