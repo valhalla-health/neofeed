@@ -395,6 +395,19 @@ T.section('§9 Writes outside the lock, and a drill that fails', () => {
   T.ok('an audit copy that lost a row is refused', /does not match the live book/.test(threw(() => withNow(T0 + 3 * DAY, () => g.sb.backupSheetNightly()))));
   audit.copyTo = auditCopy;
 
+  // Calc_Check_Log (2026-12-30) is judged, not reported as a tab built by hand.
+  const cc = ready();
+  const ccTab = cc.env.sheets.Calc_Check_Log = cc.makeSheet('Calc_Check_Log', [['day', 'constantsVersion', 'result', 'count', 'fields'], ['2026-12-30', '2026-12-25.1', 'same', 0, '']]);
+  const ccCopy = ccTab.copyTo;
+  ccTab.copyTo = (dest) => { const c = ccCopy.call(ccTab, dest); c.data.pop(); return c; };
+  T.ok('a Calc_Check_Log copy that lost a row is refused', /does not match the live book/.test(threw(() => withNow(T0, () => cc.sb.backupSheetNightly()))));
+  // …and it is appended outside the lock, so a row landing before its copy is allowed.
+  ccTab.copyTo = ccCopy;
+  cc.env.copyHook = (sh) => { if (sh.getName() === 'Calc_Check_Log') ccTab.appendRow(['2026-12-30', '2026-12-25.1', 'same', 0, '']); };
+  const ccNight = withNow(T0 + DAY, () => cc.sb.backupSheetNightly());
+  cc.env.copyHook = null;
+  T.eq('a Calc_Check_Log row landing mid-copy leaves the backup good', [ccNight.tabs.find(t => t.name === 'Calc_Check_Log').rows, ccTab.getLastRow()], [2, 3]);
+
   // A drill that finds a difference in a data tab is not a good backup.
   const h = ready();
   withNow(T0, () => h.sb.backupSheetNightly());                                        // slot 1, good

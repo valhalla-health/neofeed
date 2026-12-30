@@ -278,6 +278,7 @@ T.section('§5 The save is the same whatever the check does', at(() => {
     'the tab cannot be made': (g) => { g.sb.getSheetCalcCheck = () => { throw new Error(NAME); }; },
     'the switch cannot be read': (g) => { const real = g.sb._calcCheckEnabled; g.sb._calcCheckEnabled = () => { g.env.propsThrow = true; try { return real(); } finally { g.env.propsThrow = false; } }; },
     'the request is already late': (g) => { const real = g.sb._timer; g.sb._timer = () => Object.assign(real(), { total: () => 15001 }); },
+    'the calculation is slow': (g) => { let ms = 0; const real = g.sb._timer, calc = g.sb._recomputeOrder; g.sb._timer = () => { ms = 0; return Object.assign(real(), { total: () => ms }); }; g.sb._recomputeOrder = (a, b) => { ms = 16000; return calc(a, b); }; },
   };
   for (const [name, how] of Object.entries(cases)) {
     const x = run(how);

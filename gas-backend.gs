@@ -2038,7 +2038,7 @@ function doPost(e) {
       if (logResult.error) return jsonOut(_errorBody(logResult));
       // NF-02, after the save's lock is released; it never fails the save.
       if (logResult.completed) _recordUsage(body.sessionId, (body.entry || {}).route);
-      _calcCheck(logResult.toCheck, tm.total());   // records only, never fails the save
+      _calcCheck(logResult.toCheck, tm);   // records only, never fails the save
       return jsonOut({ ok: true, entryId: logResult.entryId, lastModified: logResult.lastModified });
     }
     if (action === "updateDailyNutrition") {
@@ -2049,7 +2049,7 @@ function doPost(e) {
       if (updResult.error) return jsonOut(_errorBody(updResult));
       if (updResult.conflict) return jsonOut({ conflict: true, current: updResult.current });
       if (updResult.completed) _recordUsage(body.sessionId, (body.entry || {}).route);   // NF-02, as above
-      _calcCheck(updResult.toCheck, tm.total());
+      _calcCheck(updResult.toCheck, tm);
       // An edit of a published row appends a NEW row (a revision). The client
       // branches on `revised` and needs the new entryId/revisionNumber to show
       // it; this branch used to forward only lastModified, so a revision
@@ -3314,10 +3314,10 @@ function _revisionFields(entry) {
 
 // Sticker figures, AM (TPN room, Pp 2026-10-30). What calculator.jsx computed
 // for the TPN unit's three stickers, stored as sent once they pass the checks
-// below. Nothing here recomputes them: the backend has no copy of the bag
-// arithmetic, as with the stop list. "" for a bag-less order, and for a tab
-// from before the release, which sends none (the TPN-room page will not print
-// such an order and says to save it again).
+// below. _calcCheck computes them again once the order is saved and records a
+// mismatch, but nothing is refused on it. "" for a bag-less order, and for a
+// tab from before the release, which sends none (the TPN-room page will not
+// print such an order and says to save it again).
 //
 // The TPN-room page prints from these figures alone (design D1), so this is the
 // last place that can refuse a wrong one. An attack pass on 2026-10-30 stored
@@ -7213,8 +7213,10 @@ function _usageWeeklyTable(out) {
 // 🔴 No patient detail, ever: no sessionId, entryId, ward, bed, time, staff email or figure, and no text the
 // client wrote. "same" rows are kept so the differing ones have a denominator.
 //
-// It runs after the save has released the script lock and every failure is swallowed. It is skipped
-// when the request is already CALC_CHECK_LATEST_MS old, far from the app's 45 s limit.
+// It runs after the save has released the script lock and every failure is swallowed, so it cannot lose
+// or change an order. It does run before the reply, which waits for it. It stops when the request is
+// CALC_CHECK_LATEST_MS old, before it computes and again before it writes, 30 s short of the app's
+// limit; only the one row written to the Sheet has no limit of its own, as with Usage_Log.
 // Off: run calcCheckOff() in the editor, or set the Script Property CALC_CHECK to "off"; no redeploy.
 // Reading it: calcCheckReport(). REFERENCE.md § The backend's own calculation; pinned by
 // test/verify-calc-check-1230.cjs.
@@ -7290,14 +7292,20 @@ function _stickerDiffs(sent, mine) {
   return out;
 }
 
-// Called by doPost once an order is saved and the lock is released. `ageMs` is how long the request
-// has run. Nothing it does or fails to do reaches the reply.
-function _calcCheck(entry, ageMs) {
+// Called by doPost once an order is saved and the lock is released. `tm` is the request's _timer().
+// Nothing it finds or fails to do reaches the reply.
+function _calcCheck(entry, tm) {
   try {
     if (!entry || !_calcCheckEnabled()) return;
-    if (ageMs > CALC_CHECK_LATEST_MS) { Logger.log("Calc_Check_Log: skipped, the request was already slow"); return; }
+    var late = function () {
+      if (tm.total() <= CALC_CHECK_LATEST_MS) return false;
+      Logger.log("Calc_Check_Log: skipped, the request was already slow");
+      return true;
+    };
+    if (late()) return;
     var out;
     try { out = _calcCheckOf(entry); } catch (e) { out = { result: "error", fields: [] }; }
+    if (late()) return;
     var version = String(entry.constantsVersion || "");
     getSheetCalcCheck().appendRow([_wardDateKey(), /^\d{4}-\d{2}-\d{2}\.\d{1,3}$/.test(version) ? version : "other",
       out.result, out.fields.length, out.fields.join(" ")]);
@@ -8060,7 +8068,7 @@ function _fmtDate(val) {
 // slot is always written first.
 //
 // The copy holds the script lock, so no patient, order or nursing save can land
-// between two tabs. Audit_Log and Usage_Log are appended WITHOUT that lock
+// between two tabs. Audit_Log, Usage_Log and Calc_Check_Log are appended WITHOUT that lock
 // (every sync writes an audit row), so they can grow while the copy runs:
 // BACKUP_APPEND_TABS are checked as "the copy has at least the rows the tab had
 // when its copy began", and the drill compares the rows the copy holds.
@@ -8081,9 +8089,9 @@ var BACKUP_PLACEHOLDER_TAB = "_neofeed_backup_placeholder";
 // whether a backup is good, and their cells decide the drill. Any other tab (a
 // chart Pp built by hand, with formulas that recalculate) is copied and
 // compared too, but only reported.
-var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Patient_Registry_Parked", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export"];
-// …of which these two are appended outside the script lock.
-var BACKUP_APPEND_TABS = ["Audit_Log", "Usage_Log"];
+var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Patient_Registry_Parked", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export", "Calc_Check_Log"];
+// …of which these three are appended outside the script lock.
+var BACKUP_APPEND_TABS = ["Audit_Log", "Usage_Log", "Calc_Check_Log"];
 
 function _backupSlotLabel(i) { return (i + 1 < 10 ? "0" : "") + (i + 1); }
 

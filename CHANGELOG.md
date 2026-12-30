@@ -20,9 +20,11 @@ Branch `claude/backend-shadow-recompute`. `data.js` (`computeOrder`, `orderFeeds
   constants version, result, and the names of the fields that differ. No patient, ward, time or figure. Nothing is refused or changed.
 - **Rows for orders that agree are kept too,** so a count of differing orders has a denominator and an empty tab is not read as
   "all agree".
-- **Checked.** Main against this branch, orders typed into both Calculators: 590 made-up orders, 89,562 figures, no difference. App
-  against backend copy: 4,000 made-up orders identical to the last digit.
+- **Checked.** Main against this branch, orders typed into both Calculators: 590 made-up orders, 89,562 figures, no difference. Main's
+  own calculation against `computeOrder`, 20,000 made-up inputs with no weight, 200 g to 16 kg, Aminoplasmal and extra P among them: identical to the
+  last digit. App against backend copy: 4,000 made-up orders, the same.
 - **`tools/calc-compare.cjs`** had submitted no feeds-only order since the "เช็กนมแล้ว" tick of 2026-12-27; it now ticks it.
+- **`Calc_Check_Log` is in the nightly backup's lists**, judged as `Usage_Log` is.
 - **Not yet known:** the run time on Apps Script. `calcCheckReport` measures it after a deploy.
 - **Next, on Pp's word:** refusing orders. `REFERENCE.md` § The backend's own calculation.
 

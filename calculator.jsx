@@ -2459,8 +2459,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);
   const growthMissingText = growthNeed ? `${growthNeed.missing.join(" และ ")} ของสัปดาห์นี้ (วัดล่าสุดเกิน ${D.GROWTH_FRESH_DAYS} วัน)` : "";
   // The stops that hold, by the neofeed-clinical-rules skill's IDs, sent with
-  // every save as calcInput.stops. gas-backend.gs has no copy of the bag
-  // arithmetic, so it reads this list: it refuses a submitted row that carries
+  // every save as calcInput.stops. gas-backend.gs computes no
+  // stop itself, so it reads this list: it refuses a submitted row that carries
   // a stop, and a submitted row with no list, from a tab opened before the app
   // sent one (Pp, 2026-10-28). A new stop goes in here too, or the backend
   // never hears of it (verify-clinical-rules.cjs checks the IDs).
