@@ -810,7 +810,7 @@ function Tile({ label, value, unit, decimals = 1, target, status, max, optimal, 
     </div>);
 }
 
-// The Remaining / Over-target box (under Step 6 since 2026-12-18), by tone: on target (within ±1 mL/d),
+// The Remaining / Over-target box (see FluidRemaining), by tone: on target (within ±1 mL/d),
 // room left, over by 1–10 mL/d (a caution) and over by more than 10 (critical).
 const FLUID_TONE = {
   ok:   { bg: "var(--ok-bg)",    line: "var(--ok-line)",    ink: "var(--ok)" },
@@ -819,6 +819,34 @@ const FLUID_TONE = {
           line: "var(--warn-line)", ink: "var(--warn-ink)", stripe: "var(--warn)" },
   crit: { bg: "var(--crit-bg)",  line: "var(--crit)",       ink: "var(--crit)" },
 };
+
+// Fluid left in the plan, or over it. Shown twice from this one component, so the
+// two cannot disagree: the last tile of Step 3, beside the volumes that move it
+// (Pp, 2026-12-30), and full width under Step 6, above the alerts, where the ward
+// asked for it (Pp, 2026-12-18). Over the plan by 1–10 mL/d is a caution in the
+// warn palette, not the brand tint "Remaining" has (Praew, 2026-09-22), over by
+// more than 10 stays critical, within ±1 is on target; the words say which target
+// (TPN team, 2026-09-28: "Over target" could be read as over the bottle).
+function FluidRemaining({ tone, remaining, plan, prescribed, tile }) {
+  const c = FLUID_TONE[tone];
+  return (
+    <div className={tile ? "fluid-remaining-tile" : "fluid-remaining"} data-tone={tone}
+      style={{ background: c.bg, border: `1px solid ${c.line}`,
+        boxShadow: c.stripe ? `inset 3px 0 0 ${c.stripe}` : undefined, display: "flex",
+        ...(tile
+          ? { minWidth: 0, padding: "12px 14px", borderRadius: "var(--r)", flexDirection: "column", justifyContent: "center", gap: 4 }
+          : { marginBottom: 14, padding: "10px 14px", borderRadius: 8, flexWrap: "wrap", alignItems: "center", columnGap: 18, rowGap: 4 }) }}>
+      <div style={{ fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 }}>
+        {tone === "warn" || tone === "crit" ? "สารน้ำเกินแผน" : "Remaining"}
+      </div>
+      <div className="num" style={{ fontSize: 26, fontWeight: 500, color: c.ink, letterSpacing: "-0.02em" }}>
+        {remaining >= 0 ? "" : "+"}{fmt(Math.abs(remaining), 1)}<span style={{ fontSize: 12, color: "var(--ink-3)", marginLeft: 4 }}>mL/d {remaining < 0 ? "over" : "left"}</span>
+      </div>
+      <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
+        Plan <span className="num">{fmt(plan, 0)}</span> · Prescribed <span style={{ whiteSpace: "nowrap" }}><span className="num">{fmt(prescribed, 0)}</span> mL/d</span>
+      </div>
+    </div>);
+}
 
 function MiniReadout({ label, value, unit, fontSize = 13, color = "var(--ink)" }) {
   return (
@@ -2173,9 +2201,10 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const tPE  = RT.TARGETS.peRatio();       // [2.8, 3.6]
 
   const sFluid = D.rangeStatus(calc.totalFluidPerKg, tFluid); // no hardHi — attending discretion, may go >200
-  // The Remaining / Over-target box under Step 6 (see FLUID_TONE).
+  // The Remaining / Over-target box, in Step 3 and under Step 6 (see FluidRemaining).
   const fluidTone = Math.abs(calc.remaining) < 1 ? "ok"
     : calc.remaining < -10 ? "crit" : calc.remaining <= -1 ? "warn" : "left";
+  const fluidLeft = { tone: fluidTone, remaining: calc.remaining, plan: fluidTargetPerKg * wtKg, prescribed: calc.prescribedFluid };
   // A tile's hard limit is named once and read twice: by its status and by
   // its range bar's red zone (Meter's statusAt). GIR's red starts above 12,
   // the "max 12" printed under it (TPN team, 2026-10-25: follow Mesotten
@@ -4396,7 +4425,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           </>)}
 
           {/* ══ Metric tiles — horizontal row ═══════════════════════════ */}
-          <div className="metric-tiles-4" style={{ display:"grid", gridTemplateColumns:"repeat(5,1fr)", gap:8 }}>
+          <div className="metric-tiles-4" style={{ display:"grid", gridTemplateColumns:"repeat(6,minmax(0,1fr))", gap:8 }}>
             <Tile label="Energy (total)" value={calc.kcalKg} unit=" kcal/kg/d" target={tKcal} status={sKcal} statusAt={kcalStatusAt} decimals={0} max={180} />
             <Tile label="Protein" value={calc.proteinKg} unit=" g/kg/d" target={tPro} status={sPro} statusAt={proStatusAt} decimals={1} max={5.5} />
             <Tile label="Lipid (total)" value={calc.lipidKgTotal} unit=" g/kg/d" target={tLip} status={sLip} decimals={1} max={7} />
@@ -4406,13 +4435,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 (Praew, 2026-09-28), so its tile shows the figure with no range.
                 No route chosen yet grades as peripheral (see osmStatusAt). */}
             <Tile label="Osmolarity" value={calc.osm} unit=" mOsm/L" target={route!=="central" ? [0, D.OSM_PERIPHERAL_MAX] : null} status={sOsm} statusAt={osmStatusAt} decimals={0} max={1100} />
+            <FluidRemaining tile {...fluidLeft} />
           </div>
           {/* A MEN feed is in none of these totals (since 2026-09-18), and Step
               2 says so — but the TPN team read the totals here as still
               counting it (2026-09-22), so it is said beside them too. */}
           {isMEN && calc.enVolTotal > 0 && (
             <div className="men-note" style={{ fontSize:11.5, color:"var(--ink-2)", padding:"6px 10px", background:"var(--bg-2)", borderRadius:6 }}>
-              นม MEN (trophic) <span className="num">{fmt(calc.enVolPerKg, 0)}</span> mL/kg/d ไม่นับในค่ารวม — Energy, Protein, Lipid ด้านบน และ Na K Ca P ใน Step 4
+              นม MEN (trophic) <span className="num">{fmt(calc.enVolPerKg, 0)}</span> mL/kg/d ไม่นับใน Energy, Protein, Lipid และสารน้ำด้านบน และไม่นับใน Na K Ca P ของ Step 4
             </div>
           )}
 
@@ -4899,30 +4929,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         </div></StepBody>
       </div>
 
-      {/* Remaining / Over-plan fluid (Pp, 2026-12-18: the ward asked for it at the
-          bottom, under Step 6 and above the alerts, not in Step 1). Same box, same
-          tones (FLUID_TONE), same words as before. Over the plan by 1–10 mL/d is a
-          caution in the warn palette, not the brand tint "Remaining" has (Praew,
-          2026-09-22), over by more than 10 stays critical, within ±1 is on target;
-          the words say which target (TPN team, 2026-09-28: "Over target" could be
-          read as over the bottle). */}
-      <div className="fluid-remaining" style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 8,
-        background: FLUID_TONE[fluidTone].bg,
-        border: `1px solid ${FLUID_TONE[fluidTone].line}`,
-        boxShadow: FLUID_TONE[fluidTone].stripe ? `inset 3px 0 0 ${FLUID_TONE[fluidTone].stripe}` : undefined,
-        display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 18, rowGap: 4 }}>
-        <div style={{ fontSize: 11, color: "var(--ink-3)", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.05 }}>
-          {fluidTone === "warn" || fluidTone === "crit" ? "สารน้ำเกินแผน" : "Remaining"}
-        </div>
-        <div className="num" style={{ fontSize: 26, fontWeight: 500,
-          color: FLUID_TONE[fluidTone].ink,
-          letterSpacing: "-0.02em" }}>
-          {calc.remaining >= 0 ? "" : "+"}{fmt(Math.abs(calc.remaining), 1)}<span style={{ fontSize: 12, color: "var(--ink-3)", marginLeft: 4 }}>mL/d {calc.remaining < 0 ? "over" : "left"}</span>
-        </div>
-        <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
-          Plan <span className="num">{fmt(fluidTargetPerKg * wtKg, 0)}</span> · Prescribed <span className="num">{fmt(calc.prescribedFluid, 0)}</span> mL/d
-        </div>
-      </div>
+      {/* The ward asked for it here too, under Step 6 (Pp, 2026-12-18). */}
+      <FluidRemaining {...fluidLeft} />
 
       {/* ===== Energy distribution + Alerts + Save ===== */}
       <div className="calc-bottom" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 280px", gap: 14 }}>

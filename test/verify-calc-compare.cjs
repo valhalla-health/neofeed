@@ -68,7 +68,7 @@ const planted = tree('planted', (f, s) => {
   s = plant(s, '{fmt(calc.gir,1)}<wbr />', '{fmt(calc.gir + 1,1)}<wbr />');
   s = plant(s, 'value={tpnPump ? tpnPump.rate : 0}', 'value={tpnPump ? tpnPump.rate + 1 : 0}');
   s = plant(s, '{v.label} · {v.fe_mg_per_ml} mg elem Fe/mL', '{v.label} · {v.fe_mg_per_ml * 2} mg elem Fe/mL');
-  s = plant(s, 'color: FLUID_TONE[fluidTone].ink,', 'color: "red",');
+  s = plant(s, 'color: c.ink,', 'color: "red",');
   s = plant(s, 'value={suppPO4Type}', 'value={suppPO4Type === "PO4_PHOSPHATE" ? "PO4_NEUTRAL" : suppPO4Type}');
   s = plant(s, 'checked={noTpnOn}', 'checked={!noTpnOn}');
   s = plant(s, 'border:`1.5px solid ${sGir===', 'border:`2px solid ${sGir===');
