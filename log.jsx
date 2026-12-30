@@ -8,6 +8,19 @@ const D_L = window.NEOFEED_DATA;
 // 2026-09-22) — D_L.displayNum.
 const n = (v, d = 1) => D_L.displayNum(v, d);
 
+// The colour of the latest figure on its band: red past 0.7 x the low end or
+// 1.3 x the high end. Energy above its band is amber at any figure (Pp,
+// 2026-12-25), and GIR is red only past GIR_HARD_HI, as in the Calculator: its
+// band is by day since then, and 1.3 x a DOL 1 band is well inside the limit.
+// Protein, for the same reason, is never red below PROTEIN_HARD_HI.
+function trendStatus(metricKey, y, [lo, hi]) {
+  if (y >= lo && y <= hi) return "ok";
+  if (y > hi && metricKey === "kcal") return "warn";
+  if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
+  const redAbove = metricKey === "pro" ? Math.max(hi * 1.3, D_L.PROTEIN_HARD_HI) : hi * 1.3;
+  return y < lo * 0.7 || y > redAbove ? "crit" : "warn";
+}
+
 // ============================================================
 // TrendGraph — single-metric trend with target zone + axis toggle
 // ============================================================
@@ -30,16 +43,16 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "kcal")  return RT.ENTERAL_TARGETS.kcal();
     if (metricKey === "pro")   return RT.ENTERAL_TARGETS.protein();
     if (metricKey === "gir")   return null; // GIR n/a when fully enteral
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na")    return RT.ENTERAL_TARGETS.na();
     if (metricKey === "k")     return RT.ENTERAL_TARGETS.k();
     if (metricKey === "ca")    return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p")     return RT.ENTERAL_TARGETS.p();
   } else {
-    if (metricKey === "kcal")  return RT.TPN_TARGETS.kcal(dol);
-    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol);
-    if (metricKey === "gir")   return RT.TARGETS.girTarget();
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "kcal")  return RT.TPN_TARGETS.kcal(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "pro")   return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "gir")   return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     // Na and K also take the weight group (Jochum 2018 < 1500 g), on the
     // fluid tier's weight, as the Calculator's tiles do.
     if (metricKey === "na")    return RT.TPN_TARGETS.na(dol, wt, patient?.bw, patient?.ga);
@@ -66,6 +79,18 @@ const METRICS = [
   { key: "ca",     label: "Calcium",   unit: "mg/kg/d",   color: "oklch(58% 0.12 95)",   yMax: 220, ticks: [0, 50, 100, 150, 200] },
   { key: "p",      label: "Phosphorus",unit: "mg/kg/d",   color: "oklch(54% 0.13 340)",  yMax: 130, ticks: [0, 25, 50, 75, 100, 125] },
 ];
+
+// Milk alone, as the order records it: a counted feed, no TPN bag, no lipid and
+// no other IV fluid. Not D.isFullEn, which reads the feed only: it misses a
+// milk-only infant under 120 mL/kg/d and hides one who still has a drip. A row
+// that never recorded its TPN cannot say, so it falls back to Full EN.
+function isMilkOnly(e) {
+  const ci = e.calcInput || {};
+  if (!("noTpn" in ci) && !("totalTPN_mL" in ci)) return D_L.isFullEn(e);
+  const noTpn = D_L.orderIsNoTpn(e);
+  return !ci.isMEN && Number(e.enVolPerKg) > 0 && !(Number(ci.otherIV_mL) > 0)
+    && (noTpn || !(Number(ci.totalTPN_mL) > 0 || Number(ci.lipidPerKg) > 0));
+}
 
 function TrendGraph({ entries, patient }) {
   const [metricKey, setMetricKey] = React.useState("kcal");
@@ -121,6 +146,10 @@ function TrendGraph({ entries, patient }) {
         // every TPN target steps with DOL (fluid, energy, protein, Na, K, Ca,
         // P), so one band cannot describe a history — see `bandPath` below.
         band: pickTarget(metricKey, e, patient),
+        // GIR counts IV glucose only, so a day on milk alone is not a
+        // low reading (Pp, 2026-12-26). It keeps its place on the x-axis and
+        // is drawn as nothing: no dot, no line, no band.
+        milkOnly: metricKey === "gir" && parseFloat(e.gir) === 0 && isMilkOnly(e),
       };
     })
     .sort((a, b) => a.x - b.x), [entries, metricKey, xMode, admitDol, patient]);
@@ -132,6 +161,8 @@ function TrendGraph({ entries, patient }) {
       </div>
     );
   }
+
+  const drawn = points.filter(p => !p.milkOnly);
 
   // ── domain & geometry ─────────────────────────────────────
   const W = 760, H = 280, pad = { l: 52, r: 24, t: 16, b: 36 };
@@ -156,7 +187,7 @@ function TrendGraph({ entries, patient }) {
       yMax = hi + span * 0.15;
     }
   } else {
-    const dataMax = points.length ? Math.max(...points.map(p => p.y)) : 0;
+    const dataMax = drawn.length ? Math.max(...drawn.map(p => p.y)) : 0;
     yMax = Math.max(metric.yMax, dataMax * 1.1);
   }
 
@@ -183,18 +214,20 @@ function TrendGraph({ entries, patient }) {
   // dipped below both. A curve also draws values between orders that nobody
   // recorded. Straight lines, as a growth chart joins its measurements
   // (Pp, 2026-10-30: "ทําไมกราฟมันถึงโค้งไปโค้งมา").
+  // It breaks over a milk-only stretch rather than joining across it.
   const linePath = () => points
-    .map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`)
+    .map((p, i) => p.milkOnly ? "" : `${i === 0 || points[i - 1].milkOnly ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`)
+    .filter(Boolean)
     .join(" ");
 
   // ── hover handling ────────────────────────────────────────
   const handleMove = e => {
-    if (!points.length) return;
+    if (!drawn.length) return;
     const rect = svgRef.current.getBoundingClientRect();
     const sx = (e.clientX - rect.left) / rect.width * W;
     // find nearest point
-    let nearest = points[0], best = Infinity;
-    for (const p of points) {
+    let nearest = drawn[0], best = Infinity;
+    for (const p of drawn) {
       const d = Math.abs(xScale(p.x) - sx);
       if (d < best) { best = d; nearest = p; }
     }
@@ -208,15 +241,9 @@ function TrendGraph({ entries, patient }) {
   // Used for the status dot and the legend — i.e. for the LATEST value only,
   // which is the one question it answers correctly. The band drawn on the
   // chart is per-day (bandSteps below).
-  const targetBand = latest ? latest.band : null;
+  const targetBand = latest && !latest.milkOnly ? latest.band : null;
   const isENMode = latest && D_L.isFullEn(latest.raw);
-  let status = "empty";
-  if (latest && targetBand) {
-    const [lo, hi] = targetBand;
-    if (latest.y >= lo && latest.y <= hi) status = "ok";
-    else if (latest.y < lo * 0.7 || latest.y > hi * 1.3) status = "crit";
-    else status = "warn";
-  }
+  const status = latest && targetBand ? trendStatus(metric.key, latest.y, targetBand) : "empty";
   const statusColor = status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn)" : status === "crit" ? "var(--crit)" : "var(--ink-3)";
 
   // ── The target band, as it actually moved ─────────────────────────────
@@ -234,20 +261,32 @@ function TrendGraph({ entries, patient }) {
   // A plain computation, not a useMemo: this sits below the early return for
   // an empty log, and a hook there would change the hook order between renders.
   const bandSteps = (() => {
-    const withBand = points.filter(p => p.band);
+    const withBand = points.filter(p => p.band && !p.milkOnly);
     if (withBand.length === 0) return [];
     const out = [];
-    for (let i = 0; i < withBand.length; i++) {
-      const p = withBand[i];
-      const prev = out[out.length - 1];
+    let gap = false;
+    for (const p of points) {
+      if (p.milkOnly) { gap = true; continue; }
+      if (!p.band) continue;
+      const prev = gap ? null : out[out.length - 1];
+      const afterGap = gap && out.length > 0;
+      gap = false;
       // Merge consecutive days that share a band, so a long stretch on one
       // band is one rectangle rather than a row of abutting ones.
       if (prev && prev.lo === p.band[0] && prev.hi === p.band[1]) { prev.x1 = p.x; continue; }
-      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1] });
+      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1], afterGap });
     }
     // Extend the first and last steps to the chart edges, so the band does not
     // appear to start and stop inside the plot area.
-    if (out.length) { out[0].x0 = xMin; out[out.length - 1].x1 = xMax; }
+    // Not across milk-only days at either end.
+    if (out.length && !points[0].milkOnly) out[0].x0 = xMin;
+    if (out.length && !latest.milkOnly) out[out.length - 1].x1 = xMax;
+    // A single IV day between milk days still shows its band, one day wide.
+    out.forEach((b, i) => {
+      if (b.x1 > b.x0 || (out[i + 1] && !out[i + 1].afterGap)) return;   // a band joins it on the right
+      b.x0 = Math.max(xMin, b.x0 - 0.5);
+      b.x1 = Math.min(xMax, b.x1 + 0.5);
+    });
     return out;
   })();
 
@@ -307,10 +346,16 @@ function TrendGraph({ entries, patient }) {
         <div className="trend-latest" style={{ display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" }}>
           <div>
             <div style={{ fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 }}>Latest</div>
-            <div style={{ fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 }}>
-              {n(latest.y, metric.key === "weight" ? 0 : 1)}
-              <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 }}>{metric.unit}</span>
-            </div>
+            {latest.milkOnly ? (
+              <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink-2)", marginTop: 4 }}>
+                นมล้วน ไม่มี IV/TPN
+              </div>
+            ) : (
+              <div style={{ fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 }}>
+                {n(latest.y, metric.key === "weight" ? 0 : 1)}
+                <span style={{ fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 }}>{metric.unit}</span>
+              </div>
+            )}
             <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" }}>
               DOL {latest.dol} · Day {latest.dayAdmit} of admission · {latest.ts ? (window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts) : "growth chart"}
             </div>
@@ -345,7 +390,7 @@ function TrendGraph({ entries, patient }) {
             </div>
           )}
           {/* Route-change indicator when current is 0 but had value before (PN stopped, etc.) */}
-          {points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && (
+          {!latest.milkOnly && points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && (
             <div>
               <div style={{ fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 }}>Status</div>
               <div style={{ fontSize: 13, color: "var(--warn)", fontWeight: 600, marginTop: 6 }}>
@@ -385,7 +430,7 @@ function TrendGraph({ entries, patient }) {
                     stroke="oklch(52% 0.12 155 / .35)" strokeWidth="1" strokeDasharray="3 3" />
               {/* The risers that make it read as a step rather than two
                   unrelated bars. */}
-              {i > 0 && (
+              {i > 0 && !b.afterGap && (
                 <line x1={xScale(b.x0)} x2={xScale(b.x0)}
                       y1={yScale(Math.max(b.hi, bandSteps[i - 1].hi))}
                       y2={yScale(Math.min(b.lo, bandSteps[i - 1].lo))}
@@ -394,7 +439,7 @@ function TrendGraph({ entries, patient }) {
             </g>
           ))}
           {bandSteps.length > 0 && (
-            <text x={W - pad.r - 4} y={yScale(bandSteps[bandSteps.length - 1].hi) - 4} fontSize="9.5" textAnchor="end"
+            <text x={Math.max(pad.l + 44, xScale(bandSteps[bandSteps.length - 1].x1) - 4)} y={yScale(bandSteps[bandSteps.length - 1].hi) - 4} fontSize="9.5" textAnchor="end"
                   fill="oklch(40% 0.12 155)" fontFamily="IBM Plex Mono, monospace" fontWeight="600"
                   style={{ letterSpacing: "0.04em" }}>
               TARGET
@@ -428,13 +473,13 @@ function TrendGraph({ entries, patient }) {
 
           {/* line only: the tinted area under it used to grey the white plot
               and muddy the target band (2026-09-23) */}
-          {points.length > 0 && (
+          {drawn.length > 0 && (
             <path d={linePath()} stroke={metric.color} strokeWidth="2" fill="none"
                   strokeLinecap="round" strokeLinejoin="round" />
           )}
 
           {/* data points */}
-          {points.map((p, i) => (
+          {drawn.map((p, i) => (
             <circle key={i} cx={xScale(p.x)} cy={yScale(p.y)} r={hover?.x === p.x ? 5 : 3.5}
                     fill="#fff" stroke={metric.color} strokeWidth="2"
                     style={{ transition: "r 0.15s" }} />
@@ -500,7 +545,7 @@ function TrendGraph({ entries, patient }) {
 
 // `nursing` is this infant's nursing I/O records, or null while the backend
 // does not serve them (the card is then not shown at all — see NursingIOCard).
-function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, nursing = null, onSaveNursing, onDeleteNursing }) {
+function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, onCorrectWeight, nursing = null, onSaveNursing, onDeleteNursing }) {
   const entries = log[patient?.sessionId] || [];
   // undefined = closed; null = a new record; an object = that record.
   const [nursingOpen, setNursingOpen] = React.useState(undefined);
@@ -508,6 +553,8 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
   // table below (to open and finish) but is not a data point (D.isDraftEntry).
   const finalLog = D_L.finalEntries(entries);
   const [showDateModal, setShowDateModal] = React.useState(false);
+  // The submitted order whose Current weight is being corrected (WeightFixModal).
+  const [weightFix, setWeightFix] = React.useState(null);
 
   // Same prompt as the Calculator's delete: a submitted order goes with
   // every version of it (Pp, 2026-10-29).
@@ -539,6 +586,10 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         <LogDateModal patient={patient} dol={dol} entries={entries}
           onClose={() => setShowDateModal(false)}
           onConfirm={(dateStr) => { setShowDateModal(false); onAddToday(dateStr); }} />
+      )}
+
+      {weightFix && onCorrectWeight && (
+        <WeightFixModal patient={patient} entry={weightFix} onClose={() => setWeightFix(null)} onConfirm={onCorrectWeight} />
       )}
 
       {nursing && onSaveNursing && (
@@ -624,6 +675,10 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                   const pending = /^(local_)?tmp_/.test(String(e.entryId || ""));
                   const editable = !!(onEditEntry && e.entryId) && !pending;
                   const eDol = D_L.entryDol(patient, e);
+                  // A doctor corrects a submitted order's Current weight here, with no
+                  // Submit and no new version (Pp, 2026-12-27; WeightFixModal).
+                  const weightFixable = !!onCorrectWeight && !e.carried && !pending && !!e.entryId
+                    && !D_L.isDraftEntry(e) && Number(e.weight) > 0;
                   return (
                     <tr key={e.entryId || i} data-admit-day={eDol - admitDol} data-carried={e.carried ? "" : undefined}
                       onClick={editable ? () => onEditEntry(e) : undefined}
@@ -631,7 +686,18 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
                       style={{ cursor: editable ? "pointer" : "default" }}>
                       <td className="num" style={{ fontWeight: 600 }}>{eDol}</td>
                       <td style={{ color: "var(--ink-3)", fontSize: 11.5 }}>{window.NEOFEED_FMT_DATE?.(e.ts) || e.ts}</td>
-                      <td className="num">{e.weight || "—"}</td>
+                      <td className="num" onClick={weightFixable ? (ev) => ev.stopPropagation() : undefined}>
+                        {weightFixable ? (
+                          <button type="button" className="wt-fix-btn" title="แก้ Current weight"
+                            aria-label={`แก้ Current weight DOL ${eDol} (${e.weight} g)`}
+                            onClick={() => setWeightFix(e)}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 32, padding: "2px 8px",
+                              border: "1px solid var(--line)", borderRadius: "var(--r-sm)", background: "var(--surface)",
+                              font: "inherit", color: "inherit", cursor: "pointer" }}>
+                            {e.weight}<span style={{ fontSize: 10.5, color: "var(--brand)", fontWeight: 600 }}>แก้</span>
+                          </button>
+                        ) : (e.weight || "—")}
+                      </td>
                       <td className="num">{n(e.kcal, 0)}</td>
                       <td className="num">{n(e.fluid, 0)}</td>
                       <td className="num">{n(e.pro, 1)}</td>
@@ -677,6 +743,94 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
 function EntryTh({ label, metric }) {
   const unit = METRICS.find(m => m.key === metric).unit;
   return <th>{label}<span className="th-unit">{unit}</span></th>;
+}
+
+// Current weight of a submitted order, corrected from the All entries table (Pp,
+// 2026-12-27: "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). One number goes to the
+// backend; the order keeps the weight it was dosed on, so nothing on it moves
+// and it stays the same version (D.weightFixCheck, gas-backend.gs
+// correctCurrentWeight). What cannot be corrected here says where to go.
+function WeightFixModal({ patient, entry, onClose, onConfirm }) {
+  const eDol = D_L.entryDol(patient, entry);
+  const [val, setVal] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const check = D_L.weightFixCheck(patient, entry, val);
+  const dosedG = Number(entry?.calcInput?.tpnWtG) || 0;
+  // The growth page's own weight of that day, which the chart reads before the
+  // order's (D.weightSeries: "measured wins").
+  const measured = (patient?.weights || []).find(w => w && Number(w.dol) === eDol && w.w != null);
+  const save = () => {
+    if (busy || !check.ok) return;
+    setError("");
+    setBusy(true);
+    Promise.resolve(onConfirm(entry, check.wtG)).then((res) => {
+      setBusy(false);
+      if (!res || res.ok !== true) { setError((res && res.error) || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง"); return; }
+      onClose();
+    }, (e) => { setBusy(false); setError((e && e.message) || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง"); });
+  };
+  const small = { fontSize: 12.5, lineHeight: 1.5 };
+  return (
+    <div className="picker-backdrop" onClick={busy || val !== "" ? undefined : onClose}>
+      <div className="picker weight-fix-modal" role="dialog" aria-modal="true" aria-label={`แก้ Current weight DOL ${eDol}`}
+        style={{ width: 380 }} onClick={e => e.stopPropagation()}>
+        <div className="picker-h" style={{ justifyContent: "space-between" }}>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>แก้ Current weight · DOL {eDol}</div>
+          <button className="icon-btn" aria-label="ปิด" onClick={onClose} disabled={busy}><Icon name="x" size={14} /></button>
+        </div>
+        <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="weight-fix-now" style={{ ...small, color: "var(--ink-2)" }}>
+            ตอนนี้ <span className="num">{entry.weight}</span> g
+            {dosedG > 0 && <> · TPN calc. weight <span className="num">{dosedG}</span> g</>}
+          </div>
+          {check.closed ? (
+            <div className="weight-fix-closed" role="alert" style={{ ...small, color: "var(--crit)" }}>{check.why}</div>
+          ) : (
+            <>
+              <div className="field">
+                <label htmlFor="weight-fix-input">Current weight ที่ถูกต้อง<span className="unit">(g)</span></label>
+                <input id="weight-fix-input" name="weightFixG" type="text" inputMode="numeric" className="inp num" placeholder="—"
+                  autoFocus value={val} disabled={busy}
+                  onChange={e => { setError(""); setVal(e.target.value.replace(/[^0-9.]/g, "")); }}
+                  onKeyDown={e => { if (e.key === "Enter") save(); }} style={{ minHeight: 44 }} />
+              </div>
+              {check.ok && (
+                <div className="weight-fix-same" role="status" style={{ ...small, color: "var(--ink-2)" }}>
+                  {check.heldG > 0
+                    ? <>TPN calc. weight คงไว้ที่ <span className="num">{check.dosedG}</span> g (น้ำหนักอัตโนมัติของ <span className="num">{check.wtG}</span> g คือ <span className="num">{check.autoG}</span> g) </>
+                    : <>TPN calc. weight <span className="num">{check.dosedG}</span> g เท่าเดิม </>}
+                  ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่
+                </div>
+              )}
+              {!check.ok && check.why && (
+                <div className="weight-fix-why" role="alert" style={{ ...small, color: "var(--crit)" }}>{check.why}</div>
+              )}
+              {check.ok && measured && Number(measured.w) !== check.wtG && (
+                <div className="weight-fix-measured" style={{ ...small, color: "var(--warn-ink)" }}>
+                  หน้า Growth ลงน้ำหนัก DOL {eDol} ไว้ <span className="num">{measured.w}</span> g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย
+                </div>
+              )}
+              {!check.far && (
+                <div className="weight-fix-other" style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 }}>
+                  ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)
+                </div>
+              )}
+            </>
+          )}
+          {error && <div className="weight-fix-error" role="alert" style={{ ...small, color: "var(--crit)" }}>{error}</div>}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+            <button className="btn" onClick={onClose} disabled={busy}>{check.closed ? "ปิด" : "ยกเลิก"}</button>
+            {!check.closed && (
+              <button className="btn primary" onClick={save} disabled={busy || !check.ok}>
+                {busy ? "กำลังบันทึก…" : "บันทึกน้ำหนัก"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // Choice shown when starting a new log entry — today, or back-dated to a

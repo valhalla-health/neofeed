@@ -253,6 +253,19 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     at({ ga: 37 });
     ok('born at 37+0 wk: no preterm target, no button', !target() && !add(), box());
 
+    // From PMA 37 weeks an infant born preterm goes to the term row (Pp, 2026-12-30)
+    const day = (dol, over) => { mount({ dol, patient: { ...pt('ZT-PMA', 2000), ga: 28, bw: 1000, weights: [{ dol: 1, w: 1000 }, { dol, w: 2300 }], ...over } }); baseOrder(); };
+    day(63);
+    ok('GA 28, DOL 63 (PMA 36+6): still 0.4–0.5', /เด็กเกิดก่อนกำหนด: 0\.4–0\.5 mg\/kg\/d/.test(target()) && /ยังไม่ถึงเป้า/.test(target()), box());
+    day(64);
+    ok('DOL 64 (PMA 37+0): 0.25, reached by Peditrace alone, no button', /PMA ครบ 37 wk แล้ว ใช้เป้าเด็กครบกำหนด: 0\.25 mg\/kg\/d/.test(target()) && !/ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
+    setField('ZnSO₄', 0.2);
+    ok('…yesterday\u2019s ZnSO₄ 0.2 reads above it and says it can come down', /เกินเป้า ลด ZnSO₄ ได้/.test(target()) && !alertOf('Zinc'), box());
+    setField('ZnSO₄', 0); setChk('Peditrace', false);
+    ok('…Peditrace off: below it, and the button offers 0.25', /ยังไม่ถึงเป้า/.test(target()) && /ใส่ ZnSO₄ 0\.25 mg Zn\/kg\/d/.test(text(add())), box());
+    day(155);
+    ok('91 days past PMA 37 weeks: no target, no button', !target() && !add(), box());
+
     at({ ga: 38, bw: 1400 });
     ok('born at 38 wk weighing 1,400 g: term, no target', !target() && !add(), box());
     at({ ga: 30 }); setField('Volume(mL/day)', 80);

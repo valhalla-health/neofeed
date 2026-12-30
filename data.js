@@ -17,9 +17,9 @@
 // 🔴 BUMP THIS whenever a change below can move a printed dose — KCMH_STOCK,
 // MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, TPN_TARGETS, ENTERAL_TARGETS, EN_DB —
 // and, since 2026-09-18, whenever calculator.jsx logic can move a printed
-// figure. Not for comments, labels or UI. Not for FENTON_*: only fenton.jsx
-// reads them, for the Growth tab, and nothing they give is printed, saved or
-// dosed (2026-10-19; 2026-09-05.1 did bump for FENTON_WEIGHT). Every save stamps it into
+// figure. Not for comments, labels or UI. Not for FENTON_* or WHO_*_LMS: only
+// fenton.jsx reads them, for the Growth tab, and nothing they give is printed,
+// saved or dosed (2026-10-19; 2026-09-05.1 did bump for FENTON_WEIGHT). Every save stamps it into
 // calcInput, and a saved order stamped with another version prints only after
 // it is saved again (calculator.jsx, calcMoved). The register of what each
 // version contains is docs/CLINICAL_CONSTANTS.md.
@@ -815,21 +815,43 @@ function _bornTerm(wtG, bwG, ga) {
 // Source: ESPGHAN/ESPEN/ESPR/CSPEN 2018 (Clin Nutr 2018)
 // ESPGHAN 2021 JPGN update for critically ill term infants
 // Thai PN Guideline 2564
+// ── EARLY_ACUTE — the first day's bands (Pp, 2026-12-25, Q40) ──
+// Moltu 2021 (ESPGHAN CoN, JPGN 2021;73:274–289) Table 2, p. 283: parenteral
+// needs in the early acute phase of critical illness, preterm and term under 28
+// days. Pp: an infant on this unit is ill on the first day, so day 1 reads this
+// column for protein, GIR and energy. Energy keeps it on DOL 2 too, as its band
+// always grouped DOL 1–2 (Moltu Fig. 3: early acute, day 1–2). The figures in
+// brackets in the table, preterm GIR 7.0 and term GIR 10, are not the band. By
+// DOL and not by phase: an infant who falls ill later does not return to it.
+const EARLY_ACUTE = {
+  preterm: { protein: [1.0, 2.0], gir: [3.5, 5.5], kcal: [40, 55] },
+  term:    { protein: [0, 1.0],   gir: [3, 5],     kcal: [15, 40] },
+};
+const _earlyAcute = (wtG, bwG, ga) => (_bornTerm(wtG, bwG, ga) ? EARLY_ACUTE.term : EARLY_ACUTE.preterm);
+
 const TPN_TARGETS = {
   // Amino acids g/kg/day — van Goudoever et al. 2018
   // R3.1: Day 1 ≥1.5 g/kg (LOE 1++, RG A) | R3.2: Day 2+ 2.5–3.5 g/kg (LOE 1+, RG A)
-  protein: (dol) => {
-    if (dol <= 1) return [1.5, 2.5];   // Day 1: start ≥1.5 (target 1.5–2.5 g/kg)
+  // Day 1 is EARLY_ACUTE's since 2026-12-25 (Q40); it was 1.5–2.5, term 1.5–3.5.
+  // Term (_bornTerm): 1.5–3.5 from day 2 (Pp, 2026-12-25). The Thai CPG 2565
+  // Table 2.1 and R 3.4 give 1.5–3.0 for parenteral amino acid alone; the tile
+  // counts the feed too, so she joined it with the 3.5 the unit already used.
+  protein: (dol, wtG, bwG, ga) => {
+    if (dol <= 1) return _earlyAcute(wtG, bwG, ga).protein;
+    if (_bornTerm(wtG, bwG, ga)) return [1.5, 3.5];
     return [2.5, 3.5];                  // Day 2+: 2.5–3.5 g/kg (>3.5 research only)
   },
 
   // Total PN energy kcal/kg/day — Moltu SJ et al. JPGN 2021
-  // Early PN: non-protein energy goal 45–55 kcal/kg/day DOL 1–2
+  // DOL 1–2: EARLY_ACUTE (Q40); 45–55 for every infant until 2026-12-25.
+  // Term (_bornTerm): Moltu's parenteral late acute and recovery columns,
+  // 45–70 on DOL 3–7 and 75–85 from DOL 8 (Pp, 2026-12-25, Q40).
   // Advancing: 70–100 kcal/kg/day DOL 3–7. Not Moltu's figure (PN late acute,
   // preterm, is 60–80): the TPN team kept 70–100 as the unit's own range
   // (2026-10-25, targets audit of 2026-09-28 § 9).
-  kcal: (dol) => {
-    if (dol <= 2) return [45, 55];     // Transition: meet BMR + minimal synthesis
+  kcal: (dol, wtG, bwG, ga) => {
+    if (dol <= 2) return _earlyAcute(wtG, bwG, ga).kcal;
+    if (_bornTerm(wtG, bwG, ga)) return dol <= 7 ? [45, 70] : [75, 85];
     if (dol <= 7) return [70, 100];    // Intermediate: increasing substrate delivery
     return [90, 120];                   // Stable: approach full PN energy
   },
@@ -971,14 +993,24 @@ const ENTERAL_TARGETS = {
 };
 
 // Fanaroff 12th ed. Table 96.1 (ch 96 p. 4), total water by birth weight and
-// age, mL/kg/day: the fluid band every tile, the No-TPN minimum and the Step 1
-// default read (TARGETS.fluid; Pp, 2026-11-20). One copy: the Reference page
+// age, mL/kg/day: the No-TPN minimum and the Step 1 default read its lower end
+// (TARGETS.fluid; Pp, 2026-11-20), and TARGETS.fluidBand joins it with the CPG. One copy: the Reference page
 // shows it through ESPGHAN_TARGETS.pn.fluid.
 const FLUID_BY_BW = {
   under750:       { d1to2: [100, 200], d3to7: [120, 200], d8plus: [120, 180] },
   from750to1000:  { d1to2: [80, 150],  d3to7: [100, 150], d8plus: [120, 180] },
   from1001to1500: { d1to2: [60, 100],  d3to7: [80, 150],  d8plus: [120, 180] },
   over1500:       { d1to2: [60, 80],   d3to7: [100, 150], d8plus: [120, 180] },
+};
+
+// Thai CPG 2565 Tables 5.1 (p. 26) and 5.2 (p. 27), mL/kg/day: DOL 1 to 5, then
+// the days 6-7 of its phase 2 and phase 3 after them. DOL 5 is in both tables;
+// 5.1's figure is used. 1,500 g itself is on the 1,000-1,500 g row (Q26).
+const FLUID_CPG = {
+  term:           [[40, 60],  [50, 70],   [60, 80],   [60, 100],  [100, 140], [140, 170], [140, 160]],
+  over1500:       [[60, 80],  [80, 100],  [100, 120], [120, 140], [140, 160], [140, 160], [140, 160]],
+  from1000to1500: [[70, 90],  [90, 110],  [110, 130], [130, 150], [160, 180], [140, 160], [140, 160]],
+  under1000:      [[80, 100], [100, 120], [120, 140], [140, 160], [160, 180], [140, 160], [140, 160]],
 };
 
 // ── TARGETS — general DOL + weight-aware lookup ───────────────
@@ -1011,6 +1043,18 @@ const TARGETS = {
       : w <= 1500 ? FLUID_BY_BW.from1001to1500 : FLUID_BY_BW.over1500;
     return (!dol || dol <= 2) ? row.d1to2 : dol <= 7 ? row.d3to7 : row.d8plus;
   },
+  // The fluid band the trend graph draws: `fluid` joined with the Thai CPG's row
+  // for the day, lowest end to highest (Pp, 2026-12-25). Step 1's default plan
+  // and the No-TPN minimum stay on `fluid`, so neither starts lower. Term is
+  // _bornTerm, as for Ca, P and protein.
+  fluidBand: (dol, wtG, bwG, ga) => {
+    const w = (bwG && wtG < bwG) ? bwG : wtG;
+    const rows = _bornTerm(wtG, bwG, ga) ? FLUID_CPG.term : w < 1000 ? FLUID_CPG.under1000
+      : w <= 1500 ? FLUID_CPG.from1000to1500 : FLUID_CPG.over1500;
+    const cpg = !dol || dol <= 1 ? rows[0] : dol <= 5 ? rows[dol - 1] : dol <= 7 ? rows[5] : rows[6];
+    const base = TARGETS.fluid(dol, wtG, bwG);
+    return [Math.min(base[0], cpg[0]), Math.max(base[1], cpg[1])];
+  },
 
   // GIR mg/kg/min — Joosten K et al. 2018 (ESPGHAN)
   // Preterm: start 4–8, target 8–10, max 12
@@ -1018,7 +1062,15 @@ const TARGETS = {
   // for every infant, preterm included (Pp, 2026-11-18, Q9: "ใช้ 2.5 ทั้งหมด");
   // it was 4, Mesotten R 5.4's preterm minimum, where the term minimum is 2.5.
   gir: () => [2.5, 12],
-  girTarget: () => [8, 10],    // optimal anabolic GIR
+  // The target by birth status and day (Pp, 2026-12-25): EARLY_ACUTE on DOL 1
+  // (Q40), and from DOL 2 the row's target (Thai CPG 2565 Table 4.1, the same
+  // figures as Mesotten R 5.4). No day known reads as day 1. The rows' "start"
+  // is the guideline's day 1, shown on the Reference page only.
+  // It grades nothing: the colours are gir's 2.5–12.
+  girTarget: (dol, wtG, bwG, ga) => {
+    if (!dol || dol <= 1) return _earlyAcute(wtG, bwG, ga).gir;
+    return (_bornTerm(wtG, bwG, ga) ? TARGETS.girTerm() : TARGETS.girPreterm()).target;
+  },
   girPreterm: () => ({ start: [4, 8], target: [8, 10], max: 12, step: 2 }),
   girTerm:    () => ({ start: [2.5, 5], target: [5, 10], max: 12 }),
 
@@ -1200,18 +1252,25 @@ const MAX_ZN_MG_DAY = 5;
 // Zinc in the bag, mg/L, above which it may precipitate (Thai CPG 2565 p. 96, PDF p. 116,
 // Q11: "ไม่เกิน 10 มก./ลิตร"). An amber line under the zinc total; it moves no dose.
 const ZN_BAG_MAX_MG_L = 10;
-// PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null.
-// Thai CPG 2565 Table 7.1 (p. 35, PDF p. 55): "ทารกเกิดก่อนกำหนด" 400–500 mcg/kg/d, no age
-// at which it ends; Q11 (p. 96): the trace-element products in Thailand fall
-// short of it, so zinc is added. Domellöf 2018 R 7.8 the same. By GA at birth
-// alone: a term infant of 1,500 g or less is the CPG's term row, unlike Ca, P and
-// Mg (_bornTerm). With no GA, birth weight (or today's) below 2,500 g. Shown beside
-// the zinc total; it moves no dose.
-function znTargetFor(wtG, bwG, ga) {
-  const days = gaTotalDays(Number(ga));
-  const preterm = days > 0 ? days < PRETERM_GA_WK * 7 : (bwG > 0 ? bwG : wtG) < 2500;
-  return !preterm ? null
-    : ESPGHAN_TARGETS.pn.micronutrients.zn.preterm.map(mcg => mcg / 1000);
+// PN zinc, mg elemental Zn/kg/day, for an infant BORN preterm, else null. Two rows
+// (Thai CPG 2565 Table 7.1, p. 35, PDF p. 55; Domellöf 2018 R 7.8 the same):
+//   before PMA 37 weeks   400–500 mcg/kg/d, "ทารกเกิดก่อนกำหนด"
+//   from PMA 37 weeks     250, the term row ("0-3 เดือน")
+// The switch is by PMA on the day of the order, as Na and K (_jochumTerm): Pp,
+// 2026-12-30, "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม". Neither guideline says
+// when the preterm row ends; UC Davis's NICU table does ("from birth to term").
+// The term row covers 3 months, counted here from PMA 37 weeks (ZN_TERM_DAYS); after
+// it no target shows, since the next row (100) is an older infant's.
+// By PMA alone, whatever the weight. With no GA there is no PMA: today's weight below
+// 2,500 g is the preterm row, else none. It moves no dose.
+const ZN_TERM_DAYS = 91;
+function znTargetFor(dol, wtG, bwG, ga) {
+  const zn = ESPGHAN_TARGETS.pn.micronutrients.zn, mg = row => row.map(mcg => mcg / 1000);
+  const born = gaTotalDays(Number(ga)), term = PRETERM_GA_WK * 7;
+  if (!(born > 0)) return (bwG > 0 ? bwG : wtG) < 2500 && wtG < 2500 ? mg(zn.preterm) : null;
+  if (born >= term) return null;
+  const pastTerm = gaTotalDays(pmaShort(Number(ga), dol)) - term;
+  return pastTerm < 0 ? mg(zn.preterm) : pastTerm < ZN_TERM_DAYS ? mg(zn.term) : null;
 }
 // The ZnSO₄ (mg/kg/d) that brings the total to the middle of the target on top of
 // what Peditrace gives, to 0.05; 0 when the total has reached the target's floor.
@@ -1229,13 +1288,11 @@ function znTopUp(band, peditracePerKg, totalPerKg) {
 // Alert thresholds: they move no dose, so CONSTANTS_VERSION stays.
 const TPN_WT_RANGE_G = [200, 8000];
 const TPN_WT_MANUAL_MAX_DIFF = 0.2;
-// A new order's TPN calc. weight is the automatic one, unless that is more than
-// this fraction away from the weight the last order was dosed on: then the last
-// order's is kept until someone chooses (Pp, 2026-12-24: an oedematous infant,
-// hydrops for one, weighs more than the weight to dose on).
-const TPN_WT_HOLD_DIFF = 0.1;
-// More than this fraction away, a dialog asks which of the two weights to dose
-// on, and Submit waits for the answer (Pp, 2026-12-24: "ต่างเกิน 15%").
+// A new order's TPN calc. weight stays the one the last order was dosed on until
+// someone takes today's (the ward and Pp, 2026-12-30; from 2026-12-24 until then
+// only when the two were more than 10 % apart). More than this fraction apart, a
+// dialog asks which of the two to dose on, and Submit waits for the answer (Pp,
+// 2026-12-24: "ต่างเกิน 15%").
 const TPN_WT_ASK_DIFF = 0.15;
 // Elemental Mg, MW 24.305 g/mol ÷ valence 2 = mg per mEq. Since 2026-10-28 the
 // Mg box takes mg/kg/d and divides by this to store mEq (calcInput.mgPerKg);
@@ -1553,10 +1610,8 @@ function rangeStatus(value, [lo, hi], { hardHi = null, hardLo = null } = {}) {
 // source). From 2026-09-22 to 2026-10-27 it was 13, with 12–13 an amber
 // margin (Praew: "GIR bar turn red at >13").
 const GIR_HARD_HI = 12;
-// Energy ceiling — ESPGHAN 2022 EN: 140–160 kcal/kg/d only for suboptimal
-// growth, once protein and other nutrients are sufficient, and never above
-// 160 (CUPA 2023 lecture, slide 17). 140–160 grades amber, above 160 red.
-const KCAL_HARD_HI = 160;
+// Energy has no red: above its band it is amber at any figure, with no reason
+// asked (Pp, 2026-12-25). Until then above 160 kcal/kg/d was critical.
 // Hard limits that had no source from the first commit until the TPN team set
 // them (2026-10-25, provenance audit of 2026-10-17 § 3.8). Each is critical
 // above the figure, so it is ordered only with a reason; NPE:AA below 12 is a
@@ -1884,15 +1939,20 @@ const ESPGHAN_TARGETS = {
 //   (ucalgary.ca/fenton). Percentiles computed via Box-Cox
 //   normal distribution. Sources: iNeo International Consortium
 //   2025, Netherlands, Australia, US 2014-2022, Finland, Japan,
-//   China. Post-term (44-50 wk): WHO Growth Standard 2026.
+//   China. Past 50 weeks, and from birth for an infant born at term:
+//   WHO_WEIGHT_LMS, WHO_LENGTH_LMS and WHO_HC_LMS, further down.
 // Columns: [GA in completed weeks, 3rd, 10th, 50th, 90th, 97th]
 // A row covers GA+0 to GA+6, mean age GA + 0.5, which is where the
 // official chart and fenton.jsx draw it (2026-10-17). Column 0 is not
 // an exact PMA: reading a row at x = GA puts the curve half a week early.
 // ============================================================
 
-// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution), then
-// every 2 weeks 44–50. It used to be 2-weekly throughout, with odd weeks
+// Weight (g) — EVERY WEEK 22–42 (the reference's own resolution). Until
+// 2026-12-26 four more rows followed at 44, 46, 48 and 50, labelled "WHO
+// Growth Standard 2026": no such standard exists, every value was a multiple
+// of 10, and the 50-week 50th (4230 g, boys) was 1.6 kg under WHO's at 10
+// weeks of age (5835 g). Nothing drew them since 2026-08-10, and they are gone
+// now that the real WHO rows are below. It used to be 2-weekly throughout, with odd weeks
 // linearly interpolated at render time in fenton.jsx; since the source
 // publishes all 21 weekly rows that interpolation was pure avoidable error
 // (worst case 56 g at girls GA 41, right where a borderline SGA call sits).
@@ -1939,17 +1999,6 @@ const FENTON_WEIGHT = {
     [40, 2801, 3040, 3585, 4178, 4471],
     [41, 2927, 3171, 3725, 4324, 4620],
     [42, 2973, 3215, 3763, 4352, 4643],
-    // ── Past the Fenton 2025 reference, which ends at 42 weeks ──
-    // Attributed to "WHO Growth Standard 2026" in the header above, but
-    // UNVERIFIED — and every value below is a multiple of 10, which is not
-    // what an LMS-derived table produces (contrast the rows above). Treat
-    // percentiles past 42 wk with suspicion until the source is confirmed;
-    // the chart still plots to 50 wk, which is exactly where long-stay BPD
-    // infants sit. See HANDOFF.md 2026-08-10 (3).
-    [44, 3090, 3340, 3900, 4520, 4830],
-    [46, 3200, 3450, 4020, 4660, 4980],
-    [48, 3300, 3550, 4130, 4790, 5120],
-    [50, 3400, 3650, 4230, 4900, 5240],
   ],
   girls: [
     [22,  359,  392,  470,  558,  603],
@@ -1973,15 +2022,10 @@ const FENTON_WEIGHT = {
     [40, 2736, 2953, 3449, 4002, 4276],
     [41, 2828, 3051, 3583, 4128, 4410],
     [42, 2859, 3087, 3610, 4184, 4470],
-    // ── Past the Fenton 2025 reference — see the note in `boys` above ──
-    [44, 2970, 3210, 3750, 4360, 4660],
-    [46, 3080, 3320, 3880, 4510, 4820],
-    [48, 3180, 3430, 4000, 4640, 4970],
-    [50, 3280, 3540, 4110, 4760, 5100],
   ],
 };
 
-// Weight, growth monitoring, 36.5–42 wk: [exact PMA in weeks, L, M (g), S].
+// Weight, growth monitoring, 36.5–50 wk: [exact PMA in weeks, L, M (g), S].
 // FENTON_WEIGHT above is Fenton's size-at-birth table. Fenton's growth chart
 // follows it to about 37 weeks, then bends towards WHO at 50 (Fenton 2025
 // Table 3), so from 37 weeks those rows are the wrong curve for monitoring:
@@ -1995,6 +2039,14 @@ const FENTON_WEIGHT = {
 // above, column 0 is an exact age, not completed weeks. fenton.jsx uses this
 // table for weight from 36.5 weeks, except a DOL-1 weight, which is a size at
 // birth and stays on FENTON_WEIGHT, as Fenton's Birth size evaluation does.
+//
+// 42.5–50 (Pp, 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"): solved the
+// same way from one more round at the same calculator (API 2.1.3.0,
+// 2026-12-27; test/fenton-official-1227.json, tools/fenton-lms-solve.cjs),
+// which takes ages to 50 weeks. The three weights of each knot read back to
+// the third decimal of z, and 12 held-out weights per sex within 0.002 z.
+// At 50.0 the 50th is WHO's at 9.5 weeks of age to the gram (boys 5733 g,
+// girls 5273 g): Fenton's chart joins WHO with age 0 at PMA 40.5.
 const FENTON_WEIGHT_GROWTH_LMS = {
   boys: [
     [36.5, +0.060,  2782.1, 0.13630],
@@ -2009,6 +2061,22 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, +0.072,  3762.5, 0.12887],
     [41.5, +0.080,  3872.0, 0.12825],
     [42.0, +0.092,  3982.0, 0.12773],
+    [42.5, +0.099,  4091.8, 0.12719],
+    [43.0, +0.103,  4201.2, 0.12672],
+    [43.5, +0.111,  4311.0, 0.12625],
+    [44.0, +0.126,  4421.0, 0.12583],
+    [44.5, +0.132,  4530.8, 0.12540],
+    [45.0, +0.141,  4640.3, 0.12507],
+    [45.5, +0.154,  4750.2, 0.12471],
+    [46.0, +0.158,  4859.4, 0.12440],
+    [46.5, +0.161,  4968.9, 0.12406],
+    [47.0, +0.166,  5078.1, 0.12384],
+    [47.5, +0.180,  5187.7, 0.12353],
+    [48.0, +0.185,  5296.8, 0.12330],
+    [48.5, +0.185,  5406.0, 0.12307],
+    [49.0, +0.190,  5515.0, 0.12288],
+    [49.5, +0.195,  5623.9, 0.12264],
+    [50.0, +0.201,  5733.2, 0.12240],
   ],
   girls: [
     [36.5, +0.260,  2687.9, 0.14198],
@@ -2023,12 +2091,31 @@ const FENTON_WEIGHT_GROWTH_LMS = {
     [41.0, -0.008,  3612.1, 0.14146],
     [41.5, +0.000,  3708.0, 0.14073],
     [42.0, +0.008,  3803.1, 0.13978],
+    [42.5, +0.023,  3897.8, 0.13870],
+    [43.0, +0.033,  3991.4, 0.13759],
+    [43.5, +0.044,  4084.4, 0.13640],
+    [44.0, +0.044,  4176.6, 0.13517],
+    [44.5, +0.051,  4268.8, 0.13401],
+    [45.0, +0.063,  4360.7, 0.13291],
+    [45.5, +0.065,  4452.0, 0.13198],
+    [46.0, +0.075,  4543.7, 0.13122],
+    [46.5, +0.075,  4635.0, 0.13065],
+    [47.0, +0.083,  4726.3, 0.13017],
+    [47.5, +0.077,  4817.2, 0.12979],
+    [48.0, +0.090,  4908.7, 0.12953],
+    [48.5, +0.090,  4999.7, 0.12936],
+    [49.0, +0.090,  5090.8, 0.12926],
+    [49.5, +0.096,  5181.8, 0.12915],
+    [50.0, +0.091,  5272.8, 0.12909],
   ],
 };
 
 // Length and head circumference (cm): Fenton's growth-monitoring curves as
-// L, M, S at each whole week, [exact PMA, L, M, S], the shape of
-// FENTON_WEIGHT_GROWTH_LMS above. Fenton's LMS are not published; M and S were
+// L, M, S at each whole week to 50, [exact PMA, L, M, S], the shape of
+// FENTON_WEIGHT_GROWTH_LMS above. The rows past 42.0 are of 2026-12-27
+// (test/fenton-official-1227.json): L solved freely came out 0.98–1.02, the
+// knots read back within 0.001 z with L at 1 and 12 held-out points per sex
+// and measure within 0.007 z. Fenton's LMS are not published; M and S were
 // solved from fentongrowth.ca's z-scores (API 2.1.3.0, 2026-11-16) for three
 // made-up values per week (test/fenton-official-1116.json;
 // tools/fenton-lms-solve.cjs). L is 1: solved freely it came out 0.97–1.04 at
@@ -2075,6 +2162,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 51.003, 0.04472],
     [41.0, +1.000, 51.868, 0.04342],
     [42.0, +1.000, 52.715, 0.04220],
+    [43.0, +1.000, 53.545, 0.04107],
+    [44.0, +1.000, 54.359, 0.03999],
+    [45.0, +1.000, 55.178, 0.03898],
+    [46.0, +1.000, 56.025, 0.03802],
+    [47.0, +1.000, 56.830, 0.03709],
+    [48.0, +1.000, 57.588, 0.03618],
+    [49.0, +1.000, 58.348, 0.03529],
+    [50.0, +1.000, 59.042, 0.03443],
   ],
   girls: [
     [24.0, +1.000, 30.197, 0.07598],
@@ -2096,6 +2191,14 @@ const FENTON_LENGTH_GROWTH_LMS = {
     [40.0, +1.000, 50.191, 0.04512],
     [41.0, +1.000, 51.022, 0.04394],
     [42.0, +1.000, 51.846, 0.04284],
+    [43.0, +1.000, 52.657, 0.04182],
+    [44.0, +1.000, 53.444, 0.04087],
+    [45.0, +1.000, 54.200, 0.03994],
+    [46.0, +1.000, 54.916, 0.03909],
+    [47.0, +1.000, 55.599, 0.03825],
+    [48.0, +1.000, 56.314, 0.03746],
+    [49.0, +1.000, 57.024, 0.03668],
+    [50.0, +1.000, 57.615, 0.03591],
   ],
 };
 
@@ -2121,6 +2224,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 35.355, 0.03665],
     [41.0, +1.000, 35.857, 0.03529],
     [42.0, +1.000, 36.335, 0.03398],
+    [43.0, +1.000, 36.788, 0.03276],
+    [44.0, +1.000, 37.219, 0.03169],
+    [45.0, +1.000, 37.625, 0.03102],
+    [46.0, +1.000, 38.009, 0.03074],
+    [47.0, +1.000, 38.385, 0.03050],
+    [48.0, +1.000, 38.726, 0.03020],
+    [49.0, +1.000, 39.042, 0.02996],
+    [50.0, +1.000, 39.400, 0.02970],
   ],
   girls: [
     [23.0, +1.000, 19.969, 0.06587],
@@ -2143,6 +2254,14 @@ const FENTON_HC_GROWTH_LMS = {
     [40.0, +1.000, 34.714, 0.03709],
     [41.0, +1.000, 35.175, 0.03595],
     [42.0, +1.000, 35.613, 0.03492],
+    [43.0, +1.000, 36.031, 0.03401],
+    [44.0, +1.000, 36.432, 0.03328],
+    [45.0, +1.000, 36.815, 0.03280],
+    [46.0, +1.000, 37.187, 0.03251],
+    [47.0, +1.000, 37.565, 0.03204],
+    [48.0, +1.000, 37.927, 0.03148],
+    [49.0, +1.000, 38.250, 0.03124],
+    [50.0, +1.000, 38.527, 0.03139],
   ],
 };
 
@@ -2214,6 +2333,228 @@ const FENTON_HC_BIRTH_LMS = {
     [40.0, +1.000, 34.350, 0.03699],
     [41.0, +1.000, 34.636, 0.03591],
     [41.5714, +1.000, 34.810, 0.03525],
+  ],
+};
+
+// ============================================================
+// WHO CHILD GROWTH STANDARDS (2006) — past the Fenton rows
+// Source: WHO Multicentre Growth Reference Study Group. WHO Child Growth
+//   Standards: methods and development. Geneva: WHO; 2006 (weight-for-age,
+//   length-for-age) and 2007 (head circumference-for-age).
+// Data: L, M and S at every 7th day of age, 0 to 182 (26 weeks), both sexes,
+//   copied from the daily tables of WHO's own R package anthro
+//   (github.com/WorldHealthOrganization/anthro, data-raw/growthstandards/
+//   weianthro.txt, lenanthro.txt, hcanthro.txt; commit b776d8a, read
+//   2026-12-26). Days 0 to 91 by sevens are the rows of WHO's published
+//   weekly tables. Weight also has days 1 to 6: a newborn loses weight in
+//   the first days, and a straight line from day 0 to day 7 was up to 0.14 z
+//   off the daily table there. test/who-growth-standards-2006.json holds the
+//   daily rows and test/verify-who-growth-1226.cjs fails on any difference.
+// Rows: [age in days, L, M, S]. Weight's M is in grams here (the source's
+//   kg × 1000); length and head circumference are in cm.
+// Pp asked on 2026-12-26 for WHO past 42 weeks PMA, by sex. fenton.jsx reads
+// these where the Fenton rows above end, straight line between rows: at
+// corrected age (PMA − 40 weeks) for an infant born before 37+0, at age since
+// birth for one born at term. Every day from 0 to 182 then reads within
+// 0.015 z of the daily table.
+// Since 2026-12-27 the Fenton rows above run to 50.0 weeks and WHO is read
+// past that. At 42 weeks, where the line was first built, the two did not
+// meet: WHO's 50th at 2 weeks is 229 g (boys) and 234 g (girls) below
+// Fenton's at 42.0. At 50.0 Fenton's median is WHO's at 9.5 weeks of age, so
+// read at corrected age WHO sits half a week of growth above it (fenton.jsx).
+// ============================================================
+const WHO_WEIGHT_LMS = {
+  boys: [
+    [  0, +0.3487, 3346.4, 0.14602],
+    [  1, +0.3127, 3317.4, 0.14693],
+    [  2, +0.3029, 3337.0, 0.14676],
+    [  3, +0.2959, 3362.7, 0.14647],
+    [  4, +0.2903, 3391.5, 0.14611],
+    [  5, +0.2855, 3422.3, 0.14571],
+    [  6, +0.2813, 3454.5, 0.14528],
+    [  7, +0.2776, 3487.9, 0.14483],
+    [ 14, +0.2581, 3752.9, 0.14142],
+    [ 21, +0.2442, 4060.3, 0.13807],
+    [ 28, +0.2331, 4367.1, 0.13497],
+    [ 35, +0.2237, 4659.0, 0.13215],
+    [ 42, +0.2155, 4930.3, 0.12960],
+    [ 49, +0.2081, 5181.7, 0.12729],
+    [ 56, +0.2014, 5414.9, 0.12520],
+    [ 63, +0.1952, 5631.9, 0.12330],
+    [ 70, +0.1894, 5834.6, 0.12157],
+    [ 77, +0.1840, 6024.2, 0.12001],
+    [ 84, +0.1789, 6201.9, 0.11860],
+    [ 91, +0.1740, 6369.0, 0.11732],
+    [ 98, +0.1694, 6526.5, 0.11618],
+    [105, +0.1651, 6675.5, 0.11516],
+    [112, +0.1609, 6816.8, 0.11425],
+    [119, +0.1568, 6951.3, 0.11345],
+    [126, +0.1529, 7079.4, 0.11274],
+    [133, +0.1492, 7201.8, 0.11212],
+    [140, +0.1456, 7318.7, 0.11158],
+    [147, +0.1421, 7430.7, 0.11111],
+    [154, +0.1387, 7537.9, 0.11070],
+    [161, +0.1354, 7640.6, 0.11035],
+    [168, +0.1322, 7739.4, 0.11005],
+    [175, +0.1290, 7834.4, 0.10980],
+    [182, +0.1260, 7926.0, 0.10959],
+  ],
+  girls: [
+    [  0, +0.3809, 3232.2, 0.14171],
+    [  1, +0.3259, 3195.7, 0.14578],
+    [  2, +0.3101, 3210.4, 0.14637],
+    [  3, +0.2986, 3231.5, 0.14657],
+    [  4, +0.2891, 3255.8, 0.14658],
+    [  5, +0.2810, 3282.1, 0.14646],
+    [  6, +0.2737, 3309.9, 0.14626],
+    [  7, +0.2671, 3338.8, 0.14600],
+    [ 14, +0.2304, 3569.3, 0.14339],
+    [ 21, +0.2024, 3835.2, 0.14060],
+    [ 28, +0.1789, 4098.7, 0.13805],
+    [ 35, +0.1582, 4347.6, 0.13583],
+    [ 42, +0.1395, 4579.3, 0.13392],
+    [ 49, +0.1224, 4795.0, 0.13228],
+    [ 56, +0.1065, 4995.9, 0.13087],
+    [ 63, +0.0918, 5184.2, 0.12966],
+    [ 70, +0.0779, 5361.8, 0.12861],
+    [ 77, +0.0648, 5529.5, 0.12770],
+    [ 84, +0.0525, 5688.3, 0.12691],
+    [ 91, +0.0407, 5839.3, 0.12622],
+    [ 98, +0.0295, 5983.1, 0.12561],
+    [105, +0.0188, 6120.2, 0.12507],
+    [112, +0.0086, 6251.1, 0.12459],
+    [119, -0.0013, 6376.1, 0.12417],
+    [126, -0.0107, 6495.6, 0.12380],
+    [133, -0.0198, 6609.9, 0.12346],
+    [140, -0.0285, 6719.2, 0.12317],
+    [147, -0.0369, 6823.8, 0.12291],
+    [154, -0.0450, 6924.1, 0.12268],
+    [161, -0.0529, 7020.5, 0.12248],
+    [168, -0.0605, 7113.3, 0.12231],
+    [175, -0.0678, 7202.9, 0.12217],
+    [182, -0.0749, 7289.4, 0.12205],
+  ],
+};
+
+const WHO_LENGTH_LMS = {
+  boys: [
+    [  0, +1.0000, 49.8842, 0.03795],
+    [  7, +1.0000, 51.1152, 0.03723],
+    [ 14, +1.0000, 52.3461, 0.03652],
+    [ 21, +1.0000, 53.3905, 0.03609],
+    [ 28, +1.0000, 54.3881, 0.03570],
+    [ 35, +1.0000, 55.3374, 0.03534],
+    [ 42, +1.0000, 56.2357, 0.03501],
+    [ 49, +1.0000, 57.0851, 0.03470],
+    [ 56, +1.0000, 57.8889, 0.03442],
+    [ 63, +1.0000, 58.6536, 0.03416],
+    [ 70, +1.0000, 59.3872, 0.03392],
+    [ 77, +1.0000, 60.0894, 0.03369],
+    [ 84, +1.0000, 60.7605, 0.03348],
+    [ 91, +1.0000, 61.4013, 0.03329],
+    [ 98, +1.0000, 62.0130, 0.03311],
+    [105, +1.0000, 62.5966, 0.03294],
+    [112, +1.0000, 63.1533, 0.03278],
+    [119, +1.0000, 63.6842, 0.03263],
+    [126, +1.0000, 64.1906, 0.03249],
+    [133, +1.0000, 64.6744, 0.03236],
+    [140, +1.0000, 65.1380, 0.03223],
+    [147, +1.0000, 65.5834, 0.03212],
+    [154, +1.0000, 66.0121, 0.03201],
+    [161, +1.0000, 66.4256, 0.03191],
+    [168, +1.0000, 66.8254, 0.03182],
+    [175, +1.0000, 67.2132, 0.03174],
+    [182, +1.0000, 67.5904, 0.03166],
+  ],
+  girls: [
+    [  0, +1.0000, 49.1477, 0.03790],
+    [  7, +1.0000, 50.3298, 0.03742],
+    [ 14, +1.0000, 51.5120, 0.03694],
+    [ 21, +1.0000, 52.4695, 0.03669],
+    [ 28, +1.0000, 53.3809, 0.03647],
+    [ 35, +1.0000, 54.2454, 0.03627],
+    [ 42, +1.0000, 55.0642, 0.03609],
+    [ 49, +1.0000, 55.8406, 0.03593],
+    [ 56, +1.0000, 56.5767, 0.03578],
+    [ 63, +1.0000, 57.2761, 0.03564],
+    [ 70, +1.0000, 57.9436, 0.03552],
+    [ 77, +1.0000, 58.5816, 0.03540],
+    [ 84, +1.0000, 59.1922, 0.03530],
+    [ 91, +1.0000, 59.7773, 0.03520],
+    [ 98, +1.0000, 60.3393, 0.03511],
+    [105, +1.0000, 60.8795, 0.03503],
+    [112, +1.0000, 61.3991, 0.03495],
+    [119, +1.0000, 61.8988, 0.03488],
+    [126, +1.0000, 62.3795, 0.03482],
+    [133, +1.0000, 62.8423, 0.03476],
+    [140, +1.0000, 63.2884, 0.03471],
+    [147, +1.0000, 63.7196, 0.03466],
+    [154, +1.0000, 64.1370, 0.03461],
+    [161, +1.0000, 64.5422, 0.03457],
+    [168, +1.0000, 64.9366, 0.03454],
+    [175, +1.0000, 65.3214, 0.03451],
+    [182, +1.0000, 65.6978, 0.03448],
+  ],
+};
+
+const WHO_HC_LMS = {
+  boys: [
+    [  0, +1.0000, 34.4618, 0.03686],
+    [  7, +1.0000, 35.1634, 0.03472],
+    [ 14, +1.0000, 35.8649, 0.03258],
+    [ 21, +1.0000, 36.5216, 0.03197],
+    [ 28, +1.0000, 37.0926, 0.03148],
+    [ 35, +1.0000, 37.6010, 0.03107],
+    [ 42, +1.0000, 38.0609, 0.03072],
+    [ 49, +1.0000, 38.4824, 0.03041],
+    [ 56, +1.0000, 38.8724, 0.03014],
+    [ 63, +1.0000, 39.2368, 0.02990],
+    [ 70, +1.0000, 39.5797, 0.02969],
+    [ 77, +1.0000, 39.9033, 0.02950],
+    [ 84, +1.0000, 40.2096, 0.02933],
+    [ 91, +1.0000, 40.5008, 0.02918],
+    [ 98, +1.0000, 40.7785, 0.02905],
+    [105, +1.0000, 41.0436, 0.02893],
+    [112, +1.0000, 41.2970, 0.02882],
+    [119, +1.0000, 41.5394, 0.02872],
+    [126, +1.0000, 41.7715, 0.02863],
+    [133, +1.0000, 41.9939, 0.02855],
+    [140, +1.0000, 42.2071, 0.02848],
+    [147, +1.0000, 42.4115, 0.02841],
+    [154, +1.0000, 42.6076, 0.02835],
+    [161, +1.0000, 42.7957, 0.02830],
+    [168, +1.0000, 42.9762, 0.02825],
+    [175, +1.0000, 43.1495, 0.02821],
+    [182, +1.0000, 43.3160, 0.02817],
+  ],
+  girls: [
+    [  0, +1.0000, 33.8787, 0.03496],
+    [  7, +1.0000, 34.5529, 0.03374],
+    [ 14, +1.0000, 35.2272, 0.03251],
+    [ 21, +1.0000, 35.8430, 0.03231],
+    [ 28, +1.0000, 36.3761, 0.03215],
+    [ 35, +1.0000, 36.8472, 0.03202],
+    [ 42, +1.0000, 37.2711, 0.03191],
+    [ 49, +1.0000, 37.6584, 0.03182],
+    [ 56, +1.0000, 38.0167, 0.03173],
+    [ 63, +1.0000, 38.3516, 0.03166],
+    [ 70, +1.0000, 38.6673, 0.03158],
+    [ 77, +1.0000, 38.9661, 0.03152],
+    [ 84, +1.0000, 39.2501, 0.03146],
+    [ 91, +1.0000, 39.5210, 0.03140],
+    [ 98, +1.0000, 39.7802, 0.03135],
+    [105, +1.0000, 40.0284, 0.03130],
+    [112, +1.0000, 40.2664, 0.03125],
+    [119, +1.0000, 40.4946, 0.03121],
+    [126, +1.0000, 40.7136, 0.03117],
+    [133, +1.0000, 40.9239, 0.03112],
+    [140, +1.0000, 41.1259, 0.03108],
+    [147, +1.0000, 41.3200, 0.03105],
+    [154, +1.0000, 41.5066, 0.03101],
+    [161, +1.0000, 41.6861, 0.03098],
+    [168, +1.0000, 41.8589, 0.03094],
+    [175, +1.0000, 42.0253, 0.03091],
+    [182, +1.0000, 42.1855, 0.03088],
   ],
 };
 
@@ -2586,6 +2927,14 @@ function needsEntryOn(entries, date) {
   if (hasDraftOnDate(entries, target)) return true;
   const due = noTpnEntryDueOn(entries);
   return !(due && target < due);
+}
+// Whether the lists ask this child for an entry on `date`. A record nobody can
+// order for (ruleSetKnown: an older child of สก., a parked record) is asked for
+// none, as entryGapsOf already reads it: a NEEDS ENTRY badge nobody can answer
+// would sit on the ward list every day. The Needs entry tile, the ward tiles,
+// the dashboard's count and the order-owed mark read this one rule.
+function entryAskedOf(p, entries, date) {
+  return ruleSetKnown(p) && needsEntryOn(entries, date);
 }
 // Yesterday's Need Entry holds the ward's new work (Pp, 2026-12-25: "ถ้าวันก่อนหน้า
 // ยังลง Need Entry ได้ไม่ครบวันถัดไปจะไม่สามารถเริ่มต้นเซสชันใดได้เลย"): while an infant
@@ -3102,8 +3451,9 @@ function currentWeight(patient, entries, asOfDol) {
 //      birth weight — so that is where this starts measuring.
 //
 //   2. **No reference past term.** ≥15 g/kg/d is a PRETERM target (ESPGHAN
-//      2022, intrauterine growth). Past 42 weeks PMA the Fenton reference this
-//      app carries stops (fenton.jsx GA_MAX, and the chart hides those points),
+//      2022, intrauterine growth). Past 42 weeks PMA the infant is past term
+//      (the chart still reads a centile there, on Fenton to 50 weeks and on
+//      WHO after, since 2026-12-27; neither gives a g/kg/d target),
 //      and a term infant growing a healthy ~20–30 g/day is well under 15 g/kg/d
 //      at 3 kg — so the same rule that false-alarmed in week one false-alarms
 //      again after term, from the opposite direction. Rather than grade against
@@ -3162,7 +3512,7 @@ function currentWeight(patient, entries, asOfDol) {
 // not-yet-above states also carry `bw`, and `atBirthWeight`: true when the
 // latest weight equals birth weight, false when it is below it. The Growth
 // chart's readout says "Weight at/below birth weight" from these.
-const PMA_REFERENCE_MAX = 42;            // Fenton 2025 stops here (fenton.jsx GA_MAX)
+const PMA_REFERENCE_MAX = 42;            // past term: the preterm g/kg/d target stops here (the chart's curves run on)
 const GROWTH_VEL_TARGET = 15;            // g/kg/d, ESPGHAN 2022 minimum
 const GROWTH_VEL_CRITICAL = 10;          // g/kg/d
 const REGAIN_EXPECTED_BY_DOL = 14;       // birth weight normally regained by ~DOL 7–14
@@ -3188,7 +3538,7 @@ function growthVelocity(patient, entries) {
   const pma = gaTotalDays(pmaShort(patient?.ga || 0, latest.dol)) / 7;
   if (patient?.ga && pma > PMA_REFERENCE_MAX) {
     return { status: "beyondReference", vel: null, days: 0, to: latest, pma,
-      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เกินช่วงอ้างอิง Fenton (${PMA_REFERENCE_MAX} สัปดาห์) และเป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้กับทารกครบกำหนด — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
+      reason: `PMA ${displayNum(pma, 1)} สัปดาห์ — เป้าหมาย ≥${GROWTH_VEL_TARGET} g/kg/d เป็นเป้าของทารกเกิดก่อนกำหนด ไม่ใช้หลัง PMA ${PMA_REFERENCE_MAX} สัปดาห์ (ครบกำหนด) — ระบบไม่ตัดสินอัตราการเจริญเติบโตในช่วงนี้` };
   }
 
   // Measure from the regain of birth weight, not from whatever row happens to
@@ -3569,18 +3919,42 @@ const WARDS = freezeWards([
     beds: [{ prefix: "NICU", count: 12 }, { prefix: "iso", rooms: [2, 2, 4] }], deadVolMl: NEWBORN_DEAD_VOL_ML },
   { key: "SCN", label: "SCN", sub: "SCN 1–30", stickerLabel: "9B1(SCN)",
     beds: [{ prefix: "SCN", count: 30 }], deadVolMl: NEWBORN_DEAD_VOL_ML },
-  // The first wards of สก. (Pp, 2026-12-25; beds 1–10 to start with). สก 6 and IPCCU are one ward, IPCCU's beds 1–4.
-  // `tpnPending`: the TPN room has not given
-  // the sticker label and dead space, so neither is guessed: the room cannot print the sticker, and a TPN order
-  // needs its dead space typed. Fill both and drop the flag when the room answers.
+  // The wards of สก. The first three on 2026-12-25 (Pp), the other eight on 2026-12-26 ("เปิดวอร์ด สก. อื่นๆ ให้หมดเลย").
+  // `tpnPending`: the TPN room has not given the sticker label and dead space, so neither is guessed: the room
+  // cannot print the sticker, and a TPN order needs its dead space typed. Fill both and drop the flag when the
+  // room answers.
   // `trialOnly`: "ห้อง TPN ยังไม่ได้ใช้ ในสก ตอนนี้แค่ให้ลองคำนวณ" (Pp, 2026-12-25). Drop it when the room starts taking the
   // ward's orders; an order saved before that stays a trial until it is Submitted again.
-  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G1 · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK15A", count: 10, bedLabel: "สก 15A" }], deadVolMl: null },
-  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–10 · IPCCU เตียง 1–4", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "SK6", count: 10, bedLabel: "สก 6" }, { prefix: "IPCCU", count: 4, bedLabel: "IPCCU" }], deadVolMl: null },
-  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–10", group: "สก", tpnPending: true, trialOnly: true,
-    stickerLabel: "", beds: [{ prefix: "PICU", count: 10, bedLabel: "PICU" }], deadVolMl: null },
+  // สก 15A is the former 15G2 and สก 15B the former 15G1 (Pp, 2026-12-27: "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม").
+  // Since 2026-12-29 the list is the one สก. sent with its registration form (Pp: "ตาม สก ทั้งหมด"): in its order,
+  // with สก CVT added, สก 14B read as "สก 14 (Ped Surgery)" (its key and its records keep SK14B), and beds 1–40 on
+  // every run, IPCCU and PICU too. สก 6 and IPCCU stay one ward; `pickLabel` is how each run reads in the form's
+  // Ward list. The server's copy of this table holds each run's `count` (since 2026-12-29, for _checkBedNumber) and no pickLabel.
+  { key: "SK6", label: "สก 6 / IPCCU", sub: "สก 6 เตียง 1–40 · IPCCU เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK6", count: 40, bedLabel: "สก 6", pickLabel: "สก 6 (สามัญ/พิเศษ)" },
+      { prefix: "IPCCU", count: 40, bedLabel: "IPCCU", pickLabel: "สก 6 (IPCCU)" }], deadVolMl: null },
+  { key: "SK14B", label: "สก 14 (Ped Surgery)", sub: "เดิม สก 14B · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK14B", count: 40, bedLabel: "สก 14" }], deadVolMl: null },
+  { key: "SK15A", label: "สก 15A", sub: "เดิม 15G2 เด็กโต · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15A", count: 40, bedLabel: "สก 15A" }], deadVolMl: null },
+  { key: "SK15B", label: "สก 15B", sub: "เดิม 15G1 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK15B", count: 40, bedLabel: "สก 15B" }], deadVolMl: null },
+  { key: "SK16A", label: "สก 16A", sub: "เดิม 18C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16A", count: 40, bedLabel: "สก 16A" }], deadVolMl: null },
+  { key: "SK16B", label: "สก 16B", sub: "Transplant · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK16B", count: 40, bedLabel: "สก 16B" }], deadVolMl: null },
+  { key: "SK17A", label: "สก 17A", sub: "เดิม 28B · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17A", count: 40, bedLabel: "สก 17A" }], deadVolMl: null },
+  { key: "SK17B", label: "สก 17B", sub: "เดิม 19C2 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK17B", count: 40, bedLabel: "สก 17B" }], deadVolMl: null },
+  { key: "SK18A", label: "สก 18A", sub: "เดิม 21C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18A", count: 40, bedLabel: "สก 18A" }], deadVolMl: null },
+  { key: "SK18B", label: "สก 18B", sub: "เดิม 19C1 · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SK18B", count: 40, bedLabel: "สก 18B" }], deadVolMl: null },
+  { key: "SKCVT", label: "สก CVT", sub: "เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "SKCVT", count: 40, bedLabel: "สก CVT" }], deadVolMl: null },
+  { key: "PICU", label: "PICU", sub: "ภส 18C · เตียง 1–40", group: "สก", tpnPending: true, trialOnly: true,
+    stickerLabel: "", beds: [{ prefix: "PICU", count: 40, bedLabel: "PICU" }], deadVolMl: null },
 ]);
 function freezeWards(rows) {
   return Object.freeze(rows.map(w => Object.freeze({
@@ -3591,7 +3965,8 @@ function freezeWards(rows) {
 // for a two-part "<room>-<bed>" label. The transfer dialog offers one button
 // per run, and the ward list and the TPN room sort beds by run.
 const WARD_BED_RUNS = Object.freeze(WARDS.flatMap(w => w.beds.map(r => Object.freeze({ prefix: r.prefix, ward: w.key, rooms: !!r.rooms,
-  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}) }))));
+  ...(r.bedLabel ? { bedLabel: r.bedLabel } : {}), ...(r.pickLabel ? { pickLabel: r.pickLabel } : {}),
+  ...(Number.isInteger(r.count) ? { count: r.count } : {}) }))));
 function bedRunOf(prefix) {
   const p = String(prefix || "").toLowerCase();
   return WARD_BED_RUNS.find(r => r.prefix.toLowerCase() === p) || null;
@@ -3691,9 +4066,10 @@ function wardGroup(bed) {
 // test/verify-rule-set.cjs compares the two.
 // ============================================================
 // The newborn age line (Pp, 2026-12-23): under 28 days, or born before 37 weeks and under 44+0 weeks PMA.
-// Older than that needs the older-child rules, which do not exist yet, so no such child may be registered on a
-// ward with a `group` (สก.). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs
-// keeps the same rule (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
+// Older than that needs the older-child rules, which do not exist yet, so no such child is registered as a newborn
+// record on a ward with a `group` (สก.): since 2026-12-29 the form there has a second mode for it (the older-child
+// block below). NICU and SCN keep taking them on the newborn rules, as before. gas-backend.gs keeps the same rule
+// (_pastNewbornLine) and refuses the registration; test/verify-sk-wards-1225.cjs compares them.
 const NEWBORN_LINE = Object.freeze({ ageDays: 28, termWk: 37, pmaDays: 44 * 7 });
 // null when the dates do not say.
 function pastNewbornLine(dob, onDate, ga) {
@@ -3707,10 +4083,105 @@ function pastNewbornLine(dob, onDate, ga) {
   }
   return true;
 }
-const OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+const OLDER_CHILD_MSG = "รายนี้พ้นช่วง newborn แล้ว ให้ลงทะเบียนด้วยฟอร์มเด็กโต ฟอร์ม Newborn รับเด็กอายุตอน admit ไม่ถึง 28 วัน ส่วนเด็กเกิดก่อน 37 สัปดาห์รับถ้า PMA ยังไม่ถึง 44 สัปดาห์";
 function olderChildStop(p) {
+  if (isOlderChild(p)) return "";   // registered from the older child's form, which has its own checks
   const ward = wardByKey(patientWard(p));
   return ward && ward.group && pastNewbornLine(p.dob, p.admissionDate, p.ga) === true ? OLDER_CHILD_MSG : "";
+}
+// ── Older children on สก.: registered, not yet ordered for (Pp, 2026-12-29: "เปิดลงทะเบียนก่อน") ──
+// สก. asked for its own registration form (2026-12-23, again 2026-12-29): weight, height and HC at the start, a date
+// of birth with the age in years and months, no GA and no multiples. A child registered from it is past the newborn
+// line and is stored under the set "paed". That set has no tables yet, so RULE_SETS below does not list it:
+// ruleSetKnown stays false for such a record, every patient page shows OLDER_CHILD_NOTICE in place of the newborn
+// screens, and gas-backend.gs refuses an order under it. The registry is the only place that holds the child.
+const OLDER_CHILD_SET = "paed";
+function isOlderChild(p) {
+  return String(p && p.ruleSet != null ? p.ruleSet : "").trim().toLowerCase() === OLDER_CHILD_SET;
+}
+const OLDER_CHILD_NOTICE = Object.freeze({
+  title: "ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้",
+  body: "รายนี้ลงทะเบียนไว้แล้ว ย้ายเตียงและ discharge ได้ตามปกติ ส่วน TPN ให้สั่งบนกระดาษไปก่อน จนกว่าจะเปิดใช้ชุดเกณฑ์เด็กโต",
+});
+// What the form refuses, from สก.'s sheet "tolerable values" of 2026-12-29: weight above 0 to 300 kg, height to
+// 250 cm, HC to 100 cm. They catch a slip of the hand or of the unit; they are no clinical target. The oldest date
+// of birth taken is ADMIT_DATE_MIN, as for every record. gas-backend.gs keeps the same three (PAED_LIMITS);
+// test/verify-sk-older-child-1229.cjs compares them.
+const OLDER_CHILD_LIMITS = Object.freeze({ weightKgMax: 300, heightCmMax: 250, hcCmMax: 100 });
+// Age in whole years and months on a date, by the calendar; null when the dates do not say.
+function ageYearsMonths(dob, onDate) {
+  const a = normalizeDateStr(dob), b = normalizeDateStr(onDate);
+  const days = daysBetweenDateStr(a, b);
+  if (days == null || days < 0) return null;
+  const [ay, am, ad] = a.split("-").map(Number);
+  const [by, bm, bd] = b.split("-").map(Number);
+  const months = (by - ay) * 12 + (bm - am) - (bd < ad ? 1 : 0);
+  return { years: Math.floor(months / 12), months: months % 12, days };
+}
+// "5 ปี 3 เดือน"; under one year the months alone, under one month the days. "" when the dates do not say.
+function ageLabel(dob, onDate) {
+  const a = ageYearsMonths(dob, onDate);
+  if (!a) return "";
+  return a.years > 0 ? `${a.years} ปี ${a.months} เดือน` : a.months > 0 ? `${a.months} เดือน` : `${a.days} วัน`;
+}
+// A record keeps every weight in grams, an older child's too; people read kilograms.
+function kgToGrams(kg) {
+  const n = Number(kg);
+  return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0;
+}
+function kgLabel(grams) {
+  const n = Number(grams);
+  return isFinite(n) && n > 0 ? String(Math.round(n) / 1000) : "—";
+}
+// The first thing wrong with an older child's form, in the words shown under it; "" when nothing is.
+// Height and HC may be left blank.
+function olderChildFormIssue(f) {
+  const L = OLDER_CHILD_LIMITS;
+  const kg = Number(f.weightKg);
+  if (!(kg > 0)) return "กรอก Weight at start (kg) ก่อนลงทะเบียน";
+  if (kg > L.weightKgMax) return `Weight at start ${f.weightKg} kg เกิน ${L.weightKgMax} kg ช่องนี้กรอกเป็นกิโลกรัม เช็กหน่วยอีกครั้ง`;
+  // A record erased under PDPA has no date of birth and takes none back (the server keeps the cell blank): its
+  // Edit asks for none, so the rest of the record can still be corrected.
+  if (!normalizeDateStr(f.dob) && f.dobErased) return cmIssue(f);
+  if (!normalizeDateStr(f.dob)) return "กรอก Date of birth ก่อนลงทะเบียน";
+  const age = ageYearsMonths(f.dob, f.admissionDate);
+  if (!age) return "Date of birth เป็นวันหลัง Admit date เช็กวันที่อีกครั้ง ปีต้องเป็น ค.ศ.";
+  if (age.days < NEWBORN_LINE.ageDays) return `อายุตอน admit ${age.days} วัน ยังไม่ถึง ${NEWBORN_LINE.ageDays} วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn`;
+  if (normalizeDateStr(f.dob) < ADMIT_DATE_MIN) return `ระบบยังไม่รับ Date of birth ก่อนปี ค.ศ. ${ADMIT_DATE_MIN.slice(0, 4)} ช่องนี้กรอกเป็นปี ค.ศ. เช็กปีเกิดอีกครั้ง`;
+  return cmIssue(f);
+}
+function cmIssue(f) {
+  const L = OLDER_CHILD_LIMITS;
+  const cm = (v, max, name) => (v === "" || v == null || Number(v) === 0 ? "" : !(Number(v) > 0) || Number(v) > max ? `${name} ${v} cm ต้องมากกว่า 0 และไม่เกิน ${max} cm เช็กตัวเลขอีกครั้ง` : "");
+  return cm(f.heightCm, L.heightCmMax, "Height at start") || cm(f.hcCm, L.hcCmMax, "HC at start");
+}
+// A record whose identifiers were erased under PDPA: the server marks the name cell (gas-backend.gs _isPdpaErased).
+function isPdpaErased(p) {
+  return String(p && p.name != null ? p.name : "").startsWith("[PDPA-erased");
+}
+// A synced record with no date of birth gets the one its admission row encodes (dobFromAdmission), so DOL has an
+// anchor. Never an older child: its first row is the start of the stay, not a birth, and the only such record
+// with no date of birth is an erased one, which then read "0 วัน" on its admission day (the cold reader, 2026-12-29).
+function withDerivedDob(p) {
+  if (!p || p.dob || isOlderChild(p)) return p;
+  const dob = dobFromAdmission(p);
+  return dob ? { ...p, dob } : p;
+}
+// The older child's form asks no GA, so it cannot tell the one child of 28 days or more who is still a newborn here:
+// born before 37 weeks and under 44+0 weeks PMA. From 28 days until 154 (44+0 weeks less 22+0, the lowest GA the
+// Newborn form takes) the form says so, and the person registering, who knows the GA, picks the form. A note and
+// no refusal (Vera, 2026-12-29). "" outside those days.
+function olderChildPretermNote(f) {
+  const age = ageYearsMonths(f.dob, f.admissionDate);
+  if (!age || age.days < NEWBORN_LINE.ageDays || age.days >= NEWBORN_LINE.pmaDays - 22 * 7) return "";
+  return `ถ้าเกิดก่อน ${NEWBORN_LINE.termWk} สัปดาห์ และ PMA ยังไม่ถึง ${NEWBORN_LINE.pmaDays / 7} สัปดาห์ ให้ใช้ฟอร์ม Newborn`;
+}
+// The runs of beds on the wards with a `group` that an account holds (every one when `wards` is no list), as
+// the form's Ward list reads them: a run's pickLabel, else its ward's label when it is the ward's only run.
+function groupBedRuns(wards) {
+  return WARDS.filter(w => w.group && (!Array.isArray(wards) || wards.includes(w.key)))
+    .flatMap(w => w.beds.map(r => ({ prefix: r.prefix, ward: w.key, count: r.count || 0,
+      label: r.pickLabel || (w.beds.length === 1 ? w.label : r.bedLabel || r.prefix) })));
 }
 const RULE_SETS = Object.freeze(["newborn"]);
 function ruleSetFor(patient) {
@@ -3923,6 +4394,62 @@ function growthSkipCovers(skip, dol, day) {
   if (Number(skip.dol) === Number(dol)) return true;
   const at = Date.parse(skip.at);
   return !!day && isFinite(at) && _BKK_DATE_FMT.format(new Date(at)) === day;
+}
+// True when a save the server wrote as a row of its own (res.revised) kept the
+// order's number: an I/O-only save, or Current weight corrected with the TPN as it
+// was (gas-backend.gs _ioOnlyRevision, _weightOnlyRevision). The ward is then told
+// the day was updated, not that a new version was made (Vera, 2026-12-27). A
+// backend that does not say which number it stored reads as a new version.
+// `replaced` is the row the save replaced, as the ward's log holds it.
+function savedSameOrder(replaced, res) {
+  const stored = Number(res && res.orderRev);
+  if (!(stored > 0) || !replaced) return false;
+  return stored === (Number(replaced.calcInput && replaced.calcInput.orderRev) || Number(replaced.revisionNumber) || 1);
+}
+
+// Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
+// "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). The order keeps the weight it
+// was dosed on (calcInput.tpnWtG), so no figure on it moves and it stays the same
+// version; gas-backend.gs _weightFixEntry decides, and this is the same reading
+// for the dialog. `closed`: this row cannot be corrected there at all (a draft, a
+// row from before tpnWtG or printedFigures, a stored reason for the weight line).
+// Otherwise `why` says what is wrong with the weight typed: not a whole number
+// of grams, outside TPN_WT_RANGE_G, the weight the order already has, or one
+// whose automatic TPN calc. weight (the larger of it and the birth weight) is
+// more than TPN_WT_MANUAL_MAX_DIFF from the dosed weight, where the Calculator
+// asks for a reason and makes a new version. `heldG` is the dosed weight when
+// it is kept as a typed one, 0 when it is the automatic weight anyway.
+const WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
+const WEIGHT_FIX_OPEN = "เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
+function weightFixCheck(patient, entry, newWtG) {
+  const ci = entry && entry.calcInput;
+  const closed = (why) => ({ ok: false, closed: true, why });
+  if (!entry || entry.carried || !entry.entryId) return closed(`แถวนี้ไม่ใช่ใบสั่ง`);
+  if (isDraftEntry(entry)) return closed(`ใบนี้ยังเป็น draft — ใส่น้ำหนักใน Calculator แล้ว Submit`);
+  const dosedG = Number(ci && ci.tpnWtG);
+  if (!ci || typeof ci !== "object" || !(dosedG > 0) || !ci.printedFigures || typeof ci.printedFigures !== "object") {
+    return closed(`ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — ${WEIGHT_FIX_OPEN}`);
+  }
+  const named = ci.critOverride && typeof ci.critOverride === "object" ? ci.critOverride.alerts : null;
+  if (named != null && (!Array.isArray(named) || named.includes(WEIGHT_LINE_TITLE))) {
+    return closed(`ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)`);
+  }
+  // A birth weight corrected since Submit moves the automatic weight, not the order's
+  // (Pp, 2026-12-30), so it does not close the row.
+  const bw = Number(patient && patient.bw) || 0;
+  const typed = typeof newWtG === "number" ? String(newWtG) : String(newWtG == null ? "" : newWtG).trim();
+  if (typed === "") return { ok: false, why: "", dosedG };
+  if (!/^\d+$/.test(typed)) return { ok: false, why: `Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)`, dosedG };
+  const wtG = Number(typed);
+  const [lo, hi] = TPN_WT_RANGE_G;
+  if (wtG < lo || wtG > hi) return { ok: false, why: `Current weight ${wtG} g อยู่นอกช่วง ${lo}–${hi} g — ตรวจว่าพิมพ์ถูกหลัก`, dosedG };
+  if (wtG === Number(ci.curWtG) && wtG === Number(entry.weight)) return { ok: false, why: `Current weight เท่าเดิม (${wtG} g) ไม่มีอะไรให้แก้`, dosedG };
+  const autoG = bw > 0 && wtG < bw ? bw : wtG;
+  if (autoG !== dosedG && Number((Math.abs(dosedG - autoG) / autoG).toPrecision(12)) > TPN_WT_MANUAL_MAX_DIFF) {
+    return { ok: false, far: true, dosedG, autoG,
+      why: `Current weight ${wtG} g ห่างจาก TPN calc. weight ${dosedG} g เกิน ${TPN_WT_MANUAL_MAX_DIFF * 100}% — เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)` };
+  }
+  return { ok: true, wtG, dosedG, autoG, heldG: autoG !== dosedG ? dosedG : 0 };
 }
 
 // What a patient's status reads as, on every screen. A blank status is Active,
@@ -4494,7 +5021,7 @@ window.NEOFEED_DATA = {
   // for by mistake alongside KCMH_STOCK; see the warning at its declaration.
   SALT_SOURCES_REFERENCE_ONLY: SALT_SOURCES,
   // Target systems (backward-compatible function API)
-  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
+  TARGETS, TPN_TARGETS, ENTERAL_TARGETS, EARLY_ACUTE, bornTerm: _bornTerm, isFullEn, fullEnReached, fullEnNeeds, FULL_EN_NEEDS_FRACTION,
   // mg per mmol (Na, K, Ca, P), for a page that converts between them
   EN_MG_PER_MMOL,
   // Comprehensive ESPGHAN reference object (for display panels)
@@ -4502,13 +5029,14 @@ window.NEOFEED_DATA = {
   // Growth charts
   FENTON_WEIGHT, FENTON_WEIGHT_GROWTH_LMS, FENTON_LENGTH_GROWTH_LMS, FENTON_HC_GROWTH_LMS,
   FENTON_LENGTH_BIRTH_LMS, FENTON_HC_BIRTH_LMS,
+  WHO_WEIGHT_LMS, WHO_LENGTH_LMS, WHO_HC_LMS,
   // Patient data (mock — replace with GAS fetch)
   MOCK_PATIENTS, MOCK_DAILY_LOG,
   // Utility functions
   rangeStatus, estimateOsmolarity, calcGIR, girToGPerKg, displayNum,
   // The ONE GIR grading — the Calculator and the Alerts page both call it, so
   // the same saved GIR can never be amber on one screen and red on the other.
-  girStatus, gradeNum, GIR_HARD_HI, KCAL_HARD_HI,
+  girStatus, gradeNum, GIR_HARD_HI,
   PROTEIN_HARD_HI, LIPID_IV_KCAL_PER_G, caPStatus, LIPID_IV_HARD_HI, K_IV_HARD_HI, NPE_IV_CRIT_LO, OSM_PERIPHERAL_MAX, DEX_PERIPHERAL_MAX_PCT,
   // Step 3's Lipid volume tap: the syringe to a whole mL, the dose from it;
   // both pumps' rates to 0.1 mL/hr and the hours they run; lipid g/kg/h on those
@@ -4520,7 +5048,7 @@ window.NEOFEED_DATA = {
   // The printed order at up to 115 %, shrunk a step at a time to one A4 page
   PRINT_FIT_STEPS, PRINT_AREA_MM, fitPrintSheet,
   // KCMH pharmacy stock strengths + the sheet's hard safety ceilings
-  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, ZN_BAG_MAX_MG_L, znTargetFor, znTopUp, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_HOLD_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
+  KCMH_STOCK, MAX_DEXTROSE_G_KG, K_BAG_MEQ_PER_L, kBagLimitsFor, LIPID_GKGH, MAX_ZN_MG_DAY, ZN_BAG_MAX_MG_L, ZN_TERM_DAYS, znTargetFor, znTopUp, TPN_WT_RANGE_G, TPN_WT_MANUAL_MAX_DIFF, TPN_WT_ASK_DIFF, MG_MG_PER_MEQ, MG_MEQ_HABIT_MG, GLYCO_NA_HABIT_MEQ, GLYCO_P_HABIT_MG, MEN_MAX_ML_KG, FULL_EN_ML_KG, NO_TPN_EN_MIN_ML_KG, noTpnEnMinPerKg, NO_TPN_PLAN_GAP_ML_KG,
   TPN_BOTTLE_MAX_ML, VIT_D_MAX_IU_DAY, HEPARIN_USUAL_MAX_U_ML, FIRST_DAYS_LAST_DOL, CAP_NO_P_GRACE_DOL,
   // Newborn units (every ward today): which amino-acid stock, what dead space a new order starts with
   RULE_SETS, ruleSetFor, ruleSetKnown, RULE_SET_TABLES, ruleTablesFor, isNewbornUnit, wardLabelsStartingAt, aaProductsFor, NEWBORN_DEAD_VOL_ML, defaultDeadVolFor, preparedVolFor, vitaminMlPerDay,
@@ -4536,7 +5064,7 @@ window.NEOFEED_DATA = {
   // instead of trusting the stored (snapshot, goes stale) `dol` column;
   // admissionDol is the admission day's DOL, from the anchor.
   liveDol, dolAtDate, entryDol, admissionDol, daysBetweenDateStr,
-  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers,
+  GROWTH_WEEKDAY, isGrowthDayBangkok, growthOnDol, growthSince, GROWTH_FRESH_DAYS, weeklyGrowthDue, weeklyGrowthMissing, growthDayHolds, growthSkipCovers, savedSameOrder, weightFixCheck,
   dobCredible, hasDolAnchor, dobFromAdmission, dobFromAdmitDol,
   // Growth-chart rows follow a corrected anchor (EditPatientModal)
   anchorShiftDays, moveGrowthRows,
@@ -4551,7 +5079,8 @@ window.NEOFEED_DATA = {
   growthVelocity, PMA_REFERENCE_MAX, GROWTH_VEL_TARGET, GROWTH_VEL_CRITICAL, REGAIN_EXPECTED_BY_DOL,
   GROWTH_VEL_MIN_DAYS, GROWTH_GAIN_OK_G_DAY, GROWTH_GAIN_OK_FROM_G,
   // The ward table (2026-11-22): every ward, its beds in runs, and a ward by key
-  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
+  WARDS, WARD_BED_RUNS, wardByKey, bedLabelOf, NEWBORN_LINE, pastNewbornLine, olderChildStop, OLDER_CHILD_MSG,
+  OLDER_CHILD_SET, isOlderChild, OLDER_CHILD_NOTICE, OLDER_CHILD_LIMITS, ageYearsMonths, ageLabel, kgToGrams, kgLabel, olderChildFormIssue, olderChildPretermNote, isPdpaErased, withDerivedDob, groupBedRuns, deadVolPending, trialWard, isTrialOrder, isRoomOrder,
   // Canonical bed label ("NICU 1-1"/"NICU-1" → "NICU 1"; iso keeps room-bed),
   // the one bed list, and the one-patient-per-bed occupancy helpers
   normalizeBed, BED_OPTIONS, bedWard, wardGroup, bedOccupancy, bedOccupant, bedBlocker, bedTakenMsg, nextFreeBed,
@@ -4573,7 +5102,7 @@ window.NEOFEED_DATA = {
   useTodayLocal,
   // Date coercion + Daily_Log normalization: the sheet can hand back `ts` as a
   // Date object, so never compare a raw entry.ts to a YYYY-MM-DD string
-  normalizeDateStr, normalizeLogEntries, normalizeLogMap, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, ENTRY_LOCK, entryLockGaps, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
+  normalizeDateStr, normalizeLogEntries, normalizeLogMap, entryAskedOf, hasLogOnDate, hasDraftOnDate, draftNeedsWeight, isDraftEntry, orderIsNoTpn, latestOrderIsNoTpn, NO_TPN_ENTRY_EVERY_DAYS, NO_TPN_FEEDS_LOW_TITLE, noTpnEntryDueOn, needsEntryOn, ENTRY_LOCK, entryLockGaps, orderHadTpn, drainEverEntered, orderCancelsTpn, orderPrints, previousFinalEntry, finalEntries,
   // The ward's TPN page (Pp, 2026-11-14 and 2026-11-15): who is listed and the care flags.
   WARD_TPN_RECENT_DAYS, PRETERM_GA_WK, WARD_AA_FLAG, WARD_LIPID_FLAG_DOL, PN_STOP_EN_ML_KG,
   isPretermGa, pnStopEnFor, countedEnPerKg, orderSubmittedAt, wardTpnRow, wardTpnRows,

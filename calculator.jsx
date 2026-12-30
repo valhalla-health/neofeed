@@ -318,6 +318,10 @@ const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แ�
 // a nurse's save, or the nurse changed more than I/O.
 // The "I/O ใช้น้ำหนักคำนวณ TPN" tick is I/O too (Pp, 2026-11-15).
 const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
+// The same, without the two weight boxes: what must still match when only Current weight
+// is corrected on a submitted order (weightOnlyByDoctorNow, Pp, 2026-12-27). Whether the
+// TPN calc. weight itself stayed is asked beside it, never read from this key.
+const orderKeyWithoutWeight = (inputs) => orderKeyWithoutIo({ ...inputs, curWtG: 0, tpnWtOverrideG: 0 });
 
 // Top insight 3 (stakeholder walk, 2026-11-07): an order held because NeoFeed's
 // calculation or the dosing weight moved since it was saved lists each figure
@@ -481,11 +485,11 @@ function savedAtLabelOf(at) {
 const isPendingEntryId = (id) => /^(local_)?tmp_/.test(String(id || ""));
 
 // The TPN dosing weight (g) a saved row was calculated with (UP-C2). Every
-// per-kg dose follows the dosing weight, and that weight can move without the
-// form changing: it floors at `patient.bw`, so correcting a birth weight
-// re-doses a reopened order that still looked "saved" and printed the new mL
-// under the old entry id. Rows saved from 2026-09-17 carry it as
-// calcInput.tpnWtG (exact). Older rows don't, so it is recovered only from
+// per-kg dose follows the dosing weight. Rows saved from 2026-09-17 carry it as
+// calcInput.tpnWtG (exact), and a submitted one stays on it whatever is
+// corrected later (orderWtG). Older rows don't, and the automatic weight they
+// reopen on floors at `patient.bw`, so a corrected birth weight re-doses them
+// with the form unchanged. Their weight is recovered only from
 // columns whose formula has not changed and depends on nothing but the dosing
 // weight: GIR (delivered dextrose g × 1000 ÷ 1440 ÷ kg) or EN mL/kg/d. No such
 // evidence → null → this rule never blocks (it holds a row back only when the
@@ -494,7 +498,7 @@ const isPendingEntryId = (id) => /^(local_)?tmp_/.test(String(id || ""));
 function savedDosingWeightOf(entry) {
   const ci = entry?.calcInput || {};
   const num = (v) => { const x = Number(v); return isFinite(x) ? x : 0; };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1000 / (1440 * gir) * 1000, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -965,15 +969,25 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;
   // The weight the last order was dosed on (Pp, 2026-12-24), set when a new
-  // order opens; null on a saved order, which keeps its own. It is used while
-  // Current weight is empty, and kept when today's automatic weight is more than
-  // D.TPN_WT_HOLD_DIFF away from it, until someone presses for today's. Inside
-  // that, today's is used, so a weight typed once no longer stays for good.
+  // order opens; not read on a submitted order, which keeps its own (orderWtG). Typing
+  // Current weight never moves the TPN calc. weight off it (the ward and Pp,
+  // 2026-12-30: "ไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ"): the form names both
+  // weights, and today's is used once someone presses for it. From 2026-12-24
+  // until then today's filled the box whenever it was within 10 %.
+  const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
   const [priorWt, setPriorWt] = useState(null);
-  const priorWtG = scratch ? 0 : priorWt?.g || 0;
+  const priorWtG = scratch || savedStatus === "submitted" ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
-  const priorIsFar = farFromPrior(holdDiff);
+  // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
+  // null = nothing saved from this form, or a legacy row with no evidence.
+  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact, typed }: typed is the TPN calc. weight box as saved
+  // A submitted order stays on the weight it was dosed on, as saved, whichever of
+  // Current weight and birth weight is corrected afterwards (Pp, 2026-12-30: "แก้ไข birth
+  // weight หรือ current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight"). Only the TPN calc.
+  // weight box moves it. A row from before that weight was recorded has none to keep.
+  // `orderTyped`: that weight as the order's own box held it, typed or 0 for automatic.
+  const orderWtG = savedStatus === "submitted" && savedDosingWt?.exact ? savedDosingWt.g : 0;
+  const orderTyped = orderWtG > 0 && savedDosingWt.typed === orderWtG ? orderWtG : 0;
   // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
   // weight only: a corrected Current weight is read by the rule again.
   const [todayTaken, setTodayTaken] = useState(false);
@@ -985,13 +999,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [wtAskClosed, setWtAskClosed] = useState(false);
   const takeToday = () => { setTpnWtOverrideG(autoWtG); setTodayTaken(true); setWtKeptFor(0); };
   const typeCurWt = (v) => {
-    if (todayTaken) { setTpnWtOverrideG(0); setTodayTaken(false); }
+    if (todayTaken) { setTpnWtOverrideG(orderTyped); setTodayTaken(false); }
     setWtKeptFor(0);
     setCurWtG(v);
   };
-  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const prefillWtG = orderWtG || priorWtG || autoWtG;
   const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
-  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const tpnWtHeld = holdDiff !== 0 && wtG === priorWtG;
+  const tpnWtAsOrdered = !tpnWtHeld && orderWtG > 0 && wtG === orderWtG;
   const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
   const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
   const wtBoxFocus = {
@@ -1355,7 +1370,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
   // "draft" | "submitted" | null (nothing saved yet). A draft cannot print or
   // copy until it is completed and Submitted (D.isDraftEntry — Praew, 2026-09-23).
-  const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
   // Whose order the row is (lower-case email), for N1's rule on someone else's
   // draft: calcInput.orderBy, which the server stamps on every save but a nurse's
   // I/O-only one (gas-backend.gs _orderByOf), else the row's last saver.
@@ -1373,6 +1387,39 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // and whether it already replaced a submitted order that did
   // (calcInput.replacesTpn). See replacesTpn below.
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  // ── The milk is looked at before a feeds-only order is Submitted (Pp, 2026-12-27) ──
+  // A new order after a No TPN one opens with yesterday's feeds already in Step
+  // 2, which is folded: a junior typed the weight in Step 1, pressed Submit, and
+  // Needs entry closed on feeds nobody had looked at. So on an order with "No
+  // TPN" ticked, Step 2 opens by itself and Submit waits for its "เช็กนมแล้ว"
+  // tick (CR-NO-TPN-MILK-CHECK, a stop; a draft may be kept). It is asked of an
+  // order not yet Submitted, and of a Submitted order with TPN that is being
+  // revised to No TPN, the day milk becomes all the infant is given (Vera). A
+  // Submitted feeds-only order revised was ticked when it was ordered, and is
+  // not asked again. The tick is for the figures on screen: a new weight, which
+  // moves every mL/kg/d, a feed changed after it, or a restored draft takes it
+  // off. It is asked on this screen only and saved nowhere, so a draft reopened
+  // asks again. Not the quick calc, not Center Point (noTpnOn is never on
+  // there), not a nurse account, which cannot Submit.
+  const [milkChecked, setMilkChecked] = useState(false);
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
+  const milkUnchecked = milkCheckDue && !milkChecked;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — เช็กนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  // Step 2 open, and its tick on screen: from the red line beside Submit.
+  const showMilkCheck = () => {
+    setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      el.focus();
+    }, 0);
+  };
+  React.useEffect(() => { setMilkChecked(false); },
+    [curWtG, wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]);
+  React.useEffect(() => {
+    if (milkCheckDue) setOpenSteps(prev => (prev.has(5) ? prev : new Set(prev).add(5)));
+  }, [milkCheckDue]);
   // Whether the saved order is a trial (D.isTrialOrder).
   const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
   // Whether the TPN room holds it (D.isRoomOrder).
@@ -1443,6 +1490,20 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedKey, setSavedKey] = useState(null);
   // The same, without Intake/Output (orderKeyWithoutIo): what a nurse may not change (N1).
   const [savedOrderKey, setSavedOrderKey] = useState(null);
+  // The same, without the two weight boxes too (orderKeyWithoutWeight).
+  const [savedNoWtKey, setSavedNoWtKey] = useState(null);
+  // The DOL the saved row carries (column C and calcInput.dol, which gas-backend.gs both
+  // compares), null when the two differ or there is none. The DOL is worked out live, so a
+  // date of birth or admission corrected after Submit moves it, and the next save is then
+  // a new version (Vera, 2026-12-27).
+  const dolOfRow = (e) => {
+    const c = e?.calcInput?.dol;
+    return c != null && c !== "" && isFinite(Number(c)) && Number(e.dol) === Number(c) ? Number(c) : null;
+  };
+  const [savedDol, setSavedDol] = useState(null);
+  // The number the server stored for a save this form sent as the same order, when it is
+  // another one (an older backend, a row that moved): the doctor phones the room after all.
+  const [storedAsNew, setStoredAsNew] = useState(null);
   // Fingerprint right after prefill, with an untouched ioInput blanked — so
   // the auto-tracking Input figure never counts as the user having typed.
   const [prefillKey, setPrefillKey] = useState(null);
@@ -1461,9 +1522,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [critReasonTyped, setCritReasonTyped] = useState("");
   const [growthReasonTyped, setGrowthReasonTyped] = useState("");
   const [draftOffer, setDraftOffer] = useState(null); // this user's unsaved draft for this order
-  // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
-  // null = nothing saved from this form, or a legacy row with no evidence.
-  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact }
   // The CONSTANTS_VERSION the saved row was computed with — see
   // D.savedCalcVersionOf. null = nothing saved from this form, or a row saved
   // before 2026-09-18 (held by calcMoved until it is saved again).
@@ -1493,15 +1551,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
     return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
   };
-  // A kept draft put back on the form, told how its weight stood: the last
-  // order's weight held (stored as if typed), or today's taken over the hold
-  // (stored as 0). Both would otherwise reopen as something else.
-  const draftWeights = (src, prior) => {
+  // A kept draft put back on the form with the weight it was worked on
+  // (`tpnWtG`), whatever Current weight, birth weight or the row under it is now.
+  // `keptG` is the weight the form stands on by itself (the last order's, or this
+  // submitted order's) and `keptTyped` what its box holds then. A stored 0 says
+  // only "the automatic one that day" (Vera, 2026-12-30). A browser draft from
+  // before that day has no tpnWtG: typed, or else the automatic weight.
+  const draftWeights = (src, keptG, keptTyped = 0) => {
     const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
-    const auto = bwG > 0 && cur < bwG ? bwG : cur;
-    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
-    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
-    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+    if (!(keptG > 0) || !(cur > 0)) return { ...src, tpnWtOverrideG: typed };
+    const auto = Math.max(cur, bwG), used = Number(src.tpnWtG) || typed || auto;
+    return used === keptG ? { ...src, tpnWtOverrideG: keptTyped } : { ...src, tpnWtOverrideG: used, todayTaken: used === auto };
   };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
@@ -1657,7 +1717,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // No route, as on an infant's first order (D13, stakeholder walk 2026-11-07):
       // a source with no route key reads as the old default, Central.
       applyCalcInput({ deadVol_mL: D.defaultDeadVolFor(null), route: null }, 0, false, 0);
-      setSavedKey(null); setSavedOrderKey(null);
+      setSavedKey(null); setSavedOrderKey(null); setSavedNoWtKey(null); setSavedDol(null); setStoredAsNew(null);
       setPrefilledFrom(null);
       setDraftOffer(null);
       return;
@@ -1737,17 +1797,18 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       // since, on its own day; with none its box is still empty.
       const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
       setPriorWt(prior);
-      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior.g);
       if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find(m => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
       }
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
-      setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n));
+      setSavedKey(calcInputKey(n)); setSavedOrderKey(orderKeyWithoutIo(n)); setSavedNoWtKey(orderKeyWithoutWeight(n));
+      setSavedDol(dolOfRow(editEntry)); setStoredAsNew(null);
       setPrefilledFrom(null);
       return;
     }
-    setSavedKey(null); setSavedOrderKey(null);
+    setSavedKey(null); setSavedOrderKey(null); setSavedNoWtKey(null); setSavedDol(null); setStoredAsNew(null);
 
     // Intake / Output is measured bedside for ONE day. A new order borrows
     // yesterday's plan, never yesterday's urine output or drain: carried over,
@@ -1891,11 +1952,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // (PR #57 review, finding 1). CP holds unsaved work in the open page only.
   // Each draft records who typed it (SEC-F3) and which saved version of the
   // row it was typed on top of (UP-C10) — see the prefill effect.
-  const writeDraft = (inputs) => {
+  const writeDraft = (inputs, inUseG = wtG) => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
     try {
       localStorage.setItem(draftStorageKey(patient.sessionId, orderDateKey),
-        JSON.stringify({ ...inputs, dol, savedAt: new Date().toISOString(),
+        JSON.stringify({ ...inputs, tpnWtG: inUseG, dol, savedAt: new Date().toISOString(),
           by: draftOwner, baseLastModified: savedLastModified || null }));
     } catch {}
   };
@@ -1928,18 +1989,19 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // "filled from" note goes, and the record is offered again (D4).
     setNursingApplied(null);
     // Typed before the infant was weighed: keep the weight now in the box.
-    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt)
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, orderWtG || priorWtG, orderTyped)
       : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
+    // The feeds on the form are now the draft's: the milk is ticked again (Vera).
+    setMilkChecked(false);
     // Rebase the draft onto the version now open (UP-C10). This form already
     // holds that row's lastModified, so the next Save is an ordinary edit of
     // it — the user saw the conflict, reloaded and chose to carry on — rather
     // than another conflict against the stamp the draft was first typed on.
-    // The last order's weight, when it is the one held, is stored as typed: a 0
-    // beside a weight that far off reads back as "today's was taken" (draftWeights).
-    const nAutoG = Math.max(n.curWtG, bwG);
-    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
-    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
+    // The weight goes back as the one in use, typed or not (draftWeights).
+    const nWtG = n.tpnWtOverrideG || orderWtG || priorWtG || Math.max(n.curWtG, bwG);
+    const nHeld = n.curWtG > 0 && nWtG !== Math.max(n.curWtG, bwG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? nWtG : n.tpnWtOverrideG }, nWtG);
     setDraftOffer(null);
   };
 
@@ -2265,7 +2327,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const dexGPerKg = dexG / wtKg;                                             // vs D.MAX_DEXTROSE_G_KG
     const kMeqPerL  = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1000) : 0;  // vs D.kBagLimitsFor(route)
 
-    const osmIn = {   // returned too: Step 3's osmolarity working shows these inputs (NF-12)
+    const osmIn = {   // returned too: the TPN room's sticker reads its aaPct (stickerFigures)
       dexPct,
       aaPct:      aaG > 0 && totalTPN_mL > 0 ? aaG / totalTPN_mL * 100 : 0,
       naMeqPerL:  totalTPN_mL > 0 ? naKg    * wtKg / (totalTPN_mL / 1000) : 0,
@@ -2389,8 +2451,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;
   const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);   // wtG already floors at bw; pass bw so the tier does too (Fanaroff Table 96.1, by weight only)
   const tGir   = RT.TARGETS.gir();                         // [2.5, 12] display range
-  const tPro   = T.protein(dol);
-  const tKcal  = T.kcal(dol);
+  const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);   // by day and term or preterm; grades nothing
+  const tPro   = T.protein(dol, wtG, patient?.bw, patient?.ga);   // term by GA at birth (Pp, 2026-12-25)
+  const tKcal  = T.kcal(dol, wtG, patient?.bw, patient?.ga);   // term by GA at birth (Pp, 2026-12-25)
   const tLip   = T.lipid(dol);
   // Phase-aware electrolyte targets (updated ESPGHAN 2018 + 2022). The PN rows
   // also take the weight group (Jochum 2018 < 1500 g), on the fluid tier's
@@ -2404,12 +2467,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // term 1.0–1.7 on every day (Pp, 2026-12-25). This comment
   // said "ESPGHAN 2018 molar 0.8–1.3" until 2026-11-20 (Q7); the guideline does not.
   const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
-  // PN zinc: the target of an infant born preterm (null for term, with no weight or
-  // bag, and once the enteral targets apply), what the order gives per kg, the ZnSO₄
+  // PN zinc: the target of an infant born preterm, the term row from PMA 37 weeks (null
+  // for a term birth, with no weight or bag, and once the enteral targets apply), what the order gives per kg, the ZnSO₄
   // that would reach it, and the bag's concentration, now and after the button.
-  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(wtG, patient?.bw, patient?.ga) : null;
+  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(dol, wtG, patient?.bw, patient?.ga) : null;
   const znPerKgTotal = calc.wtKg > 0 ? D.gradeNum(calc.znTotal_mg / calc.wtKg) : 0;
   const znAdd = tZn ? D.znTopUp(tZn, calc.znPeditrace_mg / calc.wtKg, znPerKgTotal) : 0;
+  const znTermRow = !!tZn && tZn[0] === tZn[1]; // one figure, 0.25: past PMA 37 weeks
+  const znGoal = tZn ? (znTermRow ? String(tZn[0]) : tZn.join("–")) : "";
   const znLow = !!tZn && znPerKgTotal < tZn[0];
   const znHigh = !!tZn && znPerKgTotal > tZn[1];
   const znMgPerL = totalTPN_mL > 0 ? D.gradeNum(calc.znTotal_mg / totalTPN_mL * 1000) : 0;
@@ -2453,9 +2518,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const proStatusAt = (v) => D.rangeStatus(v, tPro, PRO_HARD);
   const sGir = girStatusAt(calc.gir);
   const sPro = proStatusAt(calc.proteinKg);
-  // Energy: amber outside the phase band, red above 160 (D.KCAL_HARD_HI —
-  // ESPGHAN 2022: 140–160 only for suboptimal growth, never above 160).
-  const kcalStatusAt = (v) => D.rangeStatus(v, tKcal, { hardHi: D.KCAL_HARD_HI });
+  // Energy: amber outside the phase band, never red (Pp, 2026-12-25).
+  const kcalStatusAt = (v) => D.rangeStatus(v, tKcal);
   const sKcal = kcalStatusAt(calc.kcalKg);
   // Lipid, K and NPE:AA tiles show the TOTAL (TPN + EN) against the active
   // target band only; their hard limits are judged on the IV portion further
@@ -2732,6 +2796,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // never hears of it (verify-clinical-rules.cjs checks the IDs).
   const submitStops = [
     [tpnWtOutOfRange, "CR-WT-RANGE"], [routeMissing, "CR-ROUTE-REQUIRED"], [noTpnUnticked, "CR-NO-TPN-TICK"],
+    [milkUnchecked, "CR-NO-TPN-MILK-CHECK"],
     [zeroVolumeBag, "CR-BAG-NO-VOLUME"], [kOverMax, "CR-K-BAG-MAX"],
     [bagOverBottle, "CR-BOTTLE-MAX"], [stockAtZeroMl, "CR-STOCK-ZERO"],
     [bagOverfull, "CR-BAG-OVERFULL"],
@@ -2741,7 +2806,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
 
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : tpnWtAsOrdered ? "kept from this order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   // GIR and dextrose g/kg/d are one figure in two units (g/kg/d = GIR × 1.44),
   // so one red line carries both (Pp, 2026-11-14). Until then a second line,
   // "Dextrose over KCMH max", fired on every order above 17.3 g/kg/d, which is
@@ -2770,7 +2835,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // An amber tile raises no line since 2026-12-18 (Pp): the tile's own colour says it.
   };
   pushTile(sPro,  "Protein",   calc.proteinKg,        1, tPro,  "g/kg/d",    `above the ${D.PROTEIN_HARD_HI} g/kg/d hard limit`);
-  pushTile(sKcal, "Energy",    calc.kcalKg,           0, tKcal, "kcal/kg/d");
   // One line per nutrient: an IV hard-limit breach replaces the tile's own
   // off-target line (its body carries the total too), as the single critical
   // alert did before the split.
@@ -2941,8 +3005,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // (review 2026-09-17):
   //  • UP-C9  a row still under its optimistic tmp_ id is not saved at all;
   //  • UP-C3  a bag with ingredients and no volume cannot be compounded;
-  //  • UP-C2  the dosing weight moved after the save (a corrected birth
-  //           weight re-doses every mL while the inputs stay identical);
+  //  • UP-C2  the dosing weight moved after the save (since 2026-12-30 only on a
+  //           row that never recorded it: a corrected birth weight re-doses it);
   //  • UP-C6  a critical alert on screen that the saved override reason does
   //           not name — a legacy row, or one saved before the alert existed;
   //  • 2026-09-18 (review, finding 1) the calculation changed after the save.
@@ -3028,7 +3092,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // for no tick and prints no acknowledgement box (Pp, 2026-12-01: "ไม่ต้องติ๊กก่อน
   // พิมพ์"; from 2026-11-12 it counted too, and the box printed on ordinary orders).
   // It stays red on the Calculator. Nor do the red lines marked `noPrintAck` (Pp,
-  // 2026-12-01: GIR critically high, Potassium, Protein, Energy, Lipid, Zinc, Ca:P
+  // 2026-12-01: GIR critically high, Potassium, Protein, Lipid, Zinc, Ca:P
   // with no P, Magnesium below 1 mg/kg/d, No TPN feeds low; since 2026-12-18 also Amino
   // acid not ordered, MEN above trophic volume, No TPN feeds well below the plan and
   // Heparin above the usual dose): Submit still asks for
@@ -3119,13 +3183,35 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // stored row): the same order, on the same constants. Its critical values
   // were confirmed when it was ordered, so the stored confirmation stands, as
   // on a nurse's I/O save; asking again would make it a new version (Vera).
-  const sameOrderByDoctorNow = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published)
-    && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey && savedCalcVersion === D.CONSTANTS_VERSION
+  const submittedAsDosed = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published)
+    && savedCalcVersion === D.CONSTANTS_VERSION
     // The dosing weight moved after the save (a corrected birth weight): every per-kg figure is
     // re-dosed while the inputs stay the same, so it is a new order and its critical values are
     // asked again (code review, 2026-11-19: the old reason went out beside a GIR nobody confirmed).
     && !dosingWeightChanged
     && uncoveredCritical.length === 0;
+  const ioOnlyByDoctorNow = submittedAsDosed && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey;
+  // Current weight corrected on a submitted order, and the TPN is the same (Pp, 2026-12-27:
+  // "ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision"): the same order too. Only while the TPN calc.
+  // weight is exactly the one the order was dosed on (an order that recorded it), so every
+  // per-kg figure and every mL is as submitted: the infant is still below birth weight, or
+  // the weight the order was dosed on stands in the TPN calc. weight box. Nothing else may
+  // differ, the DOL must be the one the row was saved on (savedDol), and the red lines must be the
+  // ones the stored reason names, no more (uncoveredCritical) and no fewer. Never with "TPN calc. weight far from automatic" on screen: its title stays while
+  // its gap moves with Current weight, so a reason given for 23 % would stand for 51 % (Vera,
+  // 2026-12-27). Any other change of weight re-doses the bag and is a new version, as before.
+  // A nurse account changes I/O only (N1). gas-backend.gs _weightOnlyRevision asks the same.
+  const reasonTitlesNow = alerts.filter(a => a.level === "crit" && !a.noReason).map(a => a.title);
+  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow
+    && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey
+    && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar
+    && savedDol !== null && Number(dol) === savedDol
+    && (critOverride?.alerts || []).every(t => reasonTitlesNow.includes(t));
+  const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
+  // Monday's reason given in this visit and not stored with the order yet: handleSave
+  // counts it as a new version (growthSkipUnsaved), so the save panel must not say the
+  // order keeps its number (Vera, 2026-12-27).
+  const growthSkipPending = !!growthSkipShown && growthSkipShown !== savedGrowthSkip;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter(a => a.level === "crit" && !a.noReason);
   // A reason typed for some red lines does not confirm a line that appears after it:
   // the box empties when a new line joins (Vera on PR #314).
@@ -3466,6 +3552,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
       showToast(noTpnUntickedText, "error");
       return;
     }
+    // ── A feeds-only order whose milk nobody ticked (Pp, 2026-12-27) — see milkCheckDue ──
+    if (!asDraft && milkUnchecked) {
+      showToast(milkCheckText, "error");
+      showMilkCheck();
+      return;
+    }
     // A row still under its optimistic tmp_ id does not exist on the server
     // yet — an update would target an id no row has (UP-C9).
     if (pendingSave) {
@@ -3561,13 +3653,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     const keyAtSave = formKey;
     // A nurse's save on an order another account owns: by now it is I/O only.
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
+    // A doctor's save that keeps a saved order's number: it stays its author's, at its Submit time.
+    const sameOrderOnSaved = ioOnlyByDoctor && !!savedEntryId && !!savedSaver && !(savedTrial && !trialOrder);
     // The order's next revision, as the server will count it (gas-backend.gs
     // orderRevNext): a submitted order is revised, a draft keeps its number. The
     // server's stamp is what is stored; this keeps the ward's copy right until the
     // next sync.
     const nextOrderRev = !savedEntryId || (savedTrial && !trialOrder) ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
+    const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;   // what every dose on this save was computed from (UP-C2)
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtOverrideG };
     // Center Point saves pass the same required-field gate and F1 stop above.
     // The F1 override goes with the order: CP's snapshot carries it to CP's
     // review and print, as the prompt promises (PR #57 review, finding 3).
@@ -3580,7 +3676,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           critOverride:override});
         setSavedEntryId(result.sourceRecordId);setSavedLastModified(result.recordedAt);
         // What CP now holds is what was on the form when Save was pressed.
-        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setCritOverride(override);setSavedDosingWt({ g: dosingWtAtSave, exact: true });setSavedCalcVersion(D.CONSTANTS_VERSION);
+        setSavedKey(keyAtSave);setSavedOrderKey(orderKeyAtSave);setSavedNoWtKey(noWtKeyAtSave);setCritOverride(override);setSavedDosingWt(savedWtRecord);setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) { centerPoint.failed?.(error);showToast('บันทึกไป Center Point ไม่สำเร็จ กรุณาตรวจสถานะและลองใหม่','error'); }
       finally { setSaving(false); }
       return;
@@ -3649,12 +3745,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         // later release that moves one can say which (heldFigureChanges). Not an
         // input either.
         printedFigures: printedFiguresOf(printedFigureInput),
-        // Whose order this stays, on a nurse's I/O-only save: the server writes the
-        // stored values whatever is sent; these keep the ward's copy right until the
-        // next sync. Not inputs.
-        ...(ioOnlyOnOthers
+        // Whose order this stays, on a nurse's I/O-only save, and on a doctor's save
+        // that keeps the order's number (sameOrderOnSaved: I/O, or Current weight with
+        // the TPN as it was; Vera, 2026-12-27): the server writes the stored values
+        // whatever is sent; these keep the ward's copy right until the next sync.
+        // Not inputs.
+        ...(ioOnlyOnOthers || sameOrderOnSaved
           ? { orderBy: savedSaver === "(unknown)" ? String(editEntry?.submittedBy || "").toLowerCase() : savedSaver,
-              orderRev: savedMeta?.revision || 1, orderAt: savedMeta?.at || "" }
+              orderRev: ioOnlyOnOthers ? savedMeta?.revision || 1 : nextOrderRev, orderAt: savedMeta?.at || "" }
           : { orderRev: nextOrderRev }),
         ...(figures ? { printJsonV: figures.v } : {}),
         // replacesTpn: this row replaces a submitted order of its day that had
@@ -3720,20 +3818,22 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     }
     setSavedLastModified(res.lastModified);
     setSavedStatus(asDraft ? "draft" : "submitted");
-    // A nurse's save on another account's draft was I/O only: it stays theirs.
-    setSavedSaver(prev => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
+    // A nurse's save on another account's draft was I/O only: it stays theirs. So does an
+    // order whose number a doctor's save kept, unless the server stored another number.
+    const sameOrderKept = sameOrderOnSaved && (Number(res.orderRev) > 0 ? Number(res.orderRev) === (savedMeta?.revision || 1) : true);
+    setSavedSaver(prev => (nurseIoOnly || sameOrderKept) && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
     setSavedTrial(D.isTrialOrder(sent)); setSavedAtRoom(D.isRoomOrder(sent));
     // What was just saved is what may now be printed — the inputs as they
     // were when Save was pressed, not whatever was typed while it ran.
-    setSavedKey(keyAtSave); setSavedOrderKey(orderKeyAtSave);
+    setSavedKey(keyAtSave); setSavedOrderKey(orderKeyAtSave); setSavedNoWtKey(noWtKeyAtSave); setSavedDol(Number(dol));
     // Her I/O save wrote the stored order back: whatever held it still does.
     if (!ioOnlyOnOthers) {
       setCritOverride(override);
       setSavedGrowthSkip(growthSkipSent);
       setCritReasonTyped(""); setGrowthReasonTyped("");
-      setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+      setSavedDosingWt(savedWtRecord);
       setSavedCalcVersion(D.CONSTANTS_VERSION);
       setSavedFiguresV(figures ? figures.v : null);
     }
@@ -3743,6 +3843,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // not, and then the guess above stands. A number that moved is a new
     // version, whoever's save it was meant to be (Vera, 2026-11-15).
     const storedRev = Number(res.orderRev) > 0 ? Number(res.orderRev) : null;
+    setStoredAsNew(sameOrderOnSaved && storedRev != null && storedRev !== (savedMeta?.revision || 1) ? storedRev : null);
     const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId && !(savedTrial && !trialOrder) : (ioOnlyOnOthers || ioOnlyByDoctor);
     if (!keptRev) setSavedMeta({
       by: userLabel || "",
@@ -4015,16 +4116,16 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 a number that merely matched it once. */}
             <div className="s1-tpnwt" {...wtBoxFocus}><NumField label="TPN calc. weight" unit="g" value={wtG} step={5}
               key={`${formIdentity}·tpnWtG`} name="tpnWtG" required seedZero={seedsZero("tpnWtG")} onBlankChange={reportBlank}
-              onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? 0 : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
+              onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? orderTyped : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
               hint={tpnWtHeld ? <span className="one-line">= น้ำหนักที่ใช้คิดครั้งก่อน{priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}</span>
-                : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
+                : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
                 : usingBirthWeight ? "= birth weight (not yet regained)"
                 : wtG > 0 ? <span className="one-line">{weightSourceHint}</span> : "—"} /></div>
           </div>
           {tpnWtHeld && (
             <div className="tpn-wt-held" role="status" style={{ marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 }}>
               <span>
-                {autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`} <span className="num" style={{ fontWeight: 600 }}>{fmt(autoWtG, 0)}</span> g {holdDiff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน {fmt(Math.abs(holdDiff) * 100, 0)}% ตอนนี้ยังคิดจาก <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g {holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้"}{heldName}
+                {autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`} <span className="num" style={{ fontWeight: 600 }}>{fmt(autoWtG, 0)}</span> g {holdDiff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน {Math.abs(holdDiff) < 0.01 ? "ไม่ถึง 1" : fmt(Math.abs(holdDiff) * 100, 0)}% ตอนนี้ยังคิดจาก <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g {holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้"}{heldName}
               </span>
               <button className="btn" style={{ fontSize: 12, padding: "3px 10px" }}
                 onClick={takeToday}>ใช้{heldName} {fmt(autoWtG, 0)} g</button>
@@ -4033,11 +4134,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           {tpnWtManual && !tpnWtHeld && (
             <div className="tpn-wt-manual" style={{ marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span>
-                TPN calc. weight ถูกแก้เป็น <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g — ทุก dose/target
+                TPN calc. weight {tpnWtAsOrdered ? "คงไว้ที่" : "ถูกแก้เป็น"} <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g — ทุก dose/target
                 ด้านล่างคิดจากค่านี้ (อัตโนมัติ = {fmt(automaticWtG, 0)} g)
               </span>
               <button className="btn" style={{ fontSize: 11.5, padding: "3px 10px" }}
-                onClick={() => { if (prefillWtG === automaticWtG) setTpnWtOverrideG(0); else takeToday(); }}>ใช้ค่าอัตโนมัติ</button>
+                onClick={() => { if (prefillWtG === automaticWtG) setTpnWtOverrideG(orderTyped); else takeToday(); }}>ใช้ค่าอัตโนมัติ</button>
             </div>
           )}
         </div></StepBody>
@@ -4137,6 +4238,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
         <div className="card-h clickable" onClick={() => toggleStep(5)}>
           <Icon name="milk" size={14} color="var(--brand)" />
           Step 2 · Enteral feeding
+          {milkUnchecked && !openSteps.has(5) && <span className="step-summary-chip milk-unchecked-chip" style={{ color: "var(--warn)" }}>ยังไม่ได้เช็กนม</span>}
           {!openSteps.has(5) && calc.enVolPerKg > 0 && (
             <div className="step-summary">
               <span className="step-summary-chip">{fmt(calc.enVolPerKg, 0)} mL/kg/d</span>
@@ -4279,6 +4381,22 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               }
             </div>
           </TwoCol>
+          {/* A feeds-only order: Submit waits for this tick (milkCheckDue). */}
+          {milkCheckDue && (
+            <label className="chk-label milk-check" style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 12, padding: "12px 14px", minHeight: 44,
+              borderRadius: 8, cursor: "pointer", fontSize: 13, lineHeight: 1.5,
+              border: `1px solid ${milkChecked ? "var(--line)" : "var(--warn-line)"}`, background: milkChecked ? "var(--bg-2)" : "var(--warn-bg)" }}>
+              <input id="milk-check-input" type="checkbox" checked={milkChecked} onChange={(e) => setMilkChecked(e.target.checked)}
+                style={{ marginTop: 2, width: 20, height: 20, flexShrink: 0 }} />
+              <span>
+                <strong>เช็กนมแล้ว</strong>
+                <span style={{ display: "block", fontSize: 12, color: "var(--ink-2)" }}>
+                  ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้
+                  <span style={{ display: "block" }}>รวม {fmt(calc.enVolPerKg, 0)} mL/kg/d</span>
+                </span>
+              </span>
+            </label>
+          )}
         </div></StepBody>
       </div>
 
@@ -4456,8 +4574,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                         readout's edge, 2026-09-25 phone sweep). */}
                     {fmt(calc.gir,1)}<wbr /><span style={{ fontSize:11, color:"var(--ink-3)", marginLeft:4, fontWeight:400 }}>mg/kg/min</span>
                   </div>
-                  <Meter value={calc.gir||0} target={tGir} max={16} optimal={RT.TARGETS.girTarget()} statusAt={girStatusAt} />
-                  <div style={{ fontSize:10, color:"var(--ink-3)", marginTop:2 }}>target {RT.TARGETS.girTarget().join("–")} · max {D.GIR_HARD_HI}</div>
+                  <Meter value={calc.gir||0} target={tGir} max={16} optimal={tGirAim} statusAt={girStatusAt} />
+                  <div style={{ fontSize:10, color:"var(--ink-3)", marginTop:2 }}>target {tGirAim.join("–")} · max {D.GIR_HARD_HI}</div>
                 </div>
               </div>
 
@@ -4629,8 +4747,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               นม MEN (trophic) <span className="num">{fmt(calc.enVolPerKg, 0)}</span> mL/kg/d ไม่นับในค่ารวม — Energy, Protein, Lipid ด้านบน และ Na K Ca P ใน Step 4
             </div>
           )}
-          {calc.wtKg > 0 && <ShowWorking calc={calc} route={route} wtG={wtG} dol={dol} dexPct={dexPct} aaPerKg={aaPerKg}
-            feeds={enFeeds} tGir={tGir} tKcal={tKcal} tPro={tPro} useEN={useEN} vsLimit={vsLimit} />}
 
         </div></StepBody>
       </div>
@@ -4799,7 +4915,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               {calc.peditrace_vol > 0 && <span className="step-summary-chip">Peditrace {S.peditrace.mlPerKg} mL/kg</span>}
               {znPerKg > 0 && <span className="step-summary-chip">ZnSO₄ {znPerKg} mg Zn/kg</span>}
               {/* Step 5 starts folded, so the shortfall is said here too. */}
-              {znLow && <span className="step-summary-chip zn-low-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · ยังไม่ถึงเป้า {tZn.join("–")} mg/kg/d</span>}
+              {znLow && <span className="step-summary-chip zn-low-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · ยังไม่ถึงเป้า {znGoal} mg/kg/d</span>}
               {znMgPerL > D.ZN_BAG_MAX_MG_L && <span className="step-summary-chip zn-conc-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc ในถุง {fmt(znMgPerL, 1)} mg/L · เกิน {D.ZN_BAG_MAX_MG_L}</span>}
               <span className="step-summary-chip">Heparin {heparinUmL} U/mL</span>
             </div>
@@ -4840,7 +4956,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                     </div>
                     {tZn && (
                       <div className="zn-target" style={{ marginTop:4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" }}>
-                        เป้า zinc ทาง PN (ไม่นับนม) เด็กเกิดก่อน {D.PRETERM_GA_WK} wk: <span className="num">{tZn.join("–")}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? " · เกินเป้า" : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
+                        เป้า zinc ทาง PN (ไม่นับนม) {znTermRow ? `PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว ใช้เป้าเด็กครบกำหนด` : "เด็กเกิดก่อนกำหนด"}: <span className="num">{znGoal}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? (znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า") : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
                       </div>
                     )}
                     {znAdd > 0 && !centerPoint && (
@@ -5453,6 +5569,13 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 {noTpnUntickedText}
               </div>
             )}
+            {milkUnchecked && (
+              <div className="milk-unchecked" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
+                {milkCheckText}
+                <button type="button" className="btn milk-unchecked-go" onClick={showMilkCheck}
+                  style={{ display: "block", marginTop: 6, minHeight: 44, width: "100%" }}>ไปเช็กนมที่ Step 2</button>
+              </div>
+            )}
             {/* the weekly length and HC (growthStop): held, or the reason given. */}
             {growthNeed && (growthHeldForPrint && !growthSkipShown ? (
               <div className="growth-gate" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
@@ -5561,7 +5684,23 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 {NURSE_SUBMIT_TEXT}
               </div>
             )}
-            {revisingForRoom && !nurseIoOnly && (
+            {/* Only Current weight corrected, the TPN as submitted (weightOnlyByDoctorNow): the
+                save keeps the order's number, so the doctor is told so, not to phone the room.
+                Not while Monday's length and HC hold the order, nor while their reason, given in
+                this visit, is not stored yet (a save that failed): that save is a new version. */}
+            {weightOnlyByDoctorNow && dirty && !growthStop && !growthSkipPending && !scratch && !centerPoint && !ordersReadOnly && (
+              <div className="same-order-note" role="note" style={{ fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
+                แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN <span className="num">{fmt(wtG, 0)}</span> g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม
+              </div>
+            )}
+            {/* The save went as the same order and the server stored another number
+                (storedAsNew): the TPN room has a new version nobody phoned about yet. */}
+            {storedAsNew != null && !scratch && !centerPoint && (
+              <div className="stored-new-version-note" role="alert" style={{ fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
+                บันทึกแล้วเป็นฉบับที่ <span className="num">{storedAsNew}</span> (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย
+              </div>
+            )}
+            {revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop && !growthSkipPending) && (
               <div className="revise-phone-note" style={{ fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 }}>
                 {growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0
                   ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย"
@@ -5591,7 +5730,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                 yet (figuresMissing) is offered Submit too, and so is a Monday order held
                 for its length and HC (growthStop): Submit is how its reason is given. */}
             {!scratch && !ordersReadOnly && (
-              <button className="btn primary" style={{ width: "100%" }} disabled={saving || missingFields.length > 0 || routeMissing || noTpnUnticked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || (!centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop) || (nurseIoOnly && !dirty)}
+              <button className="btn primary" style={{ width: "100%" }} disabled={saving || missingFields.length > 0 || routeMissing || noTpnUnticked || milkUnchecked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || (!centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop) || (nurseIoOnly && !dirty)}
                 onClick={() => saveSafely(false)}>
                 <Icon name="check" size={14} color="#fff" /> {saving ? "กำลังบันทึก..." : centerPoint ? "บันทึก" : "Submit"}
               </button>
@@ -5772,22 +5911,20 @@ function KcalLegend({ color, label, pct, target }) {
 
 }
 
-// ── Where the numbers come from (NF-12) ─────────────────────────
+// ── The breast milk assumed (NF-12) ─────────────────────────────
 // NOURISH (Belfort, Inder; JAMA Pediatrics) found a unit's standard
 // fortification enough for very preterm infants and did not support routine
 // milk analysis, so NeoFeed keeps an assumed breast milk, has no measured-milk
-// input, and says what it assumes (Pp's apply list, 2026-10-27). Each result
-// line in Step 3 can also show its working, collapsed until pressed.
-// Every figure is read from window.NEOFEED_DATA when it renders: the EN_DB
-// rows, the HMF dose and the limits the clinical-rules skill cites by CR- ID,
-// never a copy (test/verify-show-working-1028.cjs §3). The formulas are text:
-// that harness checks their terms add up to the tile beside them. Screen only;
-// the print form and the copied order read none of it. A day can have two
-// feeds (main's #182): both read the feeds given, never feed 1's picker alone,
-// which can sit at 0 mL beside feed 2.
+// input, and says what it assumes (Pp's apply list, 2026-10-27).
+// Every figure is read from window.NEOFEED_DATA when it renders, never a copy
+// (test/verify-show-working-1028.cjs §3). Screen only; the print form and the
+// copied order read none of it. A day can have two feeds (main's #182): it reads
+// the feeds given, never feed 1's picker alone, which can sit at 0 mL beside
+// feed 2. Step 3's working panels, four buttons under the tiles, were here until
+// 2026-12-25 (Pp).
 const BM_ASSUMED_FEEDS = { BM_20: false, BM_HMF_24: true, FBM_INF_MIX: true, BM_PFP_22: false, BM_PFP_24: false, BM_PFP_27: false };   // feed → carries HMF
 
-// One figure in the working, keyed for the harness; `t` is one already formatted.
+// One figure in the milk line, keyed for the harness; `t` is one already formatted.
 function WorkVal({ k, v, d = 2, t }) {
   return <span className="num" data-v={k}>{t ?? fmt(v, d)}</span>;
 }
@@ -5827,156 +5964,6 @@ function MilkAssumption({ keys }) {
       <div style={{ fontWeight: 600 }}>{bmKeys.length > 0
         ? "นมแม่จริงแต่ละคนมีโปรตีนและพลังงานไม่เท่ากัน ค่านี้มาจากแหล่งอ้างอิง ไม่ได้วัดจากนมของแม่คนนี้"
         : "Donor milk แต่ละ pool มีโปรตีนและพลังงานไม่เท่ากัน ค่านี้มาจากแหล่งอ้างอิง ไม่ได้วัดจากนมขวดนี้"}</div>
-    </div>
-  );
-}
-
-const WORKING_LINES = [["gir", "GIR"], ["osm", "Osmolarity"], ["kcal", "Energy"], ["protein", "Protein"]];
-
-function ShowWorking(props) {
-  const [open, setOpen] = useState(() => new Set());
-  const flip = (id) => setOpen((s) => { const next = new Set(s); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  return (
-    <div className="calc-working" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 11, color: "var(--ink-3)" }}>ที่มาของตัวเลข</span>
-        {WORKING_LINES.map(([id, label]) => (
-          <button key={id} type="button" className={`btn sm working-toggle${open.has(id) ? " on" : ""}`} data-working={id}
-            aria-expanded={open.has(id)} onClick={() => flip(id)}>
-            {label} <span aria-hidden="true">{open.has(id) ? "▲" : "▼"}</span>
-          </button>
-        ))}
-      </div>
-      {WORKING_LINES.filter(([id]) => open.has(id)).map(([id]) => <WorkingPanel key={id} id={id} {...props} />)}
-    </div>
-  );
-}
-
-function WorkRow({ label, children }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "84px minmax(0, 1fr)", gap: 8 }}>
-      <span style={{ color: "var(--ink-3)" }}>{label}</span>
-      <span>{children}</span>
-    </div>
-  );
-}
-
-// A result just past its hard limit reads the way the alert reads it (the
-// Calculator's vsLimit: GIR 12.007 is "12.01", never "12" beside "above 12"; Vera).
-function WorkingPanel({ id, calc, route, wtG, dol, dexPct, aaPerKg, feeds, tGir, tKcal, tPro, useEN, vsLimit }) {
-  const en = calc.en;
-  // The feeds given. With none, feed 1's picker still holds a milk (breast milk
-  // by default), so the row names no milk at all (Vera, on the merge).
-  const given = feeds.filter((f) => f.mlPerDay > 0);
-  const noBag = !(calc.totalTPN_mL > 0);
-  const aboutFeed = (key) => {
-    const row = D.EN_DB[key];
-    if (!row) return `${key}: not in the feed list`;
-    return `${row.label} · ${row.unsourced ? "No source" : `Source: ${row.source}`}${key in BM_ASSUMED_FEEDS || key === "DONOR_BM" ? " (CR-U-BREASTMILK)" : ""}`;
-  };
-  const band = useEN ? `เป้าหมาย enteral เพราะนมที่นับได้ถึง ${D.FULL_EN_ML_KG} mL/kg/d หรือให้ energy และ protein ถึง ${D.FULL_EN_NEEDS_FRACTION * 100}% ของเป้า enteral (CR-U-SWITCH)` : `เป้าหมาย PN ของ DOL ${dol} (CR-U-SWITCH)`;
-  const kgRow = <>kg = <WorkVal k="wtG" v={wtG} d={0} /> g ÷ 1,000, TPN calc. weight (CR-U-DOSING-WEIGHT)</>;
-  // `n` is the EN_DB nutrient; with two feeds calc.en is their mix, so each
-  // feed's line reads its own row and the lines add up to calc's total.
-  const feedRow = (n, unit, total, k) => {
-    if (given.length === 0) return <>ไม่มีนม: <WorkVal k={k} v={total} /> {unit}</>;
-    if (calc.isMEN) return <>นม MEN (trophic) <WorkVal k="enGiven" v={calc.enVolTotal} d={1} /> mL/day ไม่นับในค่ารวม: นับ <WorkVal k={k} v={total} /> {unit}</>;
-    if (given.length === 1) return <><WorkVal k="enMl" v={calc.enCounted} d={1} /> mL × <WorkVal k="enPer100" v={en[n]} /> {unit}/100 mL ÷ 100
-        = <WorkVal k={k} v={total} /> {unit} · {aboutFeed(given[0].key)}</>;
-    return <>
-      {given.map((f, i) => {
-        const per100 = D.EN_DB[f.key]?.[n] ?? 0;
-        return <div key={i}>Feed {i + 1}: <WorkVal k={`enMl${i + 1}`} v={f.mlPerDay} d={1} /> mL × <WorkVal k={`enPer100_${i + 1}`} v={per100} /> {unit}/100 mL ÷ 100
-          = <WorkVal k={`${k}${i + 1}`} v={f.mlPerDay * per100 / 100} /> {unit} · {aboutFeed(f.key)}</div>;
-      })}
-      <div>รวม <WorkVal k={k} v={total} /> {unit}</div>
-    </>;
-  };
-  const box = { padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6, fontSize: 11.5,
-    color: "var(--ink-2)", display: "flex", flexDirection: "column", gap: 4, lineHeight: 1.45 };
-  const title = { fontWeight: 600, color: "var(--ink)" };
-
-  if (id === "gir") return (
-    <div className="working-panel" data-working="gir" style={box}>
-      <div style={title}>GIR = <WorkVal k="result" t={vsLimit(calc.gir, D.GIR_HARD_HI, 1)} /> mg/kg/min</div>
-      <WorkRow label="สูตร">GIR (mg/kg/min) = dextrose (g/day) × 1,000 ÷ (1,440 × kg)</WorkRow>
-      <WorkRow label="ค่าที่ใช้">
-        dextrose = <WorkVal k="tpnMl" v={calc.totalTPN_mL} /> mL ที่ให้จริง × <WorkVal k="dexPct" v={dexPct} /> % ÷ 100
-        = <WorkVal k="dexG" v={calc.dexG} /> g/day · {kgRow}
-      </WorkRow>
-      <WorkRow label="แปลงหน่วย">g → mg × 1,000 · ต่อวัน → ต่อนาที ÷ 1,440 · ไม่นับ dead space เพราะไม่ถึงตัวเด็ก (CR-U-FACTOR)</WorkRow>
-      <WorkRow label="เกณฑ์">
-        ปกติ <WorkVal k="lim.lo" v={tGir[0]} />–<WorkVal k="lim.hi" v={tGir[1]} /> นอกช่วงเป็นสีเหลือง ·
-        เกิน <WorkVal k="lim.hard" v={D.GIR_HARD_HI} /> เป็น critical · CR-GIR-MAX · CR-U-GIR
-        {noBag && <> · ไม่มีถุง TPN วันนี้ เลยไม่ตรวจ GIR</>}
-      </WorkRow>
-    </div>
-  );
-
-  if (id === "osm") {
-    const o = calc.osmIn || {};
-    const caMeq = (o.caMgPerL || 0) / 20;
-    const peripheral = route !== "central";
-    return (
-      <div className="working-panel" data-working="osm" style={box}>
-        <div style={title}>Osmolarity = <WorkVal k="result" v={calc.osm} d={0} /> mOsm/L</div>
-        <WorkRow label="สูตร">mOsm/L = 50 × dextrose % + 100 × AA % + 2 × Na + 2 × K + 1.4 × Ca + 1 × Mg (Na K Ca Mg เป็น mEq/L)</WorkRow>
-        <WorkRow label="ค่าที่ใช้">
-          dextrose <WorkVal k="dexPct" v={o.dexPct} /> % → <WorkVal k="t.dex" v={50 * o.dexPct} d={1} /> ·
-          AA <WorkVal k="aaPct" v={o.aaPct} /> % → <WorkVal k="t.aa" v={100 * o.aaPct} d={1} /> ·
-          Na <WorkVal k="na" v={o.naMeqPerL} d={1} /> mEq/L → <WorkVal k="t.na" v={2 * o.naMeqPerL} d={1} /> ·
-          K <WorkVal k="k" v={o.kMeqPerL} d={1} /> mEq/L → <WorkVal k="t.k" v={2 * o.kMeqPerL} d={1} /> ·
-          Ca <WorkVal k="caMg" v={o.caMgPerL} d={0} /> mg/L = <WorkVal k="caMeq" v={caMeq} d={1} /> mEq/L → <WorkVal k="t.ca" v={1.4 * caMeq} d={1} /> ·
-          Mg <WorkVal k="mgMg" v={(o.mgMeqPerL || 0) * D.MG_MG_PER_MEQ} d={1} /> mg/L = <WorkVal k="mg" v={o.mgMeqPerL} /> mEq/L → <WorkVal k="t.mg" v={o.mgMeqPerL} d={1} />
-        </WorkRow>
-        {/* Mg is typed in mg/kg/d since 2026-10-28, so its step from mg to mEq is
-            shown as Ca's is (Vera, 2026-10-29). */}
-        <WorkRow label="แปลงหน่วย">
-          AA % = AA g ÷ mL ที่ให้จริง × 100 · Na Ca Mg ต่อลิตร = ต่อ kg × kg ÷ ลิตรที่ให้จริง (mL ÷ 1,000) ·
-          K = K ในถุง ÷ ลิตรของถุงที่เตรียม ได้ค่าเท่ากัน · Ca mg ÷ 20 = mEq · Mg mg ÷ {fmt(D.MG_MG_PER_MEQ, 2)} = mEq
-        </WorkRow>
-        <WorkRow label="เกณฑ์">
-          {peripheral
-            ? <>{route === "peripheral" ? "peripheral" : "ยังไม่เลือก route เลยตรวจแบบ peripheral"}: ตั้งแต่ <WorkVal k="lim.hard" v={D.OSM_PERIPHERAL_MAX} d={0} /> mOsm/L
-                ขึ้นไปเป็น critical ตัดสินจากเลขจำนวนเต็มที่พิมพ์</>
-            : <>central: ไม่มีเพดาน</>}
-          {" "}· CR-OSM-PERIPH · CR-U-OSM{noBag && <> · ไม่มีถุง TPN วันนี้</>}
-        </WorkRow>
-      </div>
-    );
-  }
-
-  if (id === "kcal") return (
-    <div className="working-panel" data-working="kcal" style={box}>
-      <div style={title}>Energy = <WorkVal k="result" t={vsLimit(calc.kcalKg, D.KCAL_HARD_HI, 0)} /> kcal/kg/d</div>
-      <WorkRow label="สูตร">kcal/kg/d = (3.4 × dextrose g + 4 × AA g + {D.LIPID_IV_KCAL_PER_G} × lipid g + kcal จากนม) ÷ kg</WorkRow>
-      <WorkRow label="ค่าที่ใช้">
-        dextrose <WorkVal k="dexG" v={calc.dexG} /> g → <WorkVal k="dexKcal" v={calc.dexKcal} d={1} /> kcal ·
-        AA <WorkVal k="aaG" v={calc.aaG} /> g → <WorkVal k="aaKcal" v={calc.aaKcal} d={1} /> kcal ·
-        20% lipid <WorkVal k="lipidG" v={calc.lipidG} /> g → <WorkVal k="lipidKcal" v={calc.lipidKcal} d={1} /> kcal
-      </WorkRow>
-      <WorkRow label="นม">{feedRow("kcal", "kcal", calc.enKcal, "enKcal")}</WorkRow>
-      <WorkRow label="แปลงหน่วย">นมคิดต่อ 100 mL เลย ÷ 100 · {kgRow} · CR-U-ENERGY</WorkRow>
-      <WorkRow label="เกณฑ์">
-        <WorkVal k="lim.lo" v={tKcal[0]} />–<WorkVal k="lim.hi" v={tKcal[1]} /> kcal/kg/d, {band} ·
-        เกิน <WorkVal k="lim.hard" v={D.KCAL_HARD_HI} d={0} /> เป็น critical · CR-TGT-KCAL · CR-KCAL-MAX
-      </WorkRow>
-    </div>
-  );
-
-  return (
-    <div className="working-panel" data-working="protein" style={box}>
-      <div style={title}>Protein = <WorkVal k="result" t={vsLimit(calc.proteinKg, D.PROTEIN_HARD_HI, 1)} /> g/kg/d</div>
-      <WorkRow label="สูตร">g/kg/d = (AA g + protein จากนม g) ÷ kg</WorkRow>
-      <WorkRow label="ค่าที่ใช้">
-        AA <WorkVal k="aaPerKg" v={aaPerKg} /> g/kg/d × <WorkVal k="wtG" v={wtG} d={0} /> g ÷ 1,000 = <WorkVal k="aaG" v={calc.aaG} /> g
-      </WorkRow>
-      <WorkRow label="นม">{feedRow("pro", "g", calc.enProteinG, "enProG")}</WorkRow>
-      <WorkRow label="แปลงหน่วย">นมคิดต่อ 100 mL เลย ÷ 100 · {kgRow}</WorkRow>
-      <WorkRow label="เกณฑ์">
-        <WorkVal k="lim.lo" v={tPro[0]} />–<WorkVal k="lim.hi" v={tPro[1]} /> g/kg/d, {band} ·
-        เกิน <WorkVal k="lim.hard" v={D.PROTEIN_HARD_HI} /> เป็น critical นับ TPN กับนมรวมกัน · CR-TGT-PROTEIN · CR-PROTEIN-MAX
-      </WorkRow>
     </div>
   );
 }
@@ -6156,8 +6143,8 @@ function PrintOrderForm({ patient, dol, wtG, wtKg, curWtG, usingBirthWeight, tpn
               &nbsp; Weight for calculation: <strong>{f(wtKg, 2)}</strong> Kg
               {usingBirthWeight && <span style={{ fontSize:9, color:"#555" }}> (birth weight — current {curWtG}g not yet regained)</span>}
               {/* A dosing weight that is neither the scale reading nor the
-                  birth-weight floor is a prescribing decision, so it prints
-                  with what the automatic rule would have given — pharmacy can
+                  birth-weight floor, typed or kept from an earlier order (CR-WT-HOLD),
+                  prints with what the automatic rule would have given — pharmacy can
                   see the difference without opening the app. */}
               {tpnWtManual && <span style={{ fontSize:9, color:"#555" }}> (กำหนดเอง — current {curWtG}g, อัตโนมัติ {autoWtG}g)</span>}</td>
           </tr>

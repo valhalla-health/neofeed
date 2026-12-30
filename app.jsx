@@ -243,6 +243,10 @@ function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
   // Every band below is a newborn one. A record of a rule set this release does not hold
   // is not graded on them; it says so, in red, so its tile never reads as clear.
+  // An older child of สก. (data.js isOlderChild) is registered and not ordered for. It raises nothing: every
+  // patient page already says its TPN is written on paper (RuleSetUnknownCard), and an amber line nobody can
+  // clear, on every older child of a ward, would teach the ward to pass over the Alerts badge (dev local, 2026-12-29).
+  if (D_A.isOlderChild(patient)) return [];
   if (!D_A.ruleSetKnown(patient)) {
     return [{ id: "rule-set-unknown", level: "crit", title: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้",
       body: RULE_SET_UNKNOWN_TEXT, dol: D_A.liveDol(patient), ref: "NeoFeed" }];
@@ -276,9 +280,14 @@ function computeAlerts(patient, allEntries) {
     // (protein 1.5–2.5, kcal 45–55) for an infant a week into its admission —
     // so a genuinely under-fed baby read as on target and never alerted.
     const lastDol = D_A.entryDol(patient, last);
+    const lastWt = last.weight || patient?.bw || 1000;
     const tGir  = RT.TARGETS.gir();
-    const tPro  = isEN ? T.protein() : T.protein(lastDol);
-    const tKcal = isEN ? T.kcal()    : T.kcal(lastDol);
+    const tPro  = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
+    // A term infant's parenteral band joins the CPG's with the unit's 3.5, so it is not ESPGHAN's (Pp, 2026-12-25).
+    const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
+    const tKcal = isEN ? T.kcal()    : T.kcal(lastDol, lastWt, patient?.bw, patient?.ga);
+    // A term infant's parenteral energy rows are Moltu's (ESPGHAN 2021), not Joosten's (Pp, 2026-12-25).
+    const srcKcal = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "ESPGHAN 2021" : src;
     // ── GIR: graded by D_A.girStatus, the same call the Calculator makes ──
     // This page used to grade it here, with its own rule (`> tGir[1]`), so a
     // logged GIR of 12.5 was the Calculator's amber "off target" on the order
@@ -298,8 +307,8 @@ function computeAlerts(patient, allEntries) {
     // A low GIR is not raised while feeds are above half the day's fluid
     // (D_A.girLowExemptByFeeds; Pp, 2026-12-04), as on TPN ทั้งหอ.
     if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
-    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
+    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${srcKcal}, ${route}).`, dol: lastDol, ref: srcKcal });
   }
 
   // ── Growth velocity (D_A.growthVelocity) ────────────────────────────────
@@ -815,7 +824,16 @@ function NoPatientCard({ onPick }) {
 
 // In place of every patient page when the record's rule set is not in this release (data.js
 // ruleSetKnown): each of those pages draws, grades or prints on the newborn tables.
-function RuleSetUnknownCard() {
+function RuleSetUnknownCard({ patient = null }) {
+  // An older child of สก. (data.js isOlderChild): registered, and its TPN is written on paper for now.
+  if (D_A.isOlderChild(patient)) {
+    return (
+      <div className="card rule-set-unknown older-child-notice" role="status" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>{D_A.OLDER_CHILD_NOTICE.title}</div>
+        <div style={{ fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 }}>{D_A.OLDER_CHILD_NOTICE.body}</div>
+      </div>
+    );
+  }
   return (
     <div className="card rule-set-unknown" role="alert" style={{ padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" }}>
       <div style={{ fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 }}>แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้</div>
@@ -967,6 +985,20 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId)
     || (log[p.sessionId] || []).some(e => D_A.normalizeDateStr(e.ts) === D_A.todayLocal())
     ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  // A weight saved alone does not answer Needs entry: only a Submitted order
+  // does (data.js needsEntryOn). After a measurement is saved on the Growth page,
+  // or a weight with the nurses' I/O, the page says the order is still owed and offers the
+  // way to it (Pp, 2026-12-27: a junior entered only the weight). The day that
+  // is owed: yesterday, where the ward's lock asks for it, else today.
+  const [weightNudge, setWeightNudge] = React.useState(null);   // { id, day }: whose save, and on which day
+  const orderOwedDay = (p) => {
+    if (!p || !D_A.isOnUnit(p)) return null;
+    const today = D_A.todayLocal();
+    // entryGapsFor, not the bare rule: once today's order is begun, or a reason
+    // given, the lock no longer asks for yesterday, and neither does this (Vera).
+    if (entryGapsFor(p).some(g => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today, -1);
+    return D_A.entryAskedOf(p, log[p.sessionId], today) ? today : null;
+  };
   // A tap on a name in the notice: that infant's order for that day, or the draft
   // already there. Declared after the [activeId] reset, as printJob above.
   const [entryDayJob, setEntryDayJob] = React.useState(null);
@@ -1006,7 +1038,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const p = patients.find(x => x.sessionId === item.sessionId);
     if (p && !D_A.ruleSetKnown(p)) {
       setPrintQueue({ ...printQueue, index: printQueue.index + 1,
-        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }] });
+        skipped: [...printQueue.skipped, { item, reason: D_A.isOlderChild(p) ? D_A.OLDER_CHILD_NOTICE.title : "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }] });
       return;
     }
     const order = wardPrintableOrder(p, log[item.sessionId], printWard, D_A.todayLocal());
@@ -1509,11 +1541,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       // pair encodes (dob = admitDate − (admitDol − 1)), so deriving it once
       // here puts every record on the anchor that cannot move. The first
       // edit of that record persists it for real.
-      const withDob = incoming.map(p => {
-        if (p.dob) return p;
-        const dob = D_A.dobFromAdmission(p);
-        return dob ? { ...p, dob } : p;
-      });
+      const withDob = incoming.map(D_A.withDerivedDob);
       // The server's patients replace the server's; the test ones stay.
       const fromServer = withDob.filter(p => !D_A.isTestSession(p.sessionId));
       setPatients(prev => [...fromServer, ...prev.filter(p => D_A.isTestSession(p.sessionId))]);
@@ -2009,7 +2037,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     const id = active.sessionId;
     // The reason stays with its order: a calcInput key that goes missing reads as a
     // changed order in gas-backend.gs (_orderWithoutIo).
-    const entry = withEntrySkip(sent, (log[id] || []).find(e => e.entryId === entryId)?.calcInput?.entryLockSkip);
+    const replaced = (log[id] || []).find(e => e.entryId === entryId);
+    const entry = withEntrySkip(sent, replaced?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();   // local date, not UTC — see handleLogToGAS
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -2033,7 +2062,12 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             submittedBy: who, published: "", publishedBy: "",
             revisionNumber: res.revisionNumber, revisionOf: entryId, supersededAt: "" },
         ]) }));
-        showToast(`สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
+        // A row of its own on the sheet, and the same order when its number stayed (an
+        // I/O-only save, Current weight corrected with the TPN as it was): then the day
+        // was updated, no new version made (Vera, 2026-12-27).
+        showToast(D_A.savedSameOrder(replaced, res)
+          ? `อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว`
+          : `สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
       } else if (res.ok) {
         setLog(prev => ({ ...prev, [id]: (prev[id] || []).map(e =>
           e.entryId === entryId ? { ...e, ...entry, ts, lastModified: res.lastModified, lastModifiedBy: who } : e) }));
@@ -2046,6 +2080,45 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
 
     if (isLocalId(id)) return Promise.resolve(apply({ ok: true, lastModified: new Date().toISOString() }));
     return writeGAS({ action: "updateDailyNutrition", sessionId: id, entryId, expectedLastModified, entry: { ...entry, ts } }).then(apply);
+  };
+
+  // Current weight of a submitted order, corrected from the log page (Pp, 2026-12-27:
+  // "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). One number goes out; the backend
+  // writes the stored order with it and keeps the order's number (gas-backend.gs
+  // correctCurrentWeight), so there is no Submit and no new version. Quiet: the
+  // dialog shows a refusal, with what was typed still in it.
+  const handleCorrectWeight = async (entry, wtG) => {
+    const id = active.sessionId;
+    const who = user?.email || "";
+    const blocked = blockedByUnknownWrite(true);
+    if (blocked) return blocked;
+    const readOnly = readOnlyRefusal(id, true);
+    if (readOnly) return readOnly;
+    const check = D_A.weightFixCheck(active, entry, wtG);
+    if (!check.ok) return { ok: false, error: check.why || "ใส่ Current weight ก่อน" };
+    const res = isLocalId(id)
+      ? { ok: true, revised: true, entryId: localEntryId("tmp_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
+          lastModified: new Date().toISOString(), revisionNumber: (Number(entry.revisionNumber) || 1) + 1,
+          weight: check.wtG, tpnWtOverrideG: check.heldG }
+      : await writeGAS({ action: "correctCurrentWeight", sessionId: id, entryId: entry.entryId,
+          expectedLastModified: entry.lastModified, curWtG: check.wtG }, { quiet: true });
+    if (res.conflict) {
+      syncFromGAS();
+      return { ok: false, error: `ใบสั่งนี้ถูกแก้จากอีกเครื่อง (${res.current?.lastModifiedBy || "ผู้ใช้อื่น"}) — ปิดแล้วเปิดใหม่อีกครั้ง` };
+    }
+    if (!res.ok) return res;
+    // A row of its own on the sheet, as every save on a submitted order is: the
+    // old one is superseded and the new one is the same order with the weight.
+    const weight = Number(res.weight) > 0 ? Number(res.weight) : check.wtG;
+    const held = res.tpnWtOverrideG == null ? check.heldG : Number(res.tpnWtOverrideG) || 0;
+    setLog(prev => ({ ...prev, [id]: D_A.normalizeLogEntries([
+      ...(prev[id] || []).map(e => e.entryId === entry.entryId ? { ...e, supersededAt: res.lastModified } : e),
+      { ...entry, weight, calcInput: { ...entry.calcInput, curWtG: weight, tpnWtOverrideG: held },
+        entryId: res.entryId, lastModified: res.lastModified, lastModifiedBy: who, published: "", publishedBy: "",
+        revisionNumber: res.revisionNumber, revisionOf: entry.entryId, supersededAt: "" },
+    ]) }));
+    showToast(`แก้ Current weight DOL ${D_A.entryDol(active, entry)} เป็น ${weight} g แล้ว · ใบสั่งฉบับเดิม`);
+    return res;
   };
 
   // Marks an existing Daily_Log row published — locks it against further
@@ -2168,7 +2241,17 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         return { ok: true };
       }
     }
-    showToast(entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว");
+    // A weight alone leaves the order owed (see weightNudge): say so here too,
+    // as a warning, which stays up long enough to read and carries no "✓".
+    const saved = entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว";
+    const owed = weightG != null ? orderOwedDay(patients.find(p => p.sessionId === id)) : null;
+    if (!owed) showToast(saved);
+    else {
+      const day = owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้";
+      showToast(ordersReadOnly || role === "nurse"
+        ? `${saved} แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของ${day}`
+        : `${saved} แต่ยังไม่ได้ลงใบสั่งของ${day} ยังค้างใน Needs entry`, "error");
+    }
     return { ok: true };
   };
   // Admin only (gated where this is passed down), audited server-side.
@@ -2912,7 +2995,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             }} />}
           {PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") &&
             <NoPatientCard onPick={() => setPickerOpen(true)} />}
-          {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard />}
+          {PATIENT_VIEWS.includes(view) && active && !shown && <RuleSetUnknownCard patient={active} />}
           {view === "calculator" && shown && (
             // One form per order: from a saved or back-filled order to a new one, the
             // form is built again, or the new one keeps the other's weight and
@@ -2964,9 +3047,36 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
                   </div>
                 );
               })()}
-              <FentonChart patient={active} entries={log[activeId] || []} currentDol={dol} onUpdate={(weights) =>
-                handleWeightUpdate(active.sessionId, weights)
-              } onPrint={() => window.print()} />
+              {weightNudge?.id === activeId && weightNudge.day === D_A.todayLocal() && orderOwedDay(active) && (() => {
+                const day = orderOwedDay(active), yesterday = day !== D_A.todayLocal();
+                return (
+                  <div className="weight-only-nudge" role="status" style={{ padding: "12px 14px", background: "var(--warn-bg)",
+                    border: "1px solid var(--warn-line)", borderRadius: 10, marginBottom: 12, display: "flex",
+                    alignItems: "center", gap: 12, flexWrap: "wrap", color: "var(--warn-ink)", fontSize: 13.5, lineHeight: 1.5 }}>
+                    <span style={{ flex: "1 1 220px" }}>
+                      <strong>บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ{yesterday ? "เมื่อวาน" : "วันนี้"}</strong>
+                      <span style={{ display: "block", fontSize: 12.5 }}>
+                        ยังค้างใน Needs entry {ordersReadOnly || role === "nurse"
+                          ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit"
+                          : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit"}
+                      </span>
+                    </span>
+                    {!(ordersReadOnly || role === "nurse") && (
+                      <button type="button" className="btn primary" style={{ minHeight: 44 }}
+                        onClick={() => (yesterday ? openEntryDay(activeId, day) : startAddToday())}>ไปลงใบสั่ง</button>
+                    )}
+                  </div>
+                );
+              })()}
+              <FentonChart patient={active} entries={log[activeId] || []} currentDol={dol} onUpdate={(weights) => {
+                const id = active.sessionId;
+                const sent = handleWeightUpdate(id, weights);
+                // Only once the server has taken it: a refused weight is rolled
+                // back, and the notice must not say it was saved (Vera).
+                setWeightNudge(null);
+                if (sent !== false) sent.then(res => { if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() }); });
+                return sent;
+              }} onPrint={() => window.print()} />
               <GrowthPrintSheet patient={active} entries={log[activeId] || []} currentDol={dol} />
             </>
           }
@@ -2974,6 +3084,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             // "New log" opens a new ORDER, which a nurse no longer writes (D5).
             onAddToday={ordersReadOnly ? undefined : startAddToday} onEditEntry={startEditEntry}
             onDeleteEntry={role === "admin" ? handleDeleteEntry : undefined}
+            // A doctor's (or an admin's) alone, whatever the nursing switch says.
+            onCorrectWeight={role === "doctor" || role === "admin" ? handleCorrectWeight : undefined}
             nursing={nursingLive ? (nursing[activeId] || []) : null}
             onSaveNursing={handleNursingSave}
             onDeleteNursing={role === "admin" ? handleNursingDelete : undefined} />}
@@ -3528,7 +3640,74 @@ function RailItem({ icon, label, active, count, crit, warn, onClick }) {
 
 }
 
+// The strip of an older child of สก. (data.js isOlderChild): the bed, the age today and the weight at the
+// start in kg. DOL, GA at birth, PMA and the birth-weight class are a newborn's readings: on a 10-year-old the
+// strip below read "DOL 3692 · 50,000 g · PMA 527+2" (dev local, 2026-12-29). Five cells, as the newborn strip,
+// so the phone's two-column grid lays out the same.
+function OlderChildStrip({ patient, onEdit, open, onToggle }) {
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const age = D_A.ageLabel(patient.dob, D_A.todayLocal()) || "—";
+  const kg = D_A.kgLabel(patient.bw);
+  const sex = patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—";
+  const start = (patient.weights || [])[0] || {};
+  return (
+    <div className={`patient-head older-child-head${open ? " open" : ""}`}>
+    <button type="button" className="ps-compact" onClick={onToggle || undefined}
+      aria-expanded={open} aria-controls="patient-strip-full"
+      aria-label={open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"}>
+      <span className="psc-name">{D_A.patientName(patient) || "—"}</span>
+      <span className="psc-meta">
+        <span className="num">{bedText}</span>
+        <span className="psc-sep">·</span><span className="num psc-age">{age}</span>
+        <span className="psc-sep">·</span><span className="num psc-wt">{kg} kg</span>
+      </span>
+      <span className="psc-toggle" aria-hidden="true">
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={18} stroke={2.2} />
+      </span>
+    </button>
+    <div className="patient-strip" id="patient-strip-full">
+      <div className="lead">
+        <div className="lbl">Active session</div>
+        <div className="pid">
+          <div>
+            <div className="id">{D_A.patientName(patient) || "—"}</div>
+            <div className="bed">Bed <span className="num">{bedText}</span></div>
+            <div className="bed">Admit {fmtDate(patient.admissionDate)}</div>
+            {onEdit && (
+              <button className="btn sm" style={{ marginTop:6, fontSize:11 }} onClick={onEdit}>
+                <Icon name="edit" size={11} /> Edit session
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      <div>
+        <div className="lbl">Age</div>
+        <div className="val num" style={{ color:"var(--brand-2)" }}>{age}</div>
+        <div className="sub">{sex}</div>
+      </div>
+      <div>
+        <div className="lbl">Weight at start</div>
+        <div className="val num">{kg}<span style={{ fontSize:11, color:"var(--ink-3)", marginLeft:3 }}>kg</span></div>
+        {(start.l || start.hc) ? <div className="sub">{[start.l ? `Height ${start.l} cm` : "", start.hc ? `HC ${start.hc} cm` : ""].filter(Boolean).join(" · ")}</div> : null}
+      </div>
+      <div>
+        <div className="lbl">Date of birth</div>
+        <div className="val num">{fmtDate(patient.dob)}</div>
+      </div>
+      <div>
+        <div className="lbl">Diagnosis</div>
+        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+          <div className="val" style={{ fontSize:13, lineHeight:1.3, fontWeight:700, minWidth:0, overflowWrap:"anywhere" }}>{patient.diagnosis}</div>
+          <span className={"chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : "")} style={{ fontSize:11 }}><span className="d" />{D_A.patientStatus(patient)}</span>
+        </div>
+      </div>
+    </div>
+    </div>);
+}
+
 function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
+  if (D_A.isOlderChild(patient)) return <OlderChildStrip patient={patient} onEdit={onEdit} open={open} onToggle={onToggle} />;
   // The infant's weight from the one place every screen reads it
   // (D_A.currentWeight with the log — Praew, 2026-09-24): the latest recorded
   // weight, from the growth chart or a saved order. It used to prefer the
@@ -4321,7 +4500,7 @@ function buildCensus(patients, log, today) {
     const item = { p, alerts, draft };
     w.active++; w.who.active.push(item);
     if (D_A.hasLogOnDate(entries, today)) { w.logged++; w.who.logged.push(item); }
-    else if (D_A.needsEntryOn(entries, today)) { w.needs++; w.who.needs.push(item); if (draft) w.draft++; }
+    else if (D_A.entryAskedOf(p, entries, today)) { w.needs++; w.who.needs.push(item); if (draft) w.draft++; }
     if (alerts.some(a => a.level === "crit")) { w.crit++; w.who.crit.push(item); }
     else if (alerts.length) { w.warn++; w.who.warn.push(item); }
     if (D_A.isParked(p)) { w.parked++; w.who.parked.push(item); continue; }
@@ -4915,6 +5094,113 @@ function BottomNav({ view, setView, alertCount, alertLevel, logCount, role }) {
 }
 
 // ============================================================
+// PnDrugFilterGuide — drugs that precipitate with PN, and where the filter goes
+// ============================================================
+// Reading only: nothing here is a NeoFeed limit and no order reads it. Each figure
+// is the source's own, so it is typed here and data.js holds none of them.
+const PN_DRUG_FILTER_GUIDE = [
+  { icon: "drop", title: "Glycophos® กับ calcium", badge: "ESPGHAN 2018 R 14.15",
+    cols: ["เรื่อง", "สรุป"],
+    rows: [
+      ["Ca กับ P ยังตกตะกอนไหม", "ที่ความเข้มข้นที่ใช้จริงแทบไม่ตก ESPGHAN แนะนำให้ใช้ organic phosphate กันตะกอน"],
+      ["ถุงที่ต้องดูให้ดี", "ถุงที่ amino acid ต่ำ หรือ Ca กับ P สูงมาก งานวิจัยที่มีทดสอบแค่ในห้องแล็บ ยังต้องส่องดูตะกอนและใช้ filter"],
+      ["กันยาตกตะกอนได้ไหม", "ไม่ได้ ยาหลายตัวตกตะกอนเพราะ pH ส่วน ceftriaxone จับกับ Ca โดยตรง"],
+    ] },
+  { icon: "info", title: "ยาที่ต้องระวังเมื่อได้ PN", badge: "CPG 2565 · MHRA · ANMF · review 2024",
+    cols: ["ยา", "ทำอย่างไร"],
+    rows: [
+      ["Ceftriaxone อายุไม่เกิน 28 วัน", "ห้ามให้ถ้าได้หรือกำลังจะได้ Ca ทางหลอดเลือด รวมถึง PN ถึงให้คนละเส้นก็ห้าม ถ้ามีข้อใดข้อหนึ่งคือ ตัวเหลือง, albumin ต่ำ หรือ acidosis ก็ห้ามให้ ส่วน preterm ห้ามให้จนถึง corrected age 41 สัปดาห์ ถึงไม่ได้ Ca ก็ห้าม ให้เลือกยาอื่นแทน", "crit"],
+      ["Ceftriaxone อายุเกิน 28 วัน", "ถ้าเป็น preterm ต้องพ้น corrected age 41 สัปดาห์ด้วย ถ้ามียาอื่นให้ใช้ยาอื่นก่อน ห้ามผสมหรือให้ร่วมสายพร้อมกับ PN ที่มี Ca ให้ทีละอย่างต่อกันได้ถ้า flush คั่น ถ้าหยุด PN ไม่ได้และไม่มียาอื่น ให้คนละเส้นคนละตำแหน่งเท่านั้น", "warn"],
+      ["Ampicillin, furosemide", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65) ถึงผลทดสอบในห้องแล็บจะไม่ตรงกัน", "crit"],
+      ["Ampicillin แบบ push", "ถ้าใช้สายเดียวกับ PN แม้จะให้แบบ push ก็ต้องหยุด PN และ lipid ก่อน แล้ว flush NSS ทั้งก่อนและหลังให้ยา เพราะ ampicillin เข้ากับ NSS ได้ แต่เข้ากับ glucose, amino acid และ lipid ไม่ได้ ส่วน ANMF ให้ drip 30 นาที", "warn"],
+      ["Acyclovir, phenobarbital, amiodarone, rifampicin", "เข้ากับ PN ไม่ได้ ห้ามให้ร่วมสาย", "crit"],
+      ["Phenytoin, sodium bicarbonate", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65)", "crit"],
+      ["Fosphenytoin, aminophylline", "แต่ละงานวิจัยได้ผลไม่ตรงกัน ขึ้นกับความเข้มข้นและสูตร PN ให้เลี่ยงไว้ก่อน", "warn"],
+      ["Morphine, fentanyl, dopamine, cefotaxime, vancomycin", "เข้ากันได้ในสูตรที่ทดสอบ แต่สูตรอื่นอาจให้ผลต่างกัน ถามห้องยาก่อน", "ok"],
+    ] },
+  { icon: "info", title: "ถ้าจำเป็นต้องให้ยาตอนได้ PN ให้เลือกตามลำดับนี้", badge: "เรียบเรียงจาก ESPGHAN 2018 · ASPEN",
+    cols: ["ลำดับ", "ทำอย่างไร"],
+    rows: [
+      ["หลัก", "ถ้าไม่มีข้อมูลว่ายาเข้ากันได้ ให้เลี่ยงการผสมยากับ PN ในสาย (ESPGHAN R 14.18)"],
+      ["1. แยกเส้น", "ให้ยาคนละเส้นหรือคนละ lumen กับ PN"],
+      ["2. เปลี่ยนยา", "เลือกยาที่เข้ากับ PN ได้"],
+      ["3. สายเดียว ยาเข้ากันได้", "ต่อยาที่ Y-site ก่อนถึง filter และ flush ทั้งก่อนและหลังให้ยา"],
+      ["4. สายเดียว ยาเข้ากันไม่ได้", "หยุด PN และ lipid → flush ด้วยสารที่เข้าได้ทั้งกับ PN และยา → ให้ยา → flush อีกครั้ง → เริ่ม PN ต่อ"],
+      ["ระวังในข้อ 4", "ระวังน้ำตาลต่ำตอนหยุด PN ให้ flush ช้า ๆ ไม่งั้น PN ที่ค้างในสายจะเข้าตัวเด็กเป็น bolus นับปริมาตร flush รวมใน intake ด้วย", "warn"],
+      ["Ceftriaxone", "Ceftriaxone ไม่ใช้ลำดับนี้ ทารกอายุไม่เกิน 28 วันที่ได้ PN หรือ Ca และ preterm ที่ยังไม่พ้น corrected age 41 สัปดาห์ ห้ามให้ แม้จะแยกเส้นแล้วก็ตาม ให้เปลี่ยนยา ถ้าอายุเกิน 28 วันให้ดูตารางยา แยกแค่ lumen ไม่พอ", "crit"],
+    ] },
+  { icon: "drop", title: "วิธีต่อ filter และเรียงสายจนถึงตัวเด็ก", badge: "ESPGHAN 2018 R 11.5 · ASPEN 2022",
+    cols: ["แบบ", "ลำดับ"],
+    rows: [
+      ["A: 2 filter", "PN ที่ไม่มี lipid ผ่าน 0.2 µm ส่วน lipid ผ่าน 1.2 µm แล้วมารวมกันที่ Y ใกล้ตัวเด็ก แต่ตะกอนที่เกิดหลัง Y ไม่มี filter ดัก"],
+      ["B: filter เดียว", "PN กับ lipid รวมกันที่ Y → 1.2 µm → เด็ก แบบนี้ดักตะกอนที่เกิดหลัง Y ได้ แต่ 1.2 µm กันแบคทีเรียไม่ได้"],
+      ["Lipid กับ 0.2 µm", "ห้ามให้ lipid หรือ PN แบบ 3-in-1 ผ่าน 0.2 µm", "crit"],
+      ["Lipid ร่วมสายกับ PN", "ต้องมีข้อมูลว่าเข้ากับ PN สูตรนั้นได้ ถ้าไม่มีให้แยกเส้น (R 14.17)", "warn"],
+    ] },
+  { icon: "info", title: "เปลี่ยน filter และแก้ filter ตัน", badge: "ESPGHAN 2018 · ASPEN 2022 · INS 2021",
+    cols: ["เรื่อง", "ทำอย่างไร"],
+    rows: [
+      ["1.2 µm", "เปลี่ยนอย่างน้อยทุก 24 ชม. ถ้า lipid แยกเส้น INS 2021 ให้เปลี่ยน filter ทุก 12 ชม."],
+      ["0.2 µm", "ใช้ได้ถึง 96 ชม. เฉพาะเมื่อใช้รุ่นที่กัก endotoxin ได้ และ PN คงตัว ส่วน ASPEN ให้เปลี่ยนพร้อมถุงและสายใหม่ทุกครั้ง"],
+      ["Filter ตัน", "หยุด PN ก่อน แล้วส่องดูถุงและสาย ถ้าเห็นตะกอนหรือ lipid แยกชั้น ห้ามใช้ถุงนั้นต่อและแจ้งห้องยา ถ้าไม่เห็นค่อยเปลี่ยน filter อันใหม่ แต่ยังต้องแจ้งห้องยา ถ้าตันซ้ำให้เลิกใช้ถุงนั้น ระวังน้ำตาลต่ำตอนหยุด ห้ามถอด filter แล้วปล่อยให้ PN ไหลต่อ", "crit"],
+      ["เลือกรุ่น", "ดูขนาดรู เลือกรุ่นที่ priming volume น้อย ไล่อากาศได้ และคู่มือบอกว่าใช้กับ lipid ได้ ยังไม่เจองานวิจัยที่เทียบยี่ห้อกันโดยตรง"],
+    ] },
+];
+const PN_DRUG_FILTER_SOURCES = [
+  ["ESPGHAN 2018 Complications", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Complications.pdf"],
+  ["ESPGHAN 2018 Organisational aspects", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Organisational-aspects.pdf"],
+  ["ASPEN filter 2022", "https://nutritioncare.org/wp-content/uploads/2025/01/Filter-Shortage-Considerations-2022.pdf"],
+  ["Filter: สรุป ASPEN และ INS 2021", "https://dig.pharmacy.uic.edu/faqs/2021-2/august-2021-faqs/what-are-current-recommendations-for-filtering-parenteral-nutrition-pn-admixtures"],
+  ["MHRA ceftriaxone กับ Ca", "https://www.gov.uk/drug-safety-update/ceftriaxone-rocephin-incompatible-with-solutions-containing-calcium"],
+  ["Review ยากับ PN 2024", "https://pmc.ncbi.nlm.nih.gov/articles/PMC10892144/"],
+  ["ANMF ampicillin 2021", "https://www.anmfonline.org/wp-content/uploads/2023/05/Ampicillin_ANMFv3.0_20211014.pdf"],
+  ["Wang 2020 Ca กับ glycerophosphate", "https://pubmed.ncbi.nlm.nih.gov/32199865/"],
+  ["วิทยานิพนธ์จุฬาฯ 2559 Ca กับ glycerophosphate", "https://digital.car.chula.ac.th/chulaetd/50993"],
+];
+function PnDrugFilterGuide() {
+  const ink = { crit: "var(--crit-ink)", warn: "var(--warn-ink)", ok: "var(--ok)" };
+  return (
+    <div className="guidelines-grid">
+      {PN_DRUG_FILTER_GUIDE.map((t) => (
+        <div className="card" key={t.title} style={{ gridColumn: "1 / -1" }}>
+          <div className="card-h" style={{ flexWrap: "wrap" }}>
+            <Icon name={t.icon} size={14} color="var(--brand)" />
+            {t.title}
+            <span style={{ fontSize: 10, padding: "1px 7px", borderRadius: 999, background: "var(--brand-bg)",
+              color: "var(--brand-2)", fontWeight: 600 }}>{t.badge}</span>
+          </div>
+          <div className="card-b">
+            <table className="tbl" style={{ tableLayout: "fixed", fontSize: 13.5, lineHeight: 1.55 }}>
+              <colgroup><col style={{ width: "38%" }} /><col /></colgroup>
+              <thead><tr>{t.cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+              <tbody>
+                {t.rows.map(([name, body, level]) => (
+                  <tr key={name}>
+                    <th scope="row" style={{ fontWeight: 600, fontSize: 13.5, textTransform: "none", letterSpacing: 0,
+                      background: "transparent", verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere",
+                      color: ink[level] || "var(--ink)" }}>{name}</th>
+                    <td style={{ verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere" }}>{body}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+      <div style={{ gridColumn: "1 / -1", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.7 }}>
+        สรุปไว้อ่านประกอบ ยังไม่ใช่ protocol ของหน่วย ก่อนให้ยาร่วมกับ PN ให้ห้องยาเช็กกับสูตรที่ใช้จริงทุกครั้ง
+        <div>
+          แหล่งข้อมูล: CPG 2565 น. 51, 65
+          {PN_DRUG_FILTER_SOURCES.map(([label, url]) => (
+            <React.Fragment key={url}> · <a href={url} target="_blank" rel="noopener noreferrer">{label}</a></React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
 // GuidelinesPanel — ESPGHAN 2018 PN + 2022 EN quick reference
 // ============================================================
 function GuidelinesPanel() {
@@ -5016,7 +5302,7 @@ function GuidelinesPanel() {
       </div>
 
       <Seg
-        tabs={[["pn","PN (ESPGHAN 2018)"], ["en","EN (ESPGHAN 2022)"], ["who","WHO 2023"]]}
+        tabs={[["pn","PN (ESPGHAN 2018)"], ["en","EN (ESPGHAN 2022)"], ["who","WHO 2023"], ["drug","ยา + Filter"]]}
         active={tab}
         onChange={setTab}
       />
@@ -5039,7 +5325,13 @@ function GuidelinesPanel() {
               <RangeRow label="Day 2+ (preterm)" {...span(AA.day2plus.range)} unit="g/kg/day"
                 note="Needs non-protein energy ≥65 kcal/kg to utilise AA" highlight />
               <RangeRow label={`Above ${n(AA.day2plus.range[1])} g/kg`} min="—" max="—" unit="" note={AA.above35} />
-              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day" />
+              <RangeRow label="Term stable" {...span(PN.aa.term.range)} unit="g/kg/day"
+                note={`Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(2, 3000).join("–")} from DOL 2`} />
+              <SectionHead>NeoFeed's DOL 1 bands · early acute, ESPGHAN 2021</SectionHead>
+              {[["Preterm", D_A.EARLY_ACUTE.preterm], ["Term", D_A.EARLY_ACUTE.term]].flatMap(([who, b]) => [
+                <RangeRow key={who + "p"} label={`${who}, protein`} {...span(b.protein)} unit="g/kg/day" />,
+                <RangeRow key={who + "k"} label={`${who}, energy (DOL 1–2)`} {...span(b.kcal)} unit="kcal/kg/day" />,
+              ])}
               <SectionHead>Specific AAs</SectionHead>
               {/* Cysteine's 50–75 is held only as AA.cysteine's text. */}
               <RangeRow label="Cysteine" min="50" max="75" unit="mg/kg/day" note="Conditionally essential — add to preterm PN" />
@@ -5064,6 +5356,9 @@ function GuidelinesPanel() {
                   data.js does not hold as numbers, so they are typed. */}
               <RangeRow label="Advance" min="+1" max={`+${G.pn.gir.preterm.step}`} unit="mg/kg/min per day" />
               <RangeRow label="Term start" min={G.pn.gir.term.start[0]} max={G.pn.gir.term.start[1]} unit="mg/kg/min" />
+              <RangeRow label="Term target" min={G.pn.gir.term.target[0]} max={G.pn.gir.term.target[1]} unit="mg/kg/min" />
+              <RangeRow label="NeoFeed's DOL 1 target, preterm" {...span(D_A.EARLY_ACUTE.preterm.gir)} unit="mg/kg/min" note="Early acute, ESPGHAN 2021" />
+              <RangeRow label="NeoFeed's DOL 1 target, term" {...span(D_A.EARLY_ACUTE.term.gir)} unit="mg/kg/min" note="Early acute, ESPGHAN 2021" />
               <SectionHead>Hyperglycemia management</SectionHead>
               <Rule level="warn" title={`BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`} body="Reduce GIR first (step down 1–2 mg/kg/min)" />
               <Rule level="crit" title={`BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`} body={`Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised`} />
@@ -5149,7 +5444,7 @@ function GuidelinesPanel() {
             <div className="card-h">
               <Icon name="drop" size={14} color="var(--brand)" />
               Fluid targets (mL/kg/day) by DOL + birth weight
-              <Badge>Jochum 2018</Badge>
+              <Badge>Fanaroff · Thai CPG 2565</Badge>
             </div>
             <div className="card-b">
               {/* TARGETS.fluid: Fanaroff Table 96.1, by birth weight only (Pp,
@@ -5160,6 +5455,17 @@ function GuidelinesPanel() {
                   ["<750g", PN.fluid.under750], ["750–1000g", PN.fluid.from750to1000],
                   ["1001–1500g", PN.fluid.from1001to1500], [">1500g", PN.fluid.over1500],
                 ].map(([label, t]) => [label, ...["d1to2", "d3to7", "d8plus"].map((d) => rng(t[d]))])}
+              />
+              <div style={{ margin: "6px 0 14px", fontSize: 11, color: "var(--ink-3)" }}>
+                Fanaroff: the default plan in Step 1 starts at the lower end.
+              </div>
+              {/* The band the trend graph draws, read through TARGETS.fluidBand
+                  at one weight per row (Pp, 2026-12-25). */}
+              <PhaseTable
+                cols={["Trend graph band", "DOL 1", "DOL 2", "DOL 3", "DOL 4", "DOL 5", "DOL 6–7", "DOL 8+"]}
+                rows={[
+                  ["<750g", 700, 26], ["750–999g", 900, 27], ["1000g", 1000, 27], ["1001–1500g", 1200, 29], [">1500g preterm", 2000, 34], ["Term", 3000, 38],
+                ].map(([label, g, ga]) => [label, ...[1, 2, 3, 4, 5, 6, 8].map((d) => rng(D_A.TARGETS.fluidBand(d, g, g, ga)))])}
               />
               {/* Typed: IWL 30 and 120 are held only in PN.fluid.note's text, the
                   incubator's 80–90 % humidity and the UO target nowhere. */}
@@ -5325,6 +5631,9 @@ function GuidelinesPanel() {
 
         </div>
       )}
+
+      {/* ═══════════ DRUGS + FILTER TAB ═══════════ */}
+      {tab === "drug" && <PnDrugFilterGuide />}
 
       {/* ═══════════ WHO 2023 TAB ═══════════ */}
       {tab === "who" && (

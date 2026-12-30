@@ -1,13 +1,12 @@
-// verify-show-working-1028.cjs — NF-12: the Calculator says what its numbers rest on.
+// verify-show-working-1028.cjs — NF-12: Step 2 says which breast milk it assumes.
 //
 // NOURISH (JAMA Pediatrics; journal club 2026-09-29) found standard fortification
 // enough and did not support routine milk analysis, so NeoFeed keeps an assumed
-// breast milk and says so. Each result line can also show its working, so a
-// doctor can check a number in seconds (NF-12, Pp's apply list of 2026-10-27).
+// breast milk and says so (Pp's apply list of 2026-10-27).
 //
-//   §1  the ward view: Step 3 gets one row of four collapsed toggles (GIR,
-//       Osmolarity, Energy, Protein); no working text is on the page until one
-//       is pressed, and pressing one changes no tile;
+//   §1  Step 3 has no "ที่มาของตัวเลข" row, no toggle and no working text (Pp,
+//       2026-12-25; from 2026-10-28 it had four collapsed panels, and §4, §5 and
+//       §8 checked them: the figures are held by verify-calc-sum and calc-oracle);
 //   §2  Step 2 names the breast milk it assumes: protein and kcal per 100 mL
 //       from EN_DB.BM_20 with that row's source, what Enfamil HMF adds (from
 //       EN_HMF_PROTEIN_G_PER_DOSE and the Chula p. 10 column) with its source,
@@ -15,25 +14,14 @@
 //       Infatrini, a MEN feed included; never for a formula or with no feed;
 //   §3  the line and the limits read the constants themselves: change the value
 //       in window.NEOFEED_DATA and the screen follows (no copy in the JSX);
-//   §4  each panel names its formula, the inputs used, the unit conversion and
-//       the limit with its CR- IDs, its result is the tile's figure, and its
-//       inputs recompute to that figure; three inputs are checked by hand
-//       arithmetic, not the app's formula;
-//   §5  every CR- ID a panel names is a rule heading in the clinical-rules skill;
-//   §6  the pharmacy gets the same thing: the print form is identical with
-//       every panel open as with none and carries none of the new text; a
-//       patient's order has no Copy (main, 2026-10-28), so the quick calc's
-//       copied text is checked the same way;
-//   §7  no trailing zero and no float tail in any of the new text;
-//   §8  Vera's three cases on this PR;
-//   §9  two feeds (main's #182): the milk line follows the feeds given, not
-//       feed 1's picker, and the energy and protein panels give each feed its
-//       own line (its mL, its row per 100 mL, its source) adding up to the total;
-//       a day with no feed names no milk there (Vera, on the merge).
+//   §6  the pharmacy gets none of it: the print form and the quick calc's copied
+//       text carry nothing of the milk line (a patient's order has no Copy);
+//   §7  no trailing zero and no float tail in the milk line;
+//   §9  two feeds (main's #182): the milk line follows the feeds given, not feed
+//       1's picker; a day with no feed names no milk (Vera, on the merge).
 //
-// Fails on 326bcd9 (main before NF-12): there is no toggle, no panel and no
-// assumption line. NEGATIVE_CONTROL proves it bites; each must FAIL:
-//   1  calculator.jsx: dextrose at 3.5 kcal/g in the memo (the panel's text says 3.4)
+// NEGATIVE_CONTROL proves it bites; each must FAIL:
+//   1  calculator.jsx: the milk line shown whatever is fed, a formula or nothing
 //   2  calculator.jsx: the BM protein typed into the JSX instead of read from EN_DB
 // Mounts the real <Calculator> in jsdom: the deps in test/README.md.
 // Synthetic infants only.
@@ -46,7 +34,6 @@ const { JSDOM } = require('jsdom');
 
 const DIR = path.join(__dirname, '..') + '/';
 const R = (f) => fs.readFileSync(DIR + f, 'utf8').replace(/\r\n/g, '\n');
-const SKILL = '.claude/skills/neofeed-clinical-rules/SKILL.md';
 
 let pass = 0, fail = 0, n = 0;
 function ok(name, cond, detail) {
@@ -86,7 +73,7 @@ const { act } = require('react');
 global.React = React; window.React = React;
 const NEG = process.env.NEGATIVE_CONTROL || '';
 const PATCHES = {
-  1: ['const dexKcal = dexG * 3.4;', 'const dexKcal = dexG * 3.5;', 'dextrose counted at 3.5 kcal/g'],
+  1: ['if (bmKeys.length === 0 && !donor) return null;', 'if (bmKeys.length === 0 && !donor) bmKeys.push("BM_20");', 'the milk line shown with no breast milk fed'],
   2: ['<WorkVal k="bm.pro" v={bm.pro} />', '<WorkVal k="bm.pro" v={1.2} />', 'BM protein typed into the JSX'],
 };
 const patch = PATCHES[NEG];
@@ -188,17 +175,12 @@ function mount(c) {
   for (const [label, v] of Object.entries(c.tick || {})) tick(label, v);
 }
 
-const toggles = () => [...container.querySelectorAll('button.working-toggle')];
-const toggle = (id) => toggles().find(b => b.dataset.working === id) || null;
-const panel = (id) => container.querySelector(`.working-panel[data-working="${id}"]`);
 const vOf = (p, key) => { const el = p?.querySelector(`[data-v="${key}"]`); return el ? Number(el.textContent.trim()) : NaN; };
 const tileVal = (label) => {
   const t = [...container.querySelectorAll('.metric')].find(m => m.querySelector('.lbl')?.textContent === label);
   return t ? Number(t.querySelector('.val').firstChild.textContent) : NaN;
 };
-const girVal = () => Number(container.querySelector('.gir-readout .num')?.firstChild?.textContent);
 const assumption = () => container.querySelector('.en-milk-assumption');
-const openAll = () => { for (const b of toggles()) if (b.getAttribute('aria-expanded') !== 'true') click(b); };
 const near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol;
 
 const TRAILING_ZERO = /(?<![\d.])\d+\.\d*0(?!\d)/g;
@@ -228,27 +210,14 @@ const fmt = (v, d) => D.displayNum(v, d);
 const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
 
 (async () => {
-  await section('§1 the ward view: four collapsed toggles, no working text, tiles unchanged', async () => {
-    mount(A);
-    const ids = toggles().map(b => b.dataset.working);
-    ok('Step 3 has one toggle each for GIR, osmolarity, energy and protein', JSON.stringify(ids) === JSON.stringify(['gir', 'osm', 'kcal', 'protein']), ids);
-    ok('every toggle starts collapsed (aria-expanded false)', toggles().length === 4 && toggles().every(b => b.getAttribute('aria-expanded') === 'false'),
-      toggles().map(b => b.getAttribute('aria-expanded')));
-    ok('no working panel is in the page until a toggle is pressed', container.querySelectorAll('.working-panel').length === 0);
-    const page = text(container);
-    for (const s of ['สูตร', 'แปลงหน่วย', 'CR-GIR-MAX', 'CR-U-OSM', '× 1,000 ÷']) ok(`collapsed: "${s}" is nowhere on the page`, !page.includes(s));
-    const tilesBefore = text(container.querySelector('.metric-tiles-4')) + '|' + text(container.querySelector('.gir-readout'));
-    const alertsBefore = text(container.querySelector('.calc-bottom'));
-    click(toggle('gir'));
-    ok('pressing GIR opens its panel and only that one', !!panel('gir') && container.querySelectorAll('.working-panel').length === 1);
-    ok('…and marks its toggle expanded', toggle('gir').getAttribute('aria-expanded') === 'true');
-    openAll();
-    ok('all four panels open together', ['gir', 'osm', 'kcal', 'protein'].every(id => !!panel(id)));
-    ok('opening every panel changes no tile and no GIR readout',
-      text(container.querySelector('.metric-tiles-4')) + '|' + text(container.querySelector('.gir-readout')) === tilesBefore);
-    ok('…and no alert or save-panel text', text(container.querySelector('.calc-bottom')) === alertsBefore);
-    click(toggle('gir'));
-    ok('pressing GIR again closes its panel', !panel('gir') && toggle('gir').getAttribute('aria-expanded') === 'false');
+  await section('§1 Step 3 shows no working: no row, no toggle, no formula text', async () => {
+    for (const c of [A, B, C]) {
+      mount(c);
+      ok(`${c.name}: the Step 3 tiles are there`, Number.isFinite(tileVal('Energy (total)')));
+      ok(`${c.name}: no working toggle and no panel`, container.querySelectorAll('.calc-working, .working-toggle, .working-panel').length === 0);
+      const page = text(container);
+      for (const s of ['ที่มาของตัวเลข', 'แปลงหน่วย', 'CR-GIR-MAX', 'CR-U-OSM', '× 1,000 ÷']) ok(`${c.name}: "${s}" is nowhere on the page`, !page.includes(s));
+    }
   });
 
   await section('§2 Step 2 names the breast milk it assumes, and its source', async () => {
@@ -294,180 +263,48 @@ const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
   });
 
   await section('§3 the screen reads the constants, not a copy', async () => {
-    const keep = { bm: D.EN_DB.BM_20, g: D.EN_HMF_PROTEIN_G_PER_DOSE, gir: D.GIR_HARD_HI, kcal: D.KCAL_HARD_HI,
-      pro: D.PROTEIN_HARD_HI, osm: D.OSM_PERIPHERAL_MAX };
+    const keep = { bm: D.EN_DB.BM_20, g: D.EN_HMF_PROTEIN_G_PER_DOSE };
     try {
       D.EN_DB.BM_20 = { ...keep.bm, pro: 1.7, kcal: 71 };
       D.EN_HMF_PROTEIN_G_PER_DOSE = 1.3;
-      D.GIR_HARD_HI = 21; D.KCAL_HARD_HI = 222; D.PROTEIN_HARD_HI = 7.7; D.OSM_PERIPHERAL_MAX = 1234;
       mount(A);
       ok('BM protein and kcal follow EN_DB.BM_20 (1.7 g, 71 kcal)', vOf(assumption(), 'bm.pro') === 1.7 && vOf(assumption(), 'bm.kcal') === 71, text(assumption()));
-      openAll();
-      ok('the GIR panel\'s critical line follows D.GIR_HARD_HI', vOf(panel('gir'), 'lim.hard') === 21, text(panel('gir')));
-      ok('the energy panel\'s critical line follows D.KCAL_HARD_HI', vOf(panel('kcal'), 'lim.hard') === 222, text(panel('kcal')));
-      ok('the protein panel\'s critical line follows D.PROTEIN_HARD_HI', vOf(panel('protein'), 'lim.hard') === 7.7, text(panel('protein')));
       mount(B);
       ok('the HMF addition follows D.EN_HMF_PROTEIN_G_PER_DOSE (1.3)', vOf(assumption(), 'hmf.pro') === 1.3, text(assumption()));
-      openAll();
-      ok('the osmolarity panel\'s peripheral line follows D.OSM_PERIPHERAL_MAX', vOf(panel('osm'), 'lim.hard') === 1234, text(panel('osm')));
     } finally {
-      D.EN_DB.BM_20 = keep.bm; D.EN_HMF_PROTEIN_G_PER_DOSE = keep.g; D.GIR_HARD_HI = keep.gir;
-      D.KCAL_HARD_HI = keep.kcal; D.PROTEIN_HARD_HI = keep.pro; D.OSM_PERIPHERAL_MAX = keep.osm;
+      D.EN_DB.BM_20 = keep.bm; D.EN_HMF_PROTEIN_G_PER_DOSE = keep.g;
     }
-  });
-
-  await section('§4 each panel: formula, inputs, units, limit, and it adds up to the tile', async () => {
-    mount(A);
-    openAll();
-    // ── GIR ──
-    const pg = panel('gir'), tg = text(pg);
-    ok('GIR: the formula, dextrose g/day × 1,000 ÷ (1,440 × kg)', tg.includes('dextrose (g/day) × 1,000 ÷ (1,440 × kg)'), tg);
-    ok('GIR: inputs are delivered mL, dextrose % and the TPN calc. weight', vOf(pg, 'tpnMl') === 100 && vOf(pg, 'dexPct') === 10 && vOf(pg, 'wtG') === 1000, tg);
-    ok('GIR: dextrose = 100 mL × 10 % = 10 g (hand arithmetic)', vOf(pg, 'dexG') === 10, tg);
-    ok('GIR: the unit conversion (g → mg, day → minute, g → kg)', tg.includes('× 1,000') && tg.includes('÷ 1,440') && tg.includes('g ÷ 1,000'), tg);
-    ok('GIR: the result is the readout\'s figure', vOf(pg, 'result') === girVal() && girVal() === 6.9, { panel: vOf(pg, 'result'), readout: girVal() });
-    ok('GIR: inputs recompute to the result', near(vOf(pg, 'dexG') * 1000 / (1440 * vOf(pg, 'wtG') / 1000), vOf(pg, 'result'), 0.05), tg);
-    ok(`GIR: checked against ${D.TARGETS.gir().join('–')} and critical above ${D.GIR_HARD_HI}, CR-GIR-MAX`,
-      vOf(pg, 'lim.lo') === D.TARGETS.gir()[0] && vOf(pg, 'lim.hi') === D.TARGETS.gir()[1] && vOf(pg, 'lim.hard') === D.GIR_HARD_HI
-      && tg.includes('CR-GIR-MAX') && tg.includes('CR-U-GIR'), tg);
-    // ── Osmolarity ──
-    const po = panel('osm'), to = text(po);
-    ok('Osm: the KCMH formula, 50 × dextrose % + 100 × AA % + 2 × Na + 2 × K + 1.4 × Ca + 1 × Mg',
-      to.includes('50 × dextrose % + 100 × AA % + 2 × Na + 2 × K + 1.4 × Ca + 1 × Mg'), to);
-    ok('Osm: AA 3 g in 100 mL = 3 % (hand arithmetic)', vOf(po, 'aaPct') === 3, to);
-    ok('Osm: Na 3 mEq/kg × 1 kg in 0.1 L = 30 mEq/L (hand arithmetic)', vOf(po, 'na') === 30, to);
-    ok('Osm: K 20 mEq/L, Ca 400 mg/L = 20 mEq/L, Mg 4 mEq/L', vOf(po, 'k') === 20 && vOf(po, 'caMg') === 400 && vOf(po, 'caMeq') === 20 && vOf(po, 'mg') === 4, to);
-    const terms = ['t.dex', 't.aa', 't.na', 't.k', 't.ca', 't.mg'].map(k => vOf(po, k));
-    ok('Osm: each term shown (500, 300, 60, 40, 28, 4)', JSON.stringify(terms) === JSON.stringify([500, 300, 60, 40, 28, 4]), terms);
-    ok('Osm: the terms add up to the tile (932)', near(terms.reduce((s, x) => s + x, 0), tileVal('Osmolarity'), 0.5) && vOf(po, 'result') === tileVal('Osmolarity'),
-      { sum: terms.reduce((s, x) => s + x, 0), tile: tileVal('Osmolarity') });
-    ok('Osm: the inputs give the same figure through D.estimateOsmolarity', near(D.estimateOsmolarity({ dexPct: vOf(po, 'dexPct'), aaPct: vOf(po, 'aaPct'),
-      naMeqPerL: vOf(po, 'na'), kMeqPerL: vOf(po, 'k'), caMgPerL: vOf(po, 'caMg'), mgMeqPerL: vOf(po, 'mg') }), tileVal('Osmolarity'), 0.5));
-    ok('Osm: the unit conversion (per L of the delivered volume; Ca mg ÷ 20)', to.includes('÷ 20') && to.includes('mL ÷ 1,000'), to);
-    ok('Osm: Mg shows its typed mg/L and its step to mEq (mg ÷ 12.15)', vOf(po, 'mgMg') === 48.6 && to.includes('Mg mg ÷ 12.15 = mEq'), to);
-    ok('Osm, central: no upper limit, CR-OSM-PERIPH and CR-U-OSM', to.includes('central') && to.includes('ไม่มีเพดาน') && to.includes('CR-OSM-PERIPH') && to.includes('CR-U-OSM')
-      && !po.querySelector('[data-v="lim.hard"]'), to);
-    // ── Energy ──
-    const pk = panel('kcal'), tk = text(pk);
-    // IV lipid at 10 kcal/g since 2026-11-18 (Pp, Q8; CR-U-ENERGY). It was 9: 18 kcal and a tile of 75.
-    ok('Energy: the formula, (3.4 × dextrose g + 4 × AA g + 10 × lipid g + feed kcal) ÷ kg', tk.includes('(3.4 × dextrose g + 4 × AA g + 10 × lipid g + kcal จากนม) ÷ kg'), tk);
-    ok('Energy: 10 g → 34, AA 3 g → 12, lipid 2 g → 20 kcal', vOf(pk, 'dexG') === 10 && vOf(pk, 'dexKcal') === 34 && vOf(pk, 'aaG') === 3 && vOf(pk, 'aaKcal') === 12
-      && vOf(pk, 'lipidG') === 2 && vOf(pk, 'lipidKcal') === 20, tk);
-    ok('Energy: each term is its grams × its kcal/g as the formula says', near(vOf(pk, 'dexG') * 3.4, vOf(pk, 'dexKcal'), 0.05)
-      && near(vOf(pk, 'aaG') * 4, vOf(pk, 'aaKcal'), 0.05) && near(vOf(pk, 'lipidG') * 10, vOf(pk, 'lipidKcal'), 0.05), tk);
-    ok(`Energy: feed 16 mL × ${BM.kcal} kcal/100 mL ÷ 100 = 10.72 kcal`, vOf(pk, 'enMl') === 16 && vOf(pk, 'enPer100') === BM.kcal && vOf(pk, 'enKcal') === 10.72, tk);
-    ok('Energy: the feed names its source row', tk.includes(BM.source), tk);
-    ok('Energy: total ÷ kg is the tile (77)', near((34 + 12 + 20 + 10.72) / (vOf(pk, 'wtG') / 1000), tileVal('Energy (total)'), 0.5)
-      && vOf(pk, 'result') === tileVal('Energy (total)') && tileVal('Energy (total)') === 77, { tile: tileVal('Energy (total)') });
-    const tKcal = D.TPN_TARGETS.kcal(10);
-    ok(`Energy: checked against PN DOL 10 ${tKcal.join('–')} and critical above ${D.KCAL_HARD_HI}`, vOf(pk, 'lim.lo') === tKcal[0] && vOf(pk, 'lim.hi') === tKcal[1]
-      && vOf(pk, 'lim.hard') === D.KCAL_HARD_HI && tk.includes('CR-TGT-KCAL') && tk.includes('CR-KCAL-MAX') && tk.includes('CR-U-ENERGY'), tk);
-    // ── Protein ──
-    const pp = panel('protein'), tp = text(pp);
-    ok('Protein: the formula, (AA g + feed protein g) ÷ kg', tp.includes('(AA g + protein จากนม g) ÷ kg'), tp);
-    ok(`Protein: AA 3 g/kg × 1,000 g = 3 g; feed 16 mL × ${BM.pro} g/100 mL = 0.19 g`, vOf(pp, 'aaPerKg') === 3 && vOf(pp, 'aaG') === 3
-      && vOf(pp, 'enPer100') === BM.pro && vOf(pp, 'enProG') === 0.19, tp);
-    ok('Protein: total ÷ kg is the tile (3.2)', vOf(pp, 'result') === tileVal('Protein') && tileVal('Protein') === 3.2
-      && near((vOf(pp, 'aaG') + vOf(pp, 'enProG')) / (vOf(pp, 'wtG') / 1000), tileVal('Protein'), 0.05), { tile: tileVal('Protein') });
-    const tPro = D.TPN_TARGETS.protein(10);
-    ok(`Protein: checked against ${tPro.join('–')} and critical above ${D.PROTEIN_HARD_HI}, CR-PROTEIN-MAX`, vOf(pp, 'lim.lo') === tPro[0] && vOf(pp, 'lim.hi') === tPro[1]
-      && vOf(pp, 'lim.hard') === D.PROTEIN_HARD_HI && tp.includes('CR-TGT-PROTEIN') && tp.includes('CR-PROTEIN-MAX'), tp);
-    ok('Protein: breast milk cites CR-U-BREASTMILK', tp.includes('CR-U-BREASTMILK'), tp);
-
-    // B: peripheral, so the osmolarity panel names the 900 line.
-    mount(B);
-    openAll();
-    const pb = panel('osm'), tb = text(pb);
-    ok(`Osm, peripheral: critical at ${D.OSM_PERIPHERAL_MAX} and above, as printed`, vOf(pb, 'lim.hard') === D.OSM_PERIPHERAL_MAX && tb.includes('peripheral'), tb);
-    ok('Osm, peripheral: 500 + 250 = 750 (AA 3 g in 120 mL = 2.5 %)', vOf(pb, 'aaPct') === 2.5 && vOf(pb, 'result') === 750 && tileVal('Osmolarity') === 750, tb);
-    const bk = panel('kcal');
-    ok(`Energy, BM + HMF: feed 40 mL × ${fmt(BMH.kcal, 1)} kcal/100 mL`, vOf(bk, 'enMl') === 40 && vOf(bk, 'enPer100') === Number(fmt(BMH.kcal, 1)), text(bk));
-    ok('Energy, BM + HMF: the result is the tile', vOf(bk, 'result') === tileVal('Energy (total)'), { panel: vOf(bk, 'result'), tile: tileVal('Energy (total)') });
-    ok('Protein, BM + HMF: the result is the tile', vOf(panel('protein'), 'result') === tileVal('Protein'));
-
-    // C: full feeds of a formula: the enteral bands, and the formula's own source.
-    mount(C);
-    openAll();
-    const ck = panel('kcal'), tck = text(ck);
-    const eKcal = D.ENTERAL_TARGETS.kcal();
-    ok(`Energy, full feeds: the enteral band ${eKcal.join('–')}, and why (CR-U-SWITCH)`, vOf(ck, 'lim.lo') === eKcal[0] && vOf(ck, 'lim.hi') === eKcal[1]
-      && tck.includes('CR-U-SWITCH') && tck.includes('enteral'), tck);
-    ok('Energy, full feeds: the feed names Hi-Q LBW\'s source, Chula Table 5', tck.includes(D.EN_DB.FBM_PF_24.source), tck);
-    ok('Protein, full feeds: the enteral band', vOf(panel('protein'), 'lim.lo') === D.ENTERAL_TARGETS.protein()[0]);
-    ok('Protein, formula: no CR-U-BREASTMILK', !text(panel('protein')).includes('CR-U-BREASTMILK'));
-    ok('GIR with no bag: 0, and the panel says the bag has no volume', vOf(panel('gir'), 'result') === 0 && text(panel('gir')).includes('ไม่มีถุง'), text(panel('gir')));
-
-    // D: MEN — the feed counts toward nothing, and the panel says so.
-    mount(Dm);
-    openAll();
-    const dk = panel('kcal');
-    ok('Energy, MEN: the feed counts 0 kcal, and the panel says MEN is not counted', vOf(dk, 'enKcal') === 0 && text(dk).includes('MEN'), text(dk));
-    ok('Energy, MEN: the result is the tile', vOf(dk, 'result') === tileVal('Energy (total)'));
-  });
-
-  await section('§5 every CR- ID a panel names is a rule in the skill', async () => {
-    const heads = new Set([...R(SKILL).matchAll(/^### (CR-[A-Z0-9-]+)\b/gm)].map(m => m[1]));
-    const named = new Set();
-    for (const c of [A, B, C, Dm]) {
-      mount(c);
-      openAll();
-      for (const p of container.querySelectorAll('.working-panel')) for (const m of text(p).matchAll(/CR-[A-Z0-9-]+[A-Z0-9]/g)) named.add(m[0]);
-      if (assumption()) named.add(assumption().dataset.rule);
-    }
-    const missing = [...named].filter(id => !heads.has(id));
-    ok(`the panels name ${named.size} rules`, named.size >= 10, [...named]);
-    ok('each is a ### heading in the skill', missing.length === 0, missing);
   });
 
   // A patient's order has had no Copy since main's 14caa41 (Pp, 2026-10-28): it
   // leaves as the print form. The quick calc keeps its Copy, so its copied text
   // is the one checked here.
   const copyButton = () => [...container.querySelectorAll('button')].find(b => /Copy Order|คัดลอกผลคำนวณ/.test(b.textContent)) || null;
-  await section('§6 the pharmacy gets the same print form; the quick calc copies the same text', async () => {
-    async function saveAndRead(c, open) {
-      mount(c);
-      if (open) openAll();
-      const submit = buttonNamed('button', 'Submit');
-      if (!submit || submit.disabled) return { error: 'Submit not available' };
-      await clickAsync(submit);
-      const form = __printFormTicked(container);
-      return { form: form ? form.innerHTML : null, formText: text(form), copyButton: !!copyButton() };
-    }
+  await section('§6 the print form and the copied text carry none of the milk line', async () => {
+    const NEVER = ['นมแม่จริง', 'นมแม่ที่ใช้คำนวณ', 'CR-', 'แปลงหน่วย', 'ที่มาของตัวเลข'];
     for (const c of [A, B]) {
-      const shut = await saveAndRead(c, false), open = await saveAndRead(c, true);
-      ok(`${c.name}: there is a print form, and no Copy on a patient's order`, !!shut.form && !shut.copyButton && !open.copyButton,
-        { error: shut.error, copy: shut.copyButton });
-      ok(`${c.name}: the print form is the same with every panel open`, !!shut.form && shut.form === open.form);
-      for (const s of ['นมแม่จริง', 'นมแม่ที่ใช้คำนวณ', 'CR-', 'แปลงหน่วย', 'ที่มาของตัวเลข']) {
-        ok(`${c.name}: "${s}" is not on the print form`, !open.formText.includes(s));
-      }
+      mount(c);
+      ok(`${c.name}: the milk line is on screen`, !!assumption());
+      const submit = buttonNamed('button', 'Submit');
+      if (submit && !submit.disabled) await clickAsync(submit);
+      const form = __printFormTicked(container);
+      ok(`${c.name}: there is a print form, and no Copy on a patient's order`, !!form && !copyButton());
+      for (const s of NEVER) ok(`${c.name}: "${s}" is not on the print form`, !!form && !text(form).includes(s));
     }
-    async function quickCopy(open) {
-      mount({ ...A, name: 'Q', scratch: true });
-      if (open) openAll();
-      const btn = copyButton();
-      if (!btn) return { error: 'no Copy on the quick calc' };
-      copied = null;
-      await clickAsync(btn);
-      return { copy: copied, panels: container.querySelectorAll('.working-panel').length, milk: !!assumption() };
-    }
-    const qShut = await quickCopy(false), qOpen = await quickCopy(true);
-    ok('quick calc: Copy gives text with every panel open and with none', typeof qShut.copy === 'string' && typeof qOpen.copy === 'string',
-      { shut: qShut.error || typeof qShut.copy, open: qOpen.error || typeof qOpen.copy });
-    ok('quick calc: its four panels and the milk line were on screen when copied', qOpen.panels === 4 && qOpen.milk === true,
-      { panels: qOpen.panels, milk: qOpen.milk });
-    ok('quick calc: the copied text is the same with every panel open', typeof qShut.copy === 'string' && qShut.copy === qOpen.copy);
-    for (const s of ['นมแม่จริง', 'นมแม่ที่ใช้คำนวณ', 'CR-', 'แปลงหน่วย', 'ที่มาของตัวเลข']) {
-      ok(`quick calc: "${s}" is not in the copied text`, !(qOpen.copy || '').includes(s));
-    }
+    mount({ ...A, name: 'Q', scratch: true });
+    ok('quick calc: the milk line is on screen', !!assumption());
+    const btn = copyButton();
+    copied = null;
+    if (btn) await clickAsync(btn);
+    ok('quick calc: Copy gives text', typeof copied === 'string');
+    for (const s of NEVER) ok(`quick calc: "${s}" is not in the copied text`, typeof copied === 'string' && !copied.includes(s));
   });
 
   await section('§7 no trailing zero and no float tail in the new text', async () => {
     const bad = [];
     for (const c of [A, B, C, Dm, E]) {
       mount(c);
-      openAll();
-      for (const el of [assumption(), ...container.querySelectorAll('.working-panel')].filter(Boolean)) {
+      for (const el of [assumption()].filter(Boolean)) {
         const walker = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
         for (let t = walker.nextNode(); t; t = walker.nextNode()) {
           const hits = badNumbers(t.nodeValue);
@@ -478,82 +315,26 @@ const BM = D.EN_DB.BM_20, BMH = D.EN_DB.BM_HMF_24;
     ok('every number reads without a trailing zero or a float tail', bad.length === 0, bad.slice(0, 8));
   });
 
-  await section('§8 Vera on this PR: a value past its limit, a rounded factor, a MEN feed', async () => {
-    // GIR 12.007 grades critical; read at the tile's one decimal it is "12" beside
-    // "above 12". The panel reads it the way the alert does (vsLimit).
-    mount({ name: 'V1', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 133, 'Dextrose final': 13, '10% Amino acid': 3 } });
-    click(toggle('gir'));
-    const alert = [...container.querySelectorAll('.calc-bottom .alert-row')].find(a => a.querySelector('.title')?.textContent === 'GIR critically high');
-    ok('GIR 12.007: the alert reads 12.01 mg/kg/min', !!alert && text(alert).includes('12.01 mg/kg/min'), text(alert));
-    ok('GIR 12.007: the panel reads 12.01, not the limit itself', panel('gir')?.querySelector('[data-v="result"]')?.textContent === '12.01',
-      panel('gir')?.querySelector('[data-v="result"]')?.textContent);
-    mount({ name: 'V2', g: 1000, route: 'Central', order: { 'Volume(mL/day)': 100, 'Dextrose final': 12, '10% Amino acid': 4.51, '20% lipid': 3 } });
-    click(toggle('protein'));
-    ok('protein 4.51 (critical above 4.5): the panel reads 4.51', panel('protein')?.querySelector('[data-v="result"]')?.textContent === '4.51',
-      panel('protein')?.querySelector('[data-v="result"]')?.textContent);
-    // FBM ↔ Infatrini is 90.65 kcal/100 mL; shown as 90.7 the arithmetic on screen
-    // gave 290.24 against the 290.08 it printed.
-    mount(E);
-    click(toggle('kcal'));
-    const pe = panel('kcal');
-    ok('FBM ↔ Infatrini: mL × kcal/100 mL ÷ 100 on screen is the kcal it shows', near(vOf(pe, 'enMl') * vOf(pe, 'enPer100') / 100, vOf(pe, 'enKcal'), 0.005),
-      { enMl: vOf(pe, 'enMl'), enPer100: vOf(pe, 'enPer100'), enKcal: vOf(pe, 'enKcal') });
-    // A MEN feed: the infant gets 3 mL × 8 = 24 mL; none of it counts.
-    mount(Dm);
-    click(toggle('kcal'));
-    const pm = panel('kcal');
-    ok('MEN: the panel names the 24 mL given', vOf(pm, 'enGiven') === 24, text(pm));
-    ok('MEN: …and counts 0 kcal of it', vOf(pm, 'enKcal') === 0, text(pm));
-  });
-
   // main's #182 lets a day have two feeds. Its `calc.en` is then their mix per
   // 100 mL, with no label and no source, and feed 1 can be left at 0 mL beside
   // feed 2. What the screen says the infant is fed must follow the feeds given.
-  await section('§9 two feeds: each feed its own line, and the milk line follows the feeds given', async () => {
+  await section('§9 two feeds: the milk line follows the feeds given', async () => {
     const tpn = { 'Volume(mL/day)': 100, 'Dextrose final': 10, '10% Amino acid': 3 };
-    const PF = D.EN_DB.FBM_PF_24;
     // G: Hi-Q LBW 24 as feed 1, breast milk as feed 2, 2 mL × 4 each (q3h together).
     const G = { name: 'G', g: 1000, route: 'Central', feed: 'FBM_PF_24', order: { ...tpn, 'Volume(mL/feed)': 2, 'Frequency': 4 },
       feed2: 'BM_20', order2: { 'Volume': 2, 'Frequency': 4 } };
     mount(G);
     ok('G: breast milk as feed 2 shows the milk line', !!assumption() && text(assumption()).includes('นมแม่ที่ใช้คำนวณ'), text(assumption()));
-    for (const [id, n, k, unit] of [['kcal', 'kcal', 'enKcal', 'kcal'], ['protein', 'pro', 'enProG', 'g']]) {
-      click(toggle(id));
-      const p = panel(id), t = text(p);
-      ok(`G ${id}: no "undefined" in the panel`, !!p && !/undefined/.test(t), t);
-      ok(`G ${id}: feed 1 is 8 mL × Hi-Q LBW's ${n} per 100 mL`, vOf(p, 'enMl1') === 8 && near(vOf(p, 'enPer100_1'), PF[n], 0.005),
-        { ml: vOf(p, 'enMl1'), per100: vOf(p, 'enPer100_1') });
-      ok(`G ${id}: feed 2 is 8 mL × breast milk's ${n} per 100 mL`, vOf(p, 'enMl2') === 8 && near(vOf(p, 'enPer100_2'), BM[n], 0.005),
-        { ml: vOf(p, 'enMl2'), per100: vOf(p, 'enPer100_2') });
-      const hand = 8 * PF[n] / 100 + 8 * BM[n] / 100;
-      ok(`G ${id}: the two lines add up to the total, ${fmt(hand, 2)} ${unit}`,
-        near(vOf(p, k + '1') + vOf(p, k + '2'), vOf(p, k), 0.011) && near(vOf(p, k), hand, 0.005),
-        { one: vOf(p, k + '1'), two: vOf(p, k + '2'), total: vOf(p, k) });
-      ok(`G ${id}: each feed is named with its source`, t.includes(PF.label) && t.includes(BM.label) && t.includes(BM.source), t);
-      ok(`G ${id}: CR-U-BREASTMILK sits on the breast-milk line only`, (t.match(/CR-U-BREASTMILK/g) || []).length === 1, t);
-      click(toggle(id));
-    }
     // H: feed 1 left at 0 mL, Hi-Q LBW 24 as feed 2 only.
     const H = { name: 'H', g: 1000, route: 'Central', order: tpn, feed2: 'FBM_PF_24', order2: { 'Volume': 2, 'Frequency': 8 } };
     mount(H);
     ok('H: formula as feed 2 only shows no milk line', !assumption(), text(assumption()));
-    click(toggle('kcal'));
-    const ph = panel('kcal'), th = text(ph);
-    ok('H: the energy panel names Hi-Q LBW and not breast milk', th.includes(PF.label) && !th.includes(BM.label) && !th.includes('CR-U-BREASTMILK'), th);
-    ok('H: 16 mL × Hi-Q LBW per 100 mL is the kcal shown', vOf(ph, 'enMl') === 16 && near(vOf(ph, 'enMl') * vOf(ph, 'enPer100') / 100, vOf(ph, 'enKcal'), 0.005),
-      { ml: vOf(ph, 'enMl'), per100: vOf(ph, 'enPer100'), kcal: vOf(ph, 'enKcal') });
     // I: breast milk and BM + HMF.
     mount({ name: 'I', g: 1000, order: { 'Volume(mL/feed)': 2, 'Frequency': 4 }, feed2: 'BM_HMF_24', order2: { 'Volume': 2, 'Frequency': 4 } });
     ok('I: BM + HMF as feed 2 adds the HMF line', !!assumption() && text(assumption()).includes('HMF ที่เติมต่อ 100 mL'), text(assumption()));
     // Vera on the merge: F gives no feed, and feed 1's picker still reads breast milk.
     mount(F);
-    for (const [id, k] of [['kcal', 'enKcal'], ['protein', 'enProG']]) {
-      click(toggle(id));
-      const p = panel(id), t = text(p);
-      ok(`F ${id}: no feed given, so no milk is named and 0 counted`, !!p && !t.includes(BM.label) && !t.includes('CR-U-BREASTMILK')
-        && t.includes('ไม่มีนม') && vOf(p, k) === 0, t);
-      click(toggle(id));
-    }
+    ok('F: no feed given, so no milk is named', !assumption(), text(assumption()));
   });
 
   act(() => { root.unmount(); });

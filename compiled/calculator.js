@@ -208,6 +208,7 @@ function diffOrderInputs(prev, cur) {
 }
 const NURSE_SUBMIT_TEXT = "ใบสั่งนี้ต้องให้แพทย์ตรวจและกด Submit ใหม่ พยาบาลบันทึกได้เฉพาะ I/O";
 const orderKeyWithoutIo = (inputs) => calcInputKey({ ...inputs, ioInput: 0, ioOutput: 0, drainContent: 0, ioUseTpnWt: false, noDrain: false });
+const orderKeyWithoutWeight = (inputs) => orderKeyWithoutIo({ ...inputs, curWtG: 0, tpnWtOverrideG: 0 });
 const PRINTED_FIGURES = [
   ["wtKg", "Weight for calculation", "kg", 2, (x) => x.wtKg],
   ["deliveredMl", "TPN delivered", "mL/day", 1, (x) => x.totalTPN_mL],
@@ -348,7 +349,7 @@ function savedDosingWeightOf(entry) {
     const x = Number(v);
     return isFinite(x) ? x : 0;
   };
-  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true };
+  if (num(ci.tpnWtG) > 0) return { g: num(ci.tpnWtG), exact: true, typed: num(ci.tpnWtOverrideG) };
   const dexG = num(ci.totalTPN_mL) * num(ci.dexPct) / 100, gir = num(entry?.gir);
   if (dexG > 0 && gir > 0) return { g: dexG * 1e3 / (1440 * gir) * 1e3, exact: false };
   const enTotal = num(ci.enVol) * num(ci.enFreq) + num(ci.enVol2) * num(ci.enFreq2), enPerKg = num(entry?.enVolPerKg);
@@ -627,11 +628,13 @@ function Calculator({
   const standInWtG = scratch || curWtG > 0 ? 0 : Number(recordedWeight?.w) || bwG;
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG ? bwG : calcFromWtG;
+  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const [priorWt, setPriorWt] = useState(null);
-  const priorWtG = scratch ? 0 : priorWt?.g || 0;
+  const priorWtG = scratch || savedStatus === "submitted" ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
-  const priorIsFar = farFromPrior(holdDiff);
+  const [savedDosingWt, setSavedDosingWt] = useState(null);
+  const orderWtG = savedStatus === "submitted" && savedDosingWt?.exact ? savedDosingWt.g : 0;
+  const orderTyped = orderWtG > 0 && savedDosingWt.typed === orderWtG ? orderWtG : 0;
   const [todayTaken, setTodayTaken] = useState(false);
   const [wtKeptFor, setWtKeptFor] = useState(0);
   const [wtBoxOn, setWtBoxOn] = useState(false);
@@ -643,15 +646,16 @@ function Calculator({
   };
   const typeCurWt = (v) => {
     if (todayTaken) {
-      setTpnWtOverrideG(0);
+      setTpnWtOverrideG(orderTyped);
       setTodayTaken(false);
     }
     setWtKeptFor(0);
     setCurWtG(v);
   };
-  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const prefillWtG = orderWtG || priorWtG || autoWtG;
   const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
-  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const tpnWtHeld = holdDiff !== 0 && wtG === priorWtG;
+  const tpnWtAsOrdered = !tpnWtHeld && orderWtG > 0 && wtG === orderWtG;
   const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
   const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
   const wtBoxFocus = {
@@ -848,7 +852,6 @@ function Calculator({
   const [prefilledFrom, setPrefilledFrom] = useState(null);
   const [savedEntryId, setSavedEntryId] = useState(editEntry?.entryId || null);
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
-  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const saverOf = (e) => {
     const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
     if (by) return by;
@@ -857,6 +860,28 @@ function Calculator({
   };
   const [savedSaver, setSavedSaver] = useState(() => saverOf(editEntry));
   const [savedHadTpn, setSavedHadTpn] = useState(() => !!editEntry && D.orderHadTpn(editEntry));
+  const [milkChecked, setMilkChecked] = useState(false);
+  const milkCheckDue = noTpnOn && !scratch && !ordersReadOnly && !nurseAccount && (savedStatus !== "submitted" || savedHadTpn);
+  const milkUnchecked = milkCheckDue && !milkChecked;
+  const milkCheckText = `คำสั่งนี้ไม่มี TPN — เช็กนมที่ Step 2 แล้วติ๊ก "เช็กนมแล้ว" ก่อน Submit`;
+  const showMilkCheck = () => {
+    setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
+    setTimeout(() => {
+      const el = typeof document !== "undefined" ? document.getElementById("milk-check-input") : null;
+      if (!el) return;
+      if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+      el.focus();
+    }, 0);
+  };
+  React.useEffect(
+    () => {
+      setMilkChecked(false);
+    },
+    [curWtG, wtG, patient?.sessionId, enType, enVol, enFreq, showFeed2, enType2, enVol2, enFreq2, isMEN]
+  );
+  React.useEffect(() => {
+    if (milkCheckDue) setOpenSteps((prev) => prev.has(5) ? prev : new Set(prev).add(5));
+  }, [milkCheckDue]);
   const [savedTrial, setSavedTrial] = useState(() => D.isTrialOrder(editEntry));
   const [savedAtRoom, setSavedAtRoom] = useState(() => D.isRoomOrder(editEntry));
   const [savedReplacesTpn, setSavedReplacesTpn] = useState(() => editEntry?.calcInput?.replacesTpn === true);
@@ -906,6 +931,13 @@ function Calculator({
   }, [conflict]);
   const [savedKey, setSavedKey] = useState(null);
   const [savedOrderKey, setSavedOrderKey] = useState(null);
+  const [savedNoWtKey, setSavedNoWtKey] = useState(null);
+  const dolOfRow = (e) => {
+    const c = e?.calcInput?.dol;
+    return c != null && c !== "" && isFinite(Number(c)) && Number(e.dol) === Number(c) ? Number(c) : null;
+  };
+  const [savedDol, setSavedDol] = useState(null);
+  const [storedAsNew, setStoredAsNew] = useState(null);
   const [prefillKey, setPrefillKey] = useState(null);
   const [savedMeta, setSavedMeta] = useState(null);
   const [critOverride, setCritOverride] = useState(editEntry?.calcInput?.critOverride || null);
@@ -914,7 +946,6 @@ function Calculator({
   const [critReasonTyped, setCritReasonTyped] = useState("");
   const [growthReasonTyped, setGrowthReasonTyped] = useState("");
   const [draftOffer, setDraftOffer] = useState(null);
-  const [savedDosingWt, setSavedDosingWt] = useState(null);
   const [savedCalcVersion, setSavedCalcVersion] = useState(null);
   const [savedFiguresV, setSavedFiguresV] = useState(() => savedFiguresVOf(editEntry));
   const fluidMidpoint = (weightG) => {
@@ -926,12 +957,11 @@ function Calculator({
     const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
     return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
   };
-  const draftWeights = (src, prior) => {
+  const draftWeights = (src, keptG, keptTyped = 0) => {
     const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
-    const auto = bwG > 0 && cur < bwG ? bwG : cur;
-    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
-    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
-    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+    if (!(keptG > 0) || !(cur > 0)) return { ...src, tpnWtOverrideG: typed };
+    const auto = Math.max(cur, bwG), used = Number(src.tpnWtG) || typed || auto;
+    return used === keptG ? { ...src, tpnWtOverrideG: keptTyped } : { ...src, tpnWtOverrideG: used, todayTaken: used === auto };
   };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
@@ -1054,6 +1084,9 @@ function Calculator({
       applyCalcInput({ deadVol_mL: D.defaultDeadVolFor(null), route: null }, 0, false, 0);
       setSavedKey(null);
       setSavedOrderKey(null);
+      setSavedNoWtKey(null);
+      setSavedDol(null);
+      setStoredAsNew(null);
       setPrefilledFrom(null);
       setDraftOffer(null);
       return;
@@ -1104,7 +1137,7 @@ function Calculator({
       let src = { ...saved, route: bagRouteFrom(saved) };
       const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
       setPriorWt(prior);
-      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior.g);
       if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
@@ -1112,11 +1145,17 @@ function Calculator({
       const n = applyCalcInput(src, editEntry.weight, true, fluidMidpoint(src.curWtG ?? src.wtG ?? editEntry.weight));
       setSavedKey(calcInputKey(n));
       setSavedOrderKey(orderKeyWithoutIo(n));
+      setSavedNoWtKey(orderKeyWithoutWeight(n));
+      setSavedDol(dolOfRow(editEntry));
+      setStoredAsNew(null);
       setPrefilledFrom(null);
       return;
     }
     setSavedKey(null);
     setSavedOrderKey(null);
+    setSavedNoWtKey(null);
+    setSavedDol(null);
+    setStoredAsNew(null);
     const NEW_DAY_IO = { ioInput: 0, ioOutput: 0, drainContent: 0, noDrain: false };
     const orderDol = D.dolAtDate(patient, dateKey);
     const todays = D.hasDolAnchor(patient) && (patient.weights || []).find((w) => Number(w?.w) > 0 && Number(w.dol) === orderDol);
@@ -1233,13 +1272,14 @@ function Calculator({
   const pendingSave = isPendingEntryId(savedEntryId);
   const userKey = typedKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
   const userEdited = prefillKey !== null && userKey !== prefillKey && formKey !== savedKey;
-  const writeDraft = (inputs) => {
+  const writeDraft = (inputs, inUseG = wtG) => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
     try {
       localStorage.setItem(
         draftStorageKey(patient.sessionId, orderDateKey),
         JSON.stringify({
           ...inputs,
+          tpnWtG: inUseG,
           dol,
           savedAt: (/* @__PURE__ */ new Date()).toISOString(),
           by: draftOwner,
@@ -1274,11 +1314,12 @@ function Calculator({
   const restoreDraft = () => {
     if (!draftOffer) return;
     setNursingApplied(null);
-    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, orderWtG || priorWtG, orderTyped) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
-    const nAutoG = Math.max(n.curWtG, bwG);
-    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
-    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
+    setMilkChecked(false);
+    const nWtG = n.tpnWtOverrideG || orderWtG || priorWtG || Math.max(n.curWtG, bwG);
+    const nHeld = n.curWtG > 0 && nWtG !== Math.max(n.curWtG, bwG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? nWtG : n.tpnWtOverrideG }, nWtG);
     setDraftOffer(null);
   };
   const orderChanges = useMemo(() => {
@@ -1515,7 +1556,7 @@ function Calculator({
     const dexGPerKg = dexG / wtKg;
     const kMeqPerL = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1e3) : 0;
     const osmIn = {
-      // returned too: Step 3's osmolarity working shows these inputs (NF-12)
+      // returned too: the TPN room's sticker reads its aaPct (stickerFigures)
       dexPct,
       aaPct: aaG > 0 && totalTPN_mL > 0 ? aaG / totalTPN_mL * 100 : 0,
       naMeqPerL: totalTPN_mL > 0 ? naKg * wtKg / (totalTPN_mL / 1e3) : 0,
@@ -1683,17 +1724,20 @@ function Calculator({
   const T = useEN ? RT.ENTERAL_TARGETS : RT.TPN_TARGETS;
   const tFluid = RT.TARGETS.fluid(dol, wtG, patient?.bw);
   const tGir = RT.TARGETS.gir();
-  const tPro = T.protein(dol);
-  const tKcal = T.kcal(dol);
+  const tGirAim = RT.TARGETS.girTarget(dol, wtG, patient?.bw, patient?.ga);
+  const tPro = T.protein(dol, wtG, patient?.bw, patient?.ga);
+  const tKcal = T.kcal(dol, wtG, patient?.bw, patient?.ga);
   const tLip = T.lipid(dol);
   const tNa = T.na(dol, wtG, patient?.bw, patient?.ga);
   const tK = T.k(dol, wtG, patient?.bw, patient?.ga);
   const tCa = T.ca(dol, wtG, patient?.bw, patient?.ga);
   const tP = T.p(dol, wtG, patient?.bw, patient?.ga);
   const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
-  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(wtG, patient?.bw, patient?.ga) : null;
+  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(dol, wtG, patient?.bw, patient?.ga) : null;
   const znPerKgTotal = calc.wtKg > 0 ? D.gradeNum(calc.znTotal_mg / calc.wtKg) : 0;
   const znAdd = tZn ? D.znTopUp(tZn, calc.znPeditrace_mg / calc.wtKg, znPerKgTotal) : 0;
+  const znTermRow = !!tZn && tZn[0] === tZn[1];
+  const znGoal = tZn ? znTermRow ? String(tZn[0]) : tZn.join("–") : "";
   const znLow = !!tZn && znPerKgTotal < tZn[0];
   const znHigh = !!tZn && znPerKgTotal > tZn[1];
   const znMgPerL = totalTPN_mL > 0 ? D.gradeNum(calc.znTotal_mg / totalTPN_mL * 1e3) : 0;
@@ -1710,7 +1754,7 @@ function Calculator({
   const proStatusAt = (v) => D.rangeStatus(v, tPro, PRO_HARD);
   const sGir = girStatusAt(calc.gir);
   const sPro = proStatusAt(calc.proteinKg);
-  const kcalStatusAt = (v) => D.rangeStatus(v, tKcal, { hardHi: D.KCAL_HARD_HI });
+  const kcalStatusAt = (v) => D.rangeStatus(v, tKcal);
   const sKcal = kcalStatusAt(calc.kcalKg);
   const sLip = D.rangeStatus(calc.lipidKgTotal, tLip);
   const sNa = D.rangeStatus(calc.naTotalDelivered, tNa);
@@ -1830,6 +1874,7 @@ function Calculator({
     [tpnWtOutOfRange, "CR-WT-RANGE"],
     [routeMissing, "CR-ROUTE-REQUIRED"],
     [noTpnUnticked, "CR-NO-TPN-TICK"],
+    [milkUnchecked, "CR-NO-TPN-MILK-CHECK"],
     [zeroVolumeBag, "CR-BAG-NO-VOLUME"],
     [kOverMax, "CR-K-BAG-MAX"],
     [bagOverBottle, "CR-BOTTLE-MAX"],
@@ -1842,7 +1887,7 @@ function Calculator({
   ].filter(([holds]) => holds).map(([, id]) => id);
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : tpnWtAsOrdered ? "kept from this order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   const dexOverMax = calc.dexGPerKg > D.MAX_DEXTROSE_G_KG;
   if (calc.totalTPN_mL > 0 && (sGir === "crit" || dexOverMax)) alerts.push({
     level: "crit",
@@ -1863,7 +1908,6 @@ function Calculator({
     });
   };
   pushTile(sPro, "Protein", calc.proteinKg, 1, tPro, "g/kg/d", `above the ${D.PROTEIN_HARD_HI} g/kg/d hard limit`);
-  pushTile(sKcal, "Energy", calc.kcalKg, 0, tKcal, "kcal/kg/d");
   const lipidDoseText = `Lipid IV ${vsLimit(ivLipidKg, D.LIPID_IV_HARD_HI, 1)} g/kg/d > ${D.LIPID_IV_HARD_HI} g/kg/d hard limit (TPN lipid only)${withTotal(ivLipidKg, calc.lipidKgTotal, 1, "g/kg/d")}`;
   const lipidRateCrit = sLipidGkgh === "crit";
   if (hardLip) {
@@ -2024,7 +2068,12 @@ function Calculator({
   const printBlockMessage = (before) => pendingSave ? `รายการนี้ยังบันทึกไม่เสร็จ (กำลังบันทึก…) — รอสักครู่แล้วเปิดใหม่${before}` : isDraftSaved && !dirty ? `เป็นแบบร่าง — กรอกให้ครบทุกช่องแล้วกด Submit${before}` : routeMissing ? `ยังไม่ได้เลือก route ของ TPN — เลือกที่ Step 3 แล้วบันทึก${before}` : noTpnUnticked ? `คำสั่งนี้ไม่มี TPN — ติ๊ก "No TPN" ที่ Step 3 แล้วบันทึก${before}` : zeroVolumeBag ? `${zeroVolumeText} แล้วบันทึก${before}` : kOverMax ? `${kOverMaxText} แล้วบันทึก${before}` : bagCannotBeMade ? `${bagCannotBeMadeText} แล้วบันทึก${before}` : stockAtZeroMl ? `${stockAtZeroMlText} แล้วบันทึก${before}` : feedsIrregular ? `${feedsIrregularText} แล้วบันทึก${before}` : feedsOverMax ? `${feedsOverMaxText} แล้วบันทึก${before}` : feedUnknown ? `${feedUnknownText} แล้วบันทึก${before}` : tpnWtOutOfRange ? `${tpnWtOutOfRangeText} แล้วบันทึก${before}` : dirty ? `มีการแก้ไขที่ยังไม่ได้บันทึก — กดบันทึก${before}` : dosingWeightChanged ? `น้ำหนักที่ใช้คำนวณเปลี่ยนไปหลังบันทึก (birth weight แก้ไข) — ตรวจสอบและบันทึกใหม่${before}` : calcMoved ? `NeoFeed ปรับการคำนวณหลังคำสั่งนี้ถูกบันทึก — ตัวเลขบางรายการเปลี่ยน ตรวจสอบและบันทึกใหม่${before}` : uncoveredCritical.length > 0 ? `มีค่าวิกฤตที่ยังไม่ได้ระบุเหตุผล — บันทึกพร้อมเหตุผล${before}` : "";
   const printBlockToast = testInfant ? TEST_NO_PRINT_TEXT : trialOrder ? TRIAL_NO_PRINT_TEXT : trialToSubmit ? TRIAL_SUBMIT_TEXT : openOrderGone ? OPEN_ORDER_GONE_TEXT : releaseHoldsPrint ? RELEASE_PRINT_TEXT : !printable ? printBlockMessage("ก่อนพิมพ์") : growthHeldForPrint ? growthPrintText : unackedRed.length > 0 ? printAckText : "";
   const nurseIoOnly = nurseAccount && !ordersReadOnly && !scratch && !centerPoint;
-  const sameOrderByDoctorNow = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
+  const submittedAsDosed = !nurseIoOnly && !!savedEntryId && (savedStatus === "submitted" || published) && savedCalcVersion === D.CONSTANTS_VERSION && !dosingWeightChanged && uncoveredCritical.length === 0;
+  const ioOnlyByDoctorNow = submittedAsDosed && savedOrderKey !== null && orderKeyWithoutIo(liveInputs) === savedOrderKey;
+  const reasonTitlesNow = alerts.filter((a) => a.level === "crit" && !a.noReason).map((a) => a.title);
+  const weightOnlyByDoctorNow = submittedAsDosed && !ioOnlyByDoctorNow && savedNoWtKey !== null && orderKeyWithoutWeight(liveInputs) === savedNoWtKey && curWtG > 0 && !!savedDosingWt && savedDosingWt.exact && !tpnWtFar && savedDol !== null && Number(dol) === savedDol && (critOverride?.alerts || []).every((t) => reasonTitlesNow.includes(t));
+  const sameOrderByDoctorNow = ioOnlyByDoctorNow || weightOnlyByDoctorNow;
+  const growthSkipPending = !!growthSkipShown && growthSkipShown !== savedGrowthSkip;
   const criticalToConfirm = nurseIoOnly || sameOrderByDoctorNow ? [] : sortClinicalAlerts(alerts).filter((a) => a.level === "crit" && !a.noReason);
   const critTitlesSeen = React.useRef([]);
   const critTitlesNow = criticalToConfirm.map((a) => a.title);
@@ -2274,6 +2323,11 @@ function Calculator({
       showToast(noTpnUntickedText, "error");
       return;
     }
+    if (!asDraft && milkUnchecked) {
+      showToast(milkCheckText, "error");
+      showMilkCheck();
+      return;
+    }
     if (pendingSave) {
       showToast("รายการนี้ยังบันทึกไม่เสร็จ (กำลังบันทึก…) — รอสักครู่แล้วเปิดใหม่", "error");
       return;
@@ -2344,9 +2398,12 @@ function Calculator({
     }
     const keyAtSave = formKey;
     const ioOnlyOnOthers = nurseIoOnly && !!savedEntryId && !!savedSaver && savedSaver !== draftOwner;
+    const sameOrderOnSaved = ioOnlyByDoctor && !!savedEntryId && !!savedSaver && !(savedTrial && !trialOrder);
     const nextOrderRev = !savedEntryId || savedTrial && !trialOrder ? 1 : (savedMeta?.revision || 1) + ((savedStatus === "submitted" || published) && !ioOnlyByDoctor ? 1 : 0);
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
+    const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtOverrideG };
     if (centerPoint) {
       setSaving(true);
       try {
@@ -2393,8 +2450,9 @@ function Calculator({
         setSavedLastModified(result.recordedAt);
         setSavedKey(keyAtSave);
         setSavedOrderKey(orderKeyAtSave);
+        setSavedNoWtKey(noWtKeyAtSave);
         setCritOverride(override);
-        setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+        setSavedDosingWt(savedWtRecord);
         setSavedCalcVersion(D.CONSTANTS_VERSION);
       } catch (error) {
         centerPoint.failed?.(error);
@@ -2480,12 +2538,14 @@ function Calculator({
         // later release that moves one can say which (heldFigureChanges). Not an
         // input either.
         printedFigures: printedFiguresOf(printedFigureInput),
-        // Whose order this stays, on a nurse's I/O-only save: the server writes the
-        // stored values whatever is sent; these keep the ward's copy right until the
-        // next sync. Not inputs.
-        ...ioOnlyOnOthers ? {
+        // Whose order this stays, on a nurse's I/O-only save, and on a doctor's save
+        // that keeps the order's number (sameOrderOnSaved: I/O, or Current weight with
+        // the TPN as it was; Vera, 2026-12-27): the server writes the stored values
+        // whatever is sent; these keep the ward's copy right until the next sync.
+        // Not inputs.
+        ...ioOnlyOnOthers || sameOrderOnSaved ? {
           orderBy: savedSaver === "(unknown)" ? String(editEntry?.submittedBy || "").toLowerCase() : savedSaver,
-          orderRev: savedMeta?.revision || 1,
+          orderRev: ioOnlyOnOthers ? savedMeta?.revision || 1 : nextOrderRev,
           orderAt: savedMeta?.at || ""
         } : { orderRev: nextOrderRev },
         ...figures ? { printJsonV: figures.v } : {},
@@ -2539,23 +2599,27 @@ function Calculator({
     }
     setSavedLastModified(res.lastModified);
     setSavedStatus(asDraft ? "draft" : "submitted");
-    setSavedSaver((prev) => nurseIoOnly && prev && prev !== draftOwner ? prev : draftOwner);
+    const sameOrderKept = sameOrderOnSaved && (Number(res.orderRev) > 0 ? Number(res.orderRev) === (savedMeta?.revision || 1) : true);
+    setSavedSaver((prev) => (nurseIoOnly || sameOrderKept) && prev && prev !== draftOwner ? prev : draftOwner);
     setSavedHadTpn(D.orderHadTpn(entry));
     setSavedReplacesTpn(replacesTpn);
     setSavedTrial(D.isTrialOrder(sent));
     setSavedAtRoom(D.isRoomOrder(sent));
     setSavedKey(keyAtSave);
     setSavedOrderKey(orderKeyAtSave);
+    setSavedNoWtKey(noWtKeyAtSave);
+    setSavedDol(Number(dol));
     if (!ioOnlyOnOthers) {
       setCritOverride(override);
       setSavedGrowthSkip(growthSkipSent);
       setCritReasonTyped("");
       setGrowthReasonTyped("");
-      setSavedDosingWt({ g: dosingWtAtSave, exact: true });
+      setSavedDosingWt(savedWtRecord);
       setSavedCalcVersion(D.CONSTANTS_VERSION);
       setSavedFiguresV(figures ? figures.v : null);
     }
     const storedRev = Number(res.orderRev) > 0 ? Number(res.orderRev) : null;
+    setStoredAsNew(sameOrderOnSaved && storedRev != null && storedRev !== (savedMeta?.revision || 1) ? storedRev : null);
     const keptRev = storedRev != null ? storedRev === (savedMeta?.revision || 1) && !!savedEntryId && !(savedTrial && !trialOrder) : ioOnlyOnOthers || ioOnlyByDoctor;
     if (!keptRev) setSavedMeta({
       by: userLabel || "",
@@ -2807,12 +2871,12 @@ function Calculator({
       seedZero: seedsZero("tpnWtG"),
       onBlankChange: reportBlank,
       onChange: (v) => {
-        setTpnWtOverrideG(v === prefillWtG ? 0 : v);
+        setTpnWtOverrideG(v === prefillWtG ? orderTyped : v);
         setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG);
       },
-      hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
+      hint: tpnWtHeld ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, "= น้ำหนักที่ใช้คิดครั้งก่อน", priorWt.dol ? ` (DOL ${priorWt.dol})` : "") : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g` : usingBirthWeight ? "= birth weight (not yet regained)" : wtG > 0 ? /* @__PURE__ */ React.createElement("span", { className: "one-line" }, weightSourceHint) : "—"
     }
-  ))), tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-held", role: "status", style: { marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 } }, /* @__PURE__ */ React.createElement("span", null, autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`, " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(autoWtG, 0)), " g ", holdDiff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", fmt(Math.abs(holdDiff) * 100, 0), "% ตอนนี้ยังคิดจาก ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g ", holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้", heldName), /* @__PURE__ */ React.createElement(
+  ))), tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-held", role: "status", style: { marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 } }, /* @__PURE__ */ React.createElement("span", null, autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`, " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(autoWtG, 0)), " g ", holdDiff > 0 ? "มากกว่า" : "น้อยกว่า", "น้ำหนักที่ใช้คิดครั้งก่อน ", Math.abs(holdDiff) < 0.01 ? "ไม่ถึง 1" : fmt(Math.abs(holdDiff) * 100, 0), "% ตอนนี้ยังคิดจาก ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g ", holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้", heldName), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
@@ -2824,13 +2888,13 @@ function Calculator({
     " ",
     fmt(autoWtG, 0),
     " g"
-  )), tpnWtManual && !tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ถูกแก้เป็น ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(automaticWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
+  )), tpnWtManual && !tpnWtHeld && /* @__PURE__ */ React.createElement("div", { className: "tpn-wt-manual", style: { marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("span", null, "TPN calc. weight ", tpnWtAsOrdered ? "คงไว้ที่" : "ถูกแก้เป็น", " ", /* @__PURE__ */ React.createElement("span", { className: "num", style: { fontWeight: 600 } }, fmt(wtG, 0)), " g — ทุก dose/target ด้านล่างคิดจากค่านี้ (อัตโนมัติ = ", fmt(automaticWtG, 0), " g)"), /* @__PURE__ */ React.createElement(
     "button",
     {
       className: "btn",
       style: { fontSize: 11.5, padding: "3px 10px" },
       onClick: () => {
-        if (prefillWtG === automaticWtG) setTpnWtOverrideG(0);
+        if (prefillWtG === automaticWtG) setTpnWtOverrideG(orderTyped);
         else takeToday();
       }
     },
@@ -2954,7 +3018,7 @@ function Calculator({
     "ใช้ยอด I/O จากบันทึกพยาบาล (ปิดยอดเช้า ",
     window.NEOFEED_FMT_DATE?.(orderDateKey) || orderDateKey,
     ")"
-  ))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(5) }, /* @__PURE__ */ React.createElement(Icon, { name: "milk", size: 14, color: "var(--brand)" }), "Step 2 · Enteral feeding", !openSteps.has(5) && calc.enVolPerKg > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(calc.enVolPerKg, 0), " mL/kg/d"), enFeeds.filter((f) => f.mlPerDay > 0).map((f, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "step-summary-chip" }, D.EN_DB[f.key]?.label?.split(" — ")[0])), calc.en?.lf && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "LF ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 })), calc.useEnteralTargets && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "Full EN ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 }))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[5]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(5) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(5) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "en-feed en-feed-1", style: showFeed2Ui ? EN_FEED_BOX : void 0 }, showFeed2Ui && /* @__PURE__ */ React.createElement("div", { className: "en-feed-title", style: EN_FEED_TITLE }, "Feed 1"), /* @__PURE__ */ React.createElement(EnFeedPicker, { value: enType, onChange: setEnType }), /* @__PURE__ */ React.createElement("div", { className: "en-fields-row", style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement(NumField, { label: "Volume", unit: "mL/feed", value: enVol, onChange: setEnVol, step: 0.5 }), /* @__PURE__ */ React.createElement(
+  ))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(5) }, /* @__PURE__ */ React.createElement(Icon, { name: "milk", size: 14, color: "var(--brand)" }), "Step 2 · Enteral feeding", milkUnchecked && !openSteps.has(5) && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip milk-unchecked-chip", style: { color: "var(--warn)" } }, "ยังไม่ได้เช็กนม"), !openSteps.has(5) && calc.enVolPerKg > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, fmt(calc.enVolPerKg, 0), " mL/kg/d"), enFeeds.filter((f) => f.mlPerDay > 0).map((f, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "step-summary-chip" }, D.EN_DB[f.key]?.label?.split(" — ")[0])), calc.en?.lf && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "LF ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 })), calc.useEnteralTargets && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip", style: { color: "var(--ok)", display: "inline-flex", alignItems: "center", gap: 3 } }, "Full EN ", /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 12, stroke: 2.4 }))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[5]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(5) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(5) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "en-feed en-feed-1", style: showFeed2Ui ? EN_FEED_BOX : void 0 }, showFeed2Ui && /* @__PURE__ */ React.createElement("div", { className: "en-feed-title", style: EN_FEED_TITLE }, "Feed 1"), /* @__PURE__ */ React.createElement(EnFeedPicker, { value: enType, onChange: setEnType }), /* @__PURE__ */ React.createElement("div", { className: "en-fields-row", style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginTop: 10 } }, /* @__PURE__ */ React.createElement(NumField, { label: "Volume", unit: "mL/feed", value: enVol, onChange: setEnVol, step: 0.5 }), /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Frequency",
@@ -3051,7 +3115,29 @@ function Calculator({
       lineHeight: 1.1,
       color: over ? "var(--crit)" : "var(--brand-2)"
     } }, over ? "0" : fmt(avail, 0), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mL/day")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2 } }, over ? /* @__PURE__ */ React.createElement("span", { style: { color: "var(--crit)", fontWeight: 600 } }, "IV เกินแผนสารน้ำ ", fmt(Math.abs(avail), 0), " mL") : /* @__PURE__ */ React.createElement("span", null, "= ", fmt(availKg, 0), " mL/kg/d")));
-  })(), calc.useEnteralTargets && /* @__PURE__ */ React.createElement(Tile, { label: "Protein : Energy", value: calc.peRatio, unit: " g/100kcal", target: tPE, status: sPE, decimals: 1, max: 5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable step2-card-h", onClick: () => toggleStep(2) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 3 · TPN macronutrients", !noTpnOn && /* @__PURE__ */ React.createElement("span", { className: "step2-ctrl", style: { display: "flex", alignItems: "center", gap: 8, marginLeft: 10 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "seg", style: { padding: 1 } }, /* @__PURE__ */ React.createElement("button", { className: route === "peripheral" ? "on" : "", onClick: () => setRoute("peripheral") }, "Peripheral"), /* @__PURE__ */ React.createElement("button", { className: route === "central" ? "on" : "", onClick: () => setRoute("central") }, "Central")), route == null && /* @__PURE__ */ React.createElement("span", { className: "route-missing", style: { fontSize: 11, fontWeight: 700, color: "var(--crit)" } }, "ยังไม่ได้เลือก route"), /* @__PURE__ */ React.createElement("span", { style: {
+  })(), calc.useEnteralTargets && /* @__PURE__ */ React.createElement(Tile, { label: "Protein : Energy", value: calc.peRatio, unit: " g/100kcal", target: tPE, status: sPE, decimals: 1, max: 5 }))), milkCheckDue && /* @__PURE__ */ React.createElement("label", { className: "chk-label milk-check", style: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 10,
+    marginTop: 12,
+    padding: "12px 14px",
+    minHeight: 44,
+    borderRadius: 8,
+    cursor: "pointer",
+    fontSize: 13,
+    lineHeight: 1.5,
+    border: `1px solid ${milkChecked ? "var(--line)" : "var(--warn-line)"}`,
+    background: milkChecked ? "var(--bg-2)" : "var(--warn-bg)"
+  } }, /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      id: "milk-check-input",
+      type: "checkbox",
+      checked: milkChecked,
+      onChange: (e) => setMilkChecked(e.target.checked),
+      style: { marginTop: 2, width: 20, height: 20, flexShrink: 0 }
+    }
+  ), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("strong", null, "เช็กนมแล้ว"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, color: "var(--ink-2)" } }, "ชนิดนม kcal/oz ปริมาณต่อมื้อ และจำนวนมื้อ ตรงกับที่ให้จริงวันนี้", /* @__PURE__ */ React.createElement("span", { style: { display: "block" } }, "รวม ", fmt(calc.enVolPerKg, 0), " mL/kg/d"))))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable step2-card-h", onClick: () => toggleStep(2) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 3 · TPN macronutrients", !noTpnOn && /* @__PURE__ */ React.createElement("span", { className: "step2-ctrl", style: { display: "flex", alignItems: "center", gap: 8, marginLeft: 10 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("div", { className: "seg", style: { padding: 1 } }, /* @__PURE__ */ React.createElement("button", { className: route === "peripheral" ? "on" : "", onClick: () => setRoute("peripheral") }, "Peripheral"), /* @__PURE__ */ React.createElement("button", { className: route === "central" ? "on" : "", onClick: () => setRoute("central") }, "Central")), route == null && /* @__PURE__ */ React.createElement("span", { className: "route-missing", style: { fontSize: 11, fontWeight: 700, color: "var(--crit)" } }, "ยังไม่ได้เลือก route"), /* @__PURE__ */ React.createElement("span", { style: {
     padding: "2px 10px",
     borderRadius: 999,
     fontFamily: "IBM Plex Mono,monospace",
@@ -3176,7 +3262,7 @@ function Calculator({
     fontWeight: 500,
     lineHeight: 1.1,
     color: sGir === "crit" ? "var(--crit)" : sGir === "warn" ? "var(--warn)" : "var(--ok)"
-  } }, fmt(calc.gir, 1), /* @__PURE__ */ React.createElement("wbr", null), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mg/kg/min")), /* @__PURE__ */ React.createElement(Meter, { value: calc.gir || 0, target: tGir, max: 16, optimal: RT.TARGETS.girTarget(), statusAt: girStatusAt }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--ink-3)", marginTop: 2 } }, "target ", RT.TARGETS.girTarget().join("–"), " · max ", D.GIR_HARD_HI))), /* @__PURE__ */ React.createElement("div", { className: "s2-aa-row", style: {
+  } }, fmt(calc.gir, 1), /* @__PURE__ */ React.createElement("wbr", null), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 4, fontWeight: 400 } }, "mg/kg/min")), /* @__PURE__ */ React.createElement(Meter, { value: calc.gir || 0, target: tGir, max: 16, optimal: tGirAim, statusAt: girStatusAt }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "var(--ink-3)", marginTop: 2 } }, "target ", tGirAim.join("–"), " · max ", D.GIR_HARD_HI))), /* @__PURE__ */ React.createElement("div", { className: "s2-aa-row", style: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
     gap: 8,
@@ -3247,23 +3333,7 @@ function Calculator({
     /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontWeight: 700, fontSize: 15, color: "var(--ink)" } }, lipidPerKg > 0 ? fmt(calc.solVol.lipidSMOF, 1) : "—", " mL/day"),
     /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, marginTop: 1 } }, lipidPerKg > 0 ? `${fmt(calc.lipidG, 1)} g/day` : "", lipidPerKg > 0 && wtKg > 0 && /* @__PURE__ */ React.createElement("span", { style: { marginLeft: 6, color: "var(--brand-2)", fontWeight: 600 } }, "= ", fmt(lipidPerKg * 5, 1), " mL/kg/d")),
     lipidPerKg > 0 && wtKg > 0 && !Number.isInteger(calc.solVol.lipidSMOF) && /* @__PURE__ */ React.createElement("div", { className: "lipid-vol-round-hint", style: { color: "var(--brand-2)", fontSize: 10, marginTop: 2 } }, "แตะเพื่อปัดเป็น mL เต็ม")
-  ), /* @__PURE__ */ React.createElement("div", { style: { padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6, fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.04em" } }, "+ Vitalipid N"), /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontWeight: 700, fontSize: 15, color: "var(--ink)" } }, fmt(calc.vitalipidVol, 1), " mL/day"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, marginTop: 1 } }, "4 mL/kg (max 10)")))))), /* @__PURE__ */ React.createElement("div", { className: "metric-tiles-4", style: { display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 } }, /* @__PURE__ */ React.createElement(Tile, { label: "Energy (total)", value: calc.kcalKg, unit: " kcal/kg/d", target: tKcal, status: sKcal, statusAt: kcalStatusAt, decimals: 0, max: 180 }), /* @__PURE__ */ React.createElement(Tile, { label: "Protein", value: calc.proteinKg, unit: " g/kg/d", target: tPro, status: sPro, statusAt: proStatusAt, decimals: 1, max: 5.5 }), /* @__PURE__ */ React.createElement(Tile, { label: "Lipid (total)", value: calc.lipidKgTotal, unit: " g/kg/d", target: tLip, status: sLip, decimals: 1, max: 7 }), /* @__PURE__ */ React.createElement(Tile, { label: "NPC : Protein", value: calc.npeN, unit: " kcal/g AA", target: tNPE, status: sNPE, decimals: 0, max: 60 }), /* @__PURE__ */ React.createElement(Tile, { label: "Osmolarity", value: calc.osm, unit: " mOsm/L", target: route !== "central" ? [0, D.OSM_PERIPHERAL_MAX] : null, status: sOsm, statusAt: osmStatusAt, decimals: 0, max: 1100 })), isMEN && calc.enVolTotal > 0 && /* @__PURE__ */ React.createElement("div", { className: "men-note", style: { fontSize: 11.5, color: "var(--ink-2)", padding: "6px 10px", background: "var(--bg-2)", borderRadius: 6 } }, "นม MEN (trophic) ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.enVolPerKg, 0)), " mL/kg/d ไม่นับในค่ารวม — Energy, Protein, Lipid ด้านบน และ Na K Ca P ใน Step 4"), calc.wtKg > 0 && /* @__PURE__ */ React.createElement(
-    ShowWorking,
-    {
-      calc,
-      route,
-      wtG,
-      dol,
-      dexPct,
-      aaPerKg,
-      feeds: enFeeds,
-      tGir,
-      tKcal,
-      tPro,
-      useEN,
-      vsLimit
-    }
-  )))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(3) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 4 · Electrolytes", !openSteps.has(3) && naCl + kCl + caPerKg + glycophosP > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, naCl > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Na ", fmt(calc.naKg, 1), " mEq/kg"), kCl > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "K ", fmt(calc.kKg, 1), " mEq/kg"), caPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Ca ", caPerKg, " mg/kg"), glycophosP > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "P ", fmt(glycophosP, 4), " mL/kg Glycophos")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[3]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(3) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(3) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.05, marginBottom: 4 } }, "Na (mEq/kg)"), /* @__PURE__ */ React.createElement(SaltRow, { label: S.naCl.label, note: `${S.naCl.naMeqPerMl} mEq Na/mL`, perKg: naCl, onChange: setNaCl, wtKg }), /* @__PURE__ */ React.createElement(PresetChips, { values: [1, 2, 3, 4], current: naCl, onSelect: setNaCl }), calc.solVol.naCl > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--brand-2)", paddingLeft: 2, marginTop: 1, marginBottom: 3 } }, fmt(naCl, 1), " mEq Na/kg/d = ", fmt(naCl / S.naCl.naMeqPerMl, 2), " mL/kg/d"), /* @__PURE__ */ React.createElement(SaltRow, { label: S.naAcetate.label, note: `metabolic acidosis · ${S.naAcetate.naMeqPerMl} mEq Na/mL${S.naAcetate.acetateMeqPerMl ? ` · acetate ${S.naAcetate.acetateMeqPerMl} mEq/mL` : ""}`, perKg: naAcet, onChange: setNaAcet, wtKg }), /* @__PURE__ */ React.createElement(PresetChips, { values: [1, 2, 3, 4], current: naAcet, onSelect: setNaAcet }), calc.solVol.naAcet > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--brand-2)", paddingLeft: 2, marginTop: 1, marginBottom: 3 } }, fmt(naAcet, 1), " mEq Na/kg/d = ", fmt(naAcet / S.naAcetate.naMeqPerMl, 2), " mL/kg/d", S.naAcetate.acetateMeqPerMl ? ` · acetate ${fmt(naAcet / S.naAcetate.naMeqPerMl * S.naAcetate.acetateMeqPerMl, 1)} mEq/kg/d` : ""), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement("div", { style: { padding: "8px 10px", background: "var(--bg-2)", borderRadius: 6, fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.04em" } }, "+ Vitalipid N"), /* @__PURE__ */ React.createElement("div", { className: "num", style: { fontWeight: 700, fontSize: 15, color: "var(--ink)" } }, fmt(calc.vitalipidVol, 1), " mL/day"), /* @__PURE__ */ React.createElement("div", { style: { color: "var(--ink-3)", fontSize: 10, marginTop: 1 } }, "4 mL/kg (max 10)")))))), /* @__PURE__ */ React.createElement("div", { className: "metric-tiles-4", style: { display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 } }, /* @__PURE__ */ React.createElement(Tile, { label: "Energy (total)", value: calc.kcalKg, unit: " kcal/kg/d", target: tKcal, status: sKcal, statusAt: kcalStatusAt, decimals: 0, max: 180 }), /* @__PURE__ */ React.createElement(Tile, { label: "Protein", value: calc.proteinKg, unit: " g/kg/d", target: tPro, status: sPro, statusAt: proStatusAt, decimals: 1, max: 5.5 }), /* @__PURE__ */ React.createElement(Tile, { label: "Lipid (total)", value: calc.lipidKgTotal, unit: " g/kg/d", target: tLip, status: sLip, decimals: 1, max: 7 }), /* @__PURE__ */ React.createElement(Tile, { label: "NPC : Protein", value: calc.npeN, unit: " kcal/g AA", target: tNPE, status: sNPE, decimals: 0, max: 60 }), /* @__PURE__ */ React.createElement(Tile, { label: "Osmolarity", value: calc.osm, unit: " mOsm/L", target: route !== "central" ? [0, D.OSM_PERIPHERAL_MAX] : null, status: sOsm, statusAt: osmStatusAt, decimals: 0, max: 1100 })), isMEN && calc.enVolTotal > 0 && /* @__PURE__ */ React.createElement("div", { className: "men-note", style: { fontSize: 11.5, color: "var(--ink-2)", padding: "6px 10px", background: "var(--bg-2)", borderRadius: 6 } }, "นม MEN (trophic) ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.enVolPerKg, 0)), " mL/kg/d ไม่นับในค่ารวม — Energy, Protein, Lipid ด้านบน และ Na K Ca P ใน Step 4")))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(3) }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Step 4 · Electrolytes", !openSteps.has(3) && naCl + kCl + caPerKg + glycophosP > 0 && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, naCl > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Na ", fmt(calc.naKg, 1), " mEq/kg"), kCl > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "K ", fmt(calc.kKg, 1), " mEq/kg"), caPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Ca ", caPerKg, " mg/kg"), glycophosP > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "P ", fmt(glycophosP, 4), " mL/kg Glycophos")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[3]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(3) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(3) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: 0.05, marginBottom: 4 } }, "Na (mEq/kg)"), /* @__PURE__ */ React.createElement(SaltRow, { label: S.naCl.label, note: `${S.naCl.naMeqPerMl} mEq Na/mL`, perKg: naCl, onChange: setNaCl, wtKg }), /* @__PURE__ */ React.createElement(PresetChips, { values: [1, 2, 3, 4], current: naCl, onSelect: setNaCl }), calc.solVol.naCl > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--brand-2)", paddingLeft: 2, marginTop: 1, marginBottom: 3 } }, fmt(naCl, 1), " mEq Na/kg/d = ", fmt(naCl / S.naCl.naMeqPerMl, 2), " mL/kg/d"), /* @__PURE__ */ React.createElement(SaltRow, { label: S.naAcetate.label, note: `metabolic acidosis · ${S.naAcetate.naMeqPerMl} mEq Na/mL${S.naAcetate.acetateMeqPerMl ? ` · acetate ${S.naAcetate.acetateMeqPerMl} mEq/mL` : ""}`, perKg: naAcet, onChange: setNaAcet, wtKg }), /* @__PURE__ */ React.createElement(PresetChips, { values: [1, 2, 3, 4], current: naAcet, onSelect: setNaAcet }), calc.solVol.naAcet > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--brand-2)", paddingLeft: 2, marginTop: 1, marginBottom: 3 } }, fmt(naAcet, 1), " mEq Na/kg/d = ", fmt(naAcet / S.naAcetate.naMeqPerMl, 2), " mL/kg/d", S.naAcetate.acetateMeqPerMl ? ` · acetate ${fmt(naAcet / S.naAcetate.naMeqPerMl * S.naAcetate.acetateMeqPerMl, 1)} mEq/kg/d` : ""), /* @__PURE__ */ React.createElement(
     SaltRow,
     {
       key: glycophosBy,
@@ -3294,7 +3364,7 @@ function Calculator({
     "= ",
     fmt(mgPerKg, 2),
     " mEq/kg/d · TPN only"
-  ), /* @__PURE__ */ React.createElement(Tile, { label: "Calcium", value: calc.caKg, unit: " mg/kg/d", target: tCa, status: sCa, decimals: 0, max: 140 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphorus", value: calc.pKg, unit: " mg/kg/d", target: tP, status: sP, decimals: 0, max: 90 }), /* @__PURE__ */ React.createElement(Tile, { label: caPTpnOnly ? "Ca:P ratio (TPN)" : "Ca:P ratio", value: caPTpnOnly ? mineral.tpnCaP : calc.caP, unit: ":1 (mass)", target: tCaP, status: sCaP, decimals: 2, max: 2.5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(4) }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Step 5 · Vitamins · Trace Elements · Heparin", !openSteps.has(4) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, calc.soluvitVol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Soluvit ", S.soluvit.mlPerKg, " mL/kg"), calc.peditrace_vol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Peditrace ", S.peditrace.mlPerKg, " mL/kg"), znPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "ZnSO₄ ", znPerKg, " mg Zn/kg"), znLow && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-low-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ", fmt(znPerKgTotal, 2), " · ยังไม่ถึงเป้า ", tZn.join("–"), " mg/kg/d"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-conc-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ในถุง ", fmt(znMgPerL, 1), " mg/L · เกิน ", D.ZN_BAG_MAX_MG_L), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Heparin ", heparinUmL, " U/mL")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[4]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(4) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(4) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "5. Multivitamin"), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement(Tile, { label: "Calcium", value: calc.caKg, unit: " mg/kg/d", target: tCa, status: sCa, decimals: 0, max: 140 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphorus", value: calc.pKg, unit: " mg/kg/d", target: tP, status: sP, decimals: 0, max: 90 }), /* @__PURE__ */ React.createElement(Tile, { label: caPTpnOnly ? "Ca:P ratio (TPN)" : "Ca:P ratio", value: caPTpnOnly ? mineral.tpnCaP : calc.caP, unit: ":1 (mass)", target: tCaP, status: sCaP, decimals: 2, max: 2.5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(4) }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Step 5 · Vitamins · Trace Elements · Heparin", !openSteps.has(4) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, calc.soluvitVol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Soluvit ", S.soluvit.mlPerKg, " mL/kg"), calc.peditrace_vol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Peditrace ", S.peditrace.mlPerKg, " mL/kg"), znPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "ZnSO₄ ", znPerKg, " mg Zn/kg"), znLow && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-low-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ", fmt(znPerKgTotal, 2), " · ยังไม่ถึงเป้า ", znGoal, " mg/kg/d"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-conc-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ในถุง ", fmt(znMgPerL, 1), " mg/L · เกิน ", D.ZN_BAG_MAX_MG_L), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Heparin ", heparinUmL, " U/mL")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[4]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(4) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(4) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "5. Multivitamin"), /* @__PURE__ */ React.createElement(
     Chk,
     {
       label: "Soluvit N® (water-soluble vitamins)",
@@ -3326,7 +3396,7 @@ function Calculator({
     borderRadius: 6,
     background: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit-bg)" : "var(--bg-2)",
     color: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit)" : "var(--ink-2)"
-  } }, "Zinc รวม ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, fmt(calc.znTotal_mg, 2), " mg/day"), " = ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtKg > 0 ? calc.znTotal_mg / wtKg : 0, 2)), " mg/kg/d", /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, "Peditrace ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znPeditrace_mg, 2)), " + ZnSO₄ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znSO4_mg, 2)), " · max ", D.MAX_ZN_MG_DAY, " mg/day"), tZn && /* @__PURE__ */ React.createElement("div", { className: "zn-target", style: { marginTop: 4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" } }, "เป้า zinc ทาง PN (ไม่นับนม) เด็กเกิดก่อน ", D.PRETERM_GA_WK, " wk: ", /* @__PURE__ */ React.createElement("span", { className: "num" }, tZn.join("–")), " mg/kg/d", znLow ? " · ยังไม่ถึงเป้า" : znHigh ? " · เกินเป้า" : "", znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""), znAdd > 0 && !centerPoint && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm zn-add", style: { marginTop: 6 }, onClick: () => setZnPerKg(znAdd) }, znPerKg > 0 ? "ปรับ ZnSO₄ เป็น" : "ใส่ ZnSO₄", " ", znAdd, " mg Zn/kg/d"), znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-add-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "ถ้าใส่เท่านี้ zinc ในถุงจะเป็น ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znAddMgPerL, 1)), " mg/L เกิน ", D.ZN_BAG_MAX_MG_L, " mg/L เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "Zinc ในถุง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znMgPerL, 1)), " mg/L เกิน ", D.ZN_BAG_MAX_MG_L, " mg/L เสี่ยงตกตะกอน ", znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"))), /* @__PURE__ */ React.createElement("div", { className: "sub-h", style: { marginTop: 14 } }, "7. Heparin"), /* @__PURE__ */ React.createElement(
+  } }, "Zinc รวม ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, fmt(calc.znTotal_mg, 2), " mg/day"), " = ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtKg > 0 ? calc.znTotal_mg / wtKg : 0, 2)), " mg/kg/d", /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, "Peditrace ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znPeditrace_mg, 2)), " + ZnSO₄ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znSO4_mg, 2)), " · max ", D.MAX_ZN_MG_DAY, " mg/day"), tZn && /* @__PURE__ */ React.createElement("div", { className: "zn-target", style: { marginTop: 4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" } }, "เป้า zinc ทาง PN (ไม่นับนม) ", znTermRow ? `PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว ใช้เป้าเด็กครบกำหนด` : "เด็กเกิดก่อนกำหนด", ": ", /* @__PURE__ */ React.createElement("span", { className: "num" }, znGoal), " mg/kg/d", znLow ? " · ยังไม่ถึงเป้า" : znHigh ? znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า" : "", znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""), znAdd > 0 && !centerPoint && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm zn-add", style: { marginTop: 6 }, onClick: () => setZnPerKg(znAdd) }, znPerKg > 0 ? "ปรับ ZnSO₄ เป็น" : "ใส่ ZnSO₄", " ", znAdd, " mg Zn/kg/d"), znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-add-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "ถ้าใส่เท่านี้ zinc ในถุงจะเป็น ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znAddMgPerL, 1)), " mg/L เกิน ", D.ZN_BAG_MAX_MG_L, " mg/L เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "Zinc ในถุง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znMgPerL, 1)), " mg/L เกิน ", D.ZN_BAG_MAX_MG_L, " mg/L เสี่ยงตกตะกอน ", znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"))), /* @__PURE__ */ React.createElement("div", { className: "sub-h", style: { marginTop: 14 } }, "7. Heparin"), /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Heparin",
@@ -3620,7 +3690,16 @@ function Calculator({
     if (incomplete.length > 0) window.NEOFEED_ASK.askThen(`${incomplete.join(", ")} ยังไม่ได้กรอก
 คัดลอกผลคำนวณต่อไปหรือไม่?`, copy);
     else copy();
-  } }, "คัดลอกผลคำนวณ"), missingFields.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 } }, "ยังกรอกไม่ครบ (", missingFields.length, ") — ต้องกรอก", deadVolMissing ? "ช่องเหล่านี้" : `ทุกช่องใน Step 1${centerPoint ? "" : " และ Intake / Output"}`, " ก่อน", centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)", ":", /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, missingFields.map((f) => f.label).join(" · "))), routeMissing && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "route-missing-save", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, routeMissingText), noTpnUnticked && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "no-tpn-unticked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, noTpnUntickedText), growthNeed && (growthHeldForPrint && !growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันจันทร์ยังไม่มี ", growthMissingText, " — ", nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart" : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit", !nurseAccount && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "growth-reason-input", style: { display: "block", fontWeight: 600, marginBottom: 2 } }, "เหตุผลที่วันนี้วัดไม่ได้ (เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN)"), /* @__PURE__ */ React.createElement(
+  } }, "คัดลอกผลคำนวณ"), missingFields.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "var(--crit)", marginBottom: 8, lineHeight: 1.5 } }, "ยังกรอกไม่ครบ (", missingFields.length, ") — ต้องกรอก", deadVolMissing ? "ช่องเหล่านี้" : `ทุกช่องใน Step 1${centerPoint ? "" : " และ Intake / Output"}`, " ก่อน", centerPoint ? "บันทึก" : " Submit (บันทึกร่างไว้ก่อนได้)", ":", /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, missingFields.map((f) => f.label).join(" · "))), routeMissing && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "route-missing-save", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, routeMissingText), noTpnUnticked && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "no-tpn-unticked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, noTpnUntickedText), milkUnchecked && /* @__PURE__ */ React.createElement("div", { className: "milk-unchecked", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, milkCheckText, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "btn milk-unchecked-go",
+      onClick: showMilkCheck,
+      style: { display: "block", marginTop: 6, minHeight: 44, width: "100%" }
+    },
+    "ไปเช็กนมที่ Step 2"
+  )), growthNeed && (growthHeldForPrint && !growthSkipShown ? /* @__PURE__ */ React.createElement("div", { className: "growth-gate", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "วันจันทร์ยังไม่มี ", growthMissingText, " — ", nurseAccount ? "พิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart" : "Submit และพิมพ์ไม่ได้จนกว่าจะกรอกที่หน้า Growth chart หรือระบุเหตุผลที่วัดไม่ได้ตอนกด Submit", !nurseAccount && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 4 } }, /* @__PURE__ */ React.createElement("label", { htmlFor: "growth-reason-input", style: { display: "block", fontWeight: 600, marginBottom: 2 } }, "เหตุผลที่วันนี้วัดไม่ได้ (เก็บไว้กับคำสั่ง ไม่พิมพ์ลงใบสั่ง · ห้ามใส่ชื่อหรือ HN)"), /* @__PURE__ */ React.createElement(
     "textarea",
     {
       id: "growth-reason-input",
@@ -3656,7 +3735,7 @@ function Calculator({
     /* @__PURE__ */ React.createElement(Icon, { name: "save", size: 14 }),
     " ",
     saving ? "กำลังบันทึก..." : "Save draft (บันทึกร่าง)"
-  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), revisingForRoom && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
+  ), figuresMissing && !scratch && !ordersReadOnly && !nurseIoOnly && /* @__PURE__ */ React.createElement("div", { className: "sticker-figures-missing", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8 } }, "ยังไม่มีตัวเลขสติกเกอร์ — กด Submit อีกครั้ง"), (nurseSubmitRefused || nurseHeldOrder) && /* @__PURE__ */ React.createElement("div", { className: "nurse-doctor-submits", role: "note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, NURSE_SUBMIT_TEXT), weightOnlyByDoctorNow && dirty && !growthStop && !growthSkipPending && !scratch && !centerPoint && !ordersReadOnly && /* @__PURE__ */ React.createElement("div", { className: "same-order-note", role: "note", style: { fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtG, 0)), " g และตัวเลขทุกตัวเท่าเดิม กด Submit แล้วยังเป็นฉบับเดิม"), storedAsNew != null && !scratch && !centerPoint && /* @__PURE__ */ React.createElement("div", { className: "stored-new-version-note", role: "alert", style: { fontSize: 11.5, color: "var(--crit)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, "บันทึกแล้วเป็นฉบับที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, storedAsNew), " (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย"), revisingForRoom && !nurseIoOnly && !(weightOnlyByDoctorNow && !growthStop && !growthSkipPending) && /* @__PURE__ */ React.createElement("div", { className: "revise-phone-note", style: { fontSize: 11.5, color: "var(--warn-ink)", fontWeight: 600, marginBottom: 8, lineHeight: 1.5 } }, growthStop && !dirty && !calcMoved && !dosingWeightChanged && uncoveredCritical.length === 0 ? "Submit แล้ว — ใส่เหตุผลแล้วจะเป็นฉบับใหม่ ตัวเลขเท่าเดิม โทรแจ้งห้อง TPN ด้วย" : "Submit แล้ว — แก้ไขแล้วกด Submit อีกครั้ง และโทรแจ้งห้อง TPN ด้วย"), !centerPoint && !scratch && printable && !trialOrder && redAlertTitles.length > 0 && /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "print-ack",
@@ -3671,7 +3750,7 @@ function Calculator({
     {
       className: "btn primary",
       style: { width: "100%" },
-      disabled: saving || missingFields.length > 0 || routeMissing || noTpnUnticked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || !centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop || nurseIoOnly && !dirty,
+      disabled: saving || missingFields.length > 0 || routeMissing || noTpnUnticked || milkUnchecked || zeroVolumeBag || kOverMax || bagOverBottle || bagOverfull || stockAtZeroMl || feedsOverMax || feedsIrregular || feedUnknown || tpnWtOutOfRange || pendingSave || !centerPoint && published && !dirty && orderSettled && !figuresMissing && !growthStop || nurseIoOnly && !dirty,
       onClick: () => saveSafely(false)
     },
     /* @__PURE__ */ React.createElement(Icon, { name: "check", size: 14, color: "#fff" }),
@@ -3833,74 +3912,6 @@ function MilkAssumption({ keys }) {
     color: "var(--ink-2)",
     lineHeight: 1.5
   } }, bmKeys.length > 0 && /* @__PURE__ */ React.createElement("div", null, "นมแม่ที่ใช้คำนวณ ต่อ 100 mL: protein ", /* @__PURE__ */ React.createElement(WorkVal, { k: "bm.pro", v: bm.pro }), " g · ", /* @__PURE__ */ React.createElement(WorkVal, { k: "bm.kcal", v: bm.kcal, d: 1 }), " kcal", /* @__PURE__ */ React.createElement("span", { style: quiet }, " · ", bm.source)), donor && /* @__PURE__ */ React.createElement("div", null, "Donor milk ที่ใช้คำนวณ ต่อ 100 mL: true protein ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dbm.pro", v: donor.pro }), " g · ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dbm.kcal", v: donor.kcal, d: 1 }), " kcal", /* @__PURE__ */ React.createElement("span", { style: quiet }, " · ", donor.source)), bmKeys.some((k) => BM_ASSUMED_FEEDS[k]) && /* @__PURE__ */ React.createElement("div", null, "HMF ที่เติมต่อ 100 mL: protein +", /* @__PURE__ */ React.createElement(WorkVal, { k: "hmf.pro", v: hmfG }), " g · +", /* @__PURE__ */ React.createElement(WorkVal, { k: "hmf.kcal", v: hmfKcal, d: 1 }), " kcal รวมเป็น ", /* @__PURE__ */ React.createElement(WorkVal, { k: "bmhmf.pro", v: bmh.pro }), " g · ", /* @__PURE__ */ React.createElement(WorkVal, { k: "bmhmf.kcal", v: bmh.kcal, d: 1 }), " kcal", /* @__PURE__ */ React.createElement("span", { style: quiet }, " · ", bmh.source.replace(/^BM_20 \+ /, ""))), bmKeys.includes("FBM_INF_MIX") && /* @__PURE__ */ React.createElement("div", { style: quiet }, D.EN_DB.FBM_INF_MIX.note), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600 } }, bmKeys.length > 0 ? "นมแม่จริงแต่ละคนมีโปรตีนและพลังงานไม่เท่ากัน ค่านี้มาจากแหล่งอ้างอิง ไม่ได้วัดจากนมของแม่คนนี้" : "Donor milk แต่ละ pool มีโปรตีนและพลังงานไม่เท่ากัน ค่านี้มาจากแหล่งอ้างอิง ไม่ได้วัดจากนมขวดนี้"));
-}
-const WORKING_LINES = [["gir", "GIR"], ["osm", "Osmolarity"], ["kcal", "Energy"], ["protein", "Protein"]];
-function ShowWorking(props) {
-  const [open, setOpen] = useState(() => /* @__PURE__ */ new Set());
-  const flip = (id) => setOpen((s) => {
-    const next = new Set(s);
-    next.has(id) ? next.delete(id) : next.add(id);
-    return next;
-  });
-  return /* @__PURE__ */ React.createElement("div", { className: "calc-working", style: { display: "flex", flexDirection: "column", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)" } }, "ที่มาของตัวเลข"), WORKING_LINES.map(([id, label]) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: id,
-      type: "button",
-      className: `btn sm working-toggle${open.has(id) ? " on" : ""}`,
-      "data-working": id,
-      "aria-expanded": open.has(id),
-      onClick: () => flip(id)
-    },
-    label,
-    " ",
-    /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true" }, open.has(id) ? "▲" : "▼")
-  ))), WORKING_LINES.filter(([id]) => open.has(id)).map(([id]) => /* @__PURE__ */ React.createElement(WorkingPanel, { key: id, id, ...props })));
-}
-function WorkRow({ label, children }) {
-  return /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "84px minmax(0, 1fr)", gap: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { color: "var(--ink-3)" } }, label), /* @__PURE__ */ React.createElement("span", null, children));
-}
-function WorkingPanel({ id, calc, route, wtG, dol, dexPct, aaPerKg, feeds, tGir, tKcal, tPro, useEN, vsLimit }) {
-  const en = calc.en;
-  const given = feeds.filter((f) => f.mlPerDay > 0);
-  const noBag = !(calc.totalTPN_mL > 0);
-  const aboutFeed = (key) => {
-    const row = D.EN_DB[key];
-    if (!row) return `${key}: not in the feed list`;
-    return `${row.label} · ${row.unsourced ? "No source" : `Source: ${row.source}`}${key in BM_ASSUMED_FEEDS || key === "DONOR_BM" ? " (CR-U-BREASTMILK)" : ""}`;
-  };
-  const band = useEN ? `เป้าหมาย enteral เพราะนมที่นับได้ถึง ${D.FULL_EN_ML_KG} mL/kg/d หรือให้ energy และ protein ถึง ${D.FULL_EN_NEEDS_FRACTION * 100}% ของเป้า enteral (CR-U-SWITCH)` : `เป้าหมาย PN ของ DOL ${dol} (CR-U-SWITCH)`;
-  const kgRow = /* @__PURE__ */ React.createElement(React.Fragment, null, "kg = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "wtG", v: wtG, d: 0 }), " g ÷ 1,000, TPN calc. weight (CR-U-DOSING-WEIGHT)");
-  const feedRow = (n, unit, total, k) => {
-    if (given.length === 0) return /* @__PURE__ */ React.createElement(React.Fragment, null, "ไม่มีนม: ", /* @__PURE__ */ React.createElement(WorkVal, { k, v: total }), " ", unit);
-    if (calc.isMEN) return /* @__PURE__ */ React.createElement(React.Fragment, null, "นม MEN (trophic) ", /* @__PURE__ */ React.createElement(WorkVal, { k: "enGiven", v: calc.enVolTotal, d: 1 }), " mL/day ไม่นับในค่ารวม: นับ ", /* @__PURE__ */ React.createElement(WorkVal, { k, v: total }), " ", unit);
-    if (given.length === 1) return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(WorkVal, { k: "enMl", v: calc.enCounted, d: 1 }), " mL × ", /* @__PURE__ */ React.createElement(WorkVal, { k: "enPer100", v: en[n] }), " ", unit, "/100 mL ÷ 100 = ", /* @__PURE__ */ React.createElement(WorkVal, { k, v: total }), " ", unit, " · ", aboutFeed(given[0].key));
-    return /* @__PURE__ */ React.createElement(React.Fragment, null, given.map((f, i) => {
-      const per100 = D.EN_DB[f.key]?.[n] ?? 0;
-      return /* @__PURE__ */ React.createElement("div", { key: i }, "Feed ", i + 1, ": ", /* @__PURE__ */ React.createElement(WorkVal, { k: `enMl${i + 1}`, v: f.mlPerDay, d: 1 }), " mL × ", /* @__PURE__ */ React.createElement(WorkVal, { k: `enPer100_${i + 1}`, v: per100 }), " ", unit, "/100 mL ÷ 100 = ", /* @__PURE__ */ React.createElement(WorkVal, { k: `${k}${i + 1}`, v: f.mlPerDay * per100 / 100 }), " ", unit, " · ", aboutFeed(f.key));
-    }), /* @__PURE__ */ React.createElement("div", null, "รวม ", /* @__PURE__ */ React.createElement(WorkVal, { k, v: total }), " ", unit));
-  };
-  const box = {
-    padding: "8px 10px",
-    background: "var(--bg-2)",
-    borderRadius: 6,
-    fontSize: 11.5,
-    color: "var(--ink-2)",
-    display: "flex",
-    flexDirection: "column",
-    gap: 4,
-    lineHeight: 1.45
-  };
-  const title = { fontWeight: 600, color: "var(--ink)" };
-  if (id === "gir") return /* @__PURE__ */ React.createElement("div", { className: "working-panel", "data-working": "gir", style: box }, /* @__PURE__ */ React.createElement("div", { style: title }, "GIR = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "result", t: vsLimit(calc.gir, D.GIR_HARD_HI, 1) }), " mg/kg/min"), /* @__PURE__ */ React.createElement(WorkRow, { label: "สูตร" }, "GIR (mg/kg/min) = dextrose (g/day) × 1,000 ÷ (1,440 × kg)"), /* @__PURE__ */ React.createElement(WorkRow, { label: "ค่าที่ใช้" }, "dextrose = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "tpnMl", v: calc.totalTPN_mL }), " mL ที่ให้จริง × ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dexPct", v: dexPct }), " % ÷ 100 = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dexG", v: calc.dexG }), " g/day · ", kgRow), /* @__PURE__ */ React.createElement(WorkRow, { label: "แปลงหน่วย" }, "g → mg × 1,000 · ต่อวัน → ต่อนาที ÷ 1,440 · ไม่นับ dead space เพราะไม่ถึงตัวเด็ก (CR-U-FACTOR)"), /* @__PURE__ */ React.createElement(WorkRow, { label: "เกณฑ์" }, "ปกติ ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.lo", v: tGir[0] }), "–", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hi", v: tGir[1] }), " นอกช่วงเป็นสีเหลือง · เกิน ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hard", v: D.GIR_HARD_HI }), " เป็น critical · CR-GIR-MAX · CR-U-GIR", noBag && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ไม่มีถุง TPN วันนี้ เลยไม่ตรวจ GIR")));
-  if (id === "osm") {
-    const o = calc.osmIn || {};
-    const caMeq = (o.caMgPerL || 0) / 20;
-    const peripheral = route !== "central";
-    return /* @__PURE__ */ React.createElement("div", { className: "working-panel", "data-working": "osm", style: box }, /* @__PURE__ */ React.createElement("div", { style: title }, "Osmolarity = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "result", v: calc.osm, d: 0 }), " mOsm/L"), /* @__PURE__ */ React.createElement(WorkRow, { label: "สูตร" }, "mOsm/L = 50 × dextrose % + 100 × AA % + 2 × Na + 2 × K + 1.4 × Ca + 1 × Mg (Na K Ca Mg เป็น mEq/L)"), /* @__PURE__ */ React.createElement(WorkRow, { label: "ค่าที่ใช้" }, "dextrose ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dexPct", v: o.dexPct }), " % → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.dex", v: 50 * o.dexPct, d: 1 }), " · AA ", /* @__PURE__ */ React.createElement(WorkVal, { k: "aaPct", v: o.aaPct }), " % → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.aa", v: 100 * o.aaPct, d: 1 }), " · Na ", /* @__PURE__ */ React.createElement(WorkVal, { k: "na", v: o.naMeqPerL, d: 1 }), " mEq/L → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.na", v: 2 * o.naMeqPerL, d: 1 }), " · K ", /* @__PURE__ */ React.createElement(WorkVal, { k: "k", v: o.kMeqPerL, d: 1 }), " mEq/L → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.k", v: 2 * o.kMeqPerL, d: 1 }), " · Ca ", /* @__PURE__ */ React.createElement(WorkVal, { k: "caMg", v: o.caMgPerL, d: 0 }), " mg/L = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "caMeq", v: caMeq, d: 1 }), " mEq/L → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.ca", v: 1.4 * caMeq, d: 1 }), " · Mg ", /* @__PURE__ */ React.createElement(WorkVal, { k: "mgMg", v: (o.mgMeqPerL || 0) * D.MG_MG_PER_MEQ, d: 1 }), " mg/L = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "mg", v: o.mgMeqPerL }), " mEq/L → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "t.mg", v: o.mgMeqPerL, d: 1 })), /* @__PURE__ */ React.createElement(WorkRow, { label: "แปลงหน่วย" }, "AA % = AA g ÷ mL ที่ให้จริง × 100 · Na Ca Mg ต่อลิตร = ต่อ kg × kg ÷ ลิตรที่ให้จริง (mL ÷ 1,000) · K = K ในถุง ÷ ลิตรของถุงที่เตรียม ได้ค่าเท่ากัน · Ca mg ÷ 20 = mEq · Mg mg ÷ ", fmt(D.MG_MG_PER_MEQ, 2), " = mEq"), /* @__PURE__ */ React.createElement(WorkRow, { label: "เกณฑ์" }, peripheral ? /* @__PURE__ */ React.createElement(React.Fragment, null, route === "peripheral" ? "peripheral" : "ยังไม่เลือก route เลยตรวจแบบ peripheral", ": ตั้งแต่ ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hard", v: D.OSM_PERIPHERAL_MAX, d: 0 }), " mOsm/L ขึ้นไปเป็น critical ตัดสินจากเลขจำนวนเต็มที่พิมพ์") : /* @__PURE__ */ React.createElement(React.Fragment, null, "central: ไม่มีเพดาน"), " ", "· CR-OSM-PERIPH · CR-U-OSM", noBag && /* @__PURE__ */ React.createElement(React.Fragment, null, " · ไม่มีถุง TPN วันนี้")));
-  }
-  if (id === "kcal") return /* @__PURE__ */ React.createElement("div", { className: "working-panel", "data-working": "kcal", style: box }, /* @__PURE__ */ React.createElement("div", { style: title }, "Energy = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "result", t: vsLimit(calc.kcalKg, D.KCAL_HARD_HI, 0) }), " kcal/kg/d"), /* @__PURE__ */ React.createElement(WorkRow, { label: "สูตร" }, "kcal/kg/d = (3.4 × dextrose g + 4 × AA g + ", D.LIPID_IV_KCAL_PER_G, " × lipid g + kcal จากนม) ÷ kg"), /* @__PURE__ */ React.createElement(WorkRow, { label: "ค่าที่ใช้" }, "dextrose ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dexG", v: calc.dexG }), " g → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "dexKcal", v: calc.dexKcal, d: 1 }), " kcal · AA ", /* @__PURE__ */ React.createElement(WorkVal, { k: "aaG", v: calc.aaG }), " g → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "aaKcal", v: calc.aaKcal, d: 1 }), " kcal · 20% lipid ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lipidG", v: calc.lipidG }), " g → ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lipidKcal", v: calc.lipidKcal, d: 1 }), " kcal"), /* @__PURE__ */ React.createElement(WorkRow, { label: "นม" }, feedRow("kcal", "kcal", calc.enKcal, "enKcal")), /* @__PURE__ */ React.createElement(WorkRow, { label: "แปลงหน่วย" }, "นมคิดต่อ 100 mL เลย ÷ 100 · ", kgRow, " · CR-U-ENERGY"), /* @__PURE__ */ React.createElement(WorkRow, { label: "เกณฑ์" }, /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.lo", v: tKcal[0] }), "–", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hi", v: tKcal[1] }), " kcal/kg/d, ", band, " · เกิน ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hard", v: D.KCAL_HARD_HI, d: 0 }), " เป็น critical · CR-TGT-KCAL · CR-KCAL-MAX"));
-  return /* @__PURE__ */ React.createElement("div", { className: "working-panel", "data-working": "protein", style: box }, /* @__PURE__ */ React.createElement("div", { style: title }, "Protein = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "result", t: vsLimit(calc.proteinKg, D.PROTEIN_HARD_HI, 1) }), " g/kg/d"), /* @__PURE__ */ React.createElement(WorkRow, { label: "สูตร" }, "g/kg/d = (AA g + protein จากนม g) ÷ kg"), /* @__PURE__ */ React.createElement(WorkRow, { label: "ค่าที่ใช้" }, "AA ", /* @__PURE__ */ React.createElement(WorkVal, { k: "aaPerKg", v: aaPerKg }), " g/kg/d × ", /* @__PURE__ */ React.createElement(WorkVal, { k: "wtG", v: wtG, d: 0 }), " g ÷ 1,000 = ", /* @__PURE__ */ React.createElement(WorkVal, { k: "aaG", v: calc.aaG }), " g"), /* @__PURE__ */ React.createElement(WorkRow, { label: "นม" }, feedRow("pro", "g", calc.enProteinG, "enProG")), /* @__PURE__ */ React.createElement(WorkRow, { label: "แปลงหน่วย" }, "นมคิดต่อ 100 mL เลย ÷ 100 · ", kgRow), /* @__PURE__ */ React.createElement(WorkRow, { label: "เกณฑ์" }, /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.lo", v: tPro[0] }), "–", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hi", v: tPro[1] }), " g/kg/d, ", band, " · เกิน ", /* @__PURE__ */ React.createElement(WorkVal, { k: "lim.hard", v: D.PROTEIN_HARD_HI }), " เป็น critical นับ TPN กับนมรวมกัน · CR-TGT-PROTEIN · CR-PROTEIN-MAX"));
 }
 function PrintOrderForm({
   patient,

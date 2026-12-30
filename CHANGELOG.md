@@ -7,23 +7,579 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
-## Session 2026-12-25 (7) — A preterm infant's zinc shows its target, with one tap to reach it
+## Session 2026-12-30 (3) — A preterm infant's zinc shows its target, with one tap to reach it, and drops to the term one at PMA 37 weeks
 
-Branch `claude/zinc-target`. `data.js` (`znTargetFor`, `ZN_BAG_MAX_MG_L`, `znTopUp`), `calculator.jsx` (Step 5), rule
-`CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
+Branch `claude/zinc-target`, PR #369, begun on 2026-12-25. `data.js` (`znTargetFor`, `znTopUp`, `ZN_TERM_DAYS`, `ZN_BAG_MAX_MG_L`), `calculator.jsx`
+(Step 5), rule `CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
 
-Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย". Peditrace 1 mL/kg gives 0.25 mg/kg/d,
+Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย" (2026-12-25). Peditrace 1 mL/kg gives 0.25 mg/kg/d,
 and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35, PDF p. 55) and says to add zinc for them (Q11, p. 96, PDF p. 116).
 
-- **The target** shows under the zinc total for an infant born before 37 weeks, by GA at birth alone. It turns amber
-  below 0.4 or above 0.5, and the folded Step 5 says when it is not reached. No alert line, as decided on 2026-12-18.
+- **The target** shows under the zinc total for an infant born before 37 weeks: 0.4–0.5 before PMA 37 weeks. It turns amber
+  outside that, and the folded Step 5 says when it is not reached. No alert line, as decided on 2026-12-18.
+- **From PMA 37 weeks it is the term 0.25** (Pp, 2026-12-30: "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม"), which Peditrace alone gives. The
+  first draft of this branch had no end. ZnSO₄ still on the order then reads "เกินเป้า ลด ZnSO₄ ได้". After 91 days on the term row no target shows.
+- **The source of the switch.** ESPGHAN 2018 and the Thai CPG give the preterm dose no end. UC Davis's NICU PN guideline (PDF p. 23) heads it "from birth
+  to term". The US zinc sulfate label goes by weight, 400 mcg/kg/d below 3 kg, so an infant past PMA 37 weeks and under 3 kg gets less here than there.
 - **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
 - **The bag** shows an amber line above 10 mg/L (p. 96, precipitation), and the button says so before it is pressed. The folded
   Step 5 says it too (Vera).
 - **Not on Center Point:** the target shows and the button does not, because its packet has no ZnSO₄ slot.
 - **Second clinician:** none yet. Pp asked for it in chat; the TPN team has not seen it.
-- **For the TPN team:** the CPG gives no age at which the preterm target ends, so it does not end here. Feeds are not counted; the target is
-  hidden once the enteral targets apply.
+- **`BACKLOG.md`** still said a bag whose components exceed it could be ordered with a reason. It has been a stop since 2026-10-28; the line now says so.
+
+## Session 2026-12-30 (2) — A scenario's last lines are written before its process exits
+
+Branch `claude/fervent-cannon-m3prbi`. `test/review-0917-boot.cjs`, `test/compiled-loader.cjs`,
+`test/verify-scenario-tally-1230.cjs` (new), `tools/checks.json`, `test/README.md`, `STATUS.md`. Test tooling only:
+nothing either host serves changes, and `CONSTANTS_VERSION` stays.
+
+- **The defect.** `runScenarios` runs each scenario in a child process and reads its `__TALLY__` line from the child's
+  stdout, a pipe. The child printed the tally with `console.log` and called `process.exit` straight after. On Linux a
+  pipe takes lines only while it has room, about 170 of these, and `process.exit` drops what is still waiting. When the
+  parent read late, the end was lost, and a scenario that had passed read as `did not finish (exit 0)`: seen on
+  2026-12-30 in `verify-en-db-sources.cjs`, whose `sources` scenario prints about 230 lines, 1 run in 4 of `9a92ee0`.
+- **The fix.** The child exits from the callback of the tally's own write, so the tally and every line before it are
+  out first. The parent's summary and the "unknown scenario" exit do the same. The parent's test is unchanged: no tally
+  line is still a FAIL, with no retry.
+- **The compiled loader's exit line.** `compiled-loader.cjs` prints which modules it swapped with `writeSync` as the
+  process exits, and on a full pipe that threw `EAGAIN` and lost the line the runner's `compiled-swapped` guard looks
+  for. It could still happen with the tally written, when the tally took the last room. It now waits for the reader.
+- **The other harnesses.** `verify-newborn-unmoved-wards.cjs --part`, the only other one that spawns itself, already
+  exits from the write's callback. `calc-compare.cjs --snapshot` hands its result over in a file. Not changed.
+- **Checked.** The new harness reads late on purpose, so it does not depend on luck: 5 of its 10 checks are red on
+  `9a92ee0` every time, and the four that pin a scenario that exits early, stalls or throws pass on both.
+  `verify-en-db-sources.cjs` passed 20 runs in a row in the sources pass and 20 in the compiled pass (443 checks each
+  time), with three other harnesses running beside it on four cores.
+
+## Session 2026-12-30 — Correcting a weight no longer moves TPN calc. weight
+
+Branch `claude/practical-thompson-lvf2ov`. `calculator.jsx`, `data.js`, `gas-backend.gs`: **a backend deploy too**, in either order (until both
+are live the log page refuses, as today, an order whose birth weight was corrected). It changes which weight an
+order is dosed on by default, so a release records before-and-after numbers. No limit or dose formula moves, a saved
+order prints as it did, `CONSTANTS_VERSION` stays.
+
+- **Why.** The ward, passed on by Pp with a phone photo (2026-12-30): "เวลากด current weight จะไม่อยากให้ sync ไป tpn cal weight
+  อัตโนมัติ". The last order was dosed on 1,300 g; typing 1,400 g (7.7 % more) moved TPN calc. weight to 1,400 g by itself, as
+  the 10 % rule of 2026-12-24 (3) said it should, and the doctor typed 1,300 back.
+- **Now** the weight the last order was dosed on stays at any gap. Step 1 names both weights from the first gram, and one press takes
+  today's (`CR-WT-HOLD`). `TPN_WT_HOLD_DIFF` is gone. The dialog past 15 % and the reason past 20 % are unchanged.
+- **A submitted order** stays on the weight it was dosed on, as saved, when its Current weight or the infant's birth weight is
+  corrected (Pp, 2026-12-30: "ใบที่ submit แล้วให้เขาใช้ตามน้ำหนัก TPN calculator … submit current weight ใหม่ได้และแก้ไข birth weight หรือ
+  current weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight เพื่อให้สูตรคำนวณเป็นเหมือนเดิม"). The order keeps its ฉบับ and can be printed. Until now
+  a Current weight above birth weight re-dosed the bag as ฉบับ 2, and a corrected birth weight re-dosed the form and held Print for a new Submit
+  (UP-C2, 2026-09-17). Step 1 names both weights; more than 20 % apart the red line still asks for a reason before Print.
+  The log page's button takes such an order too, where it refused it (`weightFixCheck`, `gas-backend.gs` `_weightFixEntry`).
+  A row from before 2026-09-17, which did not record its dosing weight, is held as before.
+- **A draft goes back on the weight it was worked on.** A browser draft now stores it (`tpnWtG`), and a saved draft is read by its own: a
+  stored "nothing typed" was read against today's automatic weight, so "กู้คืน" on a submitted order would have dropped a weight the doctor
+  had taken, and a corrected birth weight moved a held draft (Vera).
+- **Source.** The ward's request through Pp, 2026-12-30; no guideline, and no second clinician named. Pp's answer the same day for the submitted order.
+- **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.
+- **The cost:** a growing infant stays on the older, lower weight until someone presses, every day. Before, it moved by itself within 10 %.
+  An infant who lost weight stays on the older, higher one the same way (last 1,400 g, today 1,270 g: doses 10 % above today's weight).
+  A kept weight prints as "กำหนดเอง — current … g, อัตโนมัติ … g", as before; that note will now be on most sheets where nobody pressed.
+- Tests: `verify-save-draft.cjs` (the ward's own case; the 10 % cases now expect the last weight),
+  `verify-weight-same-order-1227.cjs` (the submitted order, both corrections, the real backend), `verify-review-0917-calc.cjs` § 9 and
+  `verify-dosing-weight-1008.cjs` § 8 (they expected a birth-weight correction to re-dose the order), `verify-walk-1107.cjs` and
+  `verify-revise-phone-1103.cjs` (an order that recorded its weight is not held; one that recorded none still is), `CR-WT-HOLD`'s cases.
+
+## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
+
+Branch `claude/paed-switch-editor`. `gas-backend.gs` (`paedSwitch`, `openPaedSwitch`, `closePaedSwitch`),
+`test/verify-sk-older-child-1229.cjs` (§ 3s, 31 checks), `REFERENCE.md`, `STATUS.md`, `STATUS-HISTORY.md`, `BACKLOG.md`. No frontend file,
+no dose, limit or printed figure. **Backend only.**
+
+- **Why.** After release #387 the last step was to set Script Property `PAED_ENABLED` to `true` (the entry below, "At the
+  release"). The editor's Project Settings page could not: it shows "Your script has more than 50 properties. The above
+  list shows the first 50 and is read-only. To manage or view all of your properties, do so programmatically using the
+  Properties service." The project holds a property per account's session epoch and sign-in record, and lockouts, so the page offers neither
+  Edit nor Delete. The same page was the documented way to close the switch, so the off switch could not be thrown either.
+- **The three functions.** `paedSwitch()` reads the property and changes nothing. `openPaedSwitch()` stores exactly `true`.
+  `closePaedSwitch()` deletes it, and also clears a value that is not `true`. A change writes its `Audit_Log` row first,
+  then the property, then reads it back and throws if it did not take; a run that finds the switch as asked writes
+  nothing. A PropertiesService error is thrown to the editor, where `_paedEnabled` reads it as closed. `doPost` and `doGet`
+  have no path to them. Each logs one fixed sentence, never the stored text: the `log-secret` ban (`tools/ci_bans.js`) lets
+  no value read from PropertiesService reach a log, and the first draft, which logged the stored value, was refused by it.
+- **Tests.** § 3s of the older-child harness, red against the tree before (`3s.1`): closed by default, opened, a second
+  run writes nothing, closed with the registered child still synced, corrected, moved inside สก. and discharged, a stored
+  value other than `true`, the line each run logs, a property that cannot be written, read or deleted, a write or a
+  delete that returns and does not take, no audit row no change (opening and closing), and no `doPost` or `doGet` path.
+- **Found by the cold read, not fixed here (`BACKLOG.md`).** The same read-only page blocks four other documented steps:
+  setting `SPREADSHEET_ID` in a recovery, deleting `MYBM_PUSH_ENABLED`, deleting a `fail_…` property to lift a lockout,
+  and setting `NURSING_LOG_ENABLED`. And `usageMetrics` counts an `editor:` actor as a user, these rows included.
+- **Also on 2026-12-29, on the live project.** `grantSkWards` then `applySkWardsGrant` ran from the editor after release
+  #387 (Pp: "ทำให้เลย"): `doctors` 94, `changed` 94; `grantSkWards` again read `alreadyHeld` 94 and nothing to change.
+  Every doctor row now holds all twelve ward keys of สก., สก CVT included. `PAED_ENABLED` was not among the first 50
+  properties the Settings page lists, which it shows in name order, so the switch is taken as closed.
+- **To go live.** `clasp push` from `main`, then `openPaedSwitch` in the editor. The editor runs the pushed code, so the
+  functions need no new version to run; a version and `update-deployment` keep the deployment and `main` one file.
+
+## Session 2026-12-29 — สก. registers an older child, on its own form; thirteen names in Ward, beds 1–40
+
+Branch `claude/sk-registry-form`. `data.js` (`WARDS`, `OLDER_CHILD_SET` and the helpers beside it, `entryAskedOf`),
+`registry.jsx`, `app.jsx`, `gas-backend.gs`, `tools/ward-table.cjs` and the two generated ward tables, `tools/dev-local.mjs`
+(`--paed`), `compiled/`, the `?v=` tokens, `test/verify-sk-older-child-1229.cjs` (new), five harnesses that pinned the old
+ward table, `REFERENCE.md`. No dose, limit or printed figure of a newborn's order moves, so `CONSTANTS_VERSION` stays.
+**Backend and frontend both.**
+
+- **สก.'s request (2026-12-29, sent on by Pp: "fix neofeed phase SK").** On its Register form: no Multiples, How many or
+  GA; Weight at start, Height at start and HC at start for the three birth measurements; Date of birth for DOL at admit,
+  with the age in years and months; a Ward list of thirteen names; Bed typed as a number 1–40 and read with its ward
+  ("สก 15B-1"); Diagnosis, Indication, Liver and Renal dysfunction as they are. Its screenshot showed why: a 50 kg child
+  typed as 50000 was refused as outside 200–6000 g.
+- **Pp's two decisions (2026-12-29).** "เปิดลงทะเบียนก่อน": an older child is registered and listed, and the Calculator
+  for older children stays closed until its criteria exist. "ตาม สก ทั้งหมด": สก CVT is added, สก 14B reads
+  "สก 14 (Ped Surgery)", and every ward of สก. has beds 1–40.
+- **The ward table.** สก.'s rows are in the order สก. gave. `SK14B` keeps its key and its records; its label is
+  "สก 14 (Ped Surgery)" and its beds read "สก 14-n". `SKCVT` is new. Every run counts 40, IPCCU's too. A run may carry a
+  `pickLabel`, its name in the form's Ward list ("สก 6 (สามัญ/พิเศษ)", "สก 6 (IPCCU)"). The tiles and the tabs follow the
+  new order.
+- **The form.** From a ward of สก., New session opens on เด็กโต, with Newborn beside it (the form of before, for a child
+  under the newborn line). เด็กโต asks the fields above. Weight is typed in kg and saved in grams; the record is saved under
+  the set `paed`, with GA 0 and one start row of measurements. From NICU and SCN the form is the one it was.
+- **Registered, not ordered for.** `paed` is in neither `RULE_SETS` nor `RULE_SETS_GS`, so the floor of 2026-12-23 holds:
+  every patient page shows "ยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้", and the server refuses an order. The ward list, the
+  desktop table, the picker and the strip above a patient page read the age and kilograms, with no DOL, GA, PMA or grams.
+  The lists ask an older child for no entry (`entryAskedOf`) and it raises no alert. Edit has the form's own fields. The
+  bed-move dialog has the Ward list and a bed number, over สก. only.
+- **The server.** It takes `paed` only for a new record, on a ward with a `group`, aged 28 days or more at admission, with
+  `PAED_ENABLED` exactly `true`. The set never changes on an edit, in either direction. A move to NICU or SCN is refused.
+  Limits, from สก.'s sheet of 2026-12-29: weight above 0 to 300 kg, height to 250 cm, HC to 100 cm. A date of birth before
+  2000-01-01 is refused by the floor every record has, so the sheet's "age to 100" is not reachable.
+- **What the readers found, fixed before the PR** (Vera, a cold reader on Opus, the Thai editor; 2026-12-29). A child
+  waiting for a bed, a full ward, or a bed number that was no bed opened Ward on สก 6, the first ward held, and the next
+  number typed filed the child there: Ward now opens on the ward tapped or the ward the child left, and keeps the ward
+  picked across the two forms. A discharged older child whose bed was given away was sent to Edit, which has no bed: the
+  Status dialog now brings the child back waiting for a bed. A child erased under PDPA could be neither moved nor
+  discharged, because the save asked for the erased date of birth: an edit that leaves both dates as stored is not asked
+  the age again. The server took any bed number: a new or changed bed on สก. must be 1 to the run's count. The bed move
+  listed only the wards the account holds: it lists all of สก. The print page counted an older child as "No TPN
+  ยังไม่ถึงวันลงนม": it has its own count. The form says which infant of 28 to 153 days still belongs on Newborn
+  (`olderChildPretermNote`). A tab from before this release is told to reload, where it was told its birth weight was
+  out of range. `updateWeights` refuses an older child's row, and a GA or a count below 0 is refused. Under one year the
+  age reads in months alone. Twenty lines of Thai were reworded.
+- **A second cold read of those fixes** found no fault a ward user reaches from the screens, and six smaller ones, fixed:
+  the age is skipped only for an erased row or a stored date of birth left unchanged (a cell blanked by hand is asked);
+  a bed of สก. with no readable number, or bed 40 written "040", is refused; a registration from another ward on a
+  taken id is told nothing about the record that holds it; the line the Status dialog adds to Previous beds is dated the
+  discharge day and made once; the app derives no date of birth for an older child, so an erased one no longer reads
+  "0 วัน", and its Edit still saves.
+- **A third cold read**, of those six, again found nothing reached from the screens but one dead end: Edit of an erased
+  older child let the Admit date be changed, and the server then asked for a date of birth nobody can give. The two dates
+  are shut on such a record, with a line that says why. Also: a bed of สก. sent as "sk15b-7" is stored "SK15B 7";
+  text that only starts with a ward of สก. ("SK15B41A") is refused; the Previous beds line keeps the moment it was
+  made, so two returns to one bed on one day stay two lines.
+- **The last cold read** (the third re-check, the most the rule allows) found no error and three small things. Two are
+  fixed: an older child whose bed was typed into the Sheet with no readable number ("SK15B41A") could not be saved
+  until moved, and a new bed like that was answered with the ward message where the bed message fits; a save that
+  spelt the stored bed another way wrote that spelling back. One is left: an erased older child whose stored Admit
+  date is itself unreadable cannot be saved from Edit. These last lines were tested, not read by another agent.
+- **Tests.** `verify-sk-older-child-1229.cjs`, 123 checks after the readers (82 before): the table and the helpers, the server (the switch, the row, the
+  limits, 27 and 28 days, wards, roles, edits, moves, no order, discharge, a newborn record unchanged), and the screens.
+  It was written before the frontend and failed on it. `verify-sk-wards-1225.cjs`, `verify-ward-scope.cjs`,
+  `verify-ward-scope-frontend.cjs`, `verify-usage-log.cjs` and `test/ward-screens.cjs` read the new order, 40 beds and
+  the Newborn side of the form.
+- **Seen on dev local** (`--paed`, Chromium at 390 px, a made-up child): registered on สก 15B bed 1, the card "10 ปี 1 เดือน
+  · 50 kg", the notice on Dashboard, Growth and Alerts, moved to สก CVT-40, weight corrected to 51.5 kg in Edit, and the
+  server's row at 51500 g on `paed`. Bed 41 is refused in the form. That run found three things the harness had passed and
+  now checks: the strip read "DOL 3692 · 50,000 g · PMA 527+2", the bed move offered NICU and SCN, and an alert nobody
+  could clear sat on the Alerts badge.
+- **At the release.** Deploy the backend, set Script Property `PAED_ENABLED` to `true`, and run `applySkWardsGrant` so
+  the doctors hold สก CVT (`REFERENCE.md` § Adding a ward).
+- **Not done.** No order for an older child: no paediatric amino acid, vitamin or heparin rule, no Thai growth chart, no
+  targets, and none of the Daily_Log limits in สก.'s sheet. Nobody tried a ward phone. Whether each ward has forty beds
+  was not checked against the hospital's list: the number is สก.'s.
+
+## Session 2026-12-27 (5) — สก 15A and สก 15B have beds 1–20
+
+Branch `claude/sk15-former-names`, with entry (4). `data.js` (`WARDS`: the `count` and the `sub` of `SK15A` and of `SK15B`), the
+`data.js?v=` token in both shells, `test/verify-sk-wards-1225.cjs`, `REFERENCE.md`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's request (2026-12-27):** "ให้วอรด 15A/B มีได้ 20 เตียง". Each of the two wards has beds 1–20. The other nine wards of สก. keep
+  theirs: 1–10, and IPCCU's 1–4.
+- **What changes.** The bed picker offers `SK15A 11` to `SK15A 20` and `SK15B 11` to `SK15B 20`, read as "สก 15A-11" and so on. With
+  ten infants on the ward the next free bed is bed 11. The line under each ward's name reads "เตียง 1–20". The admin's dashboard
+  counts 20 beds for either ward once it holds an infant (NICU, SCN and สก 15A together: 70, from 60).
+- **The server does not change.** Its copy of the ward table holds each run's prefix, ward and label and no bed count, and it has
+  never checked a bed's number against one (`tools/ward-table.cjs --check`: both copies match `data.js`). Test 3.1b registers bed 20
+  of each ward on the sandbox backend, and it passes on the ward table before this entry too.
+- **Test.** `verify-sk-wards-1225.cjs`: 1.2b (beds 1 to 20 and no bed 21), 1.5b (bed 11 after ten infants, none after twenty, and
+  PICU still full at ten), 3.1b, and 1.1b, 1.2, 9.1, 9.2, 9.18 and 6.14 read 20 where they read 10. Eight of them fail on the ward
+  table of `123970d`. 142 pass.
+- **Seen on dev local** at 390 px as the made-up admin: the two tiles read "เตียง 1–20", the nine others as before, and New session
+  on สก 15B offers สก 15B-1 to สก 15B-20 (สก 15A twenty, PICU ten), with no sideways scroll.
+- **Not done.** No infant was saved on a bed past 10 in a browser, and nobody tried a ward phone. Whether twenty is each ward's real
+  bed count was not checked against the hospital's list: the number is Pp's.
+- **Left as it was.** A search that names the ward matches any bed whose label holds the text (`bedSearchRank` in `data.js`), so
+  "สก 15A-1" also finds beds 10 to 19 of the ward, where it found bed 10 before. A bare number still ranks the exact bed first, and
+  SCN's thirty beds already read this way.
+- **Rollback.** On a frontend that goes back to ten beds, an infant on bed 11 to 20 stays on the ward, the bed picker shows the bed
+  as "ไม่อยู่ในรายการเตียง", and the dashboard counts it off the list. No record is lost.
+
+## Session 2026-12-27 (4) — สก 15A is the former 15G2, and สก 15B the former 15G1
+
+Branch `claude/sk15-former-names`. `data.js` (`WARDS`: the `sub` of `SK15A` and of `SK15B`), the `data.js?v=` token in both shells,
+`test/verify-sk-wards-1225.cjs`. No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step.
+
+- **Pp's correction (2026-12-27):** "สก 15A คือ 15G2 เดิม สก 15B คือ 15G1 เดิม". The ward page said "เดิม 15G1" under สก 15A since
+  2026-12-25 and "เดิม 15G2 เด็กโต" under สก 15B since release #380. This entry corrects the entries of 2026-12-25 and 2026-12-26 (2),
+  which give the two names that way round.
+- **What changes.** The line under the ward's name on the ward page: สก 15A reads "เดิม 15G2 เด็กโต · เตียง 1–10" and สก 15B
+  "เดิม 15G1 · เตียง 1–10". The keys `SK15A` and `SK15B`, the labels, the beds, the order of the wards and every record stay as they
+  are: an infant filed on สก 15A is still on สก 15A. The backend's ward table holds no former name, so it does not change.
+- **"เด็กโต" went with 15G2.** Pp's list of 2026-12-25 had the word beside 15G2, so it now sits under สก 15A. That was this session's
+  reading of her list; asked whether "เด็กโต" belongs under สก 15A, the former 15G2, Pp answered "ถูกแล้ว" (2026-12-27).
+- **The first ward she asked for on 2026-12-25 was 15G1,** which is สก 15B. All eleven wards of สก. are open on the same terms (trial
+  only, TPN room pending), but access differs: after release #372 `applySkWardsGrant` gave 94 doctors `SK15A`, which is the
+  former 15G2, and when release #381 was recorded the grant had not run again, so no doctor held `SK15B`, the former 15G1.
+- **Test.** `verify-sk-wards-1225.cjs` 1.1b (new) reads both lines, and 9.1 and 9.18 read สก 15B's; the three fail on `ced1d3c`.
+- **`STATUS.md`** gains the entry for release #383 (#382 and #378, backend `@87`). The entry for release #381 and the two entries
+  release #383 made live are at the top of `STATUS-HISTORY.md`, unchanged.
+- **Not done.** Nobody has checked the two names against the hospital's own ward list. Nobody has looked for an infant registered on
+  `SK15A` or `SK15B` since 2026-12-25 under the wrong former name: a 15G1 infant filed on สก 15A stays on สก 15A, which now reads
+  "เดิม 15G2 เด็กโต", until an admin moves it.
+
+## Session 2026-12-27 (3) — Current weight corrected on a submitted order is the same order while the TPN is unchanged
+
+Branch `claude/current-weight-same-order`. `calculator.jsx` (`orderKeyWithoutWeight`, `weightOnlyByDoctorNow`, the save panel's
+`same-order-note`), `gas-backend.gs` (`_weightOnlyRevision`, `_weightOnlyEntryFrom`, `_sameStoredFigures`, `updateDailyNutrition`,
+`_orderSignerWalk`, and for the log page `correctCurrentWeight`, `_weightFixEntry`), `log.jsx` (`WeightFixModal`), `data.js`
+(`weightFixCheck`), `app.jsx` (`handleCorrectWeight`). No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays. The
+backend half needs a `clasp deploy`.
+
+- **Pp's request (2026-12-27):** "ถ้าให้แก้ current wt ที่หน้า log ด้วยได้หรือไม่ โดยถ้ากด submit ถ้า tpn เหมือนเดิม ไม่ต้องเปน revision?",
+  then "ทำเรื่อง current weight ไม่เป็น revision ต่อ". Until now Current weight was part of the order's fingerprint, so any correction
+  of it on a submitted order was ฉบับ 2 under the correcting doctor's name, with the note to phone the TPN room, even when no mL moved.
+- **The rule.** A doctor's Submit on a submitted order is the same order when the only thing that differs is Current weight (and
+  I/O, as since 2026-11-15) and the TPN calc. weight is exactly the one the order recorded (`calcInput.tpnWtG`). That is two cases:
+  the infant is still below birth weight, so the bag stays on the birth weight; or the weight the order was dosed on stands in the
+  TPN calc. weight box. The figures the sheet prints must be the stored ones, text for text, and the red lines the ones the stored
+  reason names, no more and no fewer. The order keeps its ฉบับ, its author and its Submit time; the stored critical-value reason
+  stands and nothing is asked again.
+- **What stays a new version.** Any weight that moves the TPN calc. weight (it re-doses the bag), a dose or feed changed beside it,
+  a red line that appears or goes ("TPN calc. weight far from automatic" above all), an order computed on other constants, a row
+  saved before `tpnWtG` or `printedFigures` existed, and Monday's length-and-HC reason. A nurse account still changes I/O only.
+- **On screen.** While the correction qualifies, the save panel reads "แก้เฉพาะ Current weight — น้ำหนักคำนวณ TPN … g และตัวเลขทุกตัวเท่าเดิม
+  กด Submit แล้วยังเป็นฉบับเดิม" in place of the phone-the-room line. No figure on the sheet or the stickers moves.
+- **Two sheets of one ฉบับ can differ in the small note beside the weight** (Vera, 2026-12-27; for Pp to confirm). The note reads
+  the corrected weight, and a whole note can appear or go: an order dosed on 1,700 g with nothing typed prints none, and after
+  Current weight 1,750 g with 1,700 g typed, the same ฉบับ prints "(กำหนดเอง — current 1750g, อัตโนมัติ 1750g)". The TPN room is
+  not told, as the bag is the one it has.
+- **The weight line is always asked again** (Vera, 2026-12-27). "TPN calc. weight far from automatic" keeps its title while its gap
+  moves with Current weight, so a reason given for 1,700 g typed over 2,200 g (23 %) would have stood for 3,500 g (51 %). With that
+  line on screen, or named by the stored reason, the save is a new version and its reason is asked, in the Calculator and in
+  `_weightOnlyRevision` (`WEIGHT_LINE_TITLE`).
+- **The backend decides.** `updateDailyNutrition` asks the same rule of what was sent and then writes the stored order back with
+  the new weight in column D, `curWtG` and the typed weight: a modified client cannot change a figure through it. Without a typed
+  weight the Current weight sent may not be above the dosing weight; with one it must equal it. `_orderSignerWalk` walks past
+  such a row only when it kept the order's `orderRev`, so a weight-only revision saved before today, which was a signed ฉบับ 2,
+  still reads as one in the TPN room and in `QI_SubmitTimes`.
+- **Order of deploy.** The backend first (the opposite of the usual order), or with the frontend. A new frontend on the old
+  backend sends such a save expecting ฉบับ 1, and the old backend stores ฉบับ 2: the sheet then prints the number the server
+  stored (ฉบับ 2), but the doctor was told the order keeps its ฉบับ and not told to phone the TPN room.
+- **From the log page, with no Submit** (Pp, 2026-12-27: "ให้มีกฎแก้น้ำหนัก current weight ตรงที่ตัวกดน้ำหนักได้เลยจะได้ง่ายๆ … ไม่ควรจะ
+  เป็นใบสั่งฉบับใหม่", then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น"). On a submitted row of All entries the weight is a
+  button, "แก้", for a doctor's or an admin's account; a nurse's and the TPN room's see the plain figure. It opens a small dialog
+  for the right weight in whole grams. Saving sends that one number (`correctCurrentWeight`), and the backend writes the stored
+  order with it: the same ฉบับ, author and Submit time, every figure column and sticker figure as stored.
+  - **The dosed weight is kept.** The order stays on `calcInput.tpnWtG`. Where the automatic weight for the new Current weight
+    (the larger of it and the birth weight) is another figure, the dosed weight is stored as a typed one, as the Calculator
+    stores a kept weight, so the order reopens and reprints on it. That holds as far as 20 % from the automatic weight
+    (`TPN_WT_MANUAL_MAX_DIFF`, the line where the Calculator's red weight line starts); past it the correction is refused and
+    the dialog says to open the order in the Calculator and Submit, which asks the reason and makes a new version.
+  - **Refused, never stored as a new version:** a nurse or pharmacy account (`WeightFixRole`, whatever `NURSING_ENABLED`
+    says), an infant outside the caller's wards, a draft, a row saved before `tpnWtG` or `printedFigures`, an order whose
+    stored reason names the weight line, an order whose stored weights no longer give the weight it was dosed on (a birth
+    weight corrected since Submit), a weight that is not a whole number of grams in 200–8,000, the weight the order
+    already has, and a stale copy of the row (a conflict). The request's other fields are not read.
+  - **The dialog says what will happen before Save:** the TPN calc. weight that is kept, that every TPN figure stays and no
+    Submit is needed, and, when the growth page holds its own weight for that day, that the chart reads that one.
+  - An old backend answers "Unknown action" and the dialog shows it, so nothing is stored wrongly if the frontend goes first.
+  - Pp only; no second clinician.
+  - **Vera, fourth run** (this part): no block, four findings. Taken: an order whose stored weights no longer give the weight
+    it was dosed on (a birth weight corrected since Submit, which the Calculator holds for a new Submit) is refused here too,
+    not released by keeping its old weight as a typed one (her two tests fail before the fix); the register row for the 20 %
+    line names its new use and the backend's copy (`docs/CLINICAL_CONSTANTS.md`); a comment in `app.jsx` put back over its own
+    function. Her two questions went to Pp, who answered the same day: "หมายเหตุต่างกันได้ ปุ่มแก้ให้แก้วันก่อนๆได้ด้วย". Two
+    sheets of one ฉบับ may differ in the note beside the weight, so the frontend release no longer waits for that; and
+    the button stays on every submitted row, an earlier day's too (a check for a correction three days on).
+- **Tests.** `test/verify-weight-same-order-1227.cjs` (129 checks, red on `main`; §5 the backend's `correctCurrentWeight`, §6 the
+  log page's button and dialog); the rule's text and four cases at the 20 % line are in `CR-U-DOSING-WEIGHT`.
+- **Vera** (before the PR): no block, three findings, all taken: the weight line above, the deploy order in `STATUS.md`, and the
+  note that can appear or go. Her two tests fail on the commit before the fix.
+- **Vera, second run**: no block, four findings. The note beside the weight stays Pp's to confirm before the frontend is
+  released. The other three are taken, each with a test that fails before it:
+  - Monday's length-and-HC reason given in this visit and not stored yet (the save failed) makes the next save a new version,
+    so the panel no longer says "ยังเป็นฉบับเดิม" then (`growthSkipPending`).
+  - A save that kept the order's number says "อัปเดต DOL … แล้ว", not "สร้างฉบับแก้ไขใหม่" (`data.js` `savedSameOrder`, read by
+    `app.jsx`). A nurse's and a doctor's I/O-only save read the same way now.
+  - Such a save sends the order's author and Submit time (`orderBy`, `orderAt`), as a nurse's I/O save does, so the ward's own
+    copy names them until the next sync, not the doctor who corrected the weight.
+  - Her question, taken too: with nothing typed, a Current weight under the dosed weight is the same TPN only when the dosed
+    weight is the birth weight. The backend now reads it from `Patient_Registry` (`_weightOnlyAtFloor`), one column and one
+    cell, on such a save only; a payload weighing under any other dosed weight is a new version.
+- **Vera, third run**: no block, three findings, taken; her fixes' own diff was not reviewed again.
+  - The DOL is worked out live and the backend compares it, so after a date of birth or admission corrected since Submit a
+    weight correction is a new version: the Calculator now compares the DOL the row was saved on (`savedDol`) and shows the
+    phone-the-room line. As a backstop, when the server stores another number than the save was sent as, the panel says
+    "บันทึกแล้วเป็นฉบับที่ N (ฉบับใหม่) ไม่ใช่ฉบับเดิม — โทรแจ้งห้อง TPN ด้วย" (`storedAsNew`). That line also shows if the frontend
+    is ever released before the backend.
+  - `REFERENCE.md` § The printed order says what two sheets of one ฉบับ can differ in; Pp confirmed it later the same day ("หมายเหตุต่างกันได้").
+  - `savedSameOrder` no longer sits between `growthSkipCovers` and its comment.
+  - Her question for Pp: the first message asks about correcting the weight "ที่หน้า log"; this change is the order page's
+    Submit, reached by opening the order from the log. Put to Pp.
+
+## Session 2026-12-27 (2) — The milk tick and the weight notice: wording after the Thai review
+
+`STATUS.md` also catches up, as it asks of the next PR after a release: the ✅ entry is release #380 (`f68e1e2`, backend
+`@86`, written from the record on that PR), and the entry for #376 and the 📝 entry #380 made live are at the top of
+`STATUS-HISTORY.md`, unchanged.
+
+Branch `claude/need-entry-milk-review`, before its release. `app.jsx`, `calculator.jsx`, the five cases of `CR-NO-TPN-MILK-CHECK`,
+`test/verify-milk-check-1227.cjs`. Wording and one line break only: no rule, condition or figure moves.
+
+- **Why.** Pp's rule is that Thai on a screen is read by the Thai checker and a Thai editor before it ships. The first entry
+  of this day did not do that. The editor read the 12 new strings and marked 9.
+- **One word for one act.** The red line and the two notices said "ตรวจนม"; the tick, its chip and its button say "เช็กนม",
+  as `registry.jsx` and `log.jsx` already do. All say "เช็กนม" now ("ตรวจนม" can also be read as a breast examination).
+- **The notice under a saved measurement** reads "ยังค้างใน Needs entry", then what to do. It no longer says what was
+  entered: two cold reads each found such a clause untrue somewhere. "บันทึกแค่น้ำหนัก" (the editor's first line) is
+  wrong after a length or a head circumference saved alone (`fenton.jsx` saves either without a weight, and Mondays
+  ask for both); "ลงแค่ค่าที่วัด" is wrong over a saved draft that already holds the feeds. The heading gives the
+  reason, that the order is not entered. The nurse's line ends "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit": the
+  earlier "…สารน้ำแล้ว Submit ใบสั่ง" read as fluids already checked, and as a Submit the nurse presses, which she cannot.
+- **The toast after the nurses' I/O** is shorter, for its 4.2 seconds. A nurse or read-only account:
+  "… แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของวันนี้". A doctor: "… แต่ยังไม่ได้ลงใบสั่งของวันนี้ ยังค้างใน Needs entry".
+  The opening ("บันทึกน้ำหนักแล้ว", "บันทึก I/O ประจำวันแล้ว") and the day (วันนี้, เมื่อวาน) are built as before.
+- **The button on the red line** reads "ไปเช็กนมที่ Step 2", one verb phrase like "ไปลงใบสั่ง". **Under the tick**, the total
+  ("รวม … mL/kg/d") is on its own line.
+- **Two of the editor's rows were not taken.** The notice's heading stays "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ…": the Growth page
+  also saves a length or a head circumference alone, so "บันทึกน้ำหนักแล้ว" would be untrue there. The red line keeps its
+  "—" after "คำสั่งนี้ไม่มี TPN": the line above it on the same panel (`noTpnUntickedText`) and the calculator's other red
+  lines are written that way, and changing them all is its own piece of work.
+- **Tests.** `verify-milk-check-1227.cjs` 94 pass; its new scenario 8b (a length saved alone) fails on the commit before
+  the notice named no measurement, 10.1b (a draft for today) on the commit before the clause was dropped, and 13b and
+  13c read the toast a doctor gets and the toast that names yesterday.
+  `verify-clinical-rules.cjs` 69 rules and 1,403 checks pass,
+  `verify-no-tpn-1101.cjs` 87 pass, on the rebuilt `compiled/`. Seen on dev local at phone size with made-up infants: the
+  notice after a weight-only save and its button, the tick, the red line and its button, the tick coming off on a changed feed.
+- **Not done.** The nurses' I/O toast was not reached on dev local (the harness reads it). Not seen on a ward phone.
+
+## Session 2026-12-27 — A feeds-only order waits for the milk to be looked at, and a weight saved alone says the order is still owed
+
+Branch `claude/need-entry-milk-review`. `calculator.jsx` (`milkCheckDue`, `submitStops`), `app.jsx` (`weightNudge`, `orderOwedDay`,
+`handleNursingSave`), the rule `CR-NO-TPN-MILK-CHECK`, `test/verify-milk-check-1227.cjs`. No dose, limit or printed figure moves, so
+`CONSTANTS_VERSION` stays; the backend is unchanged (it already refuses a submitted row that carries any stop ID).
+
+- **Pp's report.** With Needs entry showing, a junior entered only the weight. That does not clear it (only a Submitted order
+  does), and on an infant on milk alone the next order arrives with yesterday's feeds already in Step 2, folded, so it could be
+  submitted without anyone looking at them. Of the two ways offered she chose both ("ทำตามแบบ 1+2").
+- **1 · The weight-only notice.** After a measurement is saved on the Growth page of an infant whose order is still owed, a notice
+  above the chart says the order is not entered and that a weight alone does not clear Needs entry, with a button to the order:
+  today's new order, today's draft, or yesterday's where the ward's lock asks for yesterday. A nurse account gets the notice with
+  no button ("แจ้งแพทย์…"). A weight saved with the nurses' I/O says the same in its toast, as a warning. Nothing shows where no
+  order is owed (today's is Submitted, or a feeds-only infant inside its 3 days).
+- **2 · The milk tick.** On an order ticked "No TPN", Step 2 opens by itself and Submit is disabled until "เช็กนมแล้ว" at its foot
+  is ticked; the red line beside Submit has a button that opens Step 2 at the tick. It is a stop (`CR-NO-TPN-MILK-CHECK`, in
+  `calcInput.stops` on a draft), asked on screen and saved nowhere, so a draft reopened asks again. Not asked on an order with a
+  bag or lipid, of a nurse account, on the quick calc or Center Point, nor of a Submitted feeds-only order being revised.
+- **After Vera's review** (NO BLOCK, four findings). The tick comes off on a new weight, on a feed changed after it and on a
+  restored unsaved draft. A Submitted TPN order revised to No TPN the same day is asked too. The Growth notice shows only once the
+  server has taken the weight, and reads the ward's lock through `entryGapsFor`: with today's order begun it names today and opens
+  the draft, and with today's Submitted it does not show. The revised TPN order and the feed-change rule go further than Pp's
+  words; they are for her to confirm.
+- **Tests.** `verify-milk-check-1227.cjs`, 86 checks, red on `main` (15 fail before the first scenario finishes); the eight added
+  after Vera's review fail on the commit before her fixes, except the restored draft, whose case the feed-change rule also
+  catches. A second review (NO BLOCK, one finding): a new Current weight below birth weight, where the dosing weight
+  does not move, takes the tick off too. `verify-clinical-rules.cjs` runs the new rule's five cases and ticks the milk for every other feeds-only case unless
+  the case names it. Thirteen harnesses that submit a feeds-only order now tick it too, with no expectation changed.
+- **Not done.** Not seen on a ward phone. The ward-feedback notes are in Pp's private folder, which this cloud session cannot read.
+## Session 2026-12-26 (3) — The growth chart's Fenton curves run to 50 weeks, and past them it reads WHO, by sex
+
+Branch `claude/blissful-franklin-xwdhng`. `data.js` (`WHO_WEIGHT_LMS`, `WHO_LENGTH_LMS`, `WHO_HC_LMS`; `FENTON_*_GROWTH_LMS` gain
+the rows from 42.5 to 50; `FENTON_WEIGHT` loses four rows), `fenton.jsx`, `tools/fenton-lms-solve.cjs`,
+`test/verify-who-growth-1226.cjs`, `test/who-growth-standards-2006.json`, `test/verify-fenton-to-50-1227.cjs`,
+`test/fenton-official-1227.json`. The Growth page only: nothing is
+dosed, saved or printed on an order, so `CONSTANTS_VERSION` stays. Frontend only, no `clasp` step. Not released.
+
+- **Pp's request.** "หลัง 42 wk PMA อยากให้ใช้กราฟ who ต่อ ลองเอามาใช้ แยกหญิงชาย และจะเอามาเชื่อมกับ fenton ยังไง". Until now the
+  chart stopped at 42 weeks and said how many measurements it was not showing.
+- **The rows.** WHO Child Growth Standards 2006 (head circumference 2007), L, M and S at every 7th day of age, 0–182, boys and
+  girls, from the daily tables of WHO's own R package `anthro` (commit `b776d8a`); weight also has days 1–6, where a newborn loses
+  weight and a line from day 0 to day 7 was up to 0.14 z off. The fixture holds the daily rows for days 0–182.
+- **Fenton to 50 weeks** (Pp, 2026-12-27: "เรื่อง fenton to who ลองทำถึง 50 wk"). The first build handed over to WHO at 42+0, where
+  the app's Fenton rows ended and WHO's weight curves sat 196–309 g below Fenton's. Fenton's own chart runs to 50. One more round
+  of made-up values went to fentongrowth.ca (API 2.1.3.0, both sexes, growth monitoring; sex, age and sizes only): three values at
+  each half week for weight and each whole week for length and head, and 12 held-out rows a sex. L, M and S were solved as for the
+  rows to 42. The knots read back to the third decimal of z, the held-out weights within 0.002 z and lengths and heads within
+  0.007 z. The solver had to be fixed first: on weights in grams it stopped at L = −6 with z up to 0.63 off, because x^L underflowed;
+  it now solves on value ÷ the middle value, and the 2026-11-16 fixture solves to the same rows as before.
+- **The chart.** An infant with a measurement past 42+0 gets an axis that runs on in steps of 4 weeks. To 50+0 the curves and every
+  reading are Fenton's. Past 50+0 a measurement is read on WHO, straight line between rows, as far as 26 weeks of age (PMA 66 for
+  an infant born preterm). An infant not yet past 42 weeks sees the chart as before. A DOL-1 point past 42 weeks has no centile, as
+  before (Birth size evaluation ends there), and the readout now says why.
+- **Which age on WHO.** Born before 37+0: corrected age, PMA − 40 weeks. Born at 37+0 or later: age since birth, which is what the
+  standard is defined on. The first build read every infant at PMA − 40; Vera's example was a boy born at 37+0, 3500 g at 36 days,
+  who read about the 28th and is under the 3rd at his age.
+- **Born at term: WHO from birth** (Pp, 2026-12-27: "ถ้าเด็กครบกำหนด ใช้ตาม who เลยได้"). Once an infant born at 37+0 or later has a
+  measurement after DOL 1, the chart is WHO alone, on an axis of age since birth (0 to 26 weeks, in steps of 4), headed "WHO 2006
+  growth chart". Until this commit such an infant was read on Fenton by PMA up to 42 weeks and on WHO after, and the step between
+  them depended on the age at birth (next bullet). The DOL-1 point is still a size at birth, read on Fenton's Birth size evaluation
+  and marked "Fenton" (Pp, 2026-10-17 and 2026-11-16), and while it is the only measurement the chart is Fenton's as before:
+  whether it too should be read on WHO is asked in `BACKLOG.md`. Four older harnesses built their growth-monitoring infants as
+  born two weeks before the measurement; from PMA 39 those are now born eight weeks before, so they stay preterm, and the one
+  check that said a boy born at 41+4 gets the monitoring curve from DOL 2 now says he gets WHO.
+- **The two references nearly meet at 50 weeks, and not quite.** Fenton's median at PMA 50.0 is WHO's at 9.5 weeks of age to the
+  gram (boys 5733 g, girls 5273 g; length and head within 0.02 cm), so Fenton's chart joins WHO with age 0 at PMA 40.5. The app
+  reads WHO at corrected age, PMA − 40 weeks, so at the line WHO's curves sit half a week of growth above Fenton's: weight
+  75–118 g, length 0.3–0.4 cm, head 0.1–0.2 cm, and a measurement on Fenton's 50th at 50+0 reads WHO's 43rd–45th the next day. The
+  chart draws the two as separate pieces with a line at 50 marked Fenton | WHO, never joined; every label and readout past the
+  line says "WHO"; and a note under the chart, on screen and on paper, says WHO sits a little above Fenton there. Whether to read
+  WHO at PMA − 40.5 instead, which would close the step, is asked in `BACKLOG.md`. For an infant born at term a join by PMA
+  depended on the age at birth and went either way (at 42+0 Fenton's 50th read WHO's 12th for a boy born at 37+0 and the 82nd
+  for one born at 41+0), which is why such an infant is on WHO from birth.
+- **Age in whole days.** The age on WHO was rebuilt from PMA in weeks, and for a birth at 38+5 the last day came to
+  182.00000000000006, past the last row: head and length at 26 weeks old read off the first two rows (">97th", "<3rd") and the
+  weight chart lost its curves (Vera's second run). The age is now a whole number of days, the last row answers for anything at
+  or past it. For an infant born at term the "not shown" banner counts in weeks of age.
+- **Deleted.** `FENTON_WEIGHT`'s rows at 44, 46, 48 and 50 weeks, labelled "WHO Growth Standard 2026": no source, every value a
+  multiple of 10, the 50-week 50th 1.6 kg under WHO's. Nothing had drawn them since 2026-08-10. The guardrail in `BACKLOG.md` that
+  kept the axis at 42 for want of sourced rows is reworded: no curve that no source gives, and no joining of the two pieces.
+- **Not changed.** Growth velocity past 42 weeks is still not graded (`PMA_REFERENCE_MAX`): WHO gives a centile, not a g/kg/d target.
+- **Tests.** `verify-who-growth-1226.cjs`, 88 checks: every cell against the daily table; days 0–182 within 0.015 z of it; the
+  chart under 42 weeks unchanged; 42 to 50 weeks Fenton alone on the longer axis; past 50 the axis, the two pieces, the size of the
+  step and the note; 11 readings over the three measures and both sexes equal to the daily table's centile; 50+0 still Fenton;
+  born at term, WHO alone from birth on an axis of age, the DOL-1 point still Fenton's; born at 36+6 and 42+3; every birth from
+  37+0 to 43+6 read at 26 weeks old; past the WHO rows counted as not shown; the printed pages' title and foot and the velocity
+  line. `verify-fenton-to-50-1227.cjs`, 53 checks: the fixture (each point a cell of the reply), the tables, the rows against the solver, every knot and held-out point against the official z, Fenton's median at 50.0
+  against WHO's at 9.5 weeks, and on the chart all 72 held-out points reading the official centile. On `f22bccc` every check of
+  the WHO rows, the axis and a WHO reading fails; on `9403f30` (the line at 42) 33 checks of the new harness and 9 of the WHO one
+  fail. Three older Fenton harnesses now read the rows of their own fixtures (to 42), with no expectation changed.
+- **Seen on dev local** at phone size (390 px) with a made-up boy, 26+0, 800 g, weighed daily to DOL 190 (PMA 53+0): Fenton to 50,
+  the line, the WHO piece and the note, on weight and HC; and printed to PDF, three pages, one chart each, with the new title, foot
+  and velocity line. A made-up infant born at term: WHO from birth (seen before the line moved; that chart has no line).
+- **For Pp to decide** (`BACKLOG.md`): WHO's age 0 past 50 weeks for an infant born preterm (built at PMA 40, the corrected age;
+  Fenton's chart joins at PMA 40.5), and whether a term-born infant's DOL-1 point stays on Fenton.
+- **Vera** (pre-PR, NO BLOCK): the age rule for term-born infants, the reason beside a DOL-1 point past 42 weeks, and `WHO_*_LMS` in
+  the `CONSTANTS_VERSION` exemption, all in this PR. Her second run, on that fix, was a BLOCK for the whole-days fault above; fixed
+  here with her three tests.
+- **Vera's fourth run** (NO BLOCK, on the term-born and 50-week commits): the printed page's foot still said WHO begins past
+  PMA 42 weeks, and now names 50 from the chart's own constant; the printed title said "FENTON 2025 … by post-menstrual age" over
+  a term-born infant's WHO chart, and now names no reference or axis (each chart's heading does); the growth-velocity line past
+  42 weeks said the infant was "past the Fenton reference", and now says only that the ≥15 g/kg/d target is a preterm one, not
+  used past 42 weeks; two comments that said the 50-week rows were not in the app. Her three tests are §7 of the WHO harness.
+- **Not done.** No second clinician has reviewed this; Pp reviews the PR. No person has read the rows against WHO's printed tables.
+  Not printed on the ward's printer.
+
+## Session 2026-12-26 (2) — The other eight wards of สก. have their rows
+
+Branch `claude/sk-wards-all`. `data.js` (`WARDS`), the generated ward tables in `gas-backend.gs` and `tpn-room-core.js`,
+`gas-backend.gs` (`_bumpDataVersion`, `_syncCacheGet`, `_syncStaleKey`), `registry.jsx` (`WardGate`, `SkWards`, `WardTpnPage`), the
+`.wtpn .seg` rules in `index.html` and `NeoFeed.html`. No dose, limit or printed figure moves, so `CONSTANTS_VERSION` stays.
+
+- **Pp's request (2026-12-26):** "เปิดวอร์ด สก. อื่นๆ ให้หมดเลย". The eight wards the ward page listed as ยังไม่เปิดใช้ are now rows:
+  สก 18A (เดิม 21C), 18B (เดิม 19C1), 17A (เดิม 28B), 17B (เดิม 19C2), 16A (เดิม 18C), 16B (Transplant), 15B (เดิม 15G2 เด็กโต) and
+  14B (PedSx), keys `SK18A` to `SK14B`, in the order she gave on 2026-12-25.
+- **Same terms as สก 15A, สก 6 and PICU.** `group: "สก"`, so a child past the newborn line is refused; `trialOnly`, so an order never
+  reaches the TPN room and never prints; `tpnPending`, so no sticker and the dead space is typed. Beds 1–10 each, the start the
+  first three had. Pp has not given the real bed counts: a count goes up by editing the row, and a bed in use is never taken out.
+- **The ward page.** `SOON_WARDS` and its list are gone, and with them the สก. tile an admin saw with no ward behind it. An account
+  that holds none of สก.'s wards sees no tile.
+- **TPN ทั้งหอ.** Thirteen ward tabs do not fit a phone: on dev local at 390 px the whole page slid sideways (660 px of page) and
+  the open ward's tab was off the screen. The strip now scrolls by itself, each tab on one line, and the page opens with the
+  ward's tab in the middle of it, by the strip's own `scrollLeft` so the page does not move. At 1280 px nothing changes.
+- **Sync cache.** A write drops every ward set's cached reply, but lists the sets only up to six wards (2^n of them). With thirteen,
+  a doctor's reply stayed cached when the `DATA_VERSION` bump failed after the save, for up to 5 minutes
+  (`verify-nursing-backend.cjs` 079 went red on it). The bump now marks a version it could not move (`syncstale_<version>`, 10
+  minutes), and `_syncCacheGet` reads the mark in the same call as the head and treats it as a miss.
+- **Going live:** backend `clasp deploy` first, then a frontend release, then `grantSkWards` (dry run) and `applySkWardsGrant`: the
+  grant gives every doctor row all eleven wards of สก. on top of its own, not only the eight. So a doctor row an admin took
+  สก 15A, สก 6 or PICU from since 2026-12-25 gets it back, and a doctor account made since then gets all eleven. The dry run
+  lists row numbers, not the wards each row gains. Nurses get theirs on the Admin page.
+- **Tests.** `verify-sk-wards-1225.cjs` § 9 (rows, beds, the grant, the age line, trial orders, the stale mark, the screens, the
+  tab strip);
+  `verify-ward-scope-frontend.cjs` § 1b; the ward lists pinned in `verify-ward-scope.cjs`, `verify-usage-log.cjs` and
+  `verify-test-ward-1114.cjs`.
+- **`STATUS.md`** also catches up with releases #374 and #376, as its rule asks of the next PR.
+
+## Session 2026-12-26 — The GIR trend leaves out days on milk alone
+
+Branch `claude/gir-trend-full-feeds`. `log.jsx` (Trend graph), `test/verify-trend-gir-milk.cjs`. Display only.
+
+- **Pp's report.** An infant off IV fluid plotted as GIR 0 for weeks, under the last target band, and read as not reaching target.
+- **Now.** An order on milk alone (a counted feed; no TPN bag, lipid or other IV) with GIR 0 draws no dot, line or band, and is not
+  joined across. The axis still runs to it. When it is the latest order, "Latest" reads นมล้วน ไม่มี IV/TPN in place of 0. A row
+  that never recorded its TPN is read by `D.isFullEn` instead.
+- GIR 0 with any IV, on MEN only or nil by mouth still shows. Other metrics are unchanged.
+- **Tests.** The Need Entry lock began on 2026-12-26 and held the phone sweep and iOS zoom walks on `main` too; both now switch
+  it off, since `verify-entry-lock-1225.cjs` tests it.
+
+## Session 2026-12-25 (9) — Day 1 reads the early acute bands of ESPGHAN 2021, and a term infant has its own energy band
+
+Branch `claude/term-energy-by-dol`. `data.js` (`EARLY_ACUTE`, `TPN_TARGETS.protein` and `.kcal`, `TARGETS.girTarget`), `calculator.jsx`,
+`log.jsx`, `app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN` and `CR-TGT-KCAL` (Q40). Bands on screen
+only: no dose, stop, critical limit or printed figure moves, so `CONSTANTS_VERSION` stays.
+
+- **Source.** Moltu 2021, ESPGHAN CoN, JPGN 2021;73:274–289, Table 2 (p. 283), the parenteral rows.
+- **DOL 1, early acute.** Preterm protein 1–2 g/kg/d (was 1.5–2.5), GIR target 3.5–5.5 mg/kg/min (was 4–8), energy 40–55 kcal/kg/d (was
+  45–55). Term protein 0–1 (was 1.5–3.5), GIR 3–5 (was 2.5–5), energy 15–40 (was 45–55). Energy keeps these on DOL 2, as its band
+  always joined the two days.
+- **Term energy after that.** 45–70 on DOL 3–7 (was 70–100) and 75–85 from DOL 8 (was 90–120). The patient page's "Energy below growth
+  target" names ESPGHAN 2021 for a term infant.
+- **Preterm energy on DOL 3–7 stays 70–100**, which the TPN team wrote on 2026-10-25 beside Moltu's 60–80. On the same sheet they left the
+  question of term rows blank.
+- By DOL and not by phase of illness (Pp): an infant who falls ill later keeps the later bands.
+- **Trend graph.** Its latest protein figure turned red at 1.3 × the band's top, which on the new DOL 1 bands is 1.3 g/kg/d (term) and 2.6
+  (preterm), far under the Calculator's 4.5. It is now never red at or below `PROTEIN_HARD_HI`; from DOL 2 nothing changes. Its low side, red
+  under 0.7 × the band's foot, follows the new bands.
+- The Guidelines page lists the DOL 1 bands, protein and energy in the amino-acid card and GIR in the GIR card.
+- Pp only; no second clinician.
+
+## Session 2026-12-25 (8) — The GIR target follows the day and birth status, and a term infant's protein band is 1.5–3.5
+
+Branch `claude/gir-target-by-day`. `data.js` (`TARGETS.girTarget`, `TPN_TARGETS.protein`), `calculator.jsx`, `log.jsx`,
+`app.jsx`, `tools/reference-tabs.json`, the rules `CR-GIR-MAX`, `CR-TGT-PROTEIN`, `CR-TGT-KCAL` and `CR-TGT-FLUID` (Q36 to Q39). No dose, stop
+or printed figure moves; one red line, energy, goes, so `CONSTANTS_VERSION` stays.
+
+- **GIR.** The line under the meter said "target 8–10" for every infant on every day. It now reads preterm 4–8 on DOL 1
+  and 8–10 from DOL 2, term 2.5–5 and then 5–10 (Thai CPG 2565 Table 4.1, p. 22). The meter's green zone and the trend graph's
+  band follow. The colours stay on 2.5–12 and the ceiling on 12.
+- **Protein, term, parenteral targets.** 1.5–3.5 g/kg/d on every day, where a term infant had the preterm 1.5–2.5 and
+  2.5–3.5. The CPG's 1.5–3.0 (Table 2.1, p. 8) is for parenteral amino acid alone, and NeoFeed's figure adds the counted feed, so Pp joined
+  the two. The tile, the trend graph and the patient page's "Protein below DOL target" read it.
+- Term is by GA at birth, 37 weeks or more, as for Ca and P (Q34, Q35).
+- **Energy has no red on the high side.** Above 160 kcal/kg/d was critical, with a reason at Submit; it is now amber like any figure
+  outside the band (Pp, Q38). `KCAL_HARD_HI` and the rule `CR-KCAL-MAX` are gone.
+  The trend graph's latest figure turned red above 1.3 × the band; for energy it no longer does (Vera).
+- **GIR on the trend graph** is red only past 12, as in the Calculator: 1.3 × the new DOL 1 band would have made 6.6
+  red in a term infant. Below the band it is amber too (red under 0.7 × the low end until now): a DOL 2 infant still
+  stepping up at 5 is not an error (Vera).
+- **Fluid, trend graph.** The band joins Fanaroff Table 96.1 with Thai CPG 2565 Table 5.1 (p. 26) and Table 5.2 (p. 27):
+  term DOL 3 is 60–150, 1,200 g on DOL 5 is 80–180 (`TARGETS.fluidBand`, Q39). Step 1's default plan and the No-TPN
+  minimum still read Fanaroff's lower end. The Reference page shows both tables; its fluid badge said Jochum 2018,
+  which the table had not been since 2026-11-20.
+- **"ที่มาของตัวเลข" is gone from Step 3** (Pp: "ที่มาของตัวเลขอันนี้ไม่ต้องใส่ลงไป"): the row, its four buttons (GIR,
+  Osmolarity, Energy, Protein) and their panels, there since 2026-10-28 (NF-12). Step 2's breast-milk line stays.
+  `test/verify-show-working-1028.cjs` now checks that none of it shows, and keeps its milk-line checks.
+- The Reference page's GIR card gains "Term target", and its term amino-acid row says the 1.5–3.0 is amino acid alone.
+- Pp only; no second clinician.
+
+## Session 2026-12-25 (7) — The Guidelines page has a tab on drugs with PN and on the filter
+
+Branch `claude/pn-drug-filter-guide`. `app.jsx` (`PN_DRUG_FILTER_GUIDE`, `PN_DRUG_FILTER_SOURCES`, `PnDrugFilterGuide`,
+the "ยา + Filter" tab of `GuidelinesPanel`), `test/verify-one-source-reference-1110.cjs` § 5. Reading only: no order,
+limit or printed sheet reads it, and `CONSTANTS_VERSION` stays.
+
+- Pp, 2026-12-25: a short guideline summary in easy tables, for whoever opens the app.
+- Five cards of two-column tables: sodium glycerophosphate with calcium, drugs to keep away from PN, the order of
+  choices when a drug must be given, where the filters go, and when to change a filter or what to do when it clogs.
+- Ampicillin by push has its own row: in a line shared with PN, the PN and lipid stop first, with a saline flush before
+  and after. ANMF 2021 lists glucose, amino acids and fat emulsions as incompatible, and gives the drug over 30 minutes.
+- Two steps are this page's own synthesis, not a quoted guideline: stopping and inspecting the bag before a clogged
+  filter is changed, and retiring a bag that clogs a second filter.
+- CPG 2565 p. 65 was not re-opened for this page. The page says it is not a unit protocol, and names no filter brand.
 
 ## Session 2026-12-25 (6) — The wards of สก. only try the calculation: no order reaches the TPN room, none prints
 

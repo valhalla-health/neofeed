@@ -1076,24 +1076,42 @@ function backfillDefaultPasswords() {
 // or a bed prefix reads it: _normBed, the TPN room's bed (PHARMACY_WARD_BED),
 // the usage ward (_usageWardGroup, USAGE_WARDS) and the QI wards
 // (QI_SUBMIT_WARDS). Until 2026-11-22 each wrote NICU and SCN out by hand.
-// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 22039e740daa). ──
+// ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9cfd7d6ba3b5). ──
 // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
 var WARD_TABLE = {
   "wards": [
     {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
     {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-    {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK14B","label":"สก 14 (Ped Surgery)","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK15B","label":"สก 15B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK16A","label":"สก 16A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK16B","label":"สก 16B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK17A","label":"สก 17A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK17B","label":"สก 17B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18A","label":"สก 18A","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SK18B","label":"สก 18B","stickerLabel":"","group":"สก","trialOnly":true},
+    {"key":"SKCVT","label":"สก CVT","stickerLabel":"","group":"สก","trialOnly":true},
     {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
   ],
   "runs": [
-    {"prefix":"NICU","ward":"NICU","rooms":false},
+    {"prefix":"NICU","ward":"NICU","rooms":false,"count":12},
     {"prefix":"iso","ward":"NICU","rooms":true},
-    {"prefix":"SCN","ward":"SCN","rooms":false},
-    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
-    {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
-    {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
-    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
+    {"prefix":"SCN","ward":"SCN","rooms":false,"count":30},
+    {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6","count":40},
+    {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU","count":40},
+    {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14","count":40},
+    {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A","count":40},
+    {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B","count":40},
+    {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A","count":40},
+    {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B","count":40},
+    {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A","count":40},
+    {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B","count":40},
+    {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A","count":40},
+    {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B","count":40},
+    {"prefix":"SKCVT","ward":"SKCVT","rooms":false,"bedLabel":"สก CVT","count":40},
+    {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU","count":40}
   ]
 };
 // ── end of the generated ward table ──
@@ -1206,9 +1224,10 @@ function _bedLabelOf(bed) {
 
 // The newborn age line for the wards with a `group` (สก.; Pp, 2026-12-23 and 2026-12-25): under 28 days, or born
 // before 37 weeks and under 44+0 weeks PMA. An older child needs rules that do not exist yet, so registerPatient
-// refuses one on those wards, whatever PAED_ENABLED says. NICU and SCN are as before, and a record already on the
+// refuses one registered from the Newborn form on those wards; the older child's own form is below (PAED_SET).
+// NICU and SCN are as before, and a record already on the
 // unit may be moved to สก. Mirrors data.js pastNewbornLine; test/verify-sk-wards-1225.cjs compares the two.
-var OLDER_CHILD_MSG = "NeoFeed ยังไม่รองรับเด็กโตที่วอร์ดนี้ ลงทะเบียนได้เฉพาะเด็กที่วันรับเข้าอายุไม่ถึง 28 วัน หรือเด็กเกิดก่อน 37 สัปดาห์ที่ PMA ยังไม่ถึง 44 สัปดาห์ รายนี้สั่งบนกระดาษไปก่อน";
+var OLDER_CHILD_MSG = "รายนี้พ้นช่วง newborn แล้ว ให้ลงทะเบียนด้วยฟอร์มเด็กโต ฟอร์ม Newborn รับเด็กอายุตอน admit ไม่ถึง 28 วัน ส่วนเด็กเกิดก่อน 37 สัปดาห์รับถ้า PMA ยังไม่ถึง 44 สัปดาห์";
 // null when the dates do not say.
 function _pastNewbornLine(dob, onDate, ga) {
   var a = Date.parse(String(_fmtDate(dob || "")).trim() + "T00:00:00Z");
@@ -1261,6 +1280,46 @@ var RULE_SET_EDIT_MSG = "บันทึกไม่ได้ — การแ�
 var RULE_SET_UNKNOWN_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ รีเฟรชหน้าแล้วบันทึกใหม่ ถ้ายังไม่ได้ ให้สั่งบนกระดาษแล้วแจ้ง admin";
 var RULE_SET_UNKNOWN_EDIT_MSG = "ยังไม่ได้บันทึก แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้ ถ้าจะย้ายเตียงหรือแก้ข้อมูล ให้ admin เป็นผู้แก้";
 function _ruleSetIsKnown(set) { return RULE_SETS_GS.indexOf(set) >= 0; }
+// ── Older children on สก.: registered, not yet ordered for (Pp, 2026-12-29: "เปิดลงทะเบียนก่อน") ──
+// The form สก. asked for registers a child past the newborn line under the set "paed": weight at the start (stored
+// in grams like every weight), a date of birth, no GA and no multiples. The set has no tables, so RULE_SETS_GS does
+// not list it and every order under it is refused (_ruleSetRefusal). registerPatient takes it only as a new record
+// that says so, on a ward with a `group`, at 28 days or more on the admission date, and while PAED_ENABLED is open;
+// once stored it stays the record's set. A doctor or a nurse may edit, move within สก. and discharge such a record.
+// data.js keeps the same set name and limits (OLDER_CHILD_SET, OLDER_CHILD_LIMITS);
+// test/verify-sk-older-child-1229.cjs compares them.
+var PAED_SET = "paed";
+var PAED_LIMITS = { weightKgMax: 300, heightCmMax: 250, hcCmMax: 100 };
+var PAED_ORDER_MSG = "ยังไม่ได้บันทึก เพราะยังสั่ง TPN ให้เด็กโตใน NeoFeed ไม่ได้ ให้สั่งบนกระดาษไปก่อน";
+var PAED_WARD_MSG = "ยังไม่ได้บันทึก เด็กโตลงทะเบียนและย้ายเตียงได้เฉพาะในวอร์ดของ สก. ให้เลือกเตียงในวอร์ดของ สก. แล้วบันทึกใหม่";
+var PAED_AGE_MSG = "ยังไม่ได้บันทึก อายุตอน admit ยังไม่ถึง 28 วัน ให้ลงทะเบียนด้วยฟอร์ม Newborn";
+var PAED_STALE_MSG = "ยังไม่ได้บันทึก แอปที่เปิดอยู่เป็นรุ่นเก่า ยังไม่มีฟอร์มเด็กโต รีเฟรชหน้าแล้วบันทึกใหม่";
+// The newborn weight save (updateWeights) has the newborn limits and no screen of an older child sends it.
+var PAED_WEIGHTS_MSG = "ยังไม่ได้บันทึก หน้านี้ยังไม่เปิดให้เด็กโต ถ้าจะแก้น้ำหนัก ให้แก้ใน Edit session";
+var PAED_SET_FIXED_MSG = "ยังไม่ได้บันทึก รายนี้ลงทะเบียนเป็น newborn ไว้แล้ว ถ้าเป็นเด็กโต ให้ลงทะเบียนใหม่ด้วยฟอร์มเด็กโต";
+function _claimsPaed(p) {
+  return String(p && p.ruleSet != null ? p.ruleSet : "").trim().toLowerCase() === PAED_SET;
+}
+// An older child's record, checked on the merged record: a ward of สก. (by bed, or by the last bed once
+// discharged), and 28 days or more on the admission date, the newborn line's. The oldest date of birth taken is
+// _checkAdmissionDate's, as for every record.
+// `ageStands`: the edit leaves both dates as stored, so the age is not asked again. It was asked when the record was
+// registered, and a record erased under PDPA has no date of birth left to ask (pseudonymizePatient blanks it, and
+// _mergePatient keeps it blank): without this such a child could be neither moved nor discharged (Vera, 2026-12-29).
+// registerPatient says so only for an erased row, or a row whose stored date of birth is there and unchanged: a
+// cell blanked by hand is asked, or the date the app derives for it (the admission day) would be stored unasked.
+// A bed whose text names a ward of สก. and no readable number ("SK15B41A") counts as on สก. here: a new one is
+// then refused by _checkBedNumber with its own message, and one typed into the Sheet by hand still saves, so the
+// child can be corrected, moved or discharged (the cold reader, 2026-12-29).
+function _checkPaedRecord(m, ageStands) {
+  var bed = _normBed(m.currentBed);
+  var onSk = bed ? _namesGroupWard(bed) : _wardHasGroup(_patientWardOf("", m.bedHistory));
+  if (!onSk) throw _codedError(PAED_WARD_MSG, "PaedWard", false);
+  if (ageStands) return;
+  var past = _pastNewbornLine(m.dob, m.admissionDate, "");
+  if (past === null) throw new Error(DOB_REQUIRED_MSG);
+  if (past !== true) throw _codedError(PAED_AGE_MSG, "PaedAge", false);
+}
 // The switch on every set but newborn: the Script Property PAED_ENABLED, open only when it is exactly
 // "true". Absent, any other value, or unreadable is closed. Closed refuses a new registration on the set,
 // an edit that moves a record onto it, and a save or a Submit under it; what is stored stays readable.
@@ -1274,13 +1333,59 @@ function _paedEnabled() {
   }
 }
 function _ruleSetOpen(set) { return set === "newborn" || _paedEnabled(); }
-var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true };
+// ── paedSwitch / openPaedSwitch / closePaedSwitch — run from the editor ──
+// The editor's Project Settings page lists a project's first 50 Script Properties and is read-only past that
+// ("To manage or view all of your properties, do so programmatically"). This project holds more: one per
+// account's session epoch and sign-in record, and lockouts. So PAED_ENABLED can be neither set nor deleted on
+// that page (found on 2026-12-29, the night the older-child form went live). These three are the way:
+//   paedSwitch()        reads only, and logs which of three states the switch is in
+//   openPaedSwitch()    stores exactly "true"
+//   closePaedSwitch()   deletes the property; a child already registered stays readable, as above
+// A change writes its audit row first, then the property, then reads the property back and throws if it did
+// not take. Unlike _paedEnabled, a PropertiesService error is thrown here, so the person at the editor sees it.
+// Safe to re-run: a run that finds the switch as asked writes nothing. Editor only: doPost has no action for them.
+// The log lines are fixed sentences and the state is one of three words, never the stored text: no value read
+// from PropertiesService goes to a log (tools/ci_bans.js, log-secret).
+function _paedSwitchState() {
+  var v = PropertiesService.getScriptProperties().getProperty("PAED_ENABLED");
+  return v === "true" ? "true" : v === null ? "none" : "other";
+}
+function paedSwitch() {
+  var stored = _paedSwitchState();
+  if (stored === "true") Logger.log("PAED_ENABLED is open: the stored value is true.");
+  else if (stored === "none") Logger.log("PAED_ENABLED is closed: nothing is stored.");
+  else Logger.log("PAED_ENABLED is closed: a value other than true is stored. closePaedSwitch clears it.");
+  return { open: stored === "true", stored: stored };
+}
+function _setPaedSwitch(open, ranAs) {
+  var was = _paedSwitchState();
+  // Closing also clears a value that is not "true" (it already reads as closed), so one state is left.
+  var change = open ? was !== "true" : was !== "none";
+  if (change) {
+    _logAuditStrict("setPaedSwitch " + (open ? "open" : "closed"), "property:PAED_ENABLED", "editor:" + ranAs);
+    var props = PropertiesService.getScriptProperties();
+    if (open) props.setProperty("PAED_ENABLED", "true"); else props.deleteProperty("PAED_ENABLED");
+    if (_paedSwitchState() !== (open ? "true" : "none")) throw new Error("PAED_ENABLED did not take. Run paedSwitch to read what is stored.");
+  }
+  if (open) {
+    if (change) Logger.log("PAED_ENABLED is now open."); else Logger.log("PAED_ENABLED was already open. Nothing was written.");
+  } else {
+    if (change) Logger.log("PAED_ENABLED is now closed."); else Logger.log("PAED_ENABLED was already closed. Nothing was written.");
+  }
+  return { was: was, changed: change, open: open, stored: open ? "true" : "none" };
+}
+function openPaedSwitch() { return _setPaedSwitch(true, "openPaedSwitch"); }
+function closePaedSwitch() { return _setPaedSwitch(false, "closePaedSwitch"); }
+var RULE_SET_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true, correctCurrentWeight: true };
+// The two that send no order and are checked on the stored set alone.
+var RULE_SET_STORED_ONLY = { publishLog: true, correctCurrentWeight: true };
 // The refusal for an order on `row`, or null. `entry` is the order sent
 // (logDailyNutrition, updateDailyNutrition); publishLog sends none and is checked
 // on the stored set alone.
 function _ruleSetRefusal(row, entry, checksEntry) {
   var derived = _ruleSetOfRow(row);
   var stored = _storedRuleSet(row);
+  if (stored === PAED_SET) return { error: PAED_ORDER_MSG, code: "RuleSet" };
   if (stored && !_ruleSetIsKnown(stored)) return { error: RULE_SET_UNKNOWN_MSG, code: "RuleSet" };
   if (!_ruleSetOpen(derived)) return { error: RULE_SET_CLOSED_MSG, code: "RuleSetClosed" };
   // A blank V reads as newborn and as nothing else: an order of another set needs that set in V first, or
@@ -1953,6 +2058,19 @@ function doPost(e) {
       }
       return jsonOut(updOut);
     }
+    // Current weight corrected from the log page (Pp, 2026-12-27: "ปุ่มอยู่ที่หน้า log
+    // หมอแก้เท่านั้น"). One number is taken from the request; the order is the stored
+    // one (_weightFixEntry). A nurse is refused whatever NURSING_ENABLED says.
+    if (action === "correctCurrentWeight") {
+      if (user.role !== "doctor" && user.role !== "admin") return jsonOut(WEIGHT_FIX_FORBIDDEN);
+      var fixResult = updateDailyNutrition(body.sessionId, body.entryId, body.expectedLastModified, null, user.email, false,
+        body.curWtG === undefined ? null : body.curWtG);
+      if (fixResult.error) return jsonOut(_errorBody(fixResult));
+      if (fixResult.conflict) return jsonOut({ conflict: true, current: fixResult.current });
+      return jsonOut({ ok: true, revised: true, entryId: fixResult.entryId, lastModified: fixResult.lastModified,
+        revisionNumber: fixResult.revisionNumber, orderRev: fixResult.orderRev, weight: fixResult.weight,
+        tpnWtOverrideG: fixResult.tpnWtOverrideG });
+    }
     if (action === "publishLog") {
       if (!canWrite) return jsonOut({ error: "Forbidden" });
       if (!canWriteOrder) return jsonOut(ORDER_FORBIDDEN);
@@ -2186,14 +2304,14 @@ function _outsideWardList(row, seesArchive) {
 // the H5 fix, 2026-11-19): pharmacyOrders lists every current order of a date whatever the
 // infant's status, so a hand-made order for an archived infant reached the TPN room.
 var WARD_LIST_WRITES = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true,
-  updateNursingEntry: true, deleteNursingEntry: true };
+  correctCurrentWeight: true, updateNursingEntry: true, deleteNursingEntry: true };
 // Every action that names a patient by `sessionId` and that a doctor or nurse may
 // send (ward-scoped access, 2026-11-24). registerPatient and updatePatient carry
 // the patient in `patient` and are checked inside registerPatient, under its lock,
 // where the new bed is known. The admin-only actions need no ward: an admin holds
 // every ward.
 var WARD_SCOPED_ACTIONS = { logDailyNutrition: true, updateDailyNutrition: true, publishLog: true,
-  updateWeights: true, deletePatient: true, logNursingEntry: true, updateNursingEntry: true,
+  correctCurrentWeight: true, updateWeights: true, deletePatient: true, logNursingEntry: true, updateNursingEntry: true,
   acquireLogLock: true, releaseLogLock: true };
 // One registry read for the three checks, before any sheet changes: the caller's wards
 // (WARD_SCOPED_ACTIONS), the H5 sync window (WARD_LIST_WRITES) and an order's rule
@@ -2228,7 +2346,7 @@ function _patientAccessRefusal(action, sessionId, scope, seesArchive, entry) {
     if (String(rows[i][0]) !== String(sessionId)) continue;
     if (checkScope && !_inScope(scope, _patientWardOfRow(rows[i]))) return { error: WARD_SCOPE_MSG, code: "WardScope" };
     if (checkWindow && _outsideWardList(rows[i], seesArchive)) return { error: OUTSIDE_WARD_LIST_MSG };
-    if (checkSet) return _ruleSetRefusal(rows[i], entry, action !== "publishLog");
+    if (checkSet) return _ruleSetRefusal(rows[i], entry, !RULE_SET_STORED_ONLY.hasOwnProperty(action));
     return null;
   }
   return null;
@@ -2520,10 +2638,19 @@ function _syncCacheKey(includeArchived, todayKey, version, nursingOn, scopeKey) 
   // the very next sync — no write has to bump DATA_VERSION first.
   return "sync4_" + (includeArchived ? "all" : "ward") + (nursingOn ? "+n" : "") + "@" + (scopeKey || "*") + "_" + todayKey + "_" + version;
 }
+// A DATA_VERSION that a write could not move: while this key is in the cache, no
+// reply cached under that version is served, whichever ward set it is for
+// (_syncCacheGet). It outlives every reply cached before it.
+var SYNC_STALE_TTL_SECONDS = 2 * SYNC_CACHE_TTL_SECONDS;
+function _syncStaleKey(version) {
+  return "syncstale_" + version;
+}
 // Every ward set a reply can be cached under: every ward, none, and each
 // non-empty set of the table's keys (2^n - 1 of them; 3 for NICU and SCN). Past
-// six wards only "*" and "-" are listed: the new DATA_VERSION already makes
-// every older key one no reader asks for, so the list only frees memory early.
+// six wards only "*" and "-" are listed, and the list only frees memory early:
+// the new DATA_VERSION makes every older key one no reader asks for, and a
+// version that could not be moved is marked stale (_syncStaleKey; thirteen
+// wards since 2026-12-26).
 function _scopeKeysToDrop() {
   var out = ["*", "-"];
   var n = WARD_KEYS.length;
@@ -2541,8 +2668,9 @@ function _dataVersion() {
 // Call inside the script lock, after (in practice: in the finally of) any
 // write to Patient_Registry or Daily_Log — and from any editor-run function
 // that writes either tab. Never throws: a failed bump must not fail a save that
-// has already landed. The current heads are dropped first, so even if
-// setProperty then fails, the next reader misses and rebuilds from the sheet.
+// has already landed. The current heads are dropped first, and if setProperty
+// then fails the old version is marked stale, so the next reader of any ward
+// set misses and rebuilds from the sheet.
 // Pinned by test/verify-review-0917-backend-sync.cjs, which fails if a
 // function that takes the script lock and touches either tab does not bump.
 function _bumpDataVersion() {
@@ -2561,13 +2689,24 @@ function _bumpDataVersion() {
       });
       CacheService.getScriptCache().removeAll(heads);
     } catch (e1) { /* cache unavailable: nothing to drop */ }
-    props.setProperty(DATA_VERSION_KEY, Utilities.getUuid());
+    try {
+      props.setProperty(DATA_VERSION_KEY, Utilities.getUuid());
+    } catch (e2) {
+      // The heads above cover every ward set only up to six wards. The version
+      // has not moved, so mark it: replies cached under it are not served.
+      CacheService.getScriptCache().put(_syncStaleKey(old), "1", SYNC_STALE_TTL_SECONDS);
+      throw e2;
+    }
   } catch (e) { Logger.log("_bumpDataVersion failed: " + e.message); }
 }
-function _syncCacheGet(key) {
+// `staleKey` (_syncStaleKey of the key's version) is read in the same call as
+// the head: a version marked stale is a miss.
+function _syncCacheGet(key, staleKey) {
   try {
     var cache = CacheService.getScriptCache();
-    var head = cache.get(key);
+    var got = cache.getAll(staleKey ? [key, staleKey] : [key]);
+    if (staleKey && got[staleKey] != null) return null;
+    var head = got[key];
     var n = head ? parseInt(head, 10) : 0;
     if (!(n > 0) || n > SYNC_CACHE_MAX_CHUNKS) return null;
     var keys = [];
@@ -2608,11 +2747,15 @@ function getActivePatientsJson(opts, stats) {
   // Script Properties hiccup between two reads would otherwise cache a payload
   // of one shape under the other shape's key, for SYNC_CACHE_TTL_SECONDS.
   var nursingOn = _nursingEnabled();
-  var key = null;
+  var key = null, staleKey = null;
   if (SYNC_CACHE_ENABLED) {
-    try { key = _syncCacheKey(includeArchived, _wardDateKey(), _dataVersion(), nursingOn, _scopeKey(scope)); } catch (e) { key = null; }
+    try {
+      var version = _dataVersion();
+      key = _syncCacheKey(includeArchived, _wardDateKey(), version, nursingOn, _scopeKey(scope));
+      staleKey = _syncStaleKey(version);
+    } catch (e) { key = null; }
   }
-  var body = key ? _syncCacheGet(key) : null;
+  var body = key ? _syncCacheGet(key, staleKey) : null;
   if (stats) stats.cache = !key ? "off" : body == null ? "miss" : "hit";
   if (body == null) {
     var payload = getActivePatients({ includeArchived: includeArchived, nursingOn: nursingOn, scope: scope });
@@ -2728,6 +2871,17 @@ function _checkPatientText(m, storedRow) {
 }
 
 function _validatePatient(p) {
+  // An older child's form (PAED_SET): the weight at the start, in grams on the record and read in kg, and neither a
+  // GA nor multiples. Whether the record may be one is registerPatient's question, asked on the stored row.
+  var paed = _claimsPaed(p);
+  if (paed) {
+    if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)) || !(Number(p.bw) > 0))
+      throw new Error("กรอก Weight at start (kg) เป็นตัวเลขที่มากกว่า 0");
+    _checkRange(Number(p.bw) / 1000, 0, PAED_LIMITS.weightKgMax, "Weight at start (kg)");
+    var blankOrZero = function (v) { return v == null || String(v).trim() === "" || Number(v) === 0; };
+    if (!blankOrZero(p.ga) || String(p.twinSuffix == null ? "" : p.twinSuffix).trim() !== "" || !blankOrZero(p.multiplesCount))
+      throw new Error("ยังไม่ได้บันทึก มีค่า GA หรือ Multiples ติดมากับฟอร์มเด็กโต ฟอร์มนี้ไม่มีสองช่องนี้ รีเฟรชหน้าแล้วบันทึกใหม่");
+  } else {
   if (p.bw === "" || p.bw == null || !isFinite(Number(p.bw)))
     throw new Error("ต้องระบุน้ำหนักแรกเกิด (g) เป็นตัวเลข");
   if (p.ga === "" || p.ga == null || !isFinite(Number(p.ga)))
@@ -2741,6 +2895,7 @@ function _validatePatient(p) {
   if (Math.abs(ga10 - Math.round(ga10)) > 0.000001 || gaDay > 6)
     throw new Error("GA ต้องอยู่ในรูป WW.D โดยวันเป็น 0–6: " + p.ga);
   _checkRange(p.multiplesCount, 0, 10, "multiplesCount");
+  }
   // The dates are checked against the STORED row, so they are validated in
   // registerPatient beside _checkSex rather than here. See _checkAdmissionDate.
   // The measurement arrays are part of the record every ward device renders.
@@ -2749,9 +2904,9 @@ function _validatePatient(p) {
   // device, and threw inside the registry render — one API call took the whole
   // ward's Patients screen down. Same validator as updateWeights, so neither
   // path accepts what the other would refuse.
-  _validateMeasureArray(p.weights, "weights", true);
-  _validateMeasureArray(p.lengths, "lengths", true);
-  _validateMeasureArray(p.hcs, "hcs", true);
+  _validateMeasureArray(p.weights, "weights", true, paed);
+  _validateMeasureArray(p.lengths, "lengths", true, paed);
+  _validateMeasureArray(p.hcs, "hcs", true, paed);
   _validateMeasureArray(p.bedHistory, "bedHistory", true);
 }
 
@@ -3000,7 +3155,9 @@ function _stopRefusal(ci, staleMsg) {
 // cover a 22-week infant through a long-stay infant past a year of age.
 //   bedHistory: objects whose values are short strings (a bed label, a date).
 var MEASURE_ARRAY_MAX = 400;
-function _validateMeasureArray(arr, kind, allowMissing) {
+//   An older child's record (`paed`, PAED_SET): w above 0 to 300 kg in grams, height to 250 cm, HC to 100 cm
+//   (PAED_LIMITS); its first row is the start of the stay, filed on dol 1 with the admission date beside it.
+function _validateMeasureArray(arr, kind, allowMissing, paed) {
   if (arr == null && allowMissing) return;
   if (!Array.isArray(arr)) throw new Error(kind + " must be an array");
   if (arr.length > MEASURE_ARRAY_MAX) throw new Error(kind + " has more than " + MEASURE_ARRAY_MAX + " entries");
@@ -3021,14 +3178,16 @@ function _validateMeasureArray(arr, kind, allowMissing) {
     if (el.dol === "" || el.dol == null || !isFinite(dol) || dol !== Math.floor(dol) || dol < 0 || dol > 400) {
       throw new Error(label + ".dol must be a whole number 0–400: " + String(el.dol).slice(0, 20));
     }
+    var lenMin = paed ? 1 : 20, lenMax = paed ? PAED_LIMITS.heightCmMax : 70;
+    var hcMin = paed ? 1 : 15, hcMax = paed ? PAED_LIMITS.hcCmMax : 50;
     if (kind === "weights") {
-      _checkRange(el.w, 200, 8000, label + ".w (g)");
-      _checkRange(el.l, 20, 70, label + ".l (cm)");
-      _checkRange(el.hc, 15, 50, label + ".hc (cm)");
+      _checkRange(el.w, paed ? 1 : 200, paed ? PAED_LIMITS.weightKgMax * 1000 : 8000, label + ".w (g)");
+      _checkRange(el.l, lenMin, lenMax, label + ".l (cm)");
+      _checkRange(el.hc, hcMin, hcMax, label + ".hc (cm)");
     } else if (kind === "lengths") {
-      _checkRange(el.v, 20, 70, label + ".v (cm)");
+      _checkRange(el.v, lenMin, lenMax, label + ".v (cm)");
     } else {
-      _checkRange(el.v, 15, 50, label + ".v (cm)");
+      _checkRange(el.v, hcMin, hcMax, label + ".v (cm)");
     }
   }
 }
@@ -3529,18 +3688,151 @@ function _ioOnlyChange(cur, entry) {
   if (!was || typeof was !== "object" || !now || typeof now !== "object") return false;
   return _orderWithoutIo(was) === _orderWithoutIo(now);
 }
+// The two weight boxes of an order: Current weight, and a typed TPN calc. weight.
+var WEIGHT_BOX_CALC_KEYS = { curWtG: 1, tpnWtOverrideG: 1 };
+function _orderWithoutWeight(ci) {
+  var o = {};
+  for (var key in ci) {
+    if (Object.prototype.hasOwnProperty.call(ci, key) && !IO_FREE_CALC_KEYS[key] && !WEIGHT_BOX_CALC_KEYS[key]) o[key] = ci[key];
+  }
+  return _canonicalJson(o);
+}
+// True when `entry` changes nothing of the submitted row `cur` but its Current
+// weight (and I/O), and the TPN is the same (Pp, 2026-12-27: "ถ้า tpn เหมือนเดิม ไม่ต้อง
+// เปน revision"). The dosing weight the order recorded (tpnWtG) is the one sent, and
+// the two weight boxes still give it: a typed TPN calc. weight equal to it, or none
+// and a Current weight no higher (the birth-weight floor, or the weight itself).
+// The figures the sheet prints (printedFigures) are the stored ones, text for text.
+// A row from before tpnWtG or printedFigures cannot show that and is revised, as
+// is any other change of weight: it re-doses the bag. So is an order whose stored
+// reason names the weight line (WEIGHT_LINE_TITLE): that line's gap moves with
+// Current weight under the same title, so its reason is asked again (Vera,
+// 2026-12-27). The caller also asks _sameStoredFigures (weight column aside)
+// and, on a save, _sameStoredStops and _weightOnlyAtFloor.
+// The Calculator's title for a typed TPN calc. weight far from the automatic one
+// (calculator.jsx tpnWtFar), as a stored critOverride names it.
+var WEIGHT_LINE_TITLE = "TPN calc. weight far from automatic";
+function _weightOnlyRevision(cur, entry) {
+  entry = entry || {};
+  if (entry.status === "draft") return false;
+  if (String(entry.constantsVersion || "") !== String(cur[31] || "")) return false;
+  var was = _parseJson(cur[24], null), now = entry.calcInput;
+  if (!was || typeof was !== "object" || !now || typeof now !== "object") return false;
+  var dosed = Number(was.tpnWtG), curWt = Number(now.curWtG);
+  var typed = now.tpnWtOverrideG == null || now.tpnWtOverrideG === "" ? 0 : Number(now.tpnWtOverrideG);
+  if (!(dosed > 0) || Number(now.tpnWtG) !== dosed) return false;
+  if (!(curWt > 0) || !isFinite(typed) || typed < 0) return false;
+  if (typed > 0 ? typed !== dosed : curWt > dosed) return false;
+  if (_numSafe(entry.weight, 0) !== curWt) return false;
+  var reasons = [was.critOverride, now.critOverride];
+  for (var r = 0; r < reasons.length; r++) {
+    var named = reasons[r] && typeof reasons[r] === "object" ? reasons[r].alerts : null;
+    if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) return false;
+  }
+  if (!was.printedFigures || typeof was.printedFigures !== "object"
+    || _canonicalJson(was.printedFigures) !== _canonicalJson(now.printedFigures === undefined ? null : now.printedFigures)) return false;
+  return _orderWithoutWeight(was) === _orderWithoutWeight(now);
+}
+
+// With nothing typed in the TPN calc. weight box, a Current weight under the
+// dosed weight is the same TPN only when the dosed weight is the birth weight
+// (the floor; the automatic weight is the larger of the two). Under any other
+// dosed weight the Calculator would dose on the new Current weight, so the
+// payload's tpnWtG is not what it says and the save is a new version (Vera's
+// question, 2026-12-27). Asked last, on a save only: it reads Patient_Registry.
+function _weightOnlyAtFloor(sessionId, cur, entry) {
+  var was = _parseJson(cur[24], null) || {}, now = (entry || {}).calcInput || {};
+  var dosed = Number(was.tpnWtG);
+  if (Number(now.tpnWtOverrideG) > 0 || Number(now.curWtG) === dosed) return true;
+  return _birthWeightOf(sessionId) === dosed;
+}
+// The birth weight Patient_Registry holds (column D), 0 when there is none:
+// column A, then the one cell.
+function _birthWeightOf(sessionId) {
+  var sid = String(sessionId || "");
+  if (!sid) return 0;
+  var pat = getSheetPat();
+  var lastRow = pat.getLastRow();
+  if (lastRow < 2) return 0;
+  var ids = pat.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === sid) return Number(pat.getRange(i + 2, 4, 1, 1).getValues()[0][0]) || 0;
+  }
+  return 0;
+}
+
+// ── Current weight corrected from the log page (Pp, 2026-12-27) ──
+// "ให้มีกฎแก้น้ำหนัก current weight ตรงที่ตัวกดน้ำหนักได้เลย ... ไม่ควรจะเป็นใบสั่งฉบับใหม่",
+// then "ตรึงไม่เกิน 20% ปุ่มอยู่ที่หน้า log หมอแก้เท่านั้น". The request carries the
+// weight and nothing of the order: the entry is the stored row with the new
+// Current weight, and the TPN calc. weight stays the one the order was dosed
+// on (calcInput.tpnWtG). Where the automatic weight for the new Current weight
+// (the larger of it and the birth weight) is another figure, the dosed weight
+// is kept as a typed one, as the Calculator keeps it, and only while the two are
+// no more than WEIGHT_FIX_MAX_DIFF apart (data.js TPN_WT_MANUAL_MAX_DIFF): past
+// that the Calculator's red weight line asks for a reason, which is a new
+// version. Refused, each with where to go instead: a draft, a row from before
+// tpnWtG or printedFigures, an order whose stored reason names the weight line
+// (WEIGHT_LINE_TITLE), and a weight that is not a whole number of grams in the
+// range _validateLogEntry takes.
+var WEIGHT_FIX_MAX_DIFF = 0.2;
+var WEIGHT_FIX_FORBIDDEN = { error: "แก้ Current weight ที่หน้า log ได้เฉพาะแพทย์", code: "WeightFixRole" };
+var WEIGHT_FIX_OPEN_MSG = "ใบสั่งนี้แก้ Current weight ที่หน้า log ไม่ได้ — เปิดใบสั่งใน Calculator แล้วแก้ที่นั่น";
+function _weightFixRefusal(msg) { return { error: msg, code: "WeightFix" }; }
+function _weightFixEntry(sessionId, cur, curWtG) {
+  var w = typeof curWtG === "number" ? curWtG : (typeof curWtG === "string" && /^\d+$/.test(curWtG.trim()) ? Number(curWtG.trim()) : NaN);
+  if (!isFinite(w) || Math.floor(w) !== w) return _weightFixRefusal("Current weight ต้องเป็นตัวเลขจำนวนเต็ม (g)");
+  if (w < 200 || w > 8000) return _weightFixRefusal("Current weight " + w + " g อยู่นอกช่วง 200–8000 g — ตรวจว่าพิมพ์ถูกหลัก");
+  if (String(cur[14] || "").trim().toLowerCase() === "draft") {
+    return _weightFixRefusal("ใบนี้ยังเป็น draft — ใส่น้ำหนักใน Calculator แล้ว Submit");
+  }
+  var was = _parseJson(cur[24], null);
+  if (!was || typeof was !== "object") return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
+  var dosed = Number(was.tpnWtG);
+  if (!(dosed > 0) || !was.printedFigures || typeof was.printedFigures !== "object") return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
+  if (w === Number(was.curWtG) && w === _numSafe(cur[3], 0)) return _weightFixRefusal("Current weight เท่าเดิม (" + w + " g) ไม่มีอะไรให้แก้");
+  var named = was.critOverride && typeof was.critOverride === "object" ? was.critOverride.alerts : null;
+  if (named != null && (Object.prototype.toString.call(named) !== "[object Array]" || named.indexOf(WEIGHT_LINE_TITLE) !== -1)) {
+    return _weightFixRefusal("ใบสั่งนี้มีเหตุผลเรื่อง TPN calc. weight ห่างจากน้ำหนักอัตโนมัติ — แก้ Current weight ใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
+  }
+  // A birth weight corrected since Submit moves the automatic weight, never the
+  // weight the order was dosed on (Pp, 2026-12-30: "แก้ไข birth weight หรือ current
+  // weight ใหม่ได้โดยที่ไม่ไปรบกวน TPN cal weight"). Until then such an order was refused here.
+  var bw = _birthWeightOf(sessionId);
+  var auto = bw > 0 && w < bw ? bw : w;
+  var typed = 0;
+  if (auto !== dosed) {
+    var diff = Math.abs(dosed - auto) / auto;
+    if (Number(diff.toPrecision(12)) > WEIGHT_FIX_MAX_DIFF) {
+      return _weightFixRefusal("Current weight " + w + " g ห่างจาก TPN calc. weight " + dosed + " g เกิน 20% — เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)");
+    }
+    typed = dosed;
+  }
+  var entry = _figuresOfRow(cur);
+  var ci = _parseJson(cur[24], {}) || {};
+  ci.curWtG = w;
+  ci.tpnWtOverrideG = typed;
+  entry.weight = w;
+  entry.status = "submitted";
+  entry.calcInput = ci;
+  entry.constantsVersion = String(cur[31] == null ? "" : cur[31]);
+  entry.appVersion = String(cur[32] == null ? "" : cur[32]);
+  return { entry: entry };
+}
 
 // True when a doctor's entry carries exactly the figures `cur` stores: the
 // figure columns (C–M), the route, the oral supplements (Q–X) and the sticker
 // figures (AM). With the same order and constants they always are; anything
 // else is a new version, written as sent. A nurse's save is never asked: hers
-// is written from the stored row whatever it carries.
-function _sameStoredFigures(cur, entry) {
+// is written from the stored row whatever it carries. `exceptWeight` leaves
+// column D out, for a save that corrects Current weight alone (_weightOnlyRevision).
+function _sameStoredFigures(cur, entry, exceptWeight) {
   entry = entry || {};
   var nums = [["dol", 2], ["weight", 3], ["fluid", 4], ["gir", 5], ["pro", 6], ["kcal", 7], ["na", 8], ["k", 9],
     ["ca", 10], ["p", 11], ["enVolPerKg", 12], ["suppMTV", 16], ["suppVitD_IU", 17], ["suppCa_mg", 18],
     ["suppPO4_mmol", 20], ["suppFe_mg", 22]];
   for (var i = 0; i < nums.length; i++) {
+    if (exceptWeight && nums[i][0] === "weight") continue;
     if (_numSafe(entry[nums[i][0]], 0) !== _numSafe(cur[nums[i][1]], 0)) return false;
   }
   var strs = [["route", 13], ["suppCaType", 19], ["suppPO4Type", 21], ["suppFeType", 23]];
@@ -3599,13 +3891,29 @@ function _ioOnlyEntryFrom(cur, entry, status) {
     printJson: _parseJson(cur[38], null),
   };
 }
+// The entry a doctor's Current-weight correction writes over the submitted row
+// `cur` (_weightOnlyRevision): the stored order with its I/O as sent, as an
+// I/O-only save, and the two weight boxes and column D from the entry. Its
+// orderBy, orderRev and orderAt stay, so the printed "ฉบับที่" and the TPN room do
+// not move; AB records who corrected the weight.
+function _weightOnlyEntryFrom(cur, entry) {
+  var out = _ioOnlyEntryFrom(cur, entry, "submitted");
+  var sent = (entry && entry.calcInput) || {};
+  var typed = sent.tpnWtOverrideG == null || sent.tpnWtOverrideG === "" ? 0 : Number(sent.tpnWtOverrideG);
+  out.calcInput.curWtG = Number(sent.curWtG);
+  out.calcInput.tpnWtOverrideG = typed;
+  out.weight = Number(sent.curWtG);
+  return out;
+}
 
 // ── updateDailyNutrition (optimistic-locked update by entryId) ─
 // Rejects the write (rather than overwriting) if the row's lastModified has
 // moved on since the client last fetched it — a concurrent edit from another
 // device. submittedBy (col 16, the original creator) is preserved as-is;
 // only lastModified/lastModifiedBy (col 27/28) track the editor.
-function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, editedBy, nurseIoOnly) {
+// `weightFixG` (correctCurrentWeight): the order is not sent; it is the stored row
+// with this Current weight (_weightFixEntry), written only as the same order.
+function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, editedBy, nurseIoOnly, weightFixG) {
   if (!_requiredString(entryId)) return { error: "entryId is required" };
   if (!_requiredString(sessionId)) return { error: "sessionId is required" };
   var lock = LockService.getScriptLock();
@@ -3638,6 +3946,13 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
         lastModifiedBy: String(cur[27] || ""),
         superseded: true,
       } };
+    }
+
+    var weightFix = weightFixG !== undefined;
+    if (weightFix) {
+      var fix = _weightFixEntry(sessionId, cur, weightFixG);
+      if (fix.error) return fix;
+      entry = fix.entry;
     }
 
     // The revision number this save will carry: a submitted or locked row is
@@ -3691,6 +4006,16 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       // is written from the stored row, as a nurse's is, keeping its orderBy and
       // orderRev, so the printed "ฉบับที่" and the TPN room do not move.
       entry = _ioOnlyEntryFrom(cur, entry, "submitted");
+    } else if (String(cur[14] || "").trim().toLowerCase() !== "draft" && _weightOnlyRevision(cur, entry)
+        && _sameStoredFigures(cur, entry, true) && _sameStoredStops(cur, entry)
+        && _weightOnlyAtFloor(sessionId, cur, entry)) {
+      // A doctor's save on a submitted order that corrects Current weight and
+      // leaves the TPN as it is (Pp, 2026-12-27) is not a new version either: the
+      // stored order with the new weight, its orderBy and orderRev kept.
+      entry = _weightOnlyEntryFrom(cur, entry);
+    } else if (weightFix) {
+      // Never a new version: only the Calculator's Submit makes one.
+      return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
     } else {
       entry = _withOrderBy(entry, editedBy, orderRevNext);
     }
@@ -3765,6 +4090,9 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
         // The order's own number as stored, so the ward's copy prints what the
         // record holds rather than a guess (Vera, 2026-11-15).
         orderRev: _numSafe((entry.calcInput || {}).orderRev, 0),
+        // What correctCurrentWeight wrote, for the log page's copy of the row.
+        weight: weightFix ? _numSafe(entry.weight, 0) : undefined,
+        tpnWtOverrideG: weightFix ? _numSafe((entry.calcInput || {}).tpnWtOverrideG, 0) : undefined,
       };
     }
 
@@ -3984,8 +4312,14 @@ function _orderSignerWalk(row, byEntryId) {
   var ids = [String(row[25] || "")];
   for (var hops = 0; hops < 50; hops++) {
     var prev = byEntryId[String(row[36] || "")];
-    if (!prev || !_ioOnlyRevision(prev, { constantsVersion: String(row[31] || ""), calcInput: _parseJson(row[24], null) })
-      || !_sameStoredFigures(prev, _figuresOfRow(row))) break;
+    if (!prev) break;
+    var asEntry = { constantsVersion: String(row[31] || ""), calcInput: _parseJson(row[24], null), weight: row[3] };
+    var figures = _figuresOfRow(row);
+    // A Current-weight correction that kept the order's number (_weightOnlyEntryFrom)
+    // is the same order too. By orderRev as well: a save from before 2026-12-27 that
+    // changed only the weight was a signed new version, and still reads as one.
+    if (!(_ioOnlyRevision(prev, asEntry) && _sameStoredFigures(prev, figures))
+      && !(_orderRevOf(prev) === _orderRevOf(row) && _weightOnlyRevision(prev, asEntry) && _sameStoredFigures(prev, figures, true))) break;
     row = prev;
     ids.push(String(row[25] || ""));
   }
@@ -4686,9 +5020,11 @@ function applyStaffWardsMigration() {
 // ── applySkWardsGrant — run once from the editor, after the deploy that adds the wards ──
 // Pp, 2026-12-25: every doctor named in the Staff sheet now may use all of สก.'s wards. Adds the wards of the
 // table that have a `group` to every doctor row, keeping the wards the row already holds. Nurse, admin and
-// pharmacy rows are left as they are, and so is an account made later: an admin gives it its wards.
+// pharmacy rows are left as they are, and so is an account made after a run: an admin gives it its wards.
 // grantSkWards() is the dry run and changes nothing. Safe to re-run; run it again when another ward of สก. joins
-// the table. Each account's audit row is written before its cell. The log carries counts and row numbers only.
+// the table. A run gives every doctor row there is on that day every ward of สก., so it also gives back a ward
+// of สก. an admin took from a doctor. Each account's audit row is written before its cell. The log carries counts
+// and row numbers only.
 function grantSkWards(apply) {
   apply = apply === true;
   var give = WARD_TABLE.wards.filter(function (w) { return !!w.group; }).map(function (w) { return w.key; });
@@ -5057,7 +5393,7 @@ function sheetHealthReport() {
         }
       }
       try {
-        _validateMeasureArray(_parseJson(cell, f === "weights" ? sp.weights : []), f, false);
+        _validateMeasureArray(_parseJson(cell, f === "weights" ? sp.weights : []), f, false, _storedRuleSet(pat[i]) === PAED_SET);
       } catch (e) {
         failed = true;
         var bwFallback = f === "weights" && !cell;
@@ -5178,6 +5514,7 @@ function _possibleDuplicate(data, p, seesArchive, scope) {
   if (scope === undefined) scope = null;
   var dob = _fmtDate(p.dob), bw = Number(p.bw);
   if (!dob || !(bw > 0)) return null;
+  var who = _claimsPaed(p) ? "มีเด็กน้ำหนัก " + bw / 1000 + " kg เกิดวันที่ " : "มีเด็ก BW " + bw + " g เกิดวันที่ ";
   var todayKey = _wardDateKey();
   var hiddenId = "", otherWardId = "";
   for (var i = 1; i < data.length; i++) {
@@ -5193,17 +5530,17 @@ function _possibleDuplicate(data, p, seesArchive, scope) {
       continue;
     }
     var bed = _normBed(r[10]);
-    return { matchedId: String(r[0]), message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว: " +
+    return { matchedId: String(r[0]), message: who + dob + " อยู่ในระบบแล้ว: " +
       String(r[1] || r[2] || "—") + " (" + _readStatus(r[9]) + " " +
       (bed ? "เตียง " + _bedLabelOf(bed) : "ยังไม่ระบุเตียง") + " ID " + String(r[0]) + ") " +
       "ถ้าเป็นคนเดียวกัน ให้เปิด record เดิมแทนการลงทะเบียนใหม่" };
   }
   if (otherWardId) {
-    return { matchedId: otherWardId, message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว " +
+    return { matchedId: otherWardId, message: who + dob + " อยู่ในระบบแล้ว " +
       "ในหออื่น ถ้าอาจเป็นคนเดียวกัน ให้ถามหอนั้นหรือ admin ก่อนลงทะเบียน" };
   }
   if (!hiddenId) return null;
-  return { matchedId: hiddenId, message: "มีเด็ก BW " + bw + " g เกิดวันที่ " + dob + " อยู่ในระบบแล้ว " +
+  return { matchedId: hiddenId, message: who + dob + " อยู่ในระบบแล้ว " +
     "แต่เป็น record เก่าที่พ้นช่วงที่หอเปิดดูได้ ถ้าอาจเป็นคนเดียวกัน ให้ถาม admin ก่อนลงทะเบียน" };
 }
 
@@ -5226,6 +5563,33 @@ function _normBed(bed) {
   var run = _wardBedRun(m[1]);
   if (run.rooms) return m[3] ? run.prefix + " " + m[2] + "-" + m[3] : run.prefix + " " + m[2];
   return run.prefix + " " + m[2];
+}
+
+// A bed on a ward with a `group` (สก.) is a number from 1 to its run's count (สก., 2026-12-29: "กรอกเลข 1-40"). Asked
+// of a new or a changed bed only: a bed already stored is never refused, so an old record still saves. NICU and SCN
+// are as before. The form refuses the same number first (registry.jsx SkBedFields). A bed that names the ward and
+// no such number ("SK15B", "SK15B 41A") is refused too, and so is "SK15B 040": _bedConflict compares the text,
+// and two spellings of bed 40 would let two children hold it. Text that only starts with such a ward's run
+// ("SK15B41A", "PICU_7") names the ward too, though _wardOfBed reads no ward in it. Returns the bed as it is
+// to be stored ("sk15b-7" as "SK15B 7"), or null when the bed is not one of สก. An unchanged bed is never
+// refused; on สก. it too is stored in the one spelling, as _mergePatient stores it.
+function _namesGroupWard(normBed) {
+  var low = String(normBed || "").toLowerCase();
+  return !!low && (_wardHasGroup(_wardOfBed(normBed)) || WARD_BED_RUNS.some(function (r) {
+    return _wardHasGroup(r.ward) && low.indexOf(r.prefix.toLowerCase()) === 0;
+  }));
+}
+function _checkBedNumber(bed, storedBed) {
+  var b = _normBed(bed);
+  if (!b || !_namesGroupWard(b)) return null;
+  if (b === _normBed(storedBed)) return b;
+  var m = b.match(WARD_BED_LABEL_RE);
+  var run = m ? _wardBedRun(m[1]) : null;
+  var count = run && !run.rooms && run.count ? run.count : 0;
+  if (!count || !/^[1-9]\d*$/.test(m[2]) || Number(m[2]) > count) {
+    throw _codedError("ยังไม่ได้บันทึก " + (count ? "วอร์ดนี้มีเตียง 1–" + count : "เลขเตียงนี้อ่านไม่ได้") + " เช็กเลขเตียงอีกครั้ง", "BedNumber", false);
+  }
+  return b;
 }
 
 // Only a patient still on the unit holds a bed — a discharged/transferred/
@@ -5471,7 +5835,11 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
   if (!p || typeof p !== "object" || !_requiredString(p.sessionId) || !p.sessionId.trim()) {
     throw new Error("sessionId is required");
   }
-  _validatePatient(p);
+  // A tab opened before the older child's form sends such a record without its set, and the newborn checks then
+  // refuse its GA of 0 in words that explain nothing. That refusal waits for the stored row, a few lines down, so
+  // the tab is told to reload; any other payload is refused here as before.
+  var invalid = null;
+  try { _validatePatient(p); } catch (e) { if (_claimsPaed(p)) throw e; invalid = e; }
   if (base != null && (typeof base !== "object" || Array.isArray(base))) base = null;
   // Serialised: the read (getDataRange) and the write (setValues/appendRow) are
   // a read-modify-write over the whole tab, so two nurses registering at once
@@ -5498,6 +5866,9 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     if (stored && !_inScope(scope, _patientWardOfRow(stored)) && (isNew !== true || confirmOverwrite === true)) {
       return { error: WARD_SCOPE_MSG, code: "WardScope" };
     }
+    // Not for a new registration on an id that is taken: that caller may be of another ward, and learns nothing
+    // about the record that holds the id.
+    if (invalid) throw (stored && isNew !== true && _storedRuleSet(stored) === PAED_SET ? _codedError(PAED_STALE_MSG, "RuleSet", false) : invalid);
     // An edit that carries `base` is an edit of a record this device saw. If
     // the row is gone, it was deleted elsewhere — writing would resurrect it.
     if (!stored && base && isNew !== true) {
@@ -5535,10 +5906,17 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // record's orders are then re-saved under the new set (design D3).
     var ruleSet = _ruleSetOf(m.dob, m.admissionDate);
     var storedSet = stored ? _storedRuleSet(stored) : "";
-    // A stored set this version does not hold stays as it is, whoever edits.
-    if (storedSet && !_ruleSetIsKnown(storedSet)) {
+    // An older child's record (PAED_SET) keeps its set for the admission, whoever edits; a new record is one
+    // when its form says so. No edit turns a newborn record into one, or back.
+    if (storedSet === PAED_SET || (!stored && _claimsPaed(p))) {
+      ruleSet = PAED_SET;
+    } else if (storedSet && !_ruleSetIsKnown(storedSet)) {
+      // A stored set this version does not hold stays as it is, whoever edits.
       if (scope !== null) throw _codedError(RULE_SET_UNKNOWN_EDIT_MSG, "RuleSet", false);
       ruleSet = storedSet;
+    }
+    if (_claimsPaed(p) !== (ruleSet === PAED_SET)) {
+      throw _codedError(ruleSet === PAED_SET ? PAED_STALE_MSG : PAED_SET_FIXED_MSG, "RuleSet", false);
     }
     // While the switch is closed, an edit that leaves both dates as stored leaves the set as stored too: a
     // bed move or a discharge must not be refused because the dates now derive a closed set (Vera, 2026-12-23).
@@ -5555,13 +5933,14 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // and passes, and so does a corrected date or GA on a record already past the line,
     // unless it makes the child older still. A record that was on no ward
     // is asked as a new one.
+    if (ruleSet === PAED_SET) _checkPaedRecord(m, sameDates && (!!storedDob || _isPdpaErased(stored)));
     var sameAge = sameDates && _patientFieldNorm("ga", m.ga) === _patientFieldNorm("ga", stored[4]);
     var newLine = _pastNewbornLine(m.dob, m.admissionDate, m.ga);
     var fromAWard = !!stored && WARD_KEYS.indexOf(_patientWardOfRow(stored)) >= 0;
     var ageDays = function (dob, on) { return Date.parse(_fmtDate(on || "")) - Date.parse(_fmtDate(dob || "")); };
     var ageStands = fromAWard && (sameAge || (newLine === true && _pastNewbornLine(stored[6], stored[7], stored[4]) === true
       && ageDays(m.dob, m.admissionDate) <= ageDays(stored[6], stored[7])));
-    if (!ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
+    if (ruleSet !== PAED_SET && !ageStands && newLine !== false && _wardHasGroup(_patientWardOf(m.currentBed, m.bedHistory))) {
       throw _codedError(OLDER_CHILD_MSG, "OlderChild", false);
     }
     _checkPatientText(m, stored);
@@ -5572,6 +5951,8 @@ function registerPatient(p, isNew, base, confirmOverwrite, confirmDuplicate, see
     // Inside the lock and after the read, so the census it checks is the one
     // this write is about to land in — and on the MERGED record, so a stale
     // device's old "Active" status cannot claim a bed for a discharged patient.
+    var bedAsRead = _checkBedNumber(m.currentBed, stored ? stored[10] : null);
+    if (bedAsRead) m.currentBed = bedAsRead;
     var bedTaken = _bedConflict(data, m, scope);
     if (bedTaken) throw new Error(bedTaken);
     // A record that is new here lands in one of the caller's wards (its bed's).
@@ -5657,6 +6038,7 @@ function updateWeights(sessionId, weights, baseWeights, dob, seesArchive) {
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(sessionId)) {
         if (_outsideWardList(data[i], seesArchive)) return { error: OUTSIDE_WARD_LIST_MSG };
+        if (_storedRuleSet(data[i]) === PAED_SET) return { error: PAED_WEIGHTS_MSG, code: "RuleSet" };
         var toWrite = Array.isArray(baseWeights)
           ? _mergeByDol(_storedPatient(data[i]).weights, baseWeights, weights)
           : weights;

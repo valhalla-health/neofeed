@@ -1,6 +1,13 @@
 "use strict";
 const D_L = window.NEOFEED_DATA;
 const n = (v, d = 1) => D_L.displayNum(v, d);
+function trendStatus(metricKey, y, [lo, hi]) {
+  if (y >= lo && y <= hi) return "ok";
+  if (y > hi && metricKey === "kcal") return "warn";
+  if (metricKey === "gir") return D_L.girStatus(y) === "crit" ? "crit" : "warn";
+  const redAbove = metricKey === "pro" ? Math.max(hi * 1.3, D_L.PROTEIN_HARD_HI) : hi * 1.3;
+  return y < lo * 0.7 || y > redAbove ? "crit" : "warn";
+}
 function pickTarget(metricKey, entry, patient) {
   const RT = D_L.ruleTablesFor(patient);
   if (!entry) return null;
@@ -11,16 +18,16 @@ function pickTarget(metricKey, entry, patient) {
     if (metricKey === "kcal") return RT.ENTERAL_TARGETS.kcal();
     if (metricKey === "pro") return RT.ENTERAL_TARGETS.protein();
     if (metricKey === "gir") return null;
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na") return RT.ENTERAL_TARGETS.na();
     if (metricKey === "k") return RT.ENTERAL_TARGETS.k();
     if (metricKey === "ca") return RT.ENTERAL_TARGETS.ca();
     if (metricKey === "p") return RT.ENTERAL_TARGETS.p();
   } else {
-    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol);
-    if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol);
-    if (metricKey === "gir") return RT.TARGETS.girTarget();
-    if (metricKey === "fluid") return RT.TARGETS.fluid(dol, wt, patient?.bw);
+    if (metricKey === "kcal") return RT.TPN_TARGETS.kcal(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "pro") return RT.TPN_TARGETS.protein(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "gir") return RT.TARGETS.girTarget(dol, wt, patient?.bw, patient?.ga);
+    if (metricKey === "fluid") return RT.TARGETS.fluidBand(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "na") return RT.TPN_TARGETS.na(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "k") return RT.TPN_TARGETS.k(dol, wt, patient?.bw, patient?.ga);
     if (metricKey === "ca") return RT.TPN_TARGETS.ca(dol, wt, patient?.bw, patient?.ga);
@@ -44,6 +51,12 @@ const METRICS = [
   { key: "ca", label: "Calcium", unit: "mg/kg/d", color: "oklch(58% 0.12 95)", yMax: 220, ticks: [0, 50, 100, 150, 200] },
   { key: "p", label: "Phosphorus", unit: "mg/kg/d", color: "oklch(54% 0.13 340)", yMax: 130, ticks: [0, 25, 50, 75, 100, 125] }
 ];
+function isMilkOnly(e) {
+  const ci = e.calcInput || {};
+  if (!("noTpn" in ci) && !("totalTPN_mL" in ci)) return D_L.isFullEn(e);
+  const noTpn = D_L.orderIsNoTpn(e);
+  return !ci.isMEN && Number(e.enVolPerKg) > 0 && !(Number(ci.otherIV_mL) > 0) && (noTpn || !(Number(ci.totalTPN_mL) > 0 || Number(ci.lipidPerKg) > 0));
+}
 function TrendGraph({ entries, patient }) {
   const [metricKey, setMetricKey] = React.useState("kcal");
   const [xMode, setXMode] = React.useState("dayAdmit");
@@ -72,12 +85,17 @@ function TrendGraph({ entries, patient }) {
       // The band that applied on THIS day, under THIS day's regime. Almost
       // every TPN target steps with DOL (fluid, energy, protein, Na, K, Ca,
       // P), so one band cannot describe a history — see `bandPath` below.
-      band: pickTarget(metricKey, e, patient)
+      band: pickTarget(metricKey, e, patient),
+      // GIR counts IV glucose only, so a day on milk alone is not a
+      // low reading (Pp, 2026-12-26). It keeps its place on the x-axis and
+      // is drawn as nothing: no dot, no line, no band.
+      milkOnly: metricKey === "gir" && parseFloat(e.gir) === 0 && isMilkOnly(e)
     };
   }).sort((a, b) => a.x - b.x), [entries, metricKey, xMode, admitDol, patient]);
   if (entries.length === 0) {
     return /* @__PURE__ */ React.createElement("div", { style: { padding: 24, textAlign: "center", color: "var(--ink-3)", fontSize: 13 } }, "No log entries yet — submit a daily log from the Calculator to start the trend.");
   }
+  const drawn = points.filter((p) => !p.milkOnly);
   const W = 760, H = 280, pad = { l: 52, r: 24, t: 16, b: 36 };
   const xMin = Math.min(0, ...points.map((p) => p.x));
   const xMaxRaw = Math.max(...points.map((p) => p.x), xMode === "dayAdmit" ? 7 : admitDol + 7);
@@ -95,7 +113,7 @@ function TrendGraph({ entries, patient }) {
       yMax = hi + span * 0.15;
     }
   } else {
-    const dataMax = points.length ? Math.max(...points.map((p) => p.y)) : 0;
+    const dataMax = drawn.length ? Math.max(...drawn.map((p) => p.y)) : 0;
     yMax = Math.max(metric.yMax, dataMax * 1.1);
   }
   const xScale = (x) => pad.l + (x - xMin) / (xMax - xMin) * (W - pad.l - pad.r);
@@ -108,13 +126,13 @@ function TrendGraph({ entries, patient }) {
     const step = (yMax - yMin) / 5;
     return Array.from({ length: 6 }, (_, i) => yMin + step * i);
   })();
-  const linePath = () => points.map((p, i) => `${i === 0 ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`).join(" ");
+  const linePath = () => points.map((p, i) => p.milkOnly ? "" : `${i === 0 || points[i - 1].milkOnly ? "M" : "L"} ${xScale(p.x)} ${yScale(p.y)}`).filter(Boolean).join(" ");
   const handleMove = (e) => {
-    if (!points.length) return;
+    if (!drawn.length) return;
     const rect = svgRef.current.getBoundingClientRect();
     const sx = (e.clientX - rect.left) / rect.width * W;
-    let nearest = points[0], best = Infinity;
-    for (const p of points) {
+    let nearest = drawn[0], best = Infinity;
+    for (const p of drawn) {
       const d = Math.abs(xScale(p.x) - sx);
       if (d < best) {
         best = d;
@@ -125,33 +143,37 @@ function TrendGraph({ entries, patient }) {
     else setHover(null);
   };
   const latest = points[points.length - 1];
-  const targetBand = latest ? latest.band : null;
+  const targetBand = latest && !latest.milkOnly ? latest.band : null;
   const isENMode = latest && D_L.isFullEn(latest.raw);
-  let status = "empty";
-  if (latest && targetBand) {
-    const [lo, hi] = targetBand;
-    if (latest.y >= lo && latest.y <= hi) status = "ok";
-    else if (latest.y < lo * 0.7 || latest.y > hi * 1.3) status = "crit";
-    else status = "warn";
-  }
+  const status = latest && targetBand ? trendStatus(metric.key, latest.y, targetBand) : "empty";
   const statusColor = status === "ok" ? "var(--ok)" : status === "warn" ? "var(--warn)" : status === "crit" ? "var(--crit)" : "var(--ink-3)";
   const bandSteps = (() => {
-    const withBand = points.filter((p) => p.band);
+    const withBand = points.filter((p) => p.band && !p.milkOnly);
     if (withBand.length === 0) return [];
     const out = [];
-    for (let i = 0; i < withBand.length; i++) {
-      const p = withBand[i];
-      const prev = out[out.length - 1];
+    let gap = false;
+    for (const p of points) {
+      if (p.milkOnly) {
+        gap = true;
+        continue;
+      }
+      if (!p.band) continue;
+      const prev = gap ? null : out[out.length - 1];
+      const afterGap = gap && out.length > 0;
+      gap = false;
       if (prev && prev.lo === p.band[0] && prev.hi === p.band[1]) {
         prev.x1 = p.x;
         continue;
       }
-      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1] });
+      out.push({ x0: prev ? prev.x1 : p.x, x1: p.x, lo: p.band[0], hi: p.band[1], afterGap });
     }
-    if (out.length) {
-      out[0].x0 = xMin;
-      out[out.length - 1].x1 = xMax;
-    }
+    if (out.length && !points[0].milkOnly) out[0].x0 = xMin;
+    if (out.length && !latest.milkOnly) out[out.length - 1].x1 = xMax;
+    out.forEach((b, i) => {
+      if (b.x1 > b.x0 || out[i + 1] && !out[i + 1].afterGap) return;
+      b.x0 = Math.max(xMin, b.x0 - 0.5);
+      b.x1 = Math.min(xMax, b.x1 + 0.5);
+    });
     return out;
   })();
   const xAxisLabel = xMode === "dayAdmit" ? "Day of admission" : "Day of life (DOL)";
@@ -191,7 +213,7 @@ function TrendGraph({ entries, patient }) {
       } }),
       m.label
     );
-  })), /* @__PURE__ */ React.createElement("div", { className: "trend-xaxis", style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "X-axis"), /* @__PURE__ */ React.createElement("div", { className: "seg trend-xaxis-seg" }, /* @__PURE__ */ React.createElement("button", { className: xMode === "dayAdmit" ? "on" : "", onClick: () => setXMode("dayAdmit") }, "Admit day"), /* @__PURE__ */ React.createElement("button", { className: xMode === "dol" ? "on" : "", onClick: () => setXMode("dol") }, "DOL")))), latest && /* @__PURE__ */ React.createElement("div", { className: "trend-latest", style: { display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Latest"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 } }, n(latest.y, metric.key === "weight" ? 0 : 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" } }, "DOL ", latest.dol, " · Day ", latest.dayAdmit, " of admission · ", latest.ts ? window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts : "growth chart")), targetBand && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 } }, "Target", /* @__PURE__ */ React.createElement("span", { style: {
+  })), /* @__PURE__ */ React.createElement("div", { className: "trend-xaxis", style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "X-axis"), /* @__PURE__ */ React.createElement("div", { className: "seg trend-xaxis-seg" }, /* @__PURE__ */ React.createElement("button", { className: xMode === "dayAdmit" ? "on" : "", onClick: () => setXMode("dayAdmit") }, "Admit day"), /* @__PURE__ */ React.createElement("button", { className: xMode === "dol" ? "on" : "", onClick: () => setXMode("dol") }, "DOL")))), latest && /* @__PURE__ */ React.createElement("div", { className: "trend-latest", style: { display: "flex", gap: 28, alignItems: "stretch", marginBottom: 14, padding: "4px 0" } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Latest"), latest.milkOnly ? /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink-2)", marginTop: 4 } }, "นมล้วน ไม่มี IV/TPN") : /* @__PURE__ */ React.createElement("div", { style: { fontSize: 26, fontFamily: "IBM Plex Mono, monospace", fontWeight: 500, color: statusColor, lineHeight: 1.05, marginTop: 2 } }, n(latest.y, metric.key === "weight" ? 0 : 1), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11.5, color: "var(--ink-3)", marginLeft: 6, fontFamily: "inherit", fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 2, fontFamily: "IBM Plex Mono, monospace" } }, "DOL ", latest.dol, " · Day ", latest.dayAdmit, " of admission · ", latest.ts ? window.NEOFEED_FMT_DATE?.(latest.ts) || latest.ts : "growth chart")), targetBand && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 } }, "Target", /* @__PURE__ */ React.createElement("span", { style: {
     fontSize: 9.5,
     fontWeight: 700,
     padding: "1px 6px",
@@ -204,7 +226,7 @@ function TrendGraph({ entries, patient }) {
     const d = latest.y - prev.y;
     const sign = d > 0 ? "+" : "";
     return `${sign}${n(d, metric.key === "weight" ? 0 : 1)} ${metric.unit}`;
-  })())), points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Status"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--warn)", fontWeight: 600, marginTop: 6 } }, "Route stopped ↓"))), /* @__PURE__ */ React.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ React.createElement(
+  })())), !latest.milkOnly && points.length >= 2 && latest.y === 0 && points[points.length - 2].y > 0 && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)", letterSpacing: "0.06em", textTransform: "uppercase", fontWeight: 600 } }, "Status"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "var(--warn)", fontWeight: 600, marginTop: 6 } }, "Route stopped ↓"))), /* @__PURE__ */ React.createElement("div", { style: { position: "relative" } }, /* @__PURE__ */ React.createElement(
     "svg",
     {
       ref: svgRef,
@@ -245,7 +267,7 @@ function TrendGraph({ entries, patient }) {
         strokeWidth: "1",
         strokeDasharray: "3 3"
       }
-    ), i > 0 && /* @__PURE__ */ React.createElement(
+    ), i > 0 && !b.afterGap && /* @__PURE__ */ React.createElement(
       "line",
       {
         x1: xScale(b.x0),
@@ -260,7 +282,7 @@ function TrendGraph({ entries, patient }) {
     bandSteps.length > 0 && /* @__PURE__ */ React.createElement(
       "text",
       {
-        x: W - pad.r - 4,
+        x: Math.max(pad.l + 44, xScale(bandSteps[bandSteps.length - 1].x1) - 4),
         y: yScale(bandSteps[bandSteps.length - 1].hi) - 4,
         fontSize: "9.5",
         textAnchor: "end",
@@ -307,7 +329,7 @@ function TrendGraph({ entries, patient }) {
     ))),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, stroke: "var(--ink-3)", strokeWidth: "1" }),
     /* @__PURE__ */ React.createElement("line", { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b, stroke: "var(--ink-3)", strokeWidth: "1" }),
-    points.length > 0 && /* @__PURE__ */ React.createElement(
+    drawn.length > 0 && /* @__PURE__ */ React.createElement(
       "path",
       {
         d: linePath(),
@@ -318,7 +340,7 @@ function TrendGraph({ entries, patient }) {
         strokeLinejoin: "round"
       }
     ),
-    points.map((p, i) => /* @__PURE__ */ React.createElement(
+    drawn.map((p, i) => /* @__PURE__ */ React.createElement(
       "circle",
       {
         key: i,
@@ -384,11 +406,12 @@ function TrendGraph({ entries, patient }) {
     zIndex: 10
   } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, marginBottom: 2 } }, n(hover.y, metric.key === "weight" ? 0 : 1), " ", /* @__PURE__ */ React.createElement("span", { style: { opacity: 0.7, fontWeight: 400 } }, metric.unit)), /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.7, fontSize: 10 } }, "DOL ", hover.dol, " · Day ", hover.dayAdmit, " admit"), hover.band && /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.7, fontSize: 10 } }, "target ", n(hover.band[0], 1), "–", n(hover.band[1], 1), " ", metric.unit), /* @__PURE__ */ React.createElement("div", { style: { opacity: 0.55, fontSize: 9.5 } }, window.NEOFEED_FMT_DATE?.(hover.ts) || hover.ts))));
 }
-function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, nursing = null, onSaveNursing, onDeleteNursing }) {
+function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, onCorrectWeight, nursing = null, onSaveNursing, onDeleteNursing }) {
   const entries = log[patient?.sessionId] || [];
   const [nursingOpen, setNursingOpen] = React.useState(void 0);
   const finalLog = D_L.finalEntries(entries);
   const [showDateModal, setShowDateModal] = React.useState(false);
+  const [weightFix, setWeightFix] = React.useState(null);
   const handleDelete = (e, entry) => {
     e.stopPropagation();
     const label = `DOL ${D_L.entryDol(patient, entry)} (${window.NEOFEED_FMT_DATE?.(entry.ts) || entry.ts})`;
@@ -407,7 +430,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         onAddToday(dateStr);
       }
     }
-  ), nursing && onSaveNursing && /* @__PURE__ */ React.createElement(
+  ), weightFix && onCorrectWeight && /* @__PURE__ */ React.createElement(WeightFixModal, { patient, entry: weightFix, onClose: () => setWeightFix(null), onConfirm: onCorrectWeight }), nursing && onSaveNursing && /* @__PURE__ */ React.createElement(
     NursingIOCard,
     {
       patient,
@@ -442,6 +465,7 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
         const pending = /^(local_)?tmp_/.test(String(e.entryId || ""));
         const editable = !!(onEditEntry && e.entryId) && !pending;
         const eDol = D_L.entryDol(patient, e);
+        const weightFixable = !!onCorrectWeight && !e.carried && !pending && !!e.entryId && !D_L.isDraftEntry(e) && Number(e.weight) > 0;
         return /* @__PURE__ */ React.createElement(
           "tr",
           {
@@ -454,7 +478,31 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
           },
           /* @__PURE__ */ React.createElement("td", { className: "num", style: { fontWeight: 600 } }, eDol),
           /* @__PURE__ */ React.createElement("td", { style: { color: "var(--ink-3)", fontSize: 11.5 } }, window.NEOFEED_FMT_DATE?.(e.ts) || e.ts),
-          /* @__PURE__ */ React.createElement("td", { className: "num" }, e.weight || "—"),
+          /* @__PURE__ */ React.createElement("td", { className: "num", onClick: weightFixable ? (ev) => ev.stopPropagation() : void 0 }, weightFixable ? /* @__PURE__ */ React.createElement(
+            "button",
+            {
+              type: "button",
+              className: "wt-fix-btn",
+              title: "แก้ Current weight",
+              "aria-label": `แก้ Current weight DOL ${eDol} (${e.weight} g)`,
+              onClick: () => setWeightFix(e),
+              style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 32,
+                padding: "2px 8px",
+                border: "1px solid var(--line)",
+                borderRadius: "var(--r-sm)",
+                background: "var(--surface)",
+                font: "inherit",
+                color: "inherit",
+                cursor: "pointer"
+              }
+            },
+            e.weight,
+            /* @__PURE__ */ React.createElement("span", { style: { fontSize: 10.5, color: "var(--brand)", fontWeight: 600 } }, "แก้")
+          ) : e.weight || "—"),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.kcal, 0)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.fluid, 0)),
           /* @__PURE__ */ React.createElement("td", { className: "num" }, n(e.pro, 1)),
@@ -472,6 +520,66 @@ function DailyLog({ patient, log, dol, onAddToday, onEditEntry, onDeleteEntry, n
 function EntryTh({ label, metric }) {
   const unit = METRICS.find((m) => m.key === metric).unit;
   return /* @__PURE__ */ React.createElement("th", null, label, /* @__PURE__ */ React.createElement("span", { className: "th-unit" }, unit));
+}
+function WeightFixModal({ patient, entry, onClose, onConfirm }) {
+  const eDol = D_L.entryDol(patient, entry);
+  const [val, setVal] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const check = D_L.weightFixCheck(patient, entry, val);
+  const dosedG = Number(entry?.calcInput?.tpnWtG) || 0;
+  const measured = (patient?.weights || []).find((w) => w && Number(w.dol) === eDol && w.w != null);
+  const save = () => {
+    if (busy || !check.ok) return;
+    setError("");
+    setBusy(true);
+    Promise.resolve(onConfirm(entry, check.wtG)).then((res) => {
+      setBusy(false);
+      if (!res || res.ok !== true) {
+        setError(res && res.error || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง");
+        return;
+      }
+      onClose();
+    }, (e) => {
+      setBusy(false);
+      setError(e && e.message || "บันทึกไม่สำเร็จ — ลองใหม่อีกครั้ง");
+    });
+  };
+  const small = { fontSize: 12.5, lineHeight: 1.5 };
+  return /* @__PURE__ */ React.createElement("div", { className: "picker-backdrop", onClick: busy || val !== "" ? void 0 : onClose }, /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "picker weight-fix-modal",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": `แก้ Current weight DOL ${eDol}`,
+      style: { width: 380 },
+      onClick: (e) => e.stopPropagation()
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "picker-h", style: { justifyContent: "space-between" } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 600, fontSize: 15 } }, "แก้ Current weight · DOL ", eDol), /* @__PURE__ */ React.createElement("button", { className: "icon-btn", "aria-label": "ปิด", onClick: onClose, disabled: busy }, /* @__PURE__ */ React.createElement(Icon, { name: "x", size: 14 }))),
+    /* @__PURE__ */ React.createElement("div", { style: { padding: 18, display: "flex", flexDirection: "column", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { className: "weight-fix-now", style: { ...small, color: "var(--ink-2)" } }, "ตอนนี้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, entry.weight), " g", dosedG > 0 && /* @__PURE__ */ React.createElement(React.Fragment, null, " · TPN calc. weight ", /* @__PURE__ */ React.createElement("span", { className: "num" }, dosedG), " g")), check.closed ? /* @__PURE__ */ React.createElement("div", { className: "weight-fix-closed", role: "alert", style: { ...small, color: "var(--crit)" } }, check.why) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "field" }, /* @__PURE__ */ React.createElement("label", { htmlFor: "weight-fix-input" }, "Current weight ที่ถูกต้อง", /* @__PURE__ */ React.createElement("span", { className: "unit" }, "(g)")), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        id: "weight-fix-input",
+        name: "weightFixG",
+        type: "text",
+        inputMode: "numeric",
+        className: "inp num",
+        placeholder: "—",
+        autoFocus: true,
+        value: val,
+        disabled: busy,
+        onChange: (e) => {
+          setError("");
+          setVal(e.target.value.replace(/[^0-9.]/g, ""));
+        },
+        onKeyDown: (e) => {
+          if (e.key === "Enter") save();
+        },
+        style: { minHeight: 44 }
+      }
+    )), check.ok && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-same", role: "status", style: { ...small, color: "var(--ink-2)" } }, check.heldG > 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, "TPN calc. weight คงไว้ที่ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.dosedG), " g (น้ำหนักอัตโนมัติของ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.wtG), " g คือ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.autoG), " g) ") : /* @__PURE__ */ React.createElement(React.Fragment, null, "TPN calc. weight ", /* @__PURE__ */ React.createElement("span", { className: "num" }, check.dosedG), " g เท่าเดิม "), "ตัวเลข TPN ทุกตัวเท่าเดิม ยังเป็นฉบับเดิม ไม่ต้อง Submit ใหม่"), !check.ok && check.why && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-why", role: "alert", style: { ...small, color: "var(--crit)" } }, check.why), check.ok && measured && Number(measured.w) !== check.wtG && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-measured", style: { ...small, color: "var(--warn-ink)" } }, "หน้า Growth ลงน้ำหนัก DOL ", eDol, " ไว้ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, measured.w), " g และกราฟใช้ค่านั้น — แก้ที่หน้า Growth ด้วย"), !check.far && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-other", style: { fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.5 } }, "ถ้าต้องการให้ TPN คิดจากน้ำหนักใหม่ เปิดใบสั่งใน Calculator แล้ว Submit (เป็นฉบับใหม่)")), error && /* @__PURE__ */ React.createElement("div", { className: "weight-fix-error", role: "alert", style: { ...small, color: "var(--crit)" } }, error), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } }, /* @__PURE__ */ React.createElement("button", { className: "btn", onClick: onClose, disabled: busy }, check.closed ? "ปิด" : "ยกเลิก"), !check.closed && /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: save, disabled: busy || !check.ok }, busy ? "กำลังบันทึก…" : "บันทึกน้ำหนัก")))
+  ));
 }
 function LogDateModal({ patient, dol, entries, onClose, onConfirm }) {
   const today = D_L.todayLocal();

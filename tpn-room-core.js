@@ -36,24 +36,42 @@
   // The wards and beds: a copy of data.js WARDS (this page never loads data.js), written by
   // tools/ward-table.cjs; a blocking check fails when it differs (paediatric-wards, design D1).
   // The sticker's ward, the room's ward groups and the bed sort all read it.
-  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 22039e740daa). ──
+  // ── Ward table: generated from data.js WARDS by tools/ward-table.cjs (digest 9cfd7d6ba3b5). ──
   // Do not edit: change WARDS in data.js, then run `node tools/ward-table.cjs --write` (REFERENCE.md § Adding a ward).
   const WARD_TABLE = {
     "wards": [
       {"key":"NICU","label":"NICU","stickerLabel":"9B2(NICU)"},
       {"key":"SCN","label":"SCN","stickerLabel":"9B1(SCN)"},
-      {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
       {"key":"SK6","label":"สก 6 / IPCCU","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK14B","label":"สก 14 (Ped Surgery)","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK15A","label":"สก 15A","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK15B","label":"สก 15B","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK16A","label":"สก 16A","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK16B","label":"สก 16B","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK17A","label":"สก 17A","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK17B","label":"สก 17B","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK18A","label":"สก 18A","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SK18B","label":"สก 18B","stickerLabel":"","group":"สก","trialOnly":true},
+      {"key":"SKCVT","label":"สก CVT","stickerLabel":"","group":"สก","trialOnly":true},
       {"key":"PICU","label":"PICU","stickerLabel":"","group":"สก","trialOnly":true}
     ],
     "runs": [
-      {"prefix":"NICU","ward":"NICU","rooms":false},
+      {"prefix":"NICU","ward":"NICU","rooms":false,"count":12},
       {"prefix":"iso","ward":"NICU","rooms":true},
-      {"prefix":"SCN","ward":"SCN","rooms":false},
-      {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A"},
-      {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6"},
-      {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU"},
-      {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU"}
+      {"prefix":"SCN","ward":"SCN","rooms":false,"count":30},
+      {"prefix":"SK6","ward":"SK6","rooms":false,"bedLabel":"สก 6","count":40},
+      {"prefix":"IPCCU","ward":"SK6","rooms":false,"bedLabel":"IPCCU","count":40},
+      {"prefix":"SK14B","ward":"SK14B","rooms":false,"bedLabel":"สก 14","count":40},
+      {"prefix":"SK15A","ward":"SK15A","rooms":false,"bedLabel":"สก 15A","count":40},
+      {"prefix":"SK15B","ward":"SK15B","rooms":false,"bedLabel":"สก 15B","count":40},
+      {"prefix":"SK16A","ward":"SK16A","rooms":false,"bedLabel":"สก 16A","count":40},
+      {"prefix":"SK16B","ward":"SK16B","rooms":false,"bedLabel":"สก 16B","count":40},
+      {"prefix":"SK17A","ward":"SK17A","rooms":false,"bedLabel":"สก 17A","count":40},
+      {"prefix":"SK17B","ward":"SK17B","rooms":false,"bedLabel":"สก 17B","count":40},
+      {"prefix":"SK18A","ward":"SK18A","rooms":false,"bedLabel":"สก 18A","count":40},
+      {"prefix":"SK18B","ward":"SK18B","rooms":false,"bedLabel":"สก 18B","count":40},
+      {"prefix":"SKCVT","ward":"SKCVT","rooms":false,"bedLabel":"สก CVT","count":40},
+      {"prefix":"PICU","ward":"PICU","rooms":false,"bedLabel":"PICU","count":40}
     ]
   };
   // ── end of the generated ward table ──

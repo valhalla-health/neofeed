@@ -162,7 +162,9 @@ REQUIRED.forEach(l => setField(l, l === 'Target fluid' ? 130 : l === 'Current we
 eq('nothing left missing', missingText(), '');
 // An order with no TPN is submitted with Step 3's "No TPN" ticked
 // (CR-NO-TPN-TICK, Pp 2026-11-01): a rule of its own, not this gate.
-const tickNoTpn = () => act(() => { container.querySelector('label.no-tpn-chk input').click(); });
+// …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27).
+const tickMilk = () => { const b = container.querySelector('label.milk-check input'); if (b && !b.checked) act(() => { b.click(); }); };
+const tickNoTpn = () => { act(() => { container.querySelector('label.no-tpn-chk input').click(); }); tickMilk(); };
 ok_('…but an order with no TPN waits for "No TPN"', saveButton()?.disabled === true, { disabled: saveButton()?.disabled });
 tickNoTpn();
 ok_('Save is enabled', saveButton()?.disabled === false, { disabled: saveButton()?.disabled });

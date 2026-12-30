@@ -51,6 +51,12 @@ Module._load = function (request) {
   return wrapped;
 };
 
+// On Linux a pipe with no room left refuses writeSync with EAGAIN. Wait for the
+// reader rather than lose the line the runner's compiled-swapped guard looks for.
 process.on('exit', () => {
-  fs.writeSync(1, `[compiled-loader] ${served.size ? `swapped in compiled/{${[...served].join(',')}}.js` : 'no module transformed in this process'}\n`);
+  const line = `[compiled-loader] ${served.size ? `swapped in compiled/{${[...served].join(',')}}.js` : 'no module transformed in this process'}\n`;
+  for (;;) {
+    try { fs.writeSync(1, line); return; } catch (e) { if (e.code !== 'EAGAIN') throw e; }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+  }
 });

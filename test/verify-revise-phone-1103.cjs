@@ -115,6 +115,9 @@ const tickNoTpn = () => {
   const tick = container.querySelector('label.no-tpn-chk input[type=checkbox]');
   if (!tick) throw new Error('no "No TPN" tick');
   act(() => { tick.click(); });
+  // …and with Step 2's "เช็กนมแล้ว" ticked (CR-NO-TPN-MILK-CHECK, Pp 2026-12-27). A submitted order revised has none.
+  const milk = container.querySelector('label.milk-check input');
+  if (milk && !milk.checked) act(() => { milk.click(); });
 };
 
 (async () => {
@@ -160,8 +163,14 @@ const tickNoTpn = () => {
   const oldVersion = (e) => ({ ...e, constantsVersion: '2026-09-18.1', calcInput: { ...e.calcInput, constantsVersion: '2026-09-18.1' } });
   mount({ editEntry: row(oldVersion(bag), { published: '' }), ...rec() });
   eq('nothing typed, but the calculation moved since the save: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
+  // A submitted order stays on the weight it recorded (Pp, 2026-12-30); one from before 2026-09-17 recorded none.
+  mount({ editEntry: row(bag, { published: '' }), ...rec() });
+  const untouched = [noteShown(), submitBtn().disabled];
   mount({ editEntry: row({ ...bag, calcInput: { ...bag.calcInput, tpnWtG: 1500 } }, { published: '' }), ...rec() });
-  eq('nothing typed, but the dosing weight changed: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
+  eq('nothing typed, the order on its own 1,500 g: as an untouched order, nothing to phone about', [[noteShown(), submitBtn().disabled], noteShown()], [untouched, false]);
+  const { tpnWtG, ...noWtCi } = bag.calcInput;
+  mount({ editEntry: row({ ...bag, gir: bag.gir * tpnWtG / 1500, calcInput: noWtCi }, { published: '' }), ...rec() });
+  eq('nothing typed, but the dosing weight changed on an order that recorded none: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
   mount({ editEntry: row(critical, { published: '' }), ...rec() });
   eq('nothing typed, but a critical value is unconfirmed: the line shows', [noteShown(), submitBtn().disabled], [true, false]);
   mount({ editEntry: row(bag, { published: '' }), ...rec() });

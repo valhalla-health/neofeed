@@ -214,6 +214,9 @@ async function sweepDevice(browser, BASE, [name, W, H, largeText], extraCss) {
   };
   try {
     await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    // The Need Entry lock (data.js ENTRY_LOCK, from 2026-12-26) would hold this walk;
+    // verify-entry-lock-1225.cjs tests it.
+    await page.evaluate(() => { window.NEOFEED_DATA.ENTRY_LOCK.from = '9999-12-31'; });
     if (extraCss) await page.addStyleTag({ content: extraCss });
     // Signing in is the first screen swept: on a landscape phone the footer used to take this tap.
     await page.locator('button', { hasText: 'email' }).first().click({ timeout: 5000 });

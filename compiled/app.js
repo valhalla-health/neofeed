@@ -174,6 +174,7 @@ function previousLogEntry(entries, targetDate) {
 const RULE_SET_UNKNOWN_TEXT = "ข้อมูลที่บันทึกไว้ยังอยู่ครบ รีเฟรชหน้าก่อน ถ้ายังขึ้นแบบนี้ ให้สั่ง TPN บนกระดาษแล้วแจ้ง admin";
 function computeAlerts(patient, allEntries) {
   if (!D_A.isOnUnit(patient)) return [];
+  if (D_A.isOlderChild(patient)) return [];
   if (!D_A.ruleSetKnown(patient)) {
     return [{
       id: "rule-set-unknown",
@@ -194,15 +195,18 @@ function computeAlerts(patient, allEntries) {
     const src = isEN ? "ESPGHAN 2022" : "ESPGHAN 2018";
     const route = isEN ? "enteral" : "parenteral";
     const lastDol = D_A.entryDol(patient, last);
+    const lastWt = last.weight || patient?.bw || 1e3;
     const tGir = RT.TARGETS.gir();
-    const tPro = isEN ? T.protein() : T.protein(lastDol);
-    const tKcal = isEN ? T.kcal() : T.kcal(lastDol);
+    const tPro = isEN ? T.protein() : T.protein(lastDol, lastWt, patient?.bw, patient?.ga);
+    const srcPro = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "Thai CPG 2565 · Pp, 2026-12-25" : src;
+    const tKcal = isEN ? T.kcal() : T.kcal(lastDol, lastWt, patient?.bw, patient?.ga);
+    const srcKcal = !isEN && D_A.bornTerm(lastWt, patient?.bw, patient?.ga) ? "ESPGHAN 2021" : src;
     const nA = (v, d = 1) => D_A.displayNum(v, d);
     const girS = D_A.girStatus(last.gir);
     if (girS === "crit") alerts.push({ id: "gir-high", level: "crit", title: "GIR critically high", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — above the ${D_A.GIR_HARD_HI} hard limit; reduce dextrose concentration.`, dol: lastDol, ref: "ESPGHAN 2018" });
     else if (girS === "warn" && !(last.gir < tGir[0] && D_A.girLowExemptByFeeds(last))) alerts.push({ id: "gir-off", level: "warn", title: "GIR off target", body: `Logged GIR ${nA(last.gir, 2)} mg/kg/min — aim ${tGir[0]}–${tGir[1]} mg/kg/min.`, dol: lastDol, ref: "ESPGHAN 2018" });
-    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${src}, ${route}).`, dol: lastDol, ref: src });
-    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${src}, ${route}).`, dol: lastDol, ref: src });
+    if (last.pro < tPro[0] && lastDol > 2) alerts.push({ id: "protein-low", level: "warn", title: "Protein below DOL target", body: `${nA(last.pro, 2)} g/kg/d on DOL ${lastDol} — target ${tPro[0]}–${tPro[1]} g/kg/d (${srcPro}, ${route}).`, dol: lastDol, ref: srcPro });
+    if (last.kcal < tKcal[0] && lastDol > 4) alerts.push({ id: "kcal-low", level: "warn", title: "Energy below growth target", body: `${nA(last.kcal, 1)} kcal/kg/d — target ${tKcal[0]}–${tKcal[1]} kcal/kg/d for DOL ${lastDol} (${srcKcal}, ${route}).`, dol: lastDol, ref: srcKcal });
   }
   const gv = D_A.growthVelocity(patient, entries);
   if (gv.status === "critical" || gv.status === "low") {
@@ -515,7 +519,10 @@ const PATIENT_VIEWS = ["log", "calculator", "fenton", "alerts"];
 function NoPatientCard({ onPick }) {
   return /* @__PURE__ */ React.createElement("div", { className: "card", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "ยังไม่ได้เลือกผู้ป่วย"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", marginBottom: 16, lineHeight: 1.5 } }, "หน้านี้แสดงข้อมูลของผู้ป่วยทีละราย — เลือกผู้ป่วยก่อน"), /* @__PURE__ */ React.createElement("button", { className: "btn primary", onClick: onPick, style: { justifyContent: "center", minWidth: 160 } }, /* @__PURE__ */ React.createElement(Icon, { name: "search", size: 14, color: "#fff" }), " เลือกผู้ป่วย"));
 }
-function RuleSetUnknownCard() {
+function RuleSetUnknownCard({ patient = null }) {
+  if (D_A.isOlderChild(patient)) {
+    return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown older-child-notice", role: "status", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, D_A.OLDER_CHILD_NOTICE.title), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, D_A.OLDER_CHILD_NOTICE.body));
+  }
   return /* @__PURE__ */ React.createElement("div", { className: "card rule-set-unknown", role: "alert", style: { padding: "28px 20px", textAlign: "center", maxWidth: 460, margin: "24px auto" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, fontWeight: 600, color: "var(--ink)", marginBottom: 6 } }, "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "var(--ink-3)", lineHeight: 1.5 } }, RULE_SET_UNKNOWN_TEXT));
 }
 function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
@@ -597,6 +604,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   const [entrySkips, setEntrySkips] = React.useState({});
   const entrySkipFor = (id) => entrySkips[id]?.day === D_A.todayLocal() ? entrySkips[id] : null;
   const entryGapsFor = (p) => !p || entrySkipFor(p.sessionId) || (log[p.sessionId] || []).some((e) => D_A.normalizeDateStr(e.ts) === D_A.todayLocal()) ? [] : D_A.entryLockGaps(patients, log, D_A.patientWard(p));
+  const [weightNudge, setWeightNudge] = React.useState(null);
+  const orderOwedDay = (p) => {
+    if (!p || !D_A.isOnUnit(p)) return null;
+    const today2 = D_A.todayLocal();
+    if (entryGapsFor(p).some((g) => g.sessionId === p.sessionId)) return D_A.addDaysToDateStr(today2, -1);
+    return D_A.entryAskedOf(p, log[p.sessionId], today2) ? today2 : null;
+  };
   const [entryDayJob, setEntryDayJob] = React.useState(null);
   const openEntryDay = (sessionId, date) => {
     setEntryDayJob({ sessionId, date });
@@ -637,7 +651,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       setPrintQueue({
         ...printQueue,
         index: printQueue.index + 1,
-        skipped: [...printQueue.skipped, { item, reason: "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }]
+        skipped: [...printQueue.skipped, { item, reason: D_A.isOlderChild(p) ? D_A.OLDER_CHILD_NOTICE.title : "แอปรุ่นนี้ยังไม่มีชุดเกณฑ์ของผู้ป่วยรายนี้" }]
       });
       return;
     }
@@ -952,11 +966,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         bedHistory: cleanMeasures(p.bedHistory)
       }));
       serverPatientsRef.current = new Map(incoming.map((p) => [p.sessionId, p]));
-      const withDob = incoming.map((p) => {
-        if (p.dob) return p;
-        const dob = D_A.dobFromAdmission(p);
-        return dob ? { ...p, dob } : p;
-      });
+      const withDob = incoming.map(D_A.withDerivedDob);
       const fromServer = withDob.filter((p) => !D_A.isTestSession(p.sessionId));
       setPatients((prev) => [...fromServer, ...prev.filter((p) => D_A.isTestSession(p.sessionId))]);
       setActiveId((prev) => D_A.isTestSession(prev) || data.patients.some((p) => p.sessionId === prev) ? prev : null);
@@ -1268,7 +1278,8 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
   };
   const handleUpdateToGAS = (entryId, expectedLastModified, sent) => {
     const id = active.sessionId;
-    const entry = withEntrySkip(sent, (log[id] || []).find((e) => e.entryId === entryId)?.calcInput?.entryLockSkip);
+    const replaced = (log[id] || []).find((e) => e.entryId === entryId);
+    const entry = withEntrySkip(sent, replaced?.calcInput?.entryLockSkip);
     const ts = entry.ts || D_A.todayLocal();
     const who = user?.email || "";
     const blocked = blockedByUnknownWrite();
@@ -1293,7 +1304,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
             supersededAt: ""
           }
         ]) }));
-        showToast(`สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
+        showToast(D_A.savedSameOrder(replaced, res) ? `อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว` : `สร้างฉบับแก้ไขใหม่สำหรับ DOL ${D_A.entryDol(active, { ...entry, ts })}`);
       } else if (res.ok) {
         setLog((prev) => ({ ...prev, [id]: (prev[id] || []).map((e) => e.entryId === entryId ? { ...e, ...entry, ts, lastModified: res.lastModified, lastModifiedBy: who } : e) }));
         showToast(`อัปเดต DOL ${D_A.entryDol(active, { ...entry, ts })} แล้ว`);
@@ -1302,6 +1313,56 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
     };
     if (isLocalId(id)) return Promise.resolve(apply({ ok: true, lastModified: (/* @__PURE__ */ new Date()).toISOString() }));
     return writeGAS({ action: "updateDailyNutrition", sessionId: id, entryId, expectedLastModified, entry: { ...entry, ts } }).then(apply);
+  };
+  const handleCorrectWeight = async (entry, wtG) => {
+    const id = active.sessionId;
+    const who = user?.email || "";
+    const blocked = blockedByUnknownWrite(true);
+    if (blocked) return blocked;
+    const readOnly = readOnlyRefusal(id, true);
+    if (readOnly) return readOnly;
+    const check = D_A.weightFixCheck(active, entry, wtG);
+    if (!check.ok) return { ok: false, error: check.why || "ใส่ Current weight ก่อน" };
+    const res = isLocalId(id) ? {
+      ok: true,
+      revised: true,
+      entryId: localEntryId("tmp_" + Date.now() + "_" + Math.random().toString(36).slice(2)),
+      lastModified: (/* @__PURE__ */ new Date()).toISOString(),
+      revisionNumber: (Number(entry.revisionNumber) || 1) + 1,
+      weight: check.wtG,
+      tpnWtOverrideG: check.heldG
+    } : await writeGAS({
+      action: "correctCurrentWeight",
+      sessionId: id,
+      entryId: entry.entryId,
+      expectedLastModified: entry.lastModified,
+      curWtG: check.wtG
+    }, { quiet: true });
+    if (res.conflict) {
+      syncFromGAS();
+      return { ok: false, error: `ใบสั่งนี้ถูกแก้จากอีกเครื่อง (${res.current?.lastModifiedBy || "ผู้ใช้อื่น"}) — ปิดแล้วเปิดใหม่อีกครั้ง` };
+    }
+    if (!res.ok) return res;
+    const weight = Number(res.weight) > 0 ? Number(res.weight) : check.wtG;
+    const held = res.tpnWtOverrideG == null ? check.heldG : Number(res.tpnWtOverrideG) || 0;
+    setLog((prev) => ({ ...prev, [id]: D_A.normalizeLogEntries([
+      ...(prev[id] || []).map((e) => e.entryId === entry.entryId ? { ...e, supersededAt: res.lastModified } : e),
+      {
+        ...entry,
+        weight,
+        calcInput: { ...entry.calcInput, curWtG: weight, tpnWtOverrideG: held },
+        entryId: res.entryId,
+        lastModified: res.lastModified,
+        lastModifiedBy: who,
+        published: "",
+        publishedBy: "",
+        revisionNumber: res.revisionNumber,
+        revisionOf: entry.entryId,
+        supersededAt: ""
+      }
+    ]) }));
+    showToast(`แก้ Current weight DOL ${D_A.entryDol(active, entry)} เป็น ${weight} g แล้ว · ใบสั่งฉบับเดิม`);
+    return res;
   };
   const handlePublishToGAS = (entryId, expectedLastModified, { quiet = false } = {}) => {
     const id = active.sessionId;
@@ -1393,7 +1454,13 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         return { ok: true };
       }
     }
-    showToast(entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว");
+    const saved = entry ? "บันทึก I/O ประจำวันแล้ว" : "บันทึกน้ำหนักแล้ว";
+    const owed = weightG != null ? orderOwedDay(patients.find((p) => p.sessionId === id)) : null;
+    if (!owed) showToast(saved);
+    else {
+      const day = owed !== D_A.todayLocal() ? "เมื่อวาน" : "วันนี้";
+      showToast(ordersReadOnly || role === "nurse" ? `${saved} แต่ยังค้างใน Needs entry แจ้งแพทย์ให้ Submit ใบสั่งของ${day}` : `${saved} แต่ยังไม่ได้ลงใบสั่งของ${day} ยังค้างใน Needs entry`, "error");
+    }
     return { ok: true };
   };
   const handleNursingDelete = (record) => {
@@ -1923,7 +1990,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
         syncFromGAS();
       }
     }
-  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), PATIENT_VIEWS.includes(view) && active && !shown && /* @__PURE__ */ React.createElement(RuleSetUnknownCard, null), view === "calculator" && shown && // One form per order: from a saved or back-filled order to a new one, the
+  ), PATIENT_VIEWS.includes(view) && !active && (view !== "calculator" || role === "doctor" || role === "nurse") && /* @__PURE__ */ React.createElement(NoPatientCard, { onPick: () => setPickerOpen(true) }), PATIENT_VIEWS.includes(view) && active && !shown && /* @__PURE__ */ React.createElement(RuleSetUnknownCard, { patient: active }), view === "calculator" && shown && // One form per order: from a saved or back-filled order to a new one, the
   // form is built again, or the new one keeps the other's weight and
   // starts from the order before that day (2026-12-24).
   /* @__PURE__ */ React.createElement(
@@ -1980,7 +2047,40 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       fontSize: 13.5,
       lineHeight: 1.5
     } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "วันจันทร์: วัด Length และ HC ประจำสัปดาห์"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังไม่มี ", missing, " ของสัปดาห์นี้ (วัดล่าสุดเกิน ", D_A.GROWTH_FRESH_DAYS, " วัน) กรอกในช่อง Length กับ HC ของหน้านี้ แล้วกด Save measurement")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { minHeight: 44 }, onClick: () => goTo("log") }, "ไว้ทีหลัง"));
-  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => handleWeightUpdate(active.sessionId, weights), onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
+  })(), weightNudge?.id === activeId && weightNudge.day === D_A.todayLocal() && orderOwedDay(active) && (() => {
+    const day = orderOwedDay(active), yesterday = day !== D_A.todayLocal();
+    return /* @__PURE__ */ React.createElement("div", { className: "weight-only-nudge", role: "status", style: {
+      padding: "12px 14px",
+      background: "var(--warn-bg)",
+      border: "1px solid var(--warn-line)",
+      borderRadius: 10,
+      marginBottom: 12,
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      flexWrap: "wrap",
+      color: "var(--warn-ink)",
+      fontSize: 13.5,
+      lineHeight: 1.5
+    } }, /* @__PURE__ */ React.createElement("span", { style: { flex: "1 1 220px" } }, /* @__PURE__ */ React.createElement("strong", null, "บันทึกแล้ว แต่ยังไม่ได้ลงใบสั่งของ", yesterday ? "เมื่อวาน" : "วันนี้"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12.5 } }, "ยังค้างใน Needs entry ", ordersReadOnly || role === "nurse" ? "แจ้งแพทย์ให้เช็กนมและสารน้ำ แล้วให้แพทย์กด Submit" : "เช็กนมและสารน้ำที่ Calculator แล้วกด Submit")), !(ordersReadOnly || role === "nurse") && /* @__PURE__ */ React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "btn primary",
+        style: { minHeight: 44 },
+        onClick: () => yesterday ? openEntryDay(activeId, day) : startAddToday()
+      },
+      "ไปลงใบสั่ง"
+    ));
+  })(), /* @__PURE__ */ React.createElement(FentonChart, { patient: active, entries: log[activeId] || [], currentDol: dol, onUpdate: (weights) => {
+    const id = active.sessionId;
+    const sent = handleWeightUpdate(id, weights);
+    setWeightNudge(null);
+    if (sent !== false) sent.then((res) => {
+      if (res && res.ok) setWeightNudge({ id, day: D_A.todayLocal() });
+    });
+    return sent;
+  }, onPrint: () => window.print() }), /* @__PURE__ */ React.createElement(GrowthPrintSheet, { patient: active, entries: log[activeId] || [], currentDol: dol })), view === "log" && shown && /* @__PURE__ */ React.createElement(
     DailyLog,
     {
       patient: active,
@@ -1989,6 +2089,7 @@ function App({ notice = null, onSessionEnd, onNoticeSeen } = {}) {
       onAddToday: ordersReadOnly ? void 0 : startAddToday,
       onEditEntry: startEditEntry,
       onDeleteEntry: role === "admin" ? handleDeleteEntry : void 0,
+      onCorrectWeight: role === "doctor" || role === "admin" ? handleCorrectWeight : void 0,
       nursing: nursingLive ? nursing[activeId] || [] : null,
       onSaveNursing: handleNursingSave,
       onDeleteNursing: role === "admin" ? handleNursingDelete : void 0
@@ -2347,7 +2448,29 @@ function fmtGA(ga) {
 function RailItem({ icon, label, active, count, crit, warn, onClick }) {
   return /* @__PURE__ */ React.createElement("div", { className: `rail-item ${active ? "active" : ""} ${crit ? "crit" : warn ? "warn" : ""}`, onClick }, /* @__PURE__ */ React.createElement(Icon, { name: icon, size: 15 }), /* @__PURE__ */ React.createElement("span", null, label), count && /* @__PURE__ */ React.createElement("span", { className: "count" }, count));
 }
+function OlderChildStrip({ patient, onEdit, open, onToggle }) {
+  const bedText = D_A.bedLabelOf(patient.currentBed) || (D_A.isParked(patient) ? "รอเตียง" : "—");
+  const age = D_A.ageLabel(patient.dob, D_A.todayLocal()) || "—";
+  const kg = D_A.kgLabel(patient.bw);
+  const sex = patient.sex === "boys" ? "Male" : patient.sex === "girls" ? "Female" : "—";
+  const start = (patient.weights || [])[0] || {};
+  return /* @__PURE__ */ React.createElement("div", { className: `patient-head older-child-head${open ? " open" : ""}` }, /* @__PURE__ */ React.createElement(
+    "button",
+    {
+      type: "button",
+      className: "ps-compact",
+      onClick: onToggle || void 0,
+      "aria-expanded": open,
+      "aria-controls": "patient-strip-full",
+      "aria-label": open ? "ย่อข้อมูลผู้ป่วย" : "ขยายข้อมูลผู้ป่วย"
+    },
+    /* @__PURE__ */ React.createElement("span", { className: "psc-name" }, D_A.patientName(patient) || "—"),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-meta" }, /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-age" }, age), /* @__PURE__ */ React.createElement("span", { className: "psc-sep" }, "·"), /* @__PURE__ */ React.createElement("span", { className: "num psc-wt" }, kg, " kg")),
+    /* @__PURE__ */ React.createElement("span", { className: "psc-toggle", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement(Icon, { name: open ? "chevronUp" : "chevronDown", size: 18, stroke: 2.2 }))
+  ), /* @__PURE__ */ React.createElement("div", { className: "patient-strip", id: "patient-strip-full" }, /* @__PURE__ */ React.createElement("div", { className: "lead" }, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Active session"), /* @__PURE__ */ React.createElement("div", { className: "pid" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "id" }, D_A.patientName(patient) || "—"), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Bed ", /* @__PURE__ */ React.createElement("span", { className: "num" }, bedText)), /* @__PURE__ */ React.createElement("div", { className: "bed" }, "Admit ", fmtDate(patient.admissionDate)), onEdit && /* @__PURE__ */ React.createElement("button", { className: "btn sm", style: { marginTop: 6, fontSize: 11 }, onClick: onEdit }, /* @__PURE__ */ React.createElement(Icon, { name: "edit", size: 11 }), " Edit session")))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Age"), /* @__PURE__ */ React.createElement("div", { className: "val num", style: { color: "var(--brand-2)" } }, age), /* @__PURE__ */ React.createElement("div", { className: "sub" }, sex)), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Weight at start"), /* @__PURE__ */ React.createElement("div", { className: "val num" }, kg, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "var(--ink-3)", marginLeft: 3 } }, "kg")), start.l || start.hc ? /* @__PURE__ */ React.createElement("div", { className: "sub" }, [start.l ? `Height ${start.l} cm` : "", start.hc ? `HC ${start.hc} cm` : ""].filter(Boolean).join(" · ")) : null), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Date of birth"), /* @__PURE__ */ React.createElement("div", { className: "val num" }, fmtDate(patient.dob))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "lbl" }, "Diagnosis"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement("div", { className: "val", style: { fontSize: 13, lineHeight: 1.3, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" } }, patient.diagnosis), /* @__PURE__ */ React.createElement("span", { className: "chip chip-unit" + (D_A.isOnUnit(patient) ? " ok" : ""), style: { fontSize: 11 } }, /* @__PURE__ */ React.createElement("span", { className: "d" }), D_A.patientStatus(patient))))));
+}
 function PatientStrip({ patient, entries, onSwitch, currentDol, onEdit, open = false, onToggle = null }) {
+  if (D_A.isOlderChild(patient)) return /* @__PURE__ */ React.createElement(OlderChildStrip, { patient, onEdit, open, onToggle });
   const last = D_A.currentWeight(patient, entries);
   const currentW = last?.w ?? patient.bw;
   const displayDol = currentDol;
@@ -2829,7 +2952,7 @@ function buildCensus(patients, log, today) {
     if (D_A.hasLogOnDate(entries, today)) {
       w.logged++;
       w.who.logged.push(item);
-    } else if (D_A.needsEntryOn(entries, today)) {
+    } else if (D_A.entryAskedOf(p, entries, today)) {
       w.needs++;
       w.who.needs.push(item);
       if (draft) w.draft++;
@@ -3202,6 +3325,106 @@ function BottomNav({ view, setView, alertCount, alertLevel, logCount, role }) {
     /* @__PURE__ */ React.createElement("span", null, t.label)
   )));
 }
+const PN_DRUG_FILTER_GUIDE = [
+  {
+    icon: "drop",
+    title: "Glycophos® กับ calcium",
+    badge: "ESPGHAN 2018 R 14.15",
+    cols: ["เรื่อง", "สรุป"],
+    rows: [
+      ["Ca กับ P ยังตกตะกอนไหม", "ที่ความเข้มข้นที่ใช้จริงแทบไม่ตก ESPGHAN แนะนำให้ใช้ organic phosphate กันตะกอน"],
+      ["ถุงที่ต้องดูให้ดี", "ถุงที่ amino acid ต่ำ หรือ Ca กับ P สูงมาก งานวิจัยที่มีทดสอบแค่ในห้องแล็บ ยังต้องส่องดูตะกอนและใช้ filter"],
+      ["กันยาตกตะกอนได้ไหม", "ไม่ได้ ยาหลายตัวตกตะกอนเพราะ pH ส่วน ceftriaxone จับกับ Ca โดยตรง"]
+    ]
+  },
+  {
+    icon: "info",
+    title: "ยาที่ต้องระวังเมื่อได้ PN",
+    badge: "CPG 2565 · MHRA · ANMF · review 2024",
+    cols: ["ยา", "ทำอย่างไร"],
+    rows: [
+      ["Ceftriaxone อายุไม่เกิน 28 วัน", "ห้ามให้ถ้าได้หรือกำลังจะได้ Ca ทางหลอดเลือด รวมถึง PN ถึงให้คนละเส้นก็ห้าม ถ้ามีข้อใดข้อหนึ่งคือ ตัวเหลือง, albumin ต่ำ หรือ acidosis ก็ห้ามให้ ส่วน preterm ห้ามให้จนถึง corrected age 41 สัปดาห์ ถึงไม่ได้ Ca ก็ห้าม ให้เลือกยาอื่นแทน", "crit"],
+      ["Ceftriaxone อายุเกิน 28 วัน", "ถ้าเป็น preterm ต้องพ้น corrected age 41 สัปดาห์ด้วย ถ้ามียาอื่นให้ใช้ยาอื่นก่อน ห้ามผสมหรือให้ร่วมสายพร้อมกับ PN ที่มี Ca ให้ทีละอย่างต่อกันได้ถ้า flush คั่น ถ้าหยุด PN ไม่ได้และไม่มียาอื่น ให้คนละเส้นคนละตำแหน่งเท่านั้น", "warn"],
+      ["Ampicillin, furosemide", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65) ถึงผลทดสอบในห้องแล็บจะไม่ตรงกัน", "crit"],
+      ["Ampicillin แบบ push", "ถ้าใช้สายเดียวกับ PN แม้จะให้แบบ push ก็ต้องหยุด PN และ lipid ก่อน แล้ว flush NSS ทั้งก่อนและหลังให้ยา เพราะ ampicillin เข้ากับ NSS ได้ แต่เข้ากับ glucose, amino acid และ lipid ไม่ได้ ส่วน ANMF ให้ drip 30 นาที", "warn"],
+      ["Acyclovir, phenobarbital, amiodarone, rifampicin", "เข้ากับ PN ไม่ได้ ห้ามให้ร่วมสาย", "crit"],
+      ["Phenytoin, sodium bicarbonate", "ห้ามให้ร่วมกับ PN (CPG 2565 น. 65)", "crit"],
+      ["Fosphenytoin, aminophylline", "แต่ละงานวิจัยได้ผลไม่ตรงกัน ขึ้นกับความเข้มข้นและสูตร PN ให้เลี่ยงไว้ก่อน", "warn"],
+      ["Morphine, fentanyl, dopamine, cefotaxime, vancomycin", "เข้ากันได้ในสูตรที่ทดสอบ แต่สูตรอื่นอาจให้ผลต่างกัน ถามห้องยาก่อน", "ok"]
+    ]
+  },
+  {
+    icon: "info",
+    title: "ถ้าจำเป็นต้องให้ยาตอนได้ PN ให้เลือกตามลำดับนี้",
+    badge: "เรียบเรียงจาก ESPGHAN 2018 · ASPEN",
+    cols: ["ลำดับ", "ทำอย่างไร"],
+    rows: [
+      ["หลัก", "ถ้าไม่มีข้อมูลว่ายาเข้ากันได้ ให้เลี่ยงการผสมยากับ PN ในสาย (ESPGHAN R 14.18)"],
+      ["1. แยกเส้น", "ให้ยาคนละเส้นหรือคนละ lumen กับ PN"],
+      ["2. เปลี่ยนยา", "เลือกยาที่เข้ากับ PN ได้"],
+      ["3. สายเดียว ยาเข้ากันได้", "ต่อยาที่ Y-site ก่อนถึง filter และ flush ทั้งก่อนและหลังให้ยา"],
+      ["4. สายเดียว ยาเข้ากันไม่ได้", "หยุด PN และ lipid → flush ด้วยสารที่เข้าได้ทั้งกับ PN และยา → ให้ยา → flush อีกครั้ง → เริ่ม PN ต่อ"],
+      ["ระวังในข้อ 4", "ระวังน้ำตาลต่ำตอนหยุด PN ให้ flush ช้า ๆ ไม่งั้น PN ที่ค้างในสายจะเข้าตัวเด็กเป็น bolus นับปริมาตร flush รวมใน intake ด้วย", "warn"],
+      ["Ceftriaxone", "Ceftriaxone ไม่ใช้ลำดับนี้ ทารกอายุไม่เกิน 28 วันที่ได้ PN หรือ Ca และ preterm ที่ยังไม่พ้น corrected age 41 สัปดาห์ ห้ามให้ แม้จะแยกเส้นแล้วก็ตาม ให้เปลี่ยนยา ถ้าอายุเกิน 28 วันให้ดูตารางยา แยกแค่ lumen ไม่พอ", "crit"]
+    ]
+  },
+  {
+    icon: "drop",
+    title: "วิธีต่อ filter และเรียงสายจนถึงตัวเด็ก",
+    badge: "ESPGHAN 2018 R 11.5 · ASPEN 2022",
+    cols: ["แบบ", "ลำดับ"],
+    rows: [
+      ["A: 2 filter", "PN ที่ไม่มี lipid ผ่าน 0.2 µm ส่วน lipid ผ่าน 1.2 µm แล้วมารวมกันที่ Y ใกล้ตัวเด็ก แต่ตะกอนที่เกิดหลัง Y ไม่มี filter ดัก"],
+      ["B: filter เดียว", "PN กับ lipid รวมกันที่ Y → 1.2 µm → เด็ก แบบนี้ดักตะกอนที่เกิดหลัง Y ได้ แต่ 1.2 µm กันแบคทีเรียไม่ได้"],
+      ["Lipid กับ 0.2 µm", "ห้ามให้ lipid หรือ PN แบบ 3-in-1 ผ่าน 0.2 µm", "crit"],
+      ["Lipid ร่วมสายกับ PN", "ต้องมีข้อมูลว่าเข้ากับ PN สูตรนั้นได้ ถ้าไม่มีให้แยกเส้น (R 14.17)", "warn"]
+    ]
+  },
+  {
+    icon: "info",
+    title: "เปลี่ยน filter และแก้ filter ตัน",
+    badge: "ESPGHAN 2018 · ASPEN 2022 · INS 2021",
+    cols: ["เรื่อง", "ทำอย่างไร"],
+    rows: [
+      ["1.2 µm", "เปลี่ยนอย่างน้อยทุก 24 ชม. ถ้า lipid แยกเส้น INS 2021 ให้เปลี่ยน filter ทุก 12 ชม."],
+      ["0.2 µm", "ใช้ได้ถึง 96 ชม. เฉพาะเมื่อใช้รุ่นที่กัก endotoxin ได้ และ PN คงตัว ส่วน ASPEN ให้เปลี่ยนพร้อมถุงและสายใหม่ทุกครั้ง"],
+      ["Filter ตัน", "หยุด PN ก่อน แล้วส่องดูถุงและสาย ถ้าเห็นตะกอนหรือ lipid แยกชั้น ห้ามใช้ถุงนั้นต่อและแจ้งห้องยา ถ้าไม่เห็นค่อยเปลี่ยน filter อันใหม่ แต่ยังต้องแจ้งห้องยา ถ้าตันซ้ำให้เลิกใช้ถุงนั้น ระวังน้ำตาลต่ำตอนหยุด ห้ามถอด filter แล้วปล่อยให้ PN ไหลต่อ", "crit"],
+      ["เลือกรุ่น", "ดูขนาดรู เลือกรุ่นที่ priming volume น้อย ไล่อากาศได้ และคู่มือบอกว่าใช้กับ lipid ได้ ยังไม่เจองานวิจัยที่เทียบยี่ห้อกันโดยตรง"]
+    ]
+  }
+];
+const PN_DRUG_FILTER_SOURCES = [
+  ["ESPGHAN 2018 Complications", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Complications.pdf"],
+  ["ESPGHAN 2018 Organisational aspects", "https://www.espen.org/files/ESPEN-Guidelines/Pediatrics/ESPGHAN_ESPEN_ESPR-guidelines-on-pediatric-parenteral-nutrition-Organisational-aspects.pdf"],
+  ["ASPEN filter 2022", "https://nutritioncare.org/wp-content/uploads/2025/01/Filter-Shortage-Considerations-2022.pdf"],
+  ["Filter: สรุป ASPEN และ INS 2021", "https://dig.pharmacy.uic.edu/faqs/2021-2/august-2021-faqs/what-are-current-recommendations-for-filtering-parenteral-nutrition-pn-admixtures"],
+  ["MHRA ceftriaxone กับ Ca", "https://www.gov.uk/drug-safety-update/ceftriaxone-rocephin-incompatible-with-solutions-containing-calcium"],
+  ["Review ยากับ PN 2024", "https://pmc.ncbi.nlm.nih.gov/articles/PMC10892144/"],
+  ["ANMF ampicillin 2021", "https://www.anmfonline.org/wp-content/uploads/2023/05/Ampicillin_ANMFv3.0_20211014.pdf"],
+  ["Wang 2020 Ca กับ glycerophosphate", "https://pubmed.ncbi.nlm.nih.gov/32199865/"],
+  ["วิทยานิพนธ์จุฬาฯ 2559 Ca กับ glycerophosphate", "https://digital.car.chula.ac.th/chulaetd/50993"]
+];
+function PnDrugFilterGuide() {
+  const ink = { crit: "var(--crit-ink)", warn: "var(--warn-ink)", ok: "var(--ok)" };
+  return /* @__PURE__ */ React.createElement("div", { className: "guidelines-grid" }, PN_DRUG_FILTER_GUIDE.map((t) => /* @__PURE__ */ React.createElement("div", { className: "card", key: t.title, style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h", style: { flexWrap: "wrap" } }, /* @__PURE__ */ React.createElement(Icon, { name: t.icon, size: 14, color: "var(--brand)" }), t.title, /* @__PURE__ */ React.createElement("span", { style: {
+    fontSize: 10,
+    padding: "1px 7px",
+    borderRadius: 999,
+    background: "var(--brand-bg)",
+    color: "var(--brand-2)",
+    fontWeight: 600
+  } }, t.badge)), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement("table", { className: "tbl", style: { tableLayout: "fixed", fontSize: 13.5, lineHeight: 1.55 } }, /* @__PURE__ */ React.createElement("colgroup", null, /* @__PURE__ */ React.createElement("col", { style: { width: "38%" } }), /* @__PURE__ */ React.createElement("col", null)), /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", null, t.cols.map((c) => /* @__PURE__ */ React.createElement("th", { key: c, scope: "col" }, c)))), /* @__PURE__ */ React.createElement("tbody", null, t.rows.map(([name, body, level]) => /* @__PURE__ */ React.createElement("tr", { key: name }, /* @__PURE__ */ React.createElement("th", { scope: "row", style: {
+    fontWeight: 600,
+    fontSize: 13.5,
+    textTransform: "none",
+    letterSpacing: 0,
+    background: "transparent",
+    verticalAlign: "top",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    color: ink[level] || "var(--ink)"
+  } }, name), /* @__PURE__ */ React.createElement("td", { style: { verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere" } }, body)))))))), /* @__PURE__ */ React.createElement("div", { style: { gridColumn: "1 / -1", fontSize: 12, color: "var(--ink-3)", lineHeight: 1.7 } }, "สรุปไว้อ่านประกอบ ยังไม่ใช่ protocol ของหน่วย ก่อนให้ยาร่วมกับ PN ให้ห้องยาเช็กกับสูตรที่ใช้จริงทุกครั้ง", /* @__PURE__ */ React.createElement("div", null, "แหล่งข้อมูล: CPG 2565 น. 51, 65", PN_DRUG_FILTER_SOURCES.map(([label, url]) => /* @__PURE__ */ React.createElement(React.Fragment, { key: url }, " · ", /* @__PURE__ */ React.createElement("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label))))));
+}
 function GuidelinesPanel() {
   const G = D_A.ESPGHAN_TARGETS;
   const [tab, setTab] = React.useState("pn");
@@ -3254,7 +3477,7 @@ function GuidelinesPanel() {
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "page-head" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h1", null, "Clinical Guidelines"), /* @__PURE__ */ React.createElement("div", { className: "sub" }, "ESPGHAN/ESPEN/ESPR/CSPEN 2018 (PN) · ESPGHAN CoN 2022 (EN) · WHO 2023 · Fenton 2025")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", textAlign: "right" } }, "Quick reference for bedside use", /* @__PURE__ */ React.createElement("br", null), /* @__PURE__ */ React.createElement("span", { style: { color: "var(--brand)" } }, "Not a substitute for clinical judgment"))), /* @__PURE__ */ React.createElement(
     Seg,
     {
-      tabs: [["pn", "PN (ESPGHAN 2018)"], ["en", "EN (ESPGHAN 2022)"], ["who", "WHO 2023"]],
+      tabs: [["pn", "PN (ESPGHAN 2018)"], ["en", "EN (ESPGHAN 2022)"], ["who", "WHO 2023"], ["drug", "ยา + Filter"]],
       active: tab,
       onChange: setTab
     }
@@ -3276,7 +3499,18 @@ function GuidelinesPanel() {
       note: "Needs non-protein energy ≥65 kcal/kg to utilise AA",
       highlight: true
     }
-  ), /* @__PURE__ */ React.createElement(RangeRow, { label: `Above ${n(AA.day2plus.range[1])} g/kg`, min: "—", max: "—", unit: "", note: AA.above35 }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Term stable", ...span(PN.aa.term.range), unit: "g/kg/day" }), /* @__PURE__ */ React.createElement(SectionHead, null, "Specific AAs"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Cysteine", min: "50", max: "75", unit: "mg/kg/day", note: "Conditionally essential — add to preterm PN" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Glutamine", min: "—", max: "—", unit: "", note: "Do NOT supplement ≤2 yr (LOE 1++, RG A)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Arginine", min: "—", max: "—", unit: "", note: "May use for NEC prevention (LOE 1-, RG B)" }))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Glucose Infusion Rate (GIR)"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (preterm)", min: G.pn.gir.preterm.start[0], max: G.pn.gir.preterm.start[1], unit: "mg/kg/min", highlight: true }), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement(RangeRow, { label: `Above ${n(AA.day2plus.range[1])} g/kg`, min: "—", max: "—", unit: "", note: AA.above35 }), /* @__PURE__ */ React.createElement(
+    RangeRow,
+    {
+      label: "Term stable",
+      ...span(PN.aa.term.range),
+      unit: "g/kg/day",
+      note: `Amino acid alone; the Protein tile counts TPN + feed, ${D_A.TPN_TARGETS.protein(2, 3e3).join("–")} from DOL 2`
+    }
+  ), /* @__PURE__ */ React.createElement(SectionHead, null, "NeoFeed's DOL 1 bands · early acute, ESPGHAN 2021"), [["Preterm", D_A.EARLY_ACUTE.preterm], ["Term", D_A.EARLY_ACUTE.term]].flatMap(([who, b]) => [
+    /* @__PURE__ */ React.createElement(RangeRow, { key: who + "p", label: `${who}, protein`, ...span(b.protein), unit: "g/kg/day" }),
+    /* @__PURE__ */ React.createElement(RangeRow, { key: who + "k", label: `${who}, energy (DOL 1–2)`, ...span(b.kcal), unit: "kcal/kg/day" })
+  ]), /* @__PURE__ */ React.createElement(SectionHead, null, "Specific AAs"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Cysteine", min: "50", max: "75", unit: "mg/kg/day", note: "Conditionally essential — add to preterm PN" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Glutamine", min: "—", max: "—", unit: "", note: "Do NOT supplement ≤2 yr (LOE 1++, RG A)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Arginine", min: "—", max: "—", unit: "", note: "May use for NEC prevention (LOE 1-, RG B)" }))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Glucose Infusion Rate (GIR)"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (preterm)", min: G.pn.gir.preterm.start[0], max: G.pn.gir.preterm.start[1], unit: "mg/kg/min", highlight: true }), /* @__PURE__ */ React.createElement(
     RangeRow,
     {
       label: "Target (preterm)",
@@ -3295,7 +3529,7 @@ function GuidelinesPanel() {
       unit: "mg/kg/min",
       note: `>${G.pn.gir.preterm.max} → ↑lipogenesis, ↑TG, ↑CO₂, ventilator weaning difficulty`
     }
-  ), /* @__PURE__ */ React.createElement(RangeRow, { label: "Advance", min: "+1", max: `+${G.pn.gir.preterm.step}`, unit: "mg/kg/min per day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Term start", min: G.pn.gir.term.start[0], max: G.pn.gir.term.start[1], unit: "mg/kg/min" }), /* @__PURE__ */ React.createElement(SectionHead, null, "Hyperglycemia management"), /* @__PURE__ */ React.createElement(Rule, { level: "warn", title: `BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`, body: "Reduce GIR first (step down 1–2 mg/kg/min)" }), /* @__PURE__ */ React.createElement(Rule, { level: "crit", title: `BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`, body: `Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised` }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 8 } }, "Peripheral IV: max dextrose ", /* @__PURE__ */ React.createElement("strong", null, G.pn.gir.peripheralMaxDex, "%")))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Lipid Emulsion"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (Day 1–2)", min: n(LIP.start), max: n(D_A.TPN_TARGETS.lipid(1)[1]), unit: "g/kg/day", highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Advance", min: "+0.5", max: `+${n(LIP.step)}`, unit: "g/kg/day per day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Max", min: "—", max: n(LIP.max), unit: "g/kg/day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "TG threshold", min: "—", max: n(LIP.tgCutoff), unit: "mg/dL → reduce ILE" }), /* @__PURE__ */ React.createElement("div", { style: {
+  ), /* @__PURE__ */ React.createElement(RangeRow, { label: "Advance", min: "+1", max: `+${G.pn.gir.preterm.step}`, unit: "mg/kg/min per day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Term start", min: G.pn.gir.term.start[0], max: G.pn.gir.term.start[1], unit: "mg/kg/min" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Term target", min: G.pn.gir.term.target[0], max: G.pn.gir.term.target[1], unit: "mg/kg/min" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "NeoFeed's DOL 1 target, preterm", ...span(D_A.EARLY_ACUTE.preterm.gir), unit: "mg/kg/min", note: "Early acute, ESPGHAN 2021" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "NeoFeed's DOL 1 target, term", ...span(D_A.EARLY_ACUTE.term.gir), unit: "mg/kg/min", note: "Early acute, ESPGHAN 2021" }), /* @__PURE__ */ React.createElement(SectionHead, null, "Hyperglycemia management"), /* @__PURE__ */ React.createElement(Rule, { level: "warn", title: `BG >${G.pn.gir.hyperglycemia.threshold1} mg/dL`, body: "Reduce GIR first (step down 1–2 mg/kg/min)" }), /* @__PURE__ */ React.createElement(Rule, { level: "crit", title: `BG >${G.pn.gir.hyperglycemia.threshold2} mg/dL persistent`, body: `Insulin ${G.pn.gir.hyperglycemia.insulin.split(" (")[0]} — only after GIR minimised` }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "var(--ink-3)", marginTop: 8 } }, "Peripheral IV: max dextrose ", /* @__PURE__ */ React.createElement("strong", null, G.pn.gir.peripheralMaxDex, "%")))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Lipid Emulsion"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(RangeRow, { label: "Start (Day 1–2)", min: n(LIP.start), max: n(D_A.TPN_TARGETS.lipid(1)[1]), unit: "g/kg/day", highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Advance", min: "+0.5", max: `+${n(LIP.step)}`, unit: "g/kg/day per day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Max", min: "—", max: n(LIP.max), unit: "g/kg/day" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "TG threshold", min: "—", max: n(LIP.tgCutoff), unit: "mg/dL → reduce ILE" }), /* @__PURE__ */ React.createElement("div", { style: {
     marginTop: 10,
     padding: "8px 10px",
     background: "var(--brand-bg)",
@@ -3308,7 +3542,7 @@ function GuidelinesPanel() {
     background: "var(--bg-2)",
     borderRadius: 6,
     fontSize: 11.5
-  } }, "20% ILE = ", /* @__PURE__ */ React.createElement("strong", { className: "mono" }, n(LIP.kcalPerMl_20pct), " kcal/mL"), " · 1 g fat = ", n(1 / D_A.KCMH_STOCK.smof20.gPerMl), " mL SMOF 20%"))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Ca · P · Mg (PN)", /* @__PURE__ */ React.createElement(Badge, null, "Mihatsch 2018")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(SectionHead, null, "First days, preterm (DOL 1–", FD, ")"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Growing preterm (DOL ", FD + 1, "+)"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(FD + 1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(FD + 1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(FD + 1))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Term (born ≥37 wk, >1,500 g)"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1, 3e3))} mg/kg` }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1, 3e3))} mg/kg` }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1, 3e3))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Ca:P ratio"), /* @__PURE__ */ React.createElement(RangeRow, { label: `Molar (PN), DOL 1–${FD}`, ...span(EL.caP_molar.firstDays), unit: `:1 — stable growth: around ${n(EL.caP_molar.growingOptimum)}:1`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: `Mass, preterm DOL 1–${FD}`, ...span(EL.caP_mass.firstDays), unit: ":1 (Ca g / P g)", highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: `Mass, preterm DOL ${FD + 1}+`, ...span(EL.caP_mass.growing), unit: ":1 (Ca g / P g)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mass, term", ...span(EL.caP_mass.term), unit: ":1 (Ca g / P g)" }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 11, color: "var(--ink-3)" } }, "Use ", /* @__PURE__ */ React.createElement("strong", null, "Glycophos®"), " (organic P) — avoids CaPO₄ precipitation. 1 mL = ", n(D_A.KCMH_STOCK.glycophos.pMgPerMl / D_A.EN_MG_PER_MMOL.p), " mmol P + ", n(D_A.KCMH_STOCK.glycophos.naMeqPerMl), " mmol Na."))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Fluid targets (mL/kg/day) by DOL + birth weight", /* @__PURE__ */ React.createElement(Badge, null, "Jochum 2018")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(
+  } }, "20% ILE = ", /* @__PURE__ */ React.createElement("strong", { className: "mono" }, n(LIP.kcalPerMl_20pct), " kcal/mL"), " · 1 g fat = ", n(1 / D_A.KCMH_STOCK.smof20.gPerMl), " mL SMOF 20%"))), /* @__PURE__ */ React.createElement("div", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Ca · P · Mg (PN)", /* @__PURE__ */ React.createElement(Badge, null, "Mihatsch 2018")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(SectionHead, null, "First days, preterm (DOL 1–", FD, ")"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.dol1), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Growing preterm (DOL ", FD + 1, "+)"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(FD + 1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(FD + 1))} mg/kg`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.growing), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(FD + 1))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Term (born ≥37 wk, >1,500 g)"), /* @__PURE__ */ React.createElement(RangeRow, { label: "Ca", ...span(EL.ca.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.ca(1, 3e3))} mg/kg` }), /* @__PURE__ */ React.createElement(RangeRow, { label: "P", ...span(EL.p.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.p(1, 3e3))} mg/kg` }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mg", ...span(EL.mg.term), unit: `mmol/kg/day = ${rng(D_A.TPN_TARGETS.mg(1, 3e3))} mg elemental Mg/kg` }), /* @__PURE__ */ React.createElement(SectionHead, null, "Ca:P ratio"), /* @__PURE__ */ React.createElement(RangeRow, { label: `Molar (PN), DOL 1–${FD}`, ...span(EL.caP_molar.firstDays), unit: `:1 — stable growth: around ${n(EL.caP_molar.growingOptimum)}:1`, highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: `Mass, preterm DOL 1–${FD}`, ...span(EL.caP_mass.firstDays), unit: ":1 (Ca g / P g)", highlight: true }), /* @__PURE__ */ React.createElement(RangeRow, { label: `Mass, preterm DOL ${FD + 1}+`, ...span(EL.caP_mass.growing), unit: ":1 (Ca g / P g)" }), /* @__PURE__ */ React.createElement(RangeRow, { label: "Mass, term", ...span(EL.caP_mass.term), unit: ":1 (Ca g / P g)" }), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 11, color: "var(--ink-3)" } }, "Use ", /* @__PURE__ */ React.createElement("strong", null, "Glycophos®"), " (organic P) — avoids CaPO₄ precipitation. 1 mL = ", n(D_A.KCMH_STOCK.glycophos.pMgPerMl / D_A.EN_MG_PER_MMOL.p), " mmol P + ", n(D_A.KCMH_STOCK.glycophos.naMeqPerMl), " mmol Na."))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Fluid targets (mL/kg/day) by DOL + birth weight", /* @__PURE__ */ React.createElement(Badge, null, "Fanaroff · Thai CPG 2565")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(
     PhaseTable,
     {
       cols: ["Birth weight", "DOL 1–2", "DOL 3–7", "DOL 8+"],
@@ -3318,6 +3552,19 @@ function GuidelinesPanel() {
         ["1001–1500g", PN.fluid.from1001to1500],
         [">1500g", PN.fluid.over1500]
       ].map(([label, t]) => [label, ...["d1to2", "d3to7", "d8plus"].map((d) => rng(t[d]))])
+    }
+  ), /* @__PURE__ */ React.createElement("div", { style: { margin: "6px 0 14px", fontSize: 11, color: "var(--ink-3)" } }, "Fanaroff: the default plan in Step 1 starts at the lower end."), /* @__PURE__ */ React.createElement(
+    PhaseTable,
+    {
+      cols: ["Trend graph band", "DOL 1", "DOL 2", "DOL 3", "DOL 4", "DOL 5", "DOL 6–7", "DOL 8+"],
+      rows: [
+        ["<750g", 700, 26],
+        ["750–999g", 900, 27],
+        ["1000g", 1e3, 27],
+        ["1001–1500g", 1200, 29],
+        [">1500g preterm", 2e3, 34],
+        ["Term", 3e3, 38]
+      ].map(([label, g, ga]) => [label, ...[1, 2, 3, 4, 5, 6, 8].map((d) => rng(D_A.TARGETS.fluidBand(d, g, g, ga)))])
     }
   ), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 8, fontSize: 11, color: "var(--ink-3)" } }, "ELBW in humidified incubator (80–90%): IWL ≈30 mL/kg/day. Open warmer: IWL up to 120 mL/kg/day. Target UO 1–3 mL/kg/hr."))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "drop", size: 14, color: "var(--brand)" }), "Electrolytes (mmol/kg/day) by phase", /* @__PURE__ */ React.createElement(Badge, null, "Jochum 2018")), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(
     PhaseTable,
@@ -3374,7 +3621,7 @@ function GuidelinesPanel() {
     borderRadius: 8,
     fontSize: 12,
     color: "var(--ink-2)"
-  } }, /* @__PURE__ */ React.createElement("strong", null, "Growth targets (ESPGHAN 2022):"), " Weight ≥", rng(EN.growth.weight), " g/kg/day · Length ≥", n(EN.growth.length), " cm/wk · HC ≥", n(EN.growth.hc), " cm/wk")))), tab === "who" && /* @__PURE__ */ React.createElement("div", { className: "guidelines-grid" }, /* @__PURE__ */ React.createElement("div", { className: "card", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "WHO 2023 Preterm Feeding — New & Changed Recommendations"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, [
+  } }, /* @__PURE__ */ React.createElement("strong", null, "Growth targets (ESPGHAN 2022):"), " Weight ≥", rng(EN.growth.weight), " g/kg/day · Length ≥", n(EN.growth.length), " cm/wk · HC ≥", n(EN.growth.hc), " cm/wk")))), tab === "drug" && /* @__PURE__ */ React.createElement(PnDrugFilterGuide, null), tab === "who" && /* @__PURE__ */ React.createElement("div", { className: "guidelines-grid" }, /* @__PURE__ */ React.createElement("div", { className: "card", style: { gridColumn: "1 / -1" } }, /* @__PURE__ */ React.createElement("div", { className: "card-h" }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "WHO 2023 Preterm Feeding — New & Changed Recommendations"), /* @__PURE__ */ React.createElement("div", { className: "card-b" }, [
     {
       level: "crit",
       title: "Ca/P supplementation: NOT recommended",
