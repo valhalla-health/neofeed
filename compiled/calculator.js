@@ -957,12 +957,11 @@ function Calculator({
     const g = Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) || Math.max(Number(ci.curWtG ?? ci.wtG ?? e?.weight) || 0, 0);
     return g > 0 ? { g: Number(ci.tpnWtG) || Number(ci.tpnWtOverrideG) ? g : Math.max(g, bwG), dol: e.entryId || e.ts ? D.entryDol(patient, e) : null } : null;
   };
-  const draftWeights = (src, prior) => {
+  const draftWeights = (src, keptG, keptTyped = 0) => {
     const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
-    const auto = bwG > 0 && cur < bwG ? bwG : cur;
-    if (!prior || !(cur > 0) || auto === prior.g) return { ...src, tpnWtOverrideG: typed };
-    if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
-    return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
+    if (!(keptG > 0) || !(cur > 0)) return { ...src, tpnWtOverrideG: typed };
+    const auto = Math.max(cur, bwG), used = Number(src.tpnWtG) || typed || auto;
+    return used === keptG ? { ...src, tpnWtOverrideG: keptTyped } : { ...src, tpnWtOverrideG: used, todayTaken: used === auto };
   };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
@@ -1138,7 +1137,7 @@ function Calculator({
       let src = { ...saved, route: bagRouteFrom(saved) };
       const prior = D.isDraftEntry(editEntry) ? dosedOn(previousEntry) : null;
       setPriorWt(prior);
-      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior);
+      if (prior) src = draftWeights({ ...src, curWtG: src.curWtG ?? src.wtG ?? editEntry.weight }, prior.g);
       if (D.isDraftEntry(editEntry) && !(Number(src.curWtG ?? src.wtG ?? editEntry.weight) > 0)) {
         const w = D.hasDolAnchor(patient) && (patient.weights || []).find((m) => Number(m?.w) > 0 && Number(m.dol) === D.dolAtDate(patient, dateKey));
         src.curWtG = w ? Number(w.w) : 0;
@@ -1273,13 +1272,14 @@ function Calculator({
   const pendingSave = isPendingEntryId(savedEntryId);
   const userKey = typedKey({ ...liveInputs, ioInput: ioInputTouched ? ioInput : null });
   const userEdited = prefillKey !== null && userKey !== prefillKey && formKey !== savedKey;
-  const writeDraft = (inputs) => {
+  const writeDraft = (inputs, inUseG = wtG) => {
     if (centerPoint || scratch || ordersReadOnly || !patient?.sessionId) return;
     try {
       localStorage.setItem(
         draftStorageKey(patient.sessionId, orderDateKey),
         JSON.stringify({
           ...inputs,
+          tpnWtG: inUseG,
           dol,
           savedAt: (/* @__PURE__ */ new Date()).toISOString(),
           by: draftOwner,
@@ -1314,12 +1314,12 @@ function Calculator({
   const restoreDraft = () => {
     if (!draftOffer) return;
     setNursingApplied(null);
-    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, priorWt) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
+    const typed = draftOffer.curWtG > 0 ? draftWeights(draftOffer, orderWtG || priorWtG, orderTyped) : { ...draftOffer, curWtG, tpnWtOverrideG: draftOffer.tpnWtOverrideG || tpnWtOverrideG, todayTaken: !draftOffer.tpnWtOverrideG && todayTaken };
     const n = applyCalcInput(typed, curWtG, true, fluidTargetPerKg);
     setMilkChecked(false);
-    const nAutoG = Math.max(n.curWtG, bwG);
-    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && nAutoG !== priorWtG;
-    writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
+    const nWtG = n.tpnWtOverrideG || orderWtG || priorWtG || Math.max(n.curWtG, bwG);
+    const nHeld = n.curWtG > 0 && nWtG !== Math.max(n.curWtG, bwG);
+    writeDraft({ ...n, tpnWtOverrideG: nHeld ? nWtG : n.tpnWtOverrideG }, nWtG);
     setDraftOffer(null);
   };
   const orderChanges = useMemo(() => {
@@ -2394,7 +2394,7 @@ function Calculator({
     const orderKeyAtSave = orderKeyWithoutIo(liveInputs);
     const noWtKeyAtSave = orderKeyWithoutWeight(liveInputs);
     const dosingWtAtSave = wtG;
-    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtToSave };
+    const savedWtRecord = { g: wtG, exact: true, typed: tpnWtOverrideG };
     if (centerPoint) {
       setSaving(true);
       try {

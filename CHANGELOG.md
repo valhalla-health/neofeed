@@ -26,6 +26,9 @@ order prints as it did, `CONSTANTS_VERSION` stays.
   (UP-C2, 2026-09-17). Step 1 names both weights; more than 20 % apart the red line still asks for a reason before Print.
   The log page's button takes such an order too, where it refused it (`weightFixCheck`, `gas-backend.gs` `_weightFixEntry`).
   A row from before 2026-09-17, which did not record its dosing weight, is held as before.
+- **A draft goes back on the weight it was worked on.** A browser draft now stores it (`tpnWtG`), and a saved draft is read by its own: a
+  stored "nothing typed" was read against today's automatic weight, so "กู้คืน" on a submitted order would have dropped a weight the doctor
+  had taken, and a corrected birth weight moved a held draft (Vera).
 - **Source.** The ward's request through Pp, 2026-12-30; no guideline, and no second clinician named. Pp's answer the same day for the submitted order.
 - **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.
 - **The cost:** a growing infant stays on the older, lower weight until someone presses, every day. Before, it moved by itself within 10 %.

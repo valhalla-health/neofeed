@@ -329,6 +329,32 @@ function mount(props) {
   await clickAsync(held().querySelector('button'));
   setField('TPN calc. weight', 124); setField('TPN calc. weight', 1240);
   ok('a change undone leaves no half-typed draft', store('SD-28')?.tpnWtOverrideG === 1240, store('SD-28')?.tpnWtOverrideG);
+  // A browser draft goes back on the weight it was worked on, over a submitted order too (Vera, 2026-12-30, fourth run).
+  const sent = { ...h, weight: 1250, status: 'submitted', calcInput: { ...h.calcInput, curWtG: 1250, tpnWtG: 1250, tpnWtOverrideG: 0 } };
+  const onSent = (id) => ({ ...ED(sent, y, id), ...who });
+  mount(onSent('SD-29')); setField('Current weight', 1350);
+  ok('a submitted order, Current weight corrected: still its own 1,250', calcWt() === '1250', calcWt());
+  mount(onSent('SD-29')); await clickAsync(restoreBtn());
+  ok('…restored: still 1,250', calcWt() === '1250' && inputFor('Current weight').value === '1350', calcWt());
+  await clickAsync(container.querySelector('.tpn-wt-manual button'));
+  ok('…today\'s weight taken: 1,350', calcWt() === '1350', calcWt());
+  for (const nth of ['', ' a second time']) {
+    mount(onSent('SD-29')); await clickAsync(restoreBtn());
+    ok(`…closed and restored${nth}: the 1,350 chosen, not the order's 1,250`, calcWt() === '1350', calcWt());
+  }
+  mount({ ...yesterday('SD-30', y), ...who }); setField('Current weight', 1400);
+  await clickAsync(held().querySelector('button'));
+  mount(onSent('SD-30')); await clickAsync(restoreBtn());
+  ok('today\'s weight taken on a new order, restored onto a row a colleague has submitted: the draft\'s 1,400', calcWt() === '1400', calcWt());
+  // The same for a saved draft: a birth weight corrected since does not move it.
+  const y31 = { ...y, weight: 1000, calcInput: { ...y.calcInput, curWtG: 1000, tpnWtG: 1000 } };
+  const bw31 = (bw) => ({ patient: { ...patient, sessionId: 'SD-31', bw } });
+  mount({ ...yesterday('SD-31', y31), ...bw31(1000) }); setField('Current weight', 900);
+  await clickAsync(draftBtn());
+  const d31 = logged.at(-1);
+  mount(ED(d31, y31, 'SD-31', bw31(1180)));
+  ok('a draft on the last order\'s 1,000, the birth weight then corrected to 1,180: held on 1,000, and asked (18 %)',
+    d31.calcInput.tpnWtOverrideG === 0 && calcWt() === '1000' && !!held() && !!ask(), [d31.calcInput.tpnWtOverrideG, calcWt(), !!held(), !!ask()]);
   delete global.localStorage;
   mount(yesterday('SD-23', y)); typeWt(1500); await pickWt('.wt-last');
   wtFocus('TPN calc. weight', true); setField('TPN calc. weight', '');
