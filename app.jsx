@@ -5510,7 +5510,8 @@ function GuidelinesPanel() {
               />
               <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                 {[
-                  ["Zn (preterm)", `${rng(PN.micronutrients.zn.preterm)} µg/kg/day`],
+                  // The term row from PMA 37 weeks, as Step 5 (znTargetFor, CR-TGT-ZN)
+                  ["Zn", `${rng(PN.micronutrients.zn.preterm)} preterm · ${n(PN.micronutrients.zn.term[0])} from PMA 37 wk µg/kg/day`],
                   ["Fe (preterm)", `${rng(PN.micronutrients.fe.preterm)} µg/kg/day`],
                   ["Cu", `${n(PN.micronutrients.cu.preterm)} preterm · ${n(PN.micronutrients.cu.term)} term µg/kg/day`],
                 ].map(([l,v]) => (

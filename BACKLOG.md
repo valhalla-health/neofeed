@@ -308,8 +308,8 @@ clinical judgement. Everything else is engineering sequencing.
           draft is never read as No TPN, since its TPN may not be filled in yet.
         - **26 · Alert tiers.** Confirm with a reason (osmolarity, K⁺) versus a hard stop. Over the
           largest bottle (1,250 mL) is a stop since 2026-10-27 (Pp: "ห้ามสั่ง").
-          **"Bag cannot be compounded"** (components over the prepared bag) is a critical alert today, so
-          a typed reason saves and prints it; a bag that cannot be made should stop.
+          So are components over the prepared bag since 2026-10-28 (`CR-BAG-OVERFULL`; Pp again,
+          2026-12-30: "ห้ามสั่ง"): no Submit and no Print, with or without a reason.
         - **12 · 13 · The phase field, and glucose g/kg/d as large as GIR**, once B has the ranges.
 - [ ] 📈 **ops · `Audit_Log` growth — now with a hard limit.** The poll adds **15 `readRegistry` rows per
       hour per open tab**, and Google Sheets caps a **workbook** at 10,000,000 cells — empty grid cells

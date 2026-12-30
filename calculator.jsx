@@ -2467,6 +2467,21 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // term 1.0–1.7 on every day (Pp, 2026-12-25). This comment
   // said "ESPGHAN 2018 molar 0.8–1.3" until 2026-11-20 (Q7); the guideline does not.
   const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
+  // PN zinc: the target of an infant born preterm, the term row from PMA 37 weeks (null
+  // for a term birth, with no weight or bag, and once the enteral targets apply), what the order gives per kg, the ZnSO₄
+  // that would reach it, and the bag's concentration, now and after the button.
+  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(dol, wtG, patient?.bw, patient?.ga) : null;
+  const znPerKgTotal = calc.wtKg > 0 ? D.gradeNum(calc.znTotal_mg / calc.wtKg) : 0;
+  const znAdd = tZn ? D.znTopUp(tZn, calc.znPeditrace_mg / calc.wtKg, znPerKgTotal) : 0;
+  const znTermRow = !!tZn && tZn[0] === tZn[1]; // one figure, 0.25: past PMA 37 weeks
+  const znGoal = tZn ? (znTermRow ? String(tZn[0]) : tZn.join("–")) : "";
+  const znFor = znTermRow ? `ใช้ของเด็กครบกำหนด เพราะ PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว`
+    : D.gaTotalDays(Number(patient?.ga)) > 0 ? "เด็กเกิดก่อนกำหนด" : "น้ำหนัก < 2,500 g (ไม่มี GA)";
+  const znLow = !!tZn && znPerKgTotal < tZn[0];
+  const znHigh = !!tZn && znPerKgTotal > tZn[1];
+  // Graded as shown, 1 decimal, so the line never reads "10 mg/L เกิน 10" (Vera, 2026-12-30).
+  const znMgPerL = totalTPN_mL > 0 ? Number(D.displayNum(calc.znTotal_mg / totalTPN_mL * 1000, 1)) : 0;
+  const znAddMgPerL = znAdd > 0 ? Number(D.displayNum((calc.znPeditrace_mg + znAdd * calc.wtKg) / totalTPN_mL * 1000, 1)) : 0;
   // Mg is typed, graded and printed in elemental mg/kg/d (TPN team, 2026-09-28
   // and 2026-10-28; Pp chose mg entry and ESPGHAN's mg figures on 2026-10-28):
   // 2.5–5 in the first days (DOL 1–7, D.FIRST_DAYS_LAST_DOL), 5–7.5 growing, term 2.4–5.
@@ -4902,6 +4917,11 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               {calc.soluvitVol    > 0 && <span className="step-summary-chip">Soluvit {S.soluvit.mlPerKg} mL/kg</span>}
               {calc.peditrace_vol > 0 && <span className="step-summary-chip">Peditrace {S.peditrace.mlPerKg} mL/kg</span>}
               {znPerKg > 0 && <span className="step-summary-chip">ZnSO₄ {znPerKg} mg Zn/kg</span>}
+              {/* Step 5 starts folded, so off target is said here too: above it is yesterday's
+                  ZnSO₄ on the day PMA reaches 37 weeks (Vera, 2026-12-30). */}
+              {znLow && <span className="step-summary-chip zn-low-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · ยังไม่ถึงเป้า {znGoal} mg/kg/d</span>}
+              {znHigh && <span className="step-summary-chip zn-high-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc {fmt(znPerKgTotal, 2)} · เกินเป้า {znGoal} mg/kg/d</span>}
+              {znMgPerL > D.ZN_BAG_MAX_MG_L && <span className="step-summary-chip zn-conc-chip" style={{ color:"var(--warn-ink)", background:"var(--warn-bg)" }}>Zinc ในถุง {fmt(znMgPerL, 1)} mg/L · เกิน max {D.ZN_BAG_MAX_MG_L}</span>}
               <span className="step-summary-chip">Heparin {heparinUmL} U/mL</span>
             </div>
           )}
@@ -4931,7 +4951,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                       ? `elemental Zn · = ${fmt(calc.znSO4_mg, 2)} mg/day ถึงผู้ป่วย`
                       : "elemental Zn · ไม่ให้เพิ่ม = เว้นว่าง"} />
                 )}
-                {calc.znTotal_mg > 0 && (
+                {(calc.znTotal_mg > 0 || znLow) && (
                   <div className="zn-total" style={{ fontSize:12, padding:"6px 10px", borderRadius:6,
                     background: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit-bg)" : "var(--bg-2)",
                     color: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit)" : "var(--ink-2)" }}>
@@ -4939,6 +4959,26 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
                     <div style={{ fontSize:10.5, color:"var(--ink-3)" }}>
                       Peditrace <span className="num">{fmt(calc.znPeditrace_mg, 2)}</span> + ZnSO₄ <span className="num">{fmt(calc.znSO4_mg, 2)}</span> · max {D.MAX_ZN_MG_DAY} mg/day
                     </div>
+                    {tZn && (
+                      <div className="zn-target" style={{ marginTop:4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" }}>
+                        เป้า zinc ทาง PN (ไม่นับนม) {znFor}: <span className="num">{znGoal}</span> mg/kg/d{znLow ? " · ยังไม่ถึงเป้า" : znHigh ? (znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า") : ""}{znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""}
+                      </div>
+                    )}
+                    {znAdd > 0 && !centerPoint && (
+                      <button type="button" className="btn sm zn-add" style={{ marginTop:6 }} onClick={() => setZnPerKg(znAdd)}>
+                        {znPerKg > 0 ? "ปรับ ZnSO₄ เป็น" : "ใส่ ZnSO₄"} {znAdd} mg Zn/kg/d
+                      </button>
+                    )}
+                    {znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && (
+                      <div className="zn-add-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
+                        ถ้าใส่เท่านี้ zinc ในถุงจะขึ้นเป็น <span className="num">{fmt(znAddMgPerL, 1)}</span> mg/L เกิน max {D.ZN_BAG_MAX_MG_L} mg/L · เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume
+                      </div>
+                    )}
+                    {znMgPerL > D.ZN_BAG_MAX_MG_L && (
+                      <div className="zn-conc" style={{ marginTop:4, color:"var(--warn-ink)" }}>
+                        Zinc ในถุง <span className="num">{fmt(znMgPerL, 1)}</span> mg/L เกิน max {D.ZN_BAG_MAX_MG_L} mg/L · เสี่ยงตกตะกอน {znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

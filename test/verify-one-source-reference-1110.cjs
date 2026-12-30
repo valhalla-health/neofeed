@@ -162,7 +162,7 @@ try {
     d.TPN_TARGETS.lipid = (dol) => dol <= 1 ? [0.5, 1.1] : [1, 4];
     G.pn.electrolytes.na.under1500 = { d1to2: [0.1, 2.1], d3: [0.2, 5.2], d4to7: [2.3, 5.3], stable: [2.4, 5.4] };
     G.pn.electrolytes.k.over1500 = { d1to3: [0.5, 3.5], d4to5: [2.6, 3.6], d6to7: [1.7, 3.7], stable: [2.8, 3.8] };
-    G.pn.micronutrients.zn.preterm = [401, 501];
+    G.pn.micronutrients.zn.preterm = [401, 501]; G.pn.micronutrients.zn.term = [251, 251];
     G.pn.micronutrients.fe.preterm = [201, 251];
     d.KCMH_STOCK.glycophos = { ...d.KCMH_STOCK.glycophos, pMgPerMl: 61.94, naMeqPerMl: 3 };
     d.KCMH_STOCK.peditrace = { ...d.KCMH_STOCK.peditrace, mlPerKg: 1.5, maxMl: 14 };
@@ -214,7 +214,7 @@ try {
     ['K term row', 'K — term (PMA ≥37 wk) 0.4–3.4 0.4–3.4 2.4–3.4 1.4–3.4 1.6–3.1'],
     ['K <1500 g row', 'K — preterm ≤1500g 0.6–3.6 0.6–3.6 2.7–3.7 1.8–3.8 2.9–5.9'],
     ['Cu 41 preterm, 21 term', '41 preterm · 21 term µg/kg/day'],
-    ['Zn 401–501', '401–501 µg/kg/day'],
+    ['Zn 401–501', '401–501 preterm · 251 from PMA 37 wk µg/kg/day'],
     ['Fe 201–251', '201–251 µg/kg/day'],
     ['Peditrace 1.5 mL/kg (max 14)', 'Peditrace® 1.5 mL/kg/day (maximum 14 mL/day)'],
     ['Soluvit 1.25 mL/kg', 'Soluvit N: 1.25 mL/kg/day'],
