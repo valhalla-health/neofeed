@@ -1988,6 +1988,15 @@ protein, the HMF dose) and the screen follows. § 6: the print form and the quic
 of it. § 7: no trailing zero or float tail. § 9: with two feeds (`main`'s #182) the line follows the feeds
 given. `NEGATIVE_CONTROL=1` (the line shown whatever is fed) and `=2` (BM protein typed into the JSX) must fail.
 
+## The backend's own calculation, 2026-12-30
+
+**`verify-calc-check-1230.cjs`** (jsdom, React and Babel, for the orders it types into the real Calculator). § 1 the
+copy in `gas-backend.gs`, run with nothing beside it, gives the app's figures to the last digit over 4,000 made-up
+orders, and `tools/order-calc.cjs` catches an edited or stale copy. § 2 orders typed into the Calculator and sent
+through `doPost` all read `same`. § 3 a tampered total, sticker figure or weight is named. § 4 which saves are checked.
+§ 5 the reply and the Daily_Log row are the same with the check on, off, throwing, without its tab or late. § 6 no
+patient detail in the tab or the log. § 7 the editor functions. `CHECK_N` sets how many orders § 2 types (40).
+
 ## The usage tab, 2026-10-28 — three harnesses (NF-02)
 
 **`verify-usage-log.cjs`** (133 assertions since the Admin chart; no npm dependencies, through

@@ -51,9 +51,10 @@ const M = [
   ['append tab columns not checked', ': appendOnly ? (copyRows >= row.rows && copyCols >= row.columns)\n', ': appendOnly ? (copyRows >= row.rows)\n'],
   ['append tab compared over the live rows', 'var rows = appendOnly ? b.length : Math.max(a.length, b.length), diff = 0;', 'var rows = Math.max(a.length, b.length), diff = 0;'],
   ['counts read after the copy', '      var copy = sh.copyTo(dest);\n      copy.setName(row.name);\n      tabs.push(row);', '      var copy = sh.copyTo(dest);\n      copy.setName(row.name);\n      row.rows = sh.getLastRow();\n      tabs.push(row);'],
+  ['Calc_Check_Log not in the append list', '"Usage_Log", "Calc_Check_Log"];\n\nfunction', '"Usage_Log"];\n\nfunction'],
   // The drill's verdict.
   ['drill ignores differing cells', 'out.restorable = judgedDiff === 0 && ', 'out.restorable = '],
-  ['only two data tabs judged', 'var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Patient_Registry_Parked", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export"];', 'var BACKUP_DATA_TABS = ["Patient_Registry", "Audit_Log"];'],
+  ['only two data tabs judged', 'var BACKUP_DATA_TABS = ["Staff", "Patient_Registry", "Patient_Registry_Parked", "Daily_Log", "Nursing_Log", "Audit_Log", "Usage_Log", "QI_Export", "Calc_Check_Log"];', 'var BACKUP_DATA_TABS = ["Patient_Registry", "Audit_Log"];'],
   ['Nursing_Log headers not checked', '["Patient_Registry", "Daily_Log", "Nursing_Log"].forEach(function (tab) {\n    var sh = dest.getSheetByName(tab), expected', '["Patient_Registry", "Daily_Log"].forEach(function (tab) {\n    var sh = dest.getSheetByName(tab), expected'],
   ['a missing core tab passes the header check', 'if (tab !== "Nursing_Log") out.push({ tab: tab, ok: false, mismatchedColumns: 0, missing: true });', ''],
   ['cell diff over the shorter side only', 'var rows = appendOnly ? b.length : Math.max(a.length, b.length), diff = 0;', 'var rows = Math.min(a.length, b.length), diff = 0;'],

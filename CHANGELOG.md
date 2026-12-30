@@ -7,6 +7,27 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 (5) — The backend computes a submitted order itself, and records whether it agrees
+
+Branch `claude/backend-shadow-recompute`. `data.js` (`computeOrder`, `orderFeeds`, `orderTotalsOf`), `calculator.jsx`, `gas-backend.gs`
+(`_calcCheck`, `Calc_Check_Log`), `tools/order-calc.cjs` (new), `test/verify-calc-check-1230.cjs` (new). No figure moves; `CONSTANTS_VERSION` stays.
+
+- **The defect.** The backend stored the totals the app sent and could not tell a tampered or stale one (`BACKLOG.md`, the outside
+  review of 2026-10-08).
+- **One calculation.** The Calculator's calculation moved, word for word, from `calculator.jsx` to `data.js`. `tools/order-calc.cjs`
+  copies it into `gas-backend.gs`, and a blocking check fails when the copy is not `data.js`'s.
+- **Recording only.** After a submitted order is saved, the backend recomputes it from `calcInput` and writes one row: ward date,
+  constants version, result, and the names of the fields that differ. No patient, ward, time or figure. Nothing is refused or changed.
+- **Rows for orders that agree are kept too,** so a count of differing orders has a denominator and an empty tab is not read as
+  "all agree".
+- **Checked.** Main against this branch, orders typed into both Calculators: 590 made-up orders, 89,562 figures, no difference. Main's
+  own calculation against `computeOrder`, 20,000 made-up inputs with no weight, 200 g to 16 kg, Aminoplasmal and extra P among them: identical to the
+  last digit. App against backend copy: 4,000 made-up orders, the same.
+- **`tools/calc-compare.cjs`** had submitted no feeds-only order since the "เช็กนมแล้ว" tick of 2026-12-27; it now ticks it.
+- **`Calc_Check_Log` is in the nightly backup's lists**, judged as `Usage_Log` is.
+- **Not yet known:** the run time on Apps Script. `calcCheckReport` measures it after a deploy.
+- **Next, on Pp's word:** refusing orders. `REFERENCE.md` § The backend's own calculation.
+
 ## Session 2026-12-30 (4) — Dev local can show the nurses' I/O form
 
 Branch `pulse/2026-12-30-dev-local-nursing`. `tools/dev-local.mjs` (`--nursing`), `test/verify-dev-local.cjs` § 6, `REFERENCE.md`.

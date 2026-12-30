@@ -905,6 +905,53 @@ characters on the live `Daily_Log`, for example `=SUMPRODUCT(--(LEN(Daily_Log!Y2
 that sends such a `calcInput` back is refused: the registry's unchanged-value pass has no twin there. Real saves are
 about 1,500 characters, so expect 0; if it is not 0, hold the push and tell Pp.
 
+### The backend's own calculation (2026-12-30)
+
+`data.js` `computeOrder` is the one calculation of an order. The Calculator calls it on every keystroke. The
+backend cannot load `data.js`, so `node tools/order-calc.cjs --write` copies that function, what it uses and its
+constants into a marked block at the end of `gas-backend.gs`. Never edit the block. `order-calc-copy` in
+`tools/checks.json` closes the gate when it is not `data.js`'s.
+
+**After a change to the calculation or a constant:** run `--write`, commit `gas-backend.gs` with `data.js`, and deploy
+the backend with the frontend release. Until both are live the check below cannot be read, and no order is affected:
+
+- with a new `CONSTANTS_VERSION`, it writes `version` rows instead of comparing;
+- with a calculation changed and the version kept (as on 2026-10-28), it writes `differs` rows for sound orders. Run
+  `calcCheckOff` first, and `calcCheckOn` once both sides are live and the pages left open have been reloaded. The same
+  goes for rolling one side back.
+
+**What the backend does with it: records, and nothing else.** After a submitted order is saved and the script lock
+is released, `_calcCheck` computes the order again from its `calcInput` and compares nine totals (Daily_Log E–M),
+the TPN room's sticker figures as printed, and the weights. One row goes to the tab `Calc_Check_Log`, made by the
+first one:
+
+| Column | Holds |
+|---|---|
+| `day` | the ward date, no time |
+| `constantsVersion` | the app's, or `other` when it has no version's shape |
+| `result` | `same`, `differs`, `input` (an input missing or not a number), `version` (other constants, not compared) or `error` |
+| `count`, `fields` | how many fields, and their names, such as `gir sticker.stockMl.kcl` |
+
+No row holds a patient, ward, bed, time, staff member or figure. A row with `differs` says that a day had
+such an order; the row itself does not say which one.
+
+- **Not compared:** the stops (`calcInput.stops`), the front sheet's `printedFigures`, the route, and the birth weight
+  behind an automatic TPN calc. weight. A draft, an I/O-only or weight-only save and the Submit lock are not checked.
+- **Rounding:** the app sends totals unrounded and both sides run the same code, so a total may differ by one part in
+  a million; a sticker figure must be the same text.
+- **Read it:** run `calcCheckReport` in the Apps Script editor. It prints the counts by version, result and field, and
+  computes one made-up order to show that the calculation runs there and in how many ms.
+- **Switch it off:** run `calcCheckOff` (Script Property `CALC_CHECK` = `off`); `calcCheckOn` brings it back. No redeploy.
+- **It cannot lose or change a save; it can delay the reply.** The order is stored before it starts and every error is
+  swallowed. The reply waits for `calcCheckReport`'s ms plus one row written to the Sheet. It stops when the request is
+  15 s old, before computing and again before writing, and the app waits 45 s. The Sheet write itself has no limit: if
+  Google held it for 30 s, the app would say the server did not answer although the order is stored as submitted. Its
+  Submit lock is then not sent: after the next sync, open the stored order and press Submit there to lock it. `Usage_Log`'s write can already do
+  this on a first Submit; this check also runs on a new version of an order.
+
+After the `clasp` deploy: run `calcCheckReport` once and expect `Self-test: passed`. Needs no new scope and no frontend
+release. Test: `test/verify-calc-check-1230.cjs`.
+
 ### Sheet backup and restore drill (2026-11-15, switched on 2026-11-18)
 
 Every record is in one spreadsheet, and a backend deploy runs against it with no staging. The backend keeps
@@ -931,7 +978,7 @@ the oldest one
   setup and the status with nothing changed.
 - **The script lock is held for the whole copy**, so no patient, order or nursing save lands between two tabs.
   While it is held a save waits its own 10 s and a password sign-in 5 s, then each answers "Busy". How long the
-  copy holds the lock on the real Sheet is not known until the first run. `Audit_Log` and `Usage_Log` are
+  copy holds the lock on the real Sheet is not known until the first run. `Audit_Log`, `Usage_Log` and `Calc_Check_Log` are
   appended without the lock (every sync writes an audit row), so they may gain rows during the copy: the copy
   must hold at least the rows the tab had when its copy began. A hand edit in the Sheets UI is not locked either.
   Setup and repair take the same lock, so neither can write the backup state while a backup runs.
@@ -985,7 +1032,7 @@ the backup the same night; the failure mail and `sheetBackupStatus` are how that
 hour.** Run ▸ `sheetRestoreDrill`. Under the script lock it takes a backup and compares every cell of the copy
 with the live book. It writes one backup slot and nothing in the live book. Read:
 
-- `restorable: true`: every tab the backend writes matches cell for cell (for `Audit_Log` and `Usage_Log`, every
+- `restorable: true`: every tab the backend writes matches cell for cell (for `Audit_Log`, `Usage_Log` and `Calc_Check_Log`, every
   row the copy holds), `Patient_Registry` and `Daily_Log` are in the copy, and their headers, with
   `Nursing_Log`'s when that tab exists, are the ones the column-drift guard accepts.
 - `differingCellsInOtherTabs`: a tab built by hand (a chart with formulas) may differ while it recalculates.

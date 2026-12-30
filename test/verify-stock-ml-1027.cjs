@@ -227,7 +227,7 @@ function order700(box, zn, k2 = 0.5) {
   });
 
   await section('§4 no stock mL is rounded by toFixed', async () => {
-    const src = R('calculator.jsx');
+    const src = R('data.js');   // computeOrder, since 2026-12-30
     const block = src.slice(src.indexOf('const solVol = {'), src.indexOf('};', src.indexOf('const solVol = {')));
     ok('the solVol block rounds through roundMl only', /roundMl\(/.test(block) && !/toFixed/.test(block));
     ok('Soluvit and Peditrace go through roundMl', /const soluvitVol .*roundMl\(/.test(src) && /const peditrace_vol .*roundMl\(/.test(src));
@@ -245,8 +245,8 @@ function order700(box, zn, k2 = 0.5) {
         /if \(!\(deadVol_mL > 0\)\) \{\s*d50wVol = roundMl\(d50wExact\);/.test(d) && /d50wVol = roundWholeMl\(d50wExact\);/.test(d)
         && /d50wVol = Math\.floor\(d50wExact \+ 1e-9\);/.test(d) && !/toFixed/.test(d), d.slice(0, 120));
     }
-    ok('roundWholeMl is displayNum at 0 decimals', /const roundWholeMl = \(n\) => Number\(D\.displayNum\(n, 0\)\);/.test(src));
-    ok('compiled/calculator.js carries roundMl', /roundMl/.test(R('compiled/calculator.js')));
+    ok('roundWholeMl is displayNum at 0 decimals', /const roundWholeMl = \(n\) => Number\(displayNum\(n, 0\)\);/.test(src));
+    ok('compiled/calculator.js uses that calculation', /D\.computeOrder\(/.test(R('compiled/calculator.js')));
   });
 
   await section('§5 a row saved as 50% MgSO₄ computes and prints 10%', async () => {

@@ -13,20 +13,6 @@ const S = D.KCMH_STOCK;
 // Positive Infinity = nutrient-without-counterpart (e.g. Ca with no P) → show "!!"
 const fmt = (n, d = 1) => n === Infinity ? "!!" : D.displayNum(n, d);
 
-// The mL pharmacy draws up from a stock vial: one decimal, half up (Pp,
-// 2026-10-27: "ของจริง นับทศนิยม 1 ตำแหน่ง เช่น 1.25 > 1.3 ml"). Every stock
-// goes through it, MgSO₄, K₂HPO₄, ZnSO₄ and heparin included (they had 2
-// decimals). displayNum clears the float tail before it rounds; toFixed(1)
-// read a KCl of 0.35 mL as 0.3, because 0.35 is stored as 0.34999….
-const roundMl = (n) => Number(D.displayNum(n, 1));
-// D50W, the amino acid and SWFI are drawn up with large syringes, so their mL
-// are whole numbers (TPN unit pharmacists, 2026-11-16: "Dextrose, amino, SWI
-// ขอไม่มีทศนิยม เพราะใช้ syringe scale ใหญ่ในการตวง ที่ผ่านมาถ้าได้ทศนิยมจะปัดให้").
-// Half up, as displayNum. The order, the screen and the printed doses keep the
-// ordered figures; the bag may hold up to half a mL of each stock more or less,
-// the tolerance pharmacy used by hand. D50W has two exceptions (see d50wVol).
-const roundWholeMl = (n) => Number(D.displayNum(n, 0));
-
 // Is the host serving another release than this tab loaded (2026-11-17)? A ward PC
 // keeps a tab open for days, and a sign-out remounts the app without loading new
 // code. On 2026-11-17 a tab opened before the 23:21 release went on saving the old
@@ -701,9 +687,6 @@ function EnFeedPicker({ value, onChange }) {
   </>);
 }
 
-// What `calc` costs a day's feeds at when they have no composition: nothing
-// is fed, or a feed's key is not in EN_DB, which refuses the order (feedUnknown).
-const EN_NO_FEED = { kcal: 0, pro: 0, fat: 0, cho: 0, na: 0, k: 0, ca: 0, p: 0, osm: null, lf: false };
 
 // With two feeds, each sits in its own box under its own title, and says what
 // it gives over the day.
@@ -2020,10 +2003,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   // The day's feeds, feed 1 first, each with the mL/day it is given (Pp,
   // 2026-10-28: up to two). Center Point's TPN packet holds one feed, so a
   // Center Point order has no feed 2 (its button is not offered either).
-  const enFeeds = useMemo(() => [
-    { key: enType, mlPerDay: enVol * enFreq },
-    { key: enType2, mlPerDay: centerPoint ? 0 : enVol2 * enFreq2 },
-  ], [enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]);
+  const enFeeds = useMemo(() => D.orderFeeds({ enType, enVol, enFreq, enType2, enVol2, enFreq2 }, !!centerPoint),
+    [enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]);
   const hasFeed2 = enFeeds[1].mlPerDay > 0;
   // Two feeds given, not just a second one entered: feed 1 with no volume
   // beside feed 2 is a day of one feed (Vera, 2026-10-28).
@@ -2035,326 +2016,12 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const removeFeed2 = () => { setShowFeed2(false); setEnType2("BM_20"); setEnVol2(0); setEnFreq2(0); };
 
   // ===== compute =====
-  const calc = useMemo(() => {
-    if (!wtKg) {
-      const en0 = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
-      const sv0 = { naCl:0, naAcet:0, glycophos:0, kCl:0, k2hpo4:0, ca:0, mg:0,
-        heparin:0, znso4:0, aa:0, lipidSMOF:0 };
-      return { wtKg:0, totalTPN_mL, lipidVol:0, lipidBagVol:0, vitalipidVol:0,
-        enVolTotal:0, enVolPerKg:0, enKcal:0, enCounted:0, en:en0, useEnteralTargets:false,
-        enFeedKg:{ kcal:0, pro:0, na:0, k:0, ca:0, p:0 }, aaStockKey,
-        prescribedFluid:0, totalFluidPerKg:0, remaining:0,
-        gir:0, dexG:0, aaG:0, lipidG:0,
-        naKg:0, kKg:0, caKg:0, pKg:0, caP:0, caFromEN:0, pFromEN:0,
-        naTotalDelivered:0, kTotalDelivered:0,
-        proteinKg:0, lipidKgTotal:0, kcalKg:0, totalKcal:0, tpnKcal:0,
-        kcalProtPct:0, kcalFatPct:0, kcalChoPct:0,
-        npeN:0, peRatio:0, osm:300,
-        pTotal_mg:0, p_glycophos:0, p_k2hpo4:0, na_glycophos:0, isMEN,
-        d50wVol:0, soluvitVol:0, peditrace_vol:0, solVol:sv0,
-        componentVol:0, wfiVol:0, dexGPerKg:0, kMeqPerL:0,
-        preparedVol: D.preparedVolFor(totalTPN_mL, deadVol_mL), deadVol_mL, overfill:1, factor:0,
-        deliveredFrac:1, dexG_bag:0, aaG_bag:0,
-        bag:{ na_mEq:0, k_mEq:0, ca_mg:0, mg_mEq:0, p_mg:0, heparin_units:0 },
-        znPeditrace_mg:0, znSO4_mg:0, znSO4_bag_mg:0, znTotal_mg:0,
-      };
-    }
-    // ── Prepared vs delivered volume — the worksheet's C7 / G7 / G8 / H9 ─────
-    // totalTPN_mL (C7) is what the pump actually delivers over 24 h.
-    // deadVol_mL (G8) stays in the giving set, so pharmacy compounds
-    // preparedVol (G7) = delivered + dead.
-    //
-    // Only totalTPN_mL/preparedVol of the bag ever reaches the infant, so to
-    // land the ordered per-kg dose you must put `overfill`× more in the bag.
-    // The sheet folds that into one number: Factor H9 = (G7/C7) × weight, a
-    // "scaled kg" it then multiplies every per-kg dose by. Two consequences:
-    //   • Delivered dose per kg comes back out exactly as ordered
-    //     (perKg × factor × delivered/prepared ÷ wtKg = perKg), so all the
-    //     per-kg targets, tiles and GIR below stay on `wtKg` and need no change.
-    //   • Concentration in the bag is likewise unchanged — amount and volume
-    //     both scale by `overfill` — so osmolarity needs no change either.
-    // Only the absolute bag quantities (grams, mEq/day, mL of each stock) grow.
-    // No TPN volume, no bag, so no dead space: since a new order starts at
-    // 30 mL on the newborn wards (2026-09-18), counting it here would turn a
-    // feeds-only day into a 30 mL bag of water and heparin on the pharmacy
-    // form. The vitamins that go into that bag are zeroed below, for the same
-    // reason.
-    // Since 2026-11-16 the sum is rounded up to the next 10 mL above it
-    // (D.preparedVolFor), so the line keeps more than the dead space typed.
-    // Everything below reads preparedVol, so the Factor carries the extra.
-    const preparedVol = D.preparedVolFor(totalTPN_mL, deadVol_mL);
-    const overfill = totalTPN_mL > 0 ? preparedVol / totalTPN_mL : 1;   // G7/C7
-    const factor = wtKg * overfill;                                     // H9
-    const deliveredFrac = overfill > 0 ? 1 / overfill : 1;              // C7/G7
-
-    const aaG = aaPerKg * wtKg;          // DELIVERED g/day — drives protein + kcal
-    const aaG_bag = aaPerKg * factor;    // IN THE BAG (sheet F11) — drives the amino-acid stock mL
-    const lipidG = lipidPerKg * wtKg;    // separate syringe: no overfill applied
-    const lipidVol = lipidG / 0.20;
-    // Vitalipid rides IN the lipid emulsion — it is not a standalone infusion,
-    // so with no lipid ordered there is no Vitalipid. Computing it from weight
-    // alone put 4 mL/kg/d (cap 10) of phantom volume into prescribedFluid, into
-    // the "fluid available" readout at Step 1, and onto the printed pharmacy
-    // order form, for patients with no lipid bag at all. It also silently
-    // defeated the `calc.lipidBagVol > 0` guard below, which is meant to read
-    // as "lipid is ordered" but could never be false once a weight was entered.
-    // Rounded DOWN to a whole mL, as the ward gives it, so the order says what
-    // the infant gets (TPN team, 2026-10-28: "ทำให้ในระบบและทำจริงเหมือนกัน >
-    // ปัดลง"), and never below 1 mL when lipid is ordered (Pp, 2026-10-28, after
-    // Vera: under 500 g the floor alone gave 1 mL or none). The 1e-9 keeps
-    // 4 × 0.75 kg = 3 from flooring to 2 on a float tail.
-    const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;
-    const lipidBagVol = lipidVol + vitalipidVol;
-
-    // dexPct is the final concentration of the PREPARED bag (sheet D10), so the
-    // infant receives that concentration in the delivered volume.
-    const dexG = totalTPN_mL * dexPct / 100;   // DELIVERED g/day — drives GIR + kcal
-    const dexG_bag = preparedVol * dexPct / 100; // IN THE BAG (F10) — drives D50W mL
-    const gir = dexG * 1000 / (1440 * wtKg);
-
-    // Phosphate sources
-    // Glycophos®: 1 mL = 1 mmol P + 2 mmol Na
-    //   Input glycophosP in mmol P/kg/day (= mL/kg/day)
-    //   P contribution: glycophosP × 31 mg/kg/day (31 mg/mL per order form)
-    //   Na contribution: glycophosP × 2 mmol/kg/day (auto, not entered by doctor)
-    const na_glycophos = glycophosP * S.glycophos.naMeqPerMl;          // mEq Na/kg/day from Glycophos
-    const p_glycophos  = glycophosP * wtKg * S.glycophos.pMgPerMl;  // mg P total
-    // K₂HPO₄: 1 mEq K → 15.5 mg P (K entered, P auto-derived)
-    const p_k2hpo4 = k2hpo4 * wtKg * S.k2hpo4.pMgPerKMeq;
-    const pTotal_mg = p_glycophos + p_k2hpo4 + extraP_mg_kg * wtKg;
-
-    const naKg = naCl + naAcet + na_glycophos;
-    const kKg = kCl + k2hpo4;
-    // Parenteral P only. EN is added at the return (`pKg: pKg_tpn + pFromEN`),
-    // so do NOT read this as the total — it was named plain `pKg` and shadowed
-    // the returned total 139 lines later, in the highest-consequence function
-    // in the app.
-    const pKg_tpn = pTotal_mg / wtKg;
-
-    // EN — computed before caP so EN minerals can be included in the ratio.
-    // Up to two feeds (Pp, 2026-10-28): `en` is what they provide together per
-    // 100 mL, weighted by each feed's mL/day, so every term below that reads
-    // enVolTotal or enCounted × en is the sum over the feeds. With one feed it
-    // is that feed's EN_DB row, exactly as before.
-    const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
-    const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);
-    const enVolPerKg = enVolTotal / wtKg;
-    // The feed volume that COUNTS. A MEN (trophic) feed counts toward neither
-    // the fluid total nor any nutrient total — energy, protein, lipid, Na, K,
-    // Ca, P, Ca:P and everything saved or printed from them (NICU team,
-    // 2026-09-18: "ติ๊ก MEN แล้ว ไม่ต้องเอาไปคิดสารอาหาร"; until then it left
-    // fluid only). Every EN term below reads enCounted. enVolTotal/enVolPerKg
-    // stay the feed actually given: the EN volume tile, the route and
-    // Daily_Log's enVolPerKg (which savedDosingWeightOf reads) keep meaning that.
-    const enCounted = isMEN ? 0 : enVolTotal;
-    const enKcal = enCounted / 100 * en.kcal;
-    const enProteinG = enCounted / 100 * en.pro;
-    const enLipidG = enCounted / 100 * en.fat;
-    // A MEN feed is not nutrition, so it never switches on the enteral targets.
-    // The switch (CR-U-SWITCH; Pp, 2026-11-18): the counted feed at 120 mL/kg/d,
-    // or giving 75 % of the enteral energy and protein needs, whichever first.
-    const useEnteralTargets = D.fullEnReached({ mlKg: enCounted / wtKg, kcalKg: enKcal / wtKg, proKg: enProteinG / wtKg },
-      { fullMlKg: D.FULL_EN_ML_KG, fraction: D.FULL_EN_NEEDS_FRACTION });
-    // What the feed itself provides per kg/day, counted or not — Step 2 shows
-    // it, marked "not counted" when MEN is ticked.
-    const enFeedKg = {
-      kcal: enVolTotal / 100 * en.kcal / wtKg, pro: enVolTotal / 100 * en.pro / wtKg,
-      na:   enVolTotal / 100 * en.na   / wtKg, k:   enVolTotal / 100 * en.k   / wtKg,
-      ca:   enVolTotal / 100 * en.ca   / wtKg, p:   enVolTotal / 100 * en.p   / wtKg,
-    };
-
-    // Fluid
-    const targetFluid_mLd = fluidTargetPerKg * wtKg;
-    const prescribedFluid = totalTPN_mL + lipidBagVol + otherIV_mL + drug_mL + enCounted;
-    const remaining = targetFluid_mLd - prescribedFluid;
-    const totalFluidPerKg = prescribedFluid / wtKg;
-
-    // Energy
-    const dexKcal = dexG * 3.4;
-    const aaKcal = aaG * 4;
-    // IV lipid at D.LIPID_IV_KCAL_PER_G, 10 kcal/g: a 20 % emulsion is 2.0 kcal/mL
-    // with its glycerol (ESPGHAN 2018, Thai CPG; Pp, 2026-11-18, Q8). Until then
-    // 9, the KCMH sheet's figure (E53 = 3.4×dex + 4×AA + 9×fat), so the kcal here
-    // now reads 1 kcal per g of IV lipid above the pharmacy printout.
-    const lipidKcal = lipidG * D.LIPID_IV_KCAL_PER_G;
-    const tpnKcal = dexKcal + aaKcal + lipidKcal;
-    const totalKcal = tpnKcal + enKcal;
-    const kcalKg = totalKcal / wtKg;
-
-    const totalProteinG = aaG + enProteinG;
-    const proteinKg = totalProteinG / wtKg;
-    const totalLipidG = lipidG + enLipidG;
-    const lipidKgTotal = totalLipidG / wtKg;
-
-    // Distribution per kg
-    const kcalCho = (dexKcal + enCounted / 100 * en.cho * 4) / wtKg;
-    const kcalPro = (aaKcal + enProteinG * 4) / wtKg;
-    const kcalFat = (lipidKcal + enLipidG * 9) / wtKg;   // feed fat stays 9 kcal/g: not an emulsion
-    const kcalProtPct = kcalKg > 0 ? kcalPro / kcalKg * 100 : 0;
-    const kcalFatPct = kcalKg > 0 ? kcalFat / kcalKg * 100 : 0;
-    const kcalChoPct = kcalKg > 0 ? kcalCho / kcalKg * 100 : 0;
-
-    const nonProteinKcal = totalKcal - totalProteinG * 4;
-    const npeN = totalProteinG > 0 ? nonProteinKcal / totalProteinG : 0;
-    const peRatio = totalKcal > 0 ? totalProteinG / totalKcal * 100 : 0;
-
-    const naFromEN = en.na * enCounted / 100 / wtKg;
-    const kFromEN = en.k * enCounted / 100 / wtKg;
-    const caFromEN = en.ca * enCounted / 100 / wtKg;
-    const pFromEN = en.p * enCounted / 100 / wtKg;
-
-    // Ca:P mass ratio — uses combined TPN + EN mineral delivery for accuracy
-    // When Ca is ordered but total P = 0, Infinity triggers "crit" in rangeStatus
-    const totalCaMg_combined = (caPerKg + caFromEN) * wtKg;
-    const totalPMg_combined  = pTotal_mg + pFromEN * wtKg;
-    const caP = totalPMg_combined > 0
-      ? totalCaMg_combined / totalPMg_combined
-      : (totalCaMg_combined > 0 ? Infinity : 0);
-
-    // D50W volume — how much 50% dextrose to add to reach target concentration
-    // D50W (0.5 g/mL): mL needed = glucose g IN THE BAG ÷ 0.5
-    // Whole mL to the nearest (roundWholeMl, pharmacy 2026-11-16), with two
-    // exceptions Pp set the same day, after a cold reader showed the rounding
-    // moving the bag's dextrose: a bag with no dead space keeps one decimal (a
-    // 10 mL bag of D7.5 % takes 1.5 mL; 2 would make it 10 %), and a
-    // peripheral bag ordered at or under the peripheral limit is never rounded
-    // up past it (17.5 → 18 mL in a 70 mL bag is 12.9 %): it rounds down. Any
-    // route but "central" counts as peripheral, as the Central-only chip does.
-    const d50wExact = dexG_bag / S.d50w.gPerMl;
-    let d50wVol = 0;
-    if (dexG_bag > 0) {
-      if (!(deadVol_mL > 0)) {
-        d50wVol = roundMl(d50wExact);
-      } else {
-        d50wVol = roundWholeMl(d50wExact);
-        const bagPct = (ml) => ml * S.d50w.gPerMl / preparedVol * 100;
-        if (route !== "central" && dexPct <= D.DEX_PERIPHERAL_MAX_PCT && bagPct(d50wVol) > D.DEX_PERIPHERAL_MAX_PCT + 1e-9) {
-          d50wVol = Math.floor(d50wExact + 1e-9);
-        }
-      }
-    }
-
-    // Vitamins + TE volumes (added to aqueous PN bag)
-    // Both 1 mL/kg/day per the KCMH sheet (B43, B45), capped at 10 / 15 mL a
-    // day to the infant, then scaled by the overfill like every electrolyte
-    // and the amino acid, so the infant receives the full 1 mL/kg (Praew,
-    // 2026-09-18). The KCMH sheet itself does not: its rows G43/G45/G46 are
-    // `× C6` (actual weight), not `× H9`, so an overfilled bag delivered only
-    // `deliveredFrac` of them — 80 % on a 120 mL day once every NICU/SCN order
-    // started with 30 mL dead space. On an overfilled bag NeoFeed's printed
-    // mL therefore exceed that sheet's; the form says so, for pharmacy.
-    // With no TPN volume there is no aqueous bag to add them to: 0, not the
-    // mL (and the negative WFI) a feeds-only day used to print (review
-    // 2026-09-18, finding 4).
-    const soluvitVol    = inclSoluvit   && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("soluvit",   wtKg) * overfill) : 0;
-    const peditrace_vol = inclPeditrace && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("peditrace", wtKg) * overfill) : 0;
-
-    // ── Zinc reaching the infant, mg elemental Zn/day (TPN team, 2026-09-22) ─
-    // Peditrace at the mL the infant receives (1 mL/kg, the 15 mL cap is on
-    // that), not the rounded bag mL, plus ZnSO₄. ZnSO₄ is dosed per kg like
-    // every additive, so the bag carries it × Factor. Its stock is 1 mg Zn/mL
-    // (S.znso4; pharmacy, 2026-10-25), so since 2026-10-27 it has a mL
-    // (solVol.znso4) and a share of the WFI; before that it had neither.
-    // Counted even with no bag volume, like the salts: that order cannot be
-    // saved (zeroVolumeBag).
-    const znPeditrace_mg = inclPeditrace && totalTPN_mL > 0
-      ? D.vitaminMlPerDay("peditrace", wtKg) * S.peditrace.znMgPerMl : 0;
-    const znSO4_mg = znPerKg * wtKg;
-    const znSO4_bag_mg = znPerKg * factor;
-    const znTotal_mg = znPeditrace_mg + znSO4_mg;
-
-    // ── Solution volumes mL/day (for pharmacist + order form writing) ────────
-    // Every divisor comes from D.KCMH_STOCK — see the "DO NOT change" note there.
-    // Every per-kg dose is multiplied by `factor` (H9), NOT wtKg, so the bag is
-    // overfilled and the delivered dose lands on the ordered per-kg value.
-    // Every stock mL is rounded once, by roundMl (one decimal, half up).
-    const solVol = {
-      naCl:      naCl   > 0 ? roundMl(naCl   * factor / S.naCl.naMeqPerMl     ) : 0, // 20% NaCl
-      naAcet:    naAcet > 0 ? roundMl(naAcet * factor / S.naAcetate.naMeqPerMl) : 0, // Na Acetate
-      glycophos: roundMl(glycophosP * factor),                                       // 1 mL = 1 mmol P
-      kCl:       kCl    > 0 ? roundMl(kCl    * factor / S.kCl.kMeqPerMl       ) : 0, // KCl
-      k2hpo4:    k2hpo4 > 0 ? roundMl(k2hpo4 * factor / S.k2hpo4.kMeqPerMl    ) : 0, // K₂HPO₄
-      ca:        caPerKg> 0 ? roundMl(caPerKg* factor / S.caGluconate.caMgPerMl) : 0,// 10% Ca gluconate
-      mg:        mgPerKg> 0 ? roundMl(mgPerKg* factor / S.mgso4_10.mgMeqPerMl ) : 0, // 10% MgSO₄
-      // Heparin is dosed per mL of bag (sheet G51 = F51 × G7), so prepared volume
-      heparin:   heparinUmL > 0 ? roundMl(heparinUmL * preparedVol / S.heparin.unitsPerMl) : 0,
-      znso4:     znPerKg > 0 ? roundMl(znSO4_bag_mg / S.znso4.znMgPerMl) : 0,     // ZnSO₄, mg elemental Zn ÷ mg/mL
-      aa:        roundWholeMl(aaG_bag / S[aaStockKey].gPerMl), // amino acid, chosen stock (aaStockKey), whole mL
-      lipidSMOF: roundMl(lipidG / S.smof20.gPerMl),   // separate syringe — no overfill
-    };
-
-    // ── Bag quantities (what pharmacy weighs out) vs delivered ──────────────
-    // Absolute amounts in the compounded bag — these are the numbers the sheet's
-    // "Prescribed / mEq per Day" column shows, and they carry the overfill.
-    const bag = {
-      na_mEq: (naCl + naAcet + glycophosP * S.glycophos.naMeqPerMl) * factor,
-      k_mEq:  (kCl + k2hpo4) * factor,
-      ca_mg:  caPerKg * factor,
-      mg_mEq: mgPerKg * factor,
-      p_mg:   (glycophosP * S.glycophos.pMgPerMl + k2hpo4 * S.k2hpo4.pMgPerKMeq + extraP_mg_kg) * factor,
-      heparin_units: heparinUmL * preparedVol,
-    };
-
-    // ── Bag make-up: components vs water for injection ───────────────────────
-    // Mirrors the sheet's J52 (Σ component mL) and I53 (WFI q.s. = G7 − Σ).
-    // Lipid + Vitalipid are a separate syringe, so they are NOT in this sum.
-    // Summed in whole hundredths (every term has one decimal since
-    // 2026-10-27; ZnSO₄ and heparin had two), then rounded half up to one
-    // decimal like D.displayNum. Straight
-    // toFixed(1) on the float sum read 116.05 as 116.0 when the float landed
-    // at 116.0499… (2026-10-27, once ZnSO₄ added a fifth 2-decimal term).
-    const componentHundredths = Math.round((
-      d50wVol + solVol.aa + solVol.naCl + solVol.naAcet + solVol.glycophos +
-      solVol.k2hpo4 + solVol.kCl + solVol.mg + solVol.ca +
-      soluvitVol + peditrace_vol + solVol.znso4 + solVol.heparin
-    ) * 100);
-    const componentVol = Math.round(componentHundredths / 10) / 10;
-    // WFI from the prepared volume as it is printed (D.displayNum, 1 decimal),
-    // so the printed components + WFI = printed prepared exactly (NF-17, S7;
-    // Pp, 2026-10-11). 130.45 mL used to print 87.5 + 42.9 = 130.5.
-    // Since 2026-11-16 the WFI is whole mL too (pharmacy: "SWI ขอไม่มีทศนิยม"),
-    // so components + WFI is the prepared volume to within half a mL, which is
-    // how pharmacy rounded it by hand; the other additives keep one decimal.
-    // A bag its components overfill keeps its exact negative WFI, so it is
-    // still refused: rounding must never turn −0.3 into 0.
-    const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));
-    const wfiVol = wfiExact < 0 ? wfiExact : roundWholeMl(wfiExact);
-
-    // ── Sheet safety ceilings ────────────────────────────────────────────────
-    // The sheet tests bag amounts against factor-scaled limits (F10 vs F9 = 18×H9,
-    // G30 vs G25 = G7×40/1000). Dividing both sides by the overfill gives the
-    // delivered-basis forms below — identical results, easier to read.
-    const dexGPerKg = dexG / wtKg;                                             // vs D.MAX_DEXTROSE_G_KG
-    const kMeqPerL  = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1000) : 0;  // vs D.kBagLimitsFor(route)
-
-    const osmIn = {   // returned too: the TPN room's sticker reads its aaPct (stickerFigures)
-      dexPct,
-      aaPct:      aaG > 0 && totalTPN_mL > 0 ? aaG / totalTPN_mL * 100 : 0,
-      naMeqPerL:  totalTPN_mL > 0 ? naKg    * wtKg / (totalTPN_mL / 1000) : 0,
-      kMeqPerL,
-      caMgPerL:   totalTPN_mL > 0 ? caPerKg * wtKg / (totalTPN_mL / 1000) : 0, // elemental Ca mg/L
-      mgMeqPerL:  totalTPN_mL > 0 ? mgPerKg * wtKg / (totalTPN_mL / 1000) : 0, // Mg mEq/L
-    }, osm = D.estimateOsmolarity(osmIn);
-
-    return {
-      wtKg, totalTPN_mL, lipidVol, lipidBagVol, vitalipidVol,
-      enVolTotal, enVolPerKg, enKcal, enCounted, en, useEnteralTargets, enFeedKg, aaStockKey, enProteinG,
-      prescribedFluid, totalFluidPerKg, remaining,
-      gir, dexG, aaG, lipidG, dexKcal, aaKcal, lipidKcal,
-      naKg, kKg, caKg: caPerKg + caFromEN, pKg: pKg_tpn + pFromEN, caP,
-      caFromEN, pFromEN,
-      naTotalDelivered: naKg + naFromEN, kTotalDelivered: kKg + kFromEN,
-      proteinKg, lipidKgTotal, kcalKg, totalKcal, tpnKcal,
-      kcalProtPct, kcalFatPct, kcalChoPct,
-      npeN, peRatio, osm, osmIn,
-      pTotal_mg, p_glycophos, p_k2hpo4, na_glycophos, isMEN,
-      d50wVol, soluvitVol, peditrace_vol, solVol,
-      componentVol, wfiVol, dexGPerKg, kMeqPerL,
-      // Prepared-vs-delivered (the Factor)
-      preparedVol, deadVol_mL, overfill, factor, deliveredFrac, dexG_bag, aaG_bag, bag,
-      znPeditrace_mg, znSO4_mg, znSO4_bag_mg, znTotal_mg,
-    };
-  }, [wtG, wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,
+  const calc = useMemo(() => D.computeOrder(D, {
+    wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,
+    totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,
+    naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
+    enFeeds, isMEN, route, inclSoluvit, inclPeditrace, znPerKg, heparinUmL,
+  }), [wtG, wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,
   totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,
   naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
   enFeeds, isMEN,
@@ -2792,8 +2459,8 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const growthStop = growthHeldForPrint && !growthSkipShown && !(nurseAccount && !ordersReadOnly);
   const growthMissingText = growthNeed ? `${growthNeed.missing.join(" และ ")} ของสัปดาห์นี้ (วัดล่าสุดเกิน ${D.GROWTH_FRESH_DAYS} วัน)` : "";
   // The stops that hold, by the neofeed-clinical-rules skill's IDs, sent with
-  // every save as calcInput.stops. gas-backend.gs has no copy of the bag
-  // arithmetic, so it reads this list: it refuses a submitted row that carries
+  // every save as calcInput.stops. gas-backend.gs computes no
+  // stop itself, so it reads this list: it refuses a submitted row that carries
   // a stop, and a submitted row with no list, from a tab opened before the app
   // sent one (Pp, 2026-10-28). A new stop goes in here too, or the backend
   // never hears of it (verify-clinical-rules.cjs checks the IDs).
@@ -3713,9 +3380,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // a reprint and every trend are computed from, to fix a symptom neither of
     // them is about (2026-09-23).
     const entry = ({
-      dol, weight: curWtG, fluid: calc.totalFluidPerKg, gir: calc.gir,
-      pro: calc.proteinKg, kcal: calc.kcalKg, na: calc.naTotalDelivered, k: calc.kTotalDelivered,
-      ca: calc.caKg, p: calc.pKg, enVolPerKg: calc.enVolPerKg,
+      dol, weight: curWtG, ...D.orderTotalsOf(calc),
       // Intake/Output card — raw mL/day, entered directly. Per-kg/rate figures
       // (e.g. urine mL/kg/h) are re-derived on display from these plus
       // D.ioDivisorG, never stored, so they stay correct if weights are

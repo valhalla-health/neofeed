@@ -39,6 +39,8 @@
     { "id": "html-shells-identical", "dimension": "build-integrity", "blocking": true, "levels": ["stop", "commit", "ci"], "phases": ["pre"], "builtin": "shells-identical" },
     { "id": "ward-table-copies", "dimension": "build-integrity", "blocking": true, "levels": ["stop", "commit", "ci"], "phases": ["pre"], "cmd": ["node", "tools/ward-table.cjs"],
       "note": "The ward table's copies in gas-backend.gs and tpn-room-core.js match data.js WARDS (openspec/changes/paediatric-wards, design D1; REFERENCE.md § Adding a ward)." },
+    { "id": "order-calc-copy", "dimension": "build-integrity", "blocking": true, "levels": ["stop", "commit", "ci"], "phases": ["pre"], "cmd": ["node", "tools/order-calc.cjs"],
+      "note": "The order's calculation in gas-backend.gs is data.js computeOrder's (REFERENCE.md § The backend's own calculation)." },
     { "id": "ci-bans-self-test", "dimension": "privacy-and-rules", "blocking": true, "levels": ["stop", "commit", "ci"], "phases": ["pre"], "cmd": ["node", "tools/ci_bans.js", "--self-test"] },
     { "id": "ci-bans", "dimension": "privacy-and-rules", "blocking": true, "levels": ["stop", "commit", "ci"], "phases": ["pre"], "cmd": ["node", "tools/ci_bans.js"] },
 
