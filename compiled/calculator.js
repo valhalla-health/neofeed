@@ -631,8 +631,10 @@ function Calculator({
   const [priorWt, setPriorWt] = useState(null);
   const priorWtG = scratch ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  const [orderWt, setOrderWt] = useState(null);
-  const orderWtG = orderWt && curWtG !== orderWt.cur ? orderWt.g : 0;
+  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
+  const [savedDosingWt, setSavedDosingWt] = useState(null);
+  const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
+  const orderWtG = savedStatus === "submitted" && curCorrectedFrom > 0 ? savedDosingWt?.exact ? savedDosingWt.g : curCorrectedFrom : 0;
   const [todayTaken, setTodayTaken] = useState(false);
   const [wtKeptFor, setWtKeptFor] = useState(0);
   const [wtBoxOn, setWtBoxOn] = useState(false);
@@ -643,7 +645,7 @@ function Calculator({
     setWtKeptFor(0);
   };
   const typeCurWt = (v) => {
-    if (savedStatus === "submitted" && !orderWt && wtG > 0) setOrderWt({ cur: curWtG, g: wtG });
+    if (savedStatus === "submitted" && !(curCorrectedFrom > 0) && wtG > 0) setCurCorrectedFrom(wtG);
     if (todayTaken) {
       setTpnWtOverrideG(0);
       setTodayTaken(false);
@@ -851,7 +853,6 @@ function Calculator({
   const [prefilledFrom, setPrefilledFrom] = useState(null);
   const [savedEntryId, setSavedEntryId] = useState(editEntry?.entryId || null);
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
-  const [savedStatus, setSavedStatus] = useState(editEntry ? D.isDraftEntry(editEntry) ? "draft" : "submitted" : null);
   const saverOf = (e) => {
     const by = String(e?.calcInput?.orderBy || "").trim().toLowerCase();
     if (by) return by;
@@ -946,7 +947,6 @@ function Calculator({
   const [critReasonTyped, setCritReasonTyped] = useState("");
   const [growthReasonTyped, setGrowthReasonTyped] = useState("");
   const [draftOffer, setDraftOffer] = useState(null);
-  const [savedDosingWt, setSavedDosingWt] = useState(null);
   const [savedCalcVersion, setSavedCalcVersion] = useState(null);
   const [savedFiguresV, setSavedFiguresV] = useState(() => savedFiguresVOf(editEntry));
   const fluidMidpoint = (weightG) => {
@@ -968,7 +968,7 @@ function Calculator({
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
     setTodayTaken(src.todayTaken === true);
-    setOrderWt(null);
+    setCurCorrectedFrom(0);
     setWtKeptFor(0);
     setWtAskClosed(false);
     setWtBoxOn(false);

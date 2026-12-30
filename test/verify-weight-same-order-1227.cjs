@@ -209,6 +209,27 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   eq('…sent as ฉบับ 1, the typed weight stored with it', [rev(s), ...weights(s)], [1, 1750, 1750, 1700, 1700]);
   eq('…the same printed figures', JSON.stringify(s.sent?.calcInput.printedFigures), JSON.stringify(above.calcInput.printedFigures));
 
+  // The weight kept is the saved one, never another left in the form (Vera, 2026-12-30).
+  s = rec(); mount({ ...DOCTOR, ...s }); fillBag(1900); setField('TPN calc. weight', 1700); await settle(submitBtn());
+  const typedWt = s.sent;                     // weighed 1,900 g, 1,700 g typed
+  s = rec(); mount({ ...DOCTOR, editEntry: row(typedWt), ...s });
+  await settle(container.querySelector('.tpn-wt-manual button'));
+  eq('dosed on 1,700 g typed over 1,900 g, reopened, "ใช้ค่าอัตโนมัติ" pressed: 1,900 g', calcWt(), '1900');
+  setField('Current weight', 1750);
+  eq('…then Current weight corrected to 1,750 g: the 1,700 g it was submitted on, not 1,900', [calcWt(), sameNote()], ['1700', SAME.replace('1600', '1700')]);
+
+  const wtHint = () => container.querySelector('.s1-tpnwt')?.textContent || '';
+  s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
+  setField('TPN calc. weight', 1900); setField('Current weight', 2000);
+  eq('1,900 g typed on the 1,700 g order, then Current weight 2,000 g: called typed, not the order\'s own',
+    [calcWt(), /แก้เอง/.test(wtHint()), /น้ำหนักเดิมของใบสั่งนี้/.test(wtHint())], ['1900', true, false]);
+
+  // Submitted, corrected and submitted again without leaving the page.
+  s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
+  setField('Current weight', 1750); setField('TPN calc. weight', 1750); await settle(submitBtn());
+  setField('Current weight', 1760);
+  eq('re-dosed on 1,750 g and submitted, then corrected to 1,760 g: the 1,750 g just submitted', calcWt(), '1750');
+
   s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
   setField('Current weight', 1750); setField('TPN calc. weight', 1700); setField('10% Amino acid', 2.5);
   eq('the weight and a dose together: a new version', [sameNote(), phoneNote()], ['', true]);

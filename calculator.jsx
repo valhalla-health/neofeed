@@ -969,7 +969,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;
   // The weight the last order was dosed on (Pp, 2026-12-24), set when a new
-  // order opens; null on a submitted order, which keeps its own (orderWt). Typing
+  // order opens; null on a submitted order, which keeps its own (orderWtG). Typing
   // Current weight never moves the TPN calc. weight off it (the ward and Pp,
   // 2026-12-30: "ไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ"): the form names both
   // weights, and today's is used once someone presses for it. From 2026-12-24
@@ -977,11 +977,17 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [priorWt, setPriorWt] = useState(null);
   const priorWtG = scratch ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  // A submitted order whose Current weight is corrected stays on the weight it
-  // stood on: `{ cur, g }`, both taken at the first keystroke. Typed back to
-  // `cur`, the form is the saved order again.
-  const [orderWt, setOrderWt] = useState(null);
-  const orderWtG = orderWt && curWtG !== orderWt.cur ? orderWt.g : 0;
+  const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
+  // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
+  // null = nothing saved from this form, or a legacy row with no evidence.
+  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact }
+  // A submitted order whose Current weight is corrected stays on the weight it was
+  // dosed on, as saved: never on another one left in the form (Vera, 2026-12-30).
+  // `curCorrectedFrom` is set at the first keystroke: the weight on the form then,
+  // which stands in only for a row that did not record its own.
+  const [curCorrectedFrom, setCurCorrectedFrom] = useState(0);
+  const orderWtG = savedStatus === "submitted" && curCorrectedFrom > 0
+    ? (savedDosingWt?.exact ? savedDosingWt.g : curCorrectedFrom) : 0;
   // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
   // weight only: a corrected Current weight is read by the rule again.
   const [todayTaken, setTodayTaken] = useState(false);
@@ -993,7 +999,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [wtAskClosed, setWtAskClosed] = useState(false);
   const takeToday = () => { setTpnWtOverrideG(autoWtG); setTodayTaken(true); setWtKeptFor(0); };
   const typeCurWt = (v) => {
-    if (savedStatus === "submitted" && !orderWt && wtG > 0) setOrderWt({ cur: curWtG, g: wtG });
+    if (savedStatus === "submitted" && !(curCorrectedFrom > 0) && wtG > 0) setCurCorrectedFrom(wtG);
     if (todayTaken) { setTpnWtOverrideG(0); setTodayTaken(false); }
     setWtKeptFor(0);
     setCurWtG(v);
@@ -1365,7 +1371,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [savedLastModified, setSavedLastModified] = useState(editEntry?.lastModified || null);
   // "draft" | "submitted" | null (nothing saved yet). A draft cannot print or
   // copy until it is completed and Submitted (D.isDraftEntry — Praew, 2026-09-23).
-  const [savedStatus, setSavedStatus] = useState(editEntry ? (D.isDraftEntry(editEntry) ? "draft" : "submitted") : null);
   // Whose order the row is (lower-case email), for N1's rule on someone else's
   // draft: calcInput.orderBy, which the server stamps on every save but a nurse's
   // I/O-only one (gas-backend.gs _orderByOf), else the row's last saver.
@@ -1518,9 +1523,6 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [critReasonTyped, setCritReasonTyped] = useState("");
   const [growthReasonTyped, setGrowthReasonTyped] = useState("");
   const [draftOffer, setDraftOffer] = useState(null); // this user's unsaved draft for this order
-  // Dosing weight the saved row was calculated with — see savedDosingWeightOf.
-  // null = nothing saved from this form, or a legacy row with no evidence.
-  const [savedDosingWt, setSavedDosingWt] = useState(null); // { g, exact }
   // The CONSTANTS_VERSION the saved row was computed with — see
   // D.savedCalcVersionOf. null = nothing saved from this form, or a row saved
   // before 2026-09-18 (held by calcMoved until it is saved again).
@@ -1563,7 +1565,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
     setTodayTaken(src.todayTaken === true);
-    setOrderWt(null);
+    setCurCorrectedFrom(0);
     setWtKeptFor(0); setWtAskClosed(false); setWtBoxOn(false);
     setCurWtG(n.curWtG);
     setTpnWtOverrideG(n.tpnWtOverrideG);
