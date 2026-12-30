@@ -184,11 +184,8 @@ const ReactDOM = require('react-dom/client');
 const { act } = require('react');
 global.React = React; window.React = React;
 { const w = console.error; console.error = (...a) => { if (!/act\(|not wrapped|Not implemented/.test(String(a[0]))) w(...a); }; }
-vm.runInThisContext(R('data.js'));
-// FBM with HMF is hidden from Step 2 (Pp, 2026-11-11); saved orders still compute on
-// BM_HMF_24, so this harness unhides it to reach that row.
-for (const p of window.NEOFEED_DATA.EN_PRODUCTS || []) if (p.id === 'bmHmf') p.hidden = false;
-
+// data.js holds the calculation, calculator.jsx its inputs and what is shown.
+if (!NEG) vm.runInThisContext(R('data.js'));
 // ── the negative controls: patch the source text, never the expectation ─────
 const PATCHES = {
   1: ['soluvitVol + peditrace_vol + solVol.znso4 + solVol.heparin\n',
@@ -197,8 +194,8 @@ const PATCHES = {
   2: ['const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));',
       'const wfiExact = parseFloat((Number(D.displayNum(totalTPN_mL, 1)) - componentVol).toFixed(1));',
       'WFI from the delivered volume, not the prepared one'],
-  3: ['totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,',
-      'totalTPN_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,',
+  3: ['[wtG, wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,\n  totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,',
+      '[wtG, wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,\n  totalTPN_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,',
       'deadVol_mL dropped from the useMemo dependencies'],
   4: ['const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);',
       'const enVolTotal = enFeeds[0].mlPerDay;',
@@ -206,8 +203,8 @@ const PATCHES = {
   5: ['const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;',
       'const en = D.EN_DB[enFeeds[0].key] || EN_NO_FEED;',
       'both feeds costed as feed 1\'s milk'],
-  6: ['], [enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]);',
-      '], [enType, enVol, enFreq, enType2, enFreq2, !centerPoint]);',
+  6: ['[enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]);',
+      '[enType, enVol, enFreq, enType2, enFreq2, !centerPoint]);',
       'enVol2 dropped from the feeds\' useMemo dependencies'],
   7: ['body: `${fmt(calc.osm, 0)} mOsm/L — a peripheral',
       'body: `${calc.osm.toFixed(0)} mOsm/L — a peripheral',
@@ -222,14 +219,20 @@ vm.runInThisContext(transform(R('icons.jsx'), 'icons.jsx'));
 if (NEG) {
   const p = PATCHES[NEG];
   if (!p) { console.error(`NEGATIVE_CONTROL=${NEG}: use one of ${Object.keys(PATCHES).join(', ')}`); process.exit(2); }
-  const src = R('calculator.jsx').replace(/\r\n/g, '\n');
-  if (!src.includes(p[0])) { console.error(`NEGATIVE_CONTROL=${NEG}: the text to patch is no longer in calculator.jsx — update PATCHES[${NEG}]`); process.exit(2); }
+  const src = Object.fromEntries(['data.js', 'calculator.jsx'].map(f => [f, R(f).replace(/\r\n/g, '\n')]));
+  const at = Object.keys(src).filter(f => src[f].includes(p[0]));
+  if (at.length !== 1 || src[at[0]].split(p[0]).length !== 2) { console.error(`NEGATIVE_CONTROL=${NEG}: the text to patch is not once in data.js or calculator.jsx — update PATCHES[${NEG}]`); process.exit(2); }
+  src[at[0]] = src[at[0]].replace(p[0], () => p[1]);
   console.log(`NEGATIVE_CONTROL=${NEG}: ${p[2]} — this run must FAIL`);
   // Not "calculator.jsx": the compiled loader only stands in for the file on disk.
-  vm.runInThisContext(transform(src.replace(p[0], p[1]), 'calculator-negative-control.jsx'));
+  vm.runInThisContext(src['data.js']);
+  vm.runInThisContext(transform(src['calculator.jsx'], 'calculator-negative-control.jsx'));
 } else {
   vm.runInThisContext(transform(R('calculator.jsx'), 'calculator.jsx'));
 }
+// FBM with HMF is hidden from Step 2 (Pp, 2026-11-11); saved orders still compute on
+// BM_HMF_24, so this harness unhides it to reach that row.
+for (const p of window.NEOFEED_DATA.EN_PRODUCTS || []) if (p.id === 'bmHmf') p.hidden = false;
 
 // ── orders: the oracle's 12 (copied), then this check's own ─────────────────
 const BASE = {

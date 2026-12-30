@@ -7,6 +7,63 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 (5) — The backend computes a submitted order itself, and records whether it agrees
+
+Branch `claude/backend-shadow-recompute`. `data.js` (`computeOrder`, `orderFeeds`, `orderTotalsOf`), `calculator.jsx`, `gas-backend.gs`
+(`_calcCheck`, `Calc_Check_Log`), `tools/order-calc.cjs` (new), `test/verify-calc-check-1230.cjs` (new). No figure moves; `CONSTANTS_VERSION` stays.
+
+- **The defect.** The backend stored the totals the app sent and could not tell a tampered or stale one (`BACKLOG.md`, the outside
+  review of 2026-10-08).
+- **One calculation.** The Calculator's calculation moved, word for word, from `calculator.jsx` to `data.js`. `tools/order-calc.cjs`
+  copies it into `gas-backend.gs`, and a blocking check fails when the copy is not `data.js`'s.
+- **Recording only.** After a submitted order is saved, the backend recomputes it from `calcInput` and writes one row: ward date,
+  constants version, result, and the names of the fields that differ. No patient, ward, time or figure. Nothing is refused or changed.
+- **Rows for orders that agree are kept too,** so a count of differing orders has a denominator and an empty tab is not read as
+  "all agree".
+- **Checked.** Main against this branch, orders typed into both Calculators: 590 made-up orders, 89,562 figures, no difference. Main's
+  own calculation against `computeOrder`, 20,000 made-up inputs with no weight, 200 g to 16 kg, Aminoplasmal and extra P among them: identical to the
+  last digit. App against backend copy: 4,000 made-up orders, the same.
+- **`tools/calc-compare.cjs`** had submitted no feeds-only order since the "เช็กนมแล้ว" tick of 2026-12-27; it now ticks it.
+- **`Calc_Check_Log` is in the nightly backup's lists**, judged as `Usage_Log` is.
+- **Not yet known:** the run time on Apps Script. `calcCheckReport` measures it after a deploy.
+- **Next, on Pp's word:** refusing orders. `REFERENCE.md` § The backend's own calculation.
+
+## Session 2026-12-30 (4) — Dev local can show the nurses' I/O form
+
+Branch `pulse/2026-12-30-dev-local-nursing`. `tools/dev-local.mjs` (`--nursing`), `test/verify-dev-local.cjs` § 6, `REFERENCE.md`.
+Test tooling only: nothing either host serves changes, and `CONSTANTS_VERSION` stays.
+
+- **The defect.** Dev local seeds no `NURSING_LOG_ENABLED`, so its sync carries no `nursing` and no page has the I/O card. That
+  matches the live project, where the form waits for the DPO, but it left no way to look at the form before a release (met while walking
+  the save toast of PR #379).
+- **The fix.** `--nursing` sets the property to `true` in the sandbox, as `--paed` does for the older-child switch. Without
+  it dev local is as it was.
+- **Checked.** § 6 is red without the change (the sync's keys are `patients`, `log`, `wards`, `ts`). With it, the card and "บันทึก I/O"
+  show for the made-up nurse at 375 × 812.
+
+## Session 2026-12-30 (3) — A preterm infant's zinc shows its target, with one tap to reach it, and drops to the term one at PMA 37 weeks
+
+Branch `claude/zinc-target`, PR #369, begun on 2026-12-25. `data.js` (`znTargetFor`, `znTopUp`, `ZN_TERM_DAYS`, `ZN_BAG_MAX_MG_L`), `calculator.jsx`
+(Step 5), `app.jsx` (Reference), rule `CR-TGT-ZN`, `test/verify-tpn-team-0922.cjs` § 1a. Frontend only. No dose moves by itself; `CONSTANTS_VERSION` stays.
+
+Pp asked how NeoFeed could make zinc sufficient in preterm infants, then "ลองทำเลย" (2026-12-25). Peditrace 1 mL/kg gives 0.25 mg/kg/d,
+and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 35, PDF p. 55) and says to add zinc for them (Q11, p. 96, PDF p. 116).
+
+- **The target** shows under the zinc total for an infant born before 37 weeks: 0.4–0.5 before PMA 37 weeks. It turns amber
+  outside that, and the folded Step 5 says so (above it too: Vera and a cold reader, 2026-12-30). No alert line, as decided on 2026-12-18.
+- **From PMA 37 weeks it is the term 0.25** (Pp, 2026-12-30: "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม"), which Peditrace alone gives. The
+  first draft of this branch had no end. ZnSO₄ still on the order then reads "เกินเป้า ลด ZnSO₄ ได้". After 91 days on the term row no target shows.
+- **The source of the switch.** ESPGHAN 2018 and the Thai CPG give the preterm dose no end. UC Davis's NICU PN guideline (PDF p. 23) heads it "from birth
+  to term", and its dosing table keeps a preterm infant of 2.5–3 kg on 400 mcg/kg/d. The US zinc sulfate label gives "preterm neonates" below 3 kg 400.
+  Neither says what an infant past PMA 37 weeks and under 3 kg takes, so the 250 mcg here is NeoFeed's reading, for the TPN team to look at.
+- **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
+- **The Reference page** shows 250 from PMA 37 weeks beside the preterm 400–500.
+- **The bag** shows an amber line above 10 mg/L as shown, 1 decimal (p. 96, precipitation), and the button says so before it is pressed. The folded
+  Step 5 says it too (Vera).
+- **Not on Center Point:** the target shows and the button does not, because its packet has no ZnSO₄ slot.
+- **Second clinician:** none yet. Pp asked for it in chat; the TPN team has not seen it.
+- **`BACKLOG.md`** still said a bag whose components exceed it could be ordered with a reason. It has been a stop since 2026-10-28; the line now says so.
+
 ## Session 2026-12-30 (2) — A scenario's last lines are written before its process exits
 
 Branch `claude/fervent-cannon-m3prbi`. `test/review-0917-boot.cjs`, `test/compiled-loader.cjs`,

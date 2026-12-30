@@ -167,10 +167,13 @@ clinical judgement. Everything else is engineering sequencing.
         Also: a draft after a network failure, two people editing one order, logout and a shared device.
         **Praew's to arrange.** The TPN team answered on 2026-10-25 that it will settle a date at its
         next meeting.
-      - **The backend trusts the client's numbers.** It range-checks the totals but does not recompute
-        them from `calcInput`, check route concentration limits, or require an override reason before a
-        publish. A signed-in account with a modified client can store safe-looking totals beside
-        contradictory inputs. Separate hardening; size it after the ward acceptance.
+      - **The backend trusts the client's numbers.** It range-checks the totals but does not check route
+        concentration limits or require an override reason before a publish. A signed-in account with a
+        modified client can store safe-looking totals beside contradictory inputs.
+        ➡️ 2026-12-30: one calculation serves both sides, and the backend recomputes each submitted
+        order and records whether it agrees (`Calc_Check_Log`; `REFERENCE.md` § The backend's own
+        calculation). It refuses nothing. Left, each on Pp's go-ahead after two to four weeks of rows:
+        refuse an order when a recomputed stop holds, then when a total differs beyond rounding.
       - Decided, not to do (Pp, 2026-10-08): nurse order writes stay tied to `NURSING_LOG_ENABLED` (D5
         holds once the nursing form is on); the lipid rate stays graded on the 2-decimal figure shown.
         ➡️ 2026-11-07 (stakeholder walk N1): with the switch still off, a nurse account now saves only
@@ -308,8 +311,8 @@ clinical judgement. Everything else is engineering sequencing.
           draft is never read as No TPN, since its TPN may not be filled in yet.
         - **26 · Alert tiers.** Confirm with a reason (osmolarity, K⁺) versus a hard stop. Over the
           largest bottle (1,250 mL) is a stop since 2026-10-27 (Pp: "ห้ามสั่ง").
-          **"Bag cannot be compounded"** (components over the prepared bag) is a critical alert today, so
-          a typed reason saves and prints it; a bag that cannot be made should stop.
+          So are components over the prepared bag since 2026-10-28 (`CR-BAG-OVERFULL`; Pp again,
+          2026-12-30: "ห้ามสั่ง"): no Submit and no Print, with or without a reason.
         - **12 · 13 · The phase field, and glucose g/kg/d as large as GIR**, once B has the ranges.
 - [ ] 📈 **ops · `Audit_Log` growth — now with a hard limit.** The poll adds **15 `readRegistry` rows per
       hour per open tab**, and Google Sheets caps a **workbook** at 10,000,000 cells — empty grid cells

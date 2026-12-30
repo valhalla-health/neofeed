@@ -3,8 +3,6 @@ const { useState, useMemo } = React;
 const D = window.NEOFEED_DATA;
 const S = D.KCMH_STOCK;
 const fmt = (n, d = 1) => n === Infinity ? "!!" : D.displayNum(n, d);
-const roundMl = (n) => Number(D.displayNum(n, 1));
-const roundWholeMl = (n) => Number(D.displayNum(n, 0));
 const RELEASE_CHECK_MS = 5e3;
 const RELEASE_FRESH_MS = 6e4;
 const RELEASE_REFRESH_MS = 45e3;
@@ -471,7 +469,6 @@ function EnFeedPicker({ value, onChange }) {
     (at ? at.product.strengths : [["—", value]]).map(([oz, k]) => /* @__PURE__ */ React.createElement("option", { key: k, value: k }, oz))
   ), /* @__PURE__ */ React.createElement("div", { className: "field-hint", style: { fontSize: 10.5, color: "var(--ink-3)", marginTop: 2 } }, fmt(D.EN_DB[value]?.kcal, 0), " kcal/100 mL"))), dropped && dropped.key === value && /* @__PURE__ */ React.createElement("div", { className: "en-strength-changed", role: "status", style: { fontSize: 11.5, fontWeight: 600, color: "var(--warn-ink)", marginTop: 4 } }, "kcal/oz ", dropped.from, " → ", dropped.to, ": ", dropped.milk, " ไม่มี ", dropped.from, " kcal/oz — ตรวจ kcal/oz ก่อน Submit"));
 }
-const EN_NO_FEED = { kcal: 0, pro: 0, fat: 0, cho: 0, na: 0, k: 0, ca: 0, p: 0, osm: null, lf: false };
 const EN_FEED_BOX = { padding: 10, border: "1px solid var(--line)", borderRadius: 8 };
 const EN_FEED_TITLE = { fontSize: 11, fontWeight: 700, color: "var(--brand-2)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 6 };
 function EnFeedDay({ mlPerDay, wtKg }) {
@@ -1331,10 +1328,10 @@ function Calculator({
     next.has(n) ? next.delete(n) : next.add(n);
     return next;
   });
-  const enFeeds = useMemo(() => [
-    { key: enType, mlPerDay: enVol * enFreq },
-    { key: enType2, mlPerDay: centerPoint ? 0 : enVol2 * enFreq2 }
-  ], [enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]);
+  const enFeeds = useMemo(
+    () => D.orderFeeds({ enType, enVol, enFreq, enType2, enVol2, enFreq2 }, !!centerPoint),
+    [enType, enVol, enFreq, enType2, enVol2, enFreq2, !centerPoint]
+  );
   const hasFeed2 = enFeeds[1].mlPerDay > 0;
   const twoFeeds = hasFeed2 && enFeeds[0].mlPerDay > 0;
   const enCopyLine = (k, v, n, ml) => `${D.EN_DB[k]?.label} | ${v} mL × ${n} feeds = ${fmt(ml, 2)} mL/day`;
@@ -1345,301 +1342,33 @@ function Calculator({
     setEnVol2(0);
     setEnFreq2(0);
   };
-  const calc = useMemo(() => {
-    if (!wtKg) {
-      const en0 = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
-      const sv0 = {
-        naCl: 0,
-        naAcet: 0,
-        glycophos: 0,
-        kCl: 0,
-        k2hpo4: 0,
-        ca: 0,
-        mg: 0,
-        heparin: 0,
-        znso4: 0,
-        aa: 0,
-        lipidSMOF: 0
-      };
-      return {
-        wtKg: 0,
-        totalTPN_mL,
-        lipidVol: 0,
-        lipidBagVol: 0,
-        vitalipidVol: 0,
-        enVolTotal: 0,
-        enVolPerKg: 0,
-        enKcal: 0,
-        enCounted: 0,
-        en: en0,
-        useEnteralTargets: false,
-        enFeedKg: { kcal: 0, pro: 0, na: 0, k: 0, ca: 0, p: 0 },
-        aaStockKey,
-        prescribedFluid: 0,
-        totalFluidPerKg: 0,
-        remaining: 0,
-        gir: 0,
-        dexG: 0,
-        aaG: 0,
-        lipidG: 0,
-        naKg: 0,
-        kKg: 0,
-        caKg: 0,
-        pKg: 0,
-        caP: 0,
-        caFromEN: 0,
-        pFromEN: 0,
-        naTotalDelivered: 0,
-        kTotalDelivered: 0,
-        proteinKg: 0,
-        lipidKgTotal: 0,
-        kcalKg: 0,
-        totalKcal: 0,
-        tpnKcal: 0,
-        kcalProtPct: 0,
-        kcalFatPct: 0,
-        kcalChoPct: 0,
-        npeN: 0,
-        peRatio: 0,
-        osm: 300,
-        pTotal_mg: 0,
-        p_glycophos: 0,
-        p_k2hpo4: 0,
-        na_glycophos: 0,
-        isMEN,
-        d50wVol: 0,
-        soluvitVol: 0,
-        peditrace_vol: 0,
-        solVol: sv0,
-        componentVol: 0,
-        wfiVol: 0,
-        dexGPerKg: 0,
-        kMeqPerL: 0,
-        preparedVol: D.preparedVolFor(totalTPN_mL, deadVol_mL),
-        deadVol_mL,
-        overfill: 1,
-        factor: 0,
-        deliveredFrac: 1,
-        dexG_bag: 0,
-        aaG_bag: 0,
-        bag: { na_mEq: 0, k_mEq: 0, ca_mg: 0, mg_mEq: 0, p_mg: 0, heparin_units: 0 },
-        znPeditrace_mg: 0,
-        znSO4_mg: 0,
-        znSO4_bag_mg: 0,
-        znTotal_mg: 0
-      };
-    }
-    const preparedVol = D.preparedVolFor(totalTPN_mL, deadVol_mL);
-    const overfill = totalTPN_mL > 0 ? preparedVol / totalTPN_mL : 1;
-    const factor = wtKg * overfill;
-    const deliveredFrac = overfill > 0 ? 1 / overfill : 1;
-    const aaG = aaPerKg * wtKg;
-    const aaG_bag = aaPerKg * factor;
-    const lipidG = lipidPerKg * wtKg;
-    const lipidVol = lipidG / 0.2;
-    const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;
-    const lipidBagVol = lipidVol + vitalipidVol;
-    const dexG = totalTPN_mL * dexPct / 100;
-    const dexG_bag = preparedVol * dexPct / 100;
-    const gir = dexG * 1e3 / (1440 * wtKg);
-    const na_glycophos = glycophosP * S.glycophos.naMeqPerMl;
-    const p_glycophos = glycophosP * wtKg * S.glycophos.pMgPerMl;
-    const p_k2hpo4 = k2hpo4 * wtKg * S.k2hpo4.pMgPerKMeq;
-    const pTotal_mg = p_glycophos + p_k2hpo4 + extraP_mg_kg * wtKg;
-    const naKg = naCl + naAcet + na_glycophos;
-    const kKg = kCl + k2hpo4;
-    const pKg_tpn = pTotal_mg / wtKg;
-    const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
-    const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);
-    const enVolPerKg = enVolTotal / wtKg;
-    const enCounted = isMEN ? 0 : enVolTotal;
-    const enKcal = enCounted / 100 * en.kcal;
-    const enProteinG = enCounted / 100 * en.pro;
-    const enLipidG = enCounted / 100 * en.fat;
-    const useEnteralTargets = D.fullEnReached(
-      { mlKg: enCounted / wtKg, kcalKg: enKcal / wtKg, proKg: enProteinG / wtKg },
-      { fullMlKg: D.FULL_EN_ML_KG, fraction: D.FULL_EN_NEEDS_FRACTION }
-    );
-    const enFeedKg = {
-      kcal: enVolTotal / 100 * en.kcal / wtKg,
-      pro: enVolTotal / 100 * en.pro / wtKg,
-      na: enVolTotal / 100 * en.na / wtKg,
-      k: enVolTotal / 100 * en.k / wtKg,
-      ca: enVolTotal / 100 * en.ca / wtKg,
-      p: enVolTotal / 100 * en.p / wtKg
-    };
-    const targetFluid_mLd = fluidTargetPerKg * wtKg;
-    const prescribedFluid = totalTPN_mL + lipidBagVol + otherIV_mL + drug_mL + enCounted;
-    const remaining = targetFluid_mLd - prescribedFluid;
-    const totalFluidPerKg = prescribedFluid / wtKg;
-    const dexKcal = dexG * 3.4;
-    const aaKcal = aaG * 4;
-    const lipidKcal = lipidG * D.LIPID_IV_KCAL_PER_G;
-    const tpnKcal = dexKcal + aaKcal + lipidKcal;
-    const totalKcal = tpnKcal + enKcal;
-    const kcalKg = totalKcal / wtKg;
-    const totalProteinG = aaG + enProteinG;
-    const proteinKg = totalProteinG / wtKg;
-    const totalLipidG = lipidG + enLipidG;
-    const lipidKgTotal = totalLipidG / wtKg;
-    const kcalCho = (dexKcal + enCounted / 100 * en.cho * 4) / wtKg;
-    const kcalPro = (aaKcal + enProteinG * 4) / wtKg;
-    const kcalFat = (lipidKcal + enLipidG * 9) / wtKg;
-    const kcalProtPct = kcalKg > 0 ? kcalPro / kcalKg * 100 : 0;
-    const kcalFatPct = kcalKg > 0 ? kcalFat / kcalKg * 100 : 0;
-    const kcalChoPct = kcalKg > 0 ? kcalCho / kcalKg * 100 : 0;
-    const nonProteinKcal = totalKcal - totalProteinG * 4;
-    const npeN = totalProteinG > 0 ? nonProteinKcal / totalProteinG : 0;
-    const peRatio = totalKcal > 0 ? totalProteinG / totalKcal * 100 : 0;
-    const naFromEN = en.na * enCounted / 100 / wtKg;
-    const kFromEN = en.k * enCounted / 100 / wtKg;
-    const caFromEN = en.ca * enCounted / 100 / wtKg;
-    const pFromEN = en.p * enCounted / 100 / wtKg;
-    const totalCaMg_combined = (caPerKg + caFromEN) * wtKg;
-    const totalPMg_combined = pTotal_mg + pFromEN * wtKg;
-    const caP = totalPMg_combined > 0 ? totalCaMg_combined / totalPMg_combined : totalCaMg_combined > 0 ? Infinity : 0;
-    const d50wExact = dexG_bag / S.d50w.gPerMl;
-    let d50wVol = 0;
-    if (dexG_bag > 0) {
-      if (!(deadVol_mL > 0)) {
-        d50wVol = roundMl(d50wExact);
-      } else {
-        d50wVol = roundWholeMl(d50wExact);
-        const bagPct = (ml) => ml * S.d50w.gPerMl / preparedVol * 100;
-        if (route !== "central" && dexPct <= D.DEX_PERIPHERAL_MAX_PCT && bagPct(d50wVol) > D.DEX_PERIPHERAL_MAX_PCT + 1e-9) {
-          d50wVol = Math.floor(d50wExact + 1e-9);
-        }
-      }
-    }
-    const soluvitVol = inclSoluvit && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("soluvit", wtKg) * overfill) : 0;
-    const peditrace_vol = inclPeditrace && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("peditrace", wtKg) * overfill) : 0;
-    const znPeditrace_mg = inclPeditrace && totalTPN_mL > 0 ? D.vitaminMlPerDay("peditrace", wtKg) * S.peditrace.znMgPerMl : 0;
-    const znSO4_mg = znPerKg * wtKg;
-    const znSO4_bag_mg = znPerKg * factor;
-    const znTotal_mg = znPeditrace_mg + znSO4_mg;
-    const solVol = {
-      naCl: naCl > 0 ? roundMl(naCl * factor / S.naCl.naMeqPerMl) : 0,
-      // 20% NaCl
-      naAcet: naAcet > 0 ? roundMl(naAcet * factor / S.naAcetate.naMeqPerMl) : 0,
-      // Na Acetate
-      glycophos: roundMl(glycophosP * factor),
-      // 1 mL = 1 mmol P
-      kCl: kCl > 0 ? roundMl(kCl * factor / S.kCl.kMeqPerMl) : 0,
-      // KCl
-      k2hpo4: k2hpo4 > 0 ? roundMl(k2hpo4 * factor / S.k2hpo4.kMeqPerMl) : 0,
-      // K₂HPO₄
-      ca: caPerKg > 0 ? roundMl(caPerKg * factor / S.caGluconate.caMgPerMl) : 0,
-      // 10% Ca gluconate
-      mg: mgPerKg > 0 ? roundMl(mgPerKg * factor / S.mgso4_10.mgMeqPerMl) : 0,
-      // 10% MgSO₄
-      // Heparin is dosed per mL of bag (sheet G51 = F51 × G7), so prepared volume
-      heparin: heparinUmL > 0 ? roundMl(heparinUmL * preparedVol / S.heparin.unitsPerMl) : 0,
-      znso4: znPerKg > 0 ? roundMl(znSO4_bag_mg / S.znso4.znMgPerMl) : 0,
-      // ZnSO₄, mg elemental Zn ÷ mg/mL
-      aa: roundWholeMl(aaG_bag / S[aaStockKey].gPerMl),
-      // amino acid, chosen stock (aaStockKey), whole mL
-      lipidSMOF: roundMl(lipidG / S.smof20.gPerMl)
-      // separate syringe — no overfill
-    };
-    const bag = {
-      na_mEq: (naCl + naAcet + glycophosP * S.glycophos.naMeqPerMl) * factor,
-      k_mEq: (kCl + k2hpo4) * factor,
-      ca_mg: caPerKg * factor,
-      mg_mEq: mgPerKg * factor,
-      p_mg: (glycophosP * S.glycophos.pMgPerMl + k2hpo4 * S.k2hpo4.pMgPerKMeq + extraP_mg_kg) * factor,
-      heparin_units: heparinUmL * preparedVol
-    };
-    const componentHundredths = Math.round((d50wVol + solVol.aa + solVol.naCl + solVol.naAcet + solVol.glycophos + solVol.k2hpo4 + solVol.kCl + solVol.mg + solVol.ca + soluvitVol + peditrace_vol + solVol.znso4 + solVol.heparin) * 100);
-    const componentVol = Math.round(componentHundredths / 10) / 10;
-    const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));
-    const wfiVol = wfiExact < 0 ? wfiExact : roundWholeMl(wfiExact);
-    const dexGPerKg = dexG / wtKg;
-    const kMeqPerL = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1e3) : 0;
-    const osmIn = {
-      // returned too: the TPN room's sticker reads its aaPct (stickerFigures)
-      dexPct,
-      aaPct: aaG > 0 && totalTPN_mL > 0 ? aaG / totalTPN_mL * 100 : 0,
-      naMeqPerL: totalTPN_mL > 0 ? naKg * wtKg / (totalTPN_mL / 1e3) : 0,
-      kMeqPerL,
-      caMgPerL: totalTPN_mL > 0 ? caPerKg * wtKg / (totalTPN_mL / 1e3) : 0,
-      // elemental Ca mg/L
-      mgMeqPerL: totalTPN_mL > 0 ? mgPerKg * wtKg / (totalTPN_mL / 1e3) : 0
-      // Mg mEq/L
-    }, osm = D.estimateOsmolarity(osmIn);
-    return {
-      wtKg,
-      totalTPN_mL,
-      lipidVol,
-      lipidBagVol,
-      vitalipidVol,
-      enVolTotal,
-      enVolPerKg,
-      enKcal,
-      enCounted,
-      en,
-      useEnteralTargets,
-      enFeedKg,
-      aaStockKey,
-      enProteinG,
-      prescribedFluid,
-      totalFluidPerKg,
-      remaining,
-      gir,
-      dexG,
-      aaG,
-      lipidG,
-      dexKcal,
-      aaKcal,
-      lipidKcal,
-      naKg,
-      kKg,
-      caKg: caPerKg + caFromEN,
-      pKg: pKg_tpn + pFromEN,
-      caP,
-      caFromEN,
-      pFromEN,
-      naTotalDelivered: naKg + naFromEN,
-      kTotalDelivered: kKg + kFromEN,
-      proteinKg,
-      lipidKgTotal,
-      kcalKg,
-      totalKcal,
-      tpnKcal,
-      kcalProtPct,
-      kcalFatPct,
-      kcalChoPct,
-      npeN,
-      peRatio,
-      osm,
-      osmIn,
-      pTotal_mg,
-      p_glycophos,
-      p_k2hpo4,
-      na_glycophos,
-      isMEN,
-      d50wVol,
-      soluvitVol,
-      peditrace_vol,
-      solVol,
-      componentVol,
-      wfiVol,
-      dexGPerKg,
-      kMeqPerL,
-      // Prepared-vs-delivered (the Factor)
-      preparedVol,
-      deadVol_mL,
-      overfill,
-      factor,
-      deliveredFrac,
-      dexG_bag,
-      aaG_bag,
-      bag,
-      znPeditrace_mg,
-      znSO4_mg,
-      znSO4_bag_mg,
-      znTotal_mg
-    };
-  }, [
+  const calc = useMemo(() => D.computeOrder(D, {
+    wtKg,
+    fluidTargetPerKg,
+    otherIV_mL,
+    drug_mL,
+    totalTPN_mL,
+    deadVol_mL,
+    dexPct,
+    aaPerKg,
+    aaStockKey,
+    lipidPerKg,
+    naCl,
+    naAcet,
+    glycophosP,
+    kCl,
+    k2hpo4,
+    mgPerKg,
+    caPerKg,
+    extraP_mg_kg,
+    enFeeds,
+    isMEN,
+    route,
+    inclSoluvit,
+    inclPeditrace,
+    znPerKg,
+    heparinUmL
+  }), [
     wtG,
     wtKg,
     fluidTargetPerKg,
@@ -1733,6 +1462,16 @@ function Calculator({
   const tCa = T.ca(dol, wtG, patient?.bw, patient?.ga);
   const tP = T.p(dol, wtG, patient?.bw, patient?.ga);
   const tCaP = RT.TARGETS.caP(dol, wtG, patient?.bw, patient?.ga);
+  const tZn = calc.wtKg > 0 && totalTPN_mL > 0 && !useEN ? D.znTargetFor(dol, wtG, patient?.bw, patient?.ga) : null;
+  const znPerKgTotal = calc.wtKg > 0 ? D.gradeNum(calc.znTotal_mg / calc.wtKg) : 0;
+  const znAdd = tZn ? D.znTopUp(tZn, calc.znPeditrace_mg / calc.wtKg, znPerKgTotal) : 0;
+  const znTermRow = !!tZn && tZn[0] === tZn[1];
+  const znGoal = tZn ? znTermRow ? String(tZn[0]) : tZn.join("–") : "";
+  const znFor = znTermRow ? `ใช้ของเด็กครบกำหนด เพราะ PMA ครบ ${D.PRETERM_GA_WK} wk แล้ว` : D.gaTotalDays(Number(patient?.ga)) > 0 ? "เด็กเกิดก่อนกำหนด" : "น้ำหนัก < 2,500 g (ไม่มี GA)";
+  const znLow = !!tZn && znPerKgTotal < tZn[0];
+  const znHigh = !!tZn && znPerKgTotal > tZn[1];
+  const znMgPerL = totalTPN_mL > 0 ? Number(D.displayNum(calc.znTotal_mg / totalTPN_mL * 1e3, 1)) : 0;
+  const znAddMgPerL = znAdd > 0 ? Number(D.displayNum((calc.znPeditrace_mg + znAdd * calc.wtKg) / totalTPN_mL * 1e3, 1)) : 0;
   const mgMgPerKg = mgPerKg > 0 ? Number(D.displayNum(mgPerKg * D.MG_MG_PER_MEQ, 2)) : 0;
   const setMgFromMg = (mg) => setMgPerKg(Number((mg / D.MG_MG_PER_MEQ).toFixed(10)));
   const tMg = RT.TARGETS.mg(dol, wtG, patient?.bw, patient?.ga);
@@ -2484,15 +2223,7 @@ function Calculator({
     const entry = {
       dol,
       weight: curWtG,
-      fluid: calc.totalFluidPerKg,
-      gir: calc.gir,
-      pro: calc.proteinKg,
-      kcal: calc.kcalKg,
-      na: calc.naTotalDelivered,
-      k: calc.kTotalDelivered,
-      ca: calc.caKg,
-      p: calc.pKg,
-      enVolPerKg: calc.enVolPerKg,
+      ...D.orderTotalsOf(calc),
       // Intake/Output card — raw mL/day, entered directly. Per-kg/rate figures
       // (e.g. urine mL/kg/h) are re-derived on display from these plus
       // D.ioDivisorG, never stored, so they stay correct if weights are
@@ -3355,7 +3086,7 @@ function Calculator({
     "= ",
     fmt(mgPerKg, 2),
     " mEq/kg/d · TPN only"
-  ), /* @__PURE__ */ React.createElement(Tile, { label: "Calcium", value: calc.caKg, unit: " mg/kg/d", target: tCa, status: sCa, decimals: 0, max: 140 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphorus", value: calc.pKg, unit: " mg/kg/d", target: tP, status: sP, decimals: 0, max: 90 }), /* @__PURE__ */ React.createElement(Tile, { label: caPTpnOnly ? "Ca:P ratio (TPN)" : "Ca:P ratio", value: caPTpnOnly ? mineral.tpnCaP : calc.caP, unit: ":1 (mass)", target: tCaP, status: sCaP, decimals: 2, max: 2.5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(4) }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Step 5 · Vitamins · Trace Elements · Heparin", !openSteps.has(4) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, calc.soluvitVol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Soluvit ", S.soluvit.mlPerKg, " mL/kg"), calc.peditrace_vol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Peditrace ", S.peditrace.mlPerKg, " mL/kg"), znPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "ZnSO₄ ", znPerKg, " mg Zn/kg"), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Heparin ", heparinUmL, " U/mL")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[4]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(4) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(4) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "5. Multivitamin"), /* @__PURE__ */ React.createElement(
+  ), /* @__PURE__ */ React.createElement(Tile, { label: "Calcium", value: calc.caKg, unit: " mg/kg/d", target: tCa, status: sCa, decimals: 0, max: 140 }), /* @__PURE__ */ React.createElement(Tile, { label: "Phosphorus", value: calc.pKg, unit: " mg/kg/d", target: tP, status: sP, decimals: 0, max: 90 }), /* @__PURE__ */ React.createElement(Tile, { label: caPTpnOnly ? "Ca:P ratio (TPN)" : "Ca:P ratio", value: caPTpnOnly ? mineral.tpnCaP : calc.caP, unit: ":1 (mass)", target: tCaP, status: sCaP, decimals: 2, max: 2.5 })))))), /* @__PURE__ */ React.createElement("div", { className: "card", style: { marginBottom: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "card-h clickable", onClick: () => toggleStep(4) }, /* @__PURE__ */ React.createElement(Icon, { name: "info", size: 14, color: "var(--brand)" }), "Step 5 · Vitamins · Trace Elements · Heparin", !openSteps.has(4) && /* @__PURE__ */ React.createElement("div", { className: "step-summary" }, calc.soluvitVol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Soluvit ", S.soluvit.mlPerKg, " mL/kg"), calc.peditrace_vol > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Peditrace ", S.peditrace.mlPerKg, " mL/kg"), znPerKg > 0 && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "ZnSO₄ ", znPerKg, " mg Zn/kg"), znLow && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-low-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ", fmt(znPerKgTotal, 2), " · ยังไม่ถึงเป้า ", znGoal, " mg/kg/d"), znHigh && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-high-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ", fmt(znPerKgTotal, 2), " · เกินเป้า ", znGoal, " mg/kg/d"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip zn-conc-chip", style: { color: "var(--warn-ink)", background: "var(--warn-bg)" } }, "Zinc ในถุง ", fmt(znMgPerL, 1), " mg/L · เกิน max ", D.ZN_BAG_MAX_MG_L), /* @__PURE__ */ React.createElement("span", { className: "step-summary-chip" }, "Heparin ", heparinUmL, " U/mL")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" } }, /* @__PURE__ */ React.createElement("div", { className: `step-dot ${stepStatus[4]}` }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "var(--ink-3)" } }, openSteps.has(4) ? "▲" : "▼"))), /* @__PURE__ */ React.createElement(StepBody, { open: openSteps.has(4) }, /* @__PURE__ */ React.createElement("div", { className: "card-b" }, /* @__PURE__ */ React.createElement(TwoCol, null, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "sub-h" }, "5. Multivitamin"), /* @__PURE__ */ React.createElement(
     Chk,
     {
       label: "Soluvit N® (water-soluble vitamins)",
@@ -3381,13 +3112,13 @@ function Calculator({
       step: 0.05,
       hint: znPerKg > 0 ? `elemental Zn · = ${fmt(calc.znSO4_mg, 2)} mg/day ถึงผู้ป่วย` : "elemental Zn · ไม่ให้เพิ่ม = เว้นว่าง"
     }
-  ), calc.znTotal_mg > 0 && /* @__PURE__ */ React.createElement("div", { className: "zn-total", style: {
+  ), (calc.znTotal_mg > 0 || znLow) && /* @__PURE__ */ React.createElement("div", { className: "zn-total", style: {
     fontSize: 12,
     padding: "6px 10px",
     borderRadius: 6,
     background: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit-bg)" : "var(--bg-2)",
     color: calc.znTotal_mg > D.MAX_ZN_MG_DAY ? "var(--crit)" : "var(--ink-2)"
-  } }, "Zinc รวม ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, fmt(calc.znTotal_mg, 2), " mg/day"), " = ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtKg > 0 ? calc.znTotal_mg / wtKg : 0, 2)), " mg/kg/d", /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, "Peditrace ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znPeditrace_mg, 2)), " + ZnSO₄ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znSO4_mg, 2)), " · max ", D.MAX_ZN_MG_DAY, " mg/day"))), /* @__PURE__ */ React.createElement("div", { className: "sub-h", style: { marginTop: 14 } }, "7. Heparin"), /* @__PURE__ */ React.createElement(
+  } }, "Zinc รวม ", /* @__PURE__ */ React.createElement("strong", { className: "num" }, fmt(calc.znTotal_mg, 2), " mg/day"), " = ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(wtKg > 0 ? calc.znTotal_mg / wtKg : 0, 2)), " mg/kg/d", /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "var(--ink-3)" } }, "Peditrace ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znPeditrace_mg, 2)), " + ZnSO₄ ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(calc.znSO4_mg, 2)), " · max ", D.MAX_ZN_MG_DAY, " mg/day"), tZn && /* @__PURE__ */ React.createElement("div", { className: "zn-target", style: { marginTop: 4, color: znLow || znHigh ? "var(--warn-ink)" : "var(--ink-2)" } }, "เป้า zinc ทาง PN (ไม่นับนม) ", znFor, ": ", /* @__PURE__ */ React.createElement("span", { className: "num" }, znGoal), " mg/kg/d", znLow ? " · ยังไม่ถึงเป้า" : znHigh ? znPerKg > 0 ? " · เกินเป้า ลด ZnSO₄ ได้" : " · เกินเป้า" : "", znLow && centerPoint ? " · packet ไม่มีช่อง ZnSO₄" : ""), znAdd > 0 && !centerPoint && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn sm zn-add", style: { marginTop: 6 }, onClick: () => setZnPerKg(znAdd) }, znPerKg > 0 ? "ปรับ ZnSO₄ เป็น" : "ใส่ ZnSO₄", " ", znAdd, " mg Zn/kg/d"), znAddMgPerL > D.ZN_BAG_MAX_MG_L && !centerPoint && znMgPerL <= D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-add-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "ถ้าใส่เท่านี้ zinc ในถุงจะขึ้นเป็น ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znAddMgPerL, 1)), " mg/L เกิน max ", D.ZN_BAG_MAX_MG_L, " mg/L · เสี่ยงตกตะกอน ให้ใส่น้อยลงหรือเพิ่ม volume"), znMgPerL > D.ZN_BAG_MAX_MG_L && /* @__PURE__ */ React.createElement("div", { className: "zn-conc", style: { marginTop: 4, color: "var(--warn-ink)" } }, "Zinc ในถุง ", /* @__PURE__ */ React.createElement("span", { className: "num" }, fmt(znMgPerL, 1)), " mg/L เกิน max ", D.ZN_BAG_MAX_MG_L, " mg/L · เสี่ยงตกตะกอน ", znPerKg > 0 ? "ให้ลด ZnSO₄ หรือเพิ่ม volume" : "ให้เพิ่ม volume"))), /* @__PURE__ */ React.createElement("div", { className: "sub-h", style: { marginTop: 14 } }, "7. Heparin"), /* @__PURE__ */ React.createElement(
     NumField,
     {
       label: "Heparin",

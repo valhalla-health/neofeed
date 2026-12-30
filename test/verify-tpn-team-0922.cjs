@@ -227,6 +227,74 @@ function baseOrder({ dead = 0, tpnMl = 180 } = {}) {
     ok('…and the form prints the override', /Zinc total above 5 mg\/day/.test(printText()) && /แพทย์ยืนยันคำสั่ง/.test(printText()), printText().slice(0, 400));
   });
 
+  await section('§1a the target of an infant born preterm, one tap to reach it, and the bag at 10 mg/L (2026-12-25)', async () => {
+    const box = () => text(container.querySelector('.zn-total'));
+    const add = () => container.querySelector('.zn-add');
+    const target = () => text(container.querySelector('.zn-target'));
+    const at = (over) => { mount({ patient: { ...pt('ZT-2000', 2000), ...over } }); baseOrder(); };
+    at({ ga: 36.6 });
+    ok('born at 36+6 wk: the target shows, not reached on Peditrace alone', /0\.4–0\.5 mg\/kg\/d/.test(target()) && /ยังไม่ถึงเป้า/.test(target()), box());
+    ok('…and nothing is filled in by itself', !(Number(inputFor('ZnSO₄').value) > 0), inputFor('ZnSO₄').value);
+    ok('…the button offers 0.2 mg Zn/kg/d', /ใส่ ZnSO₄ 0\.2 mg Zn\/kg\/d/.test(text(add())), text(add()));
+    click(add());
+    eq('one tap fills ZnSO₄ 0.2', Number(inputFor('ZnSO₄').value), 0.2);
+    ok('…0.45 mg/kg/d, on target, button gone', /0\.45 mg\/kg\/d/.test(box()) && !/ยังไม่ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
+    setField('ZnSO₄', 0.1);
+    ok('0.1 already typed: the button says it changes it to 0.2, not adds 0.2', /ปรับ ZnSO₄ เป็น 0\.2 mg Zn\/kg\/d/.test(text(add())), text(add()));
+    setField('ZnSO₄', 0.15);
+    ok('0.4 mg/kg/d is on target', !/ยังไม่ถึงเป้า|เกินเป้า/.test(target()), box());
+    setField('ZnSO₄', 0.25);
+    ok('0.5 is on target', !/ยังไม่ถึงเป้า|เกินเป้า/.test(target()), box());
+    setField('ZnSO₄', 0.3);
+    ok('0.55 reads above target', /เกินเป้า/.test(target()), box());
+    setField('ZnSO₄', 0); setChk('Peditrace', false);
+    ok('Peditrace off: the box stays, and offers 0.45', /ยังไม่ถึงเป้า/.test(target()) && /0\.45/.test(text(add())), box());
+    ok('no zinc line in the alerts (amber lines went on 2026-12-18)', !alertOf('Zinc'), alertTitles());
+    at({ ga: 37 });
+    ok('born at 37+0 wk: no preterm target, no button', !target() && !add(), box());
+
+    // From PMA 37 weeks an infant born preterm goes to the term row (Pp, 2026-12-30)
+    const day = (dol, over) => { mount({ dol, patient: { ...pt('ZT-PMA', 2000), ga: 28, bw: 1000, weights: [{ dol: 1, w: 1000 }, { dol, w: 2300 }], ...over } }); baseOrder(); };
+    day(63);
+    ok('GA 28, DOL 63 (PMA 36+6): still 0.4–0.5', /เด็กเกิดก่อนกำหนด: 0\.4–0\.5 mg\/kg\/d/.test(target()) && /ยังไม่ถึงเป้า/.test(target()), box());
+    day(64);
+    ok('DOL 64 (PMA 37+0): 0.25, reached by Peditrace alone, no button', /ใช้ของเด็กครบกำหนด เพราะ PMA ครบ 37 wk แล้ว: 0\.25 mg\/kg\/d/.test(target()) && !/ถึงเป้า|เกินเป้า/.test(target()) && !add(), box());
+    setField('ZnSO₄', 0.2);
+    ok('…yesterday\u2019s ZnSO₄ 0.2 reads above it and says it can come down', /เกินเป้า ลด ZnSO₄ ได้/.test(target()) && !alertOf('Zinc'), box());
+    const head5 = () => [...container.querySelectorAll('.card-h.clickable')].find(h => /Step 5/.test(h.textContent));
+    click(head5());
+    ok('…and folded, Step 5 says so', /Zinc 0\.45 · เกินเป้า 0\.25 mg\/kg\/d/.test(text(head5())), text(head5()));
+    click(head5());
+    setField('ZnSO₄', 0); setChk('Peditrace', false);
+    ok('…Peditrace off: below it, and the button offers 0.25', /ยังไม่ถึงเป้า/.test(target()) && /ใส่ ZnSO₄ 0\.25 mg Zn\/kg\/d/.test(text(add())), box());
+    day(155);
+    ok('91 days past PMA 37 weeks: no target, no button', !target() && !add(), box());
+
+    at({ ga: null });
+    ok('no GA: the line names the weight, not a preterm birth', /น้ำหนัก < 2,500 g \(ไม่มี GA\): 0\.4–0\.5/.test(target()), box());
+    at({ ga: 38, bw: 1400 });
+    ok('born at 38 wk weighing 1,400 g: term, no target', !target() && !add(), box());
+    at({ ga: 30 }); setField('Volume(mL/day)', 80);
+    ok('80 mL: the button says the bag would hold 11.3 mg/L', /11\.3 mg\/L/.test(text(container.querySelector('.zn-add-conc'))) && !container.querySelector('.zn-conc'), box());
+    const head = () => [...container.querySelectorAll('.card-h.clickable')].find(h => /Step 5/.test(h.textContent));
+    click(head());
+    ok('folded, Step 5 still says zinc is below target', /Zinc 0\.25 · ยังไม่ถึงเป้า/.test(text(head())), text(head()));
+
+    at({ ga: 30 });
+    setField('ZnSO₄', 0.25); setField('Volume(mL/day)', 100);
+    ok('1 mg in 100 mL = 10 mg/L: no line', !container.querySelector('.zn-conc'), box());
+    setField('Volume(mL/day)', 90);
+    ok('1 mg in 90 mL = 11.1 mg/L: the line shows', /11\.1 mg\/L/.test(text(container.querySelector('.zn-conc'))) && /ลด ZnSO₄/.test(text(container.querySelector('.zn-conc'))), box());
+    setField('ZnSO₄', 0.2); setField('Volume(mL/day)', 89.7);
+    ok('0.9 mg in 89.7 mL = 10.03 mg/L, shown as 10: no line', !container.querySelector('.zn-conc'), box());
+    setField('ZnSO₄', 0.25); setField('Volume(mL/day)', 90);
+    click(head());
+    ok('…and folded, Step 5 still names it', /Zinc ในถุง 11\.1 mg\/L/.test(text(head())), text(head()));
+    click(head());
+    setField('ZnSO₄', 0); setField('Volume(mL/day)', 45);
+    ok('Peditrace alone, 0.5 mg in 45 mL: raise the volume, with no ZnSO₄ to lower', /เพิ่ม volume/.test(text(container.querySelector('.zn-conc'))) && !/ลด ZnSO₄/.test(text(container.querySelector('.zn-conc'))), box());
+  });
+
   await section('§1b ZnSO₄ is saved, diffed, compounded × Factor and printed', async () => {
     const log = logger();
     const previousEntry = { entryId: 'e-prev', ts: '2026-09-21', dol: 1, weight: 2000,
