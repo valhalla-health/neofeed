@@ -77,6 +77,8 @@
       "note": "Sources pass only: it tests the sources pass's preload, and its children set their own NODE_OPTIONS, so the compiled loader would swap nothing (2026-12-18)." },
     { "id": "boot-midnight", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources"], "harness": "test/verify-boot-midnight-1225.cjs",
       "note": "Sources pass only: it loads the shared boot for its clock and mounts no .jsx, so the compiled loader would swap nothing (2026-12-25)." },
+    { "id": "scenario-tally", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources"], "harness": "test/verify-scenario-tally-1230.cjs",
+      "note": "Sources pass only: it tests the scenario runner and the compiled loader's own exit line, and mounts no .jsx (2026-12-30)." },
     { "id": "every-other-harness", "dimension": "app-behaviour", "blocking": true, "levels": ["ci"], "phases": ["sources", "compiled"], "harness": "test/verify-*.cjs" },
 
     { "id": "center-point-install", "dimension": "center-point", "blocking": true, "levels": ["ci"], "phases": ["center-point"], "cmd": ["npm", "ci", "--prefix", "center-point"] },

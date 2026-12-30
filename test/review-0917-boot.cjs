@@ -69,19 +69,23 @@ function makeAsserts() {
 // `scenarios` is an ordered { name: async (asserts) => {} } map. With no
 // argument the harness spawns itself once per scenario; with one, it runs just
 // that scenario and prints a machine-readable tally as its last line.
+//
+// Every exit here waits for its last line to be written, and so for every line before it:
+// on Linux a pipe takes console.log only while it has room (about 170 lines), and
+// process.exit drops the rest. A scenario that had passed then read as "did not finish
+// (exit 0)" (2026-12-30, verify-scenario-tally-1230.cjs).
+const exitAfter = (stream, line, code) => { stream.write(line + '\n', () => process.exit(code)); };
+
 function runScenarios(harnessFile, title, scenarios) {
   const which = process.argv[2];
   if (which) {
     const A = makeAsserts();
     const fn = scenarios[which];
-    if (!fn) { console.error('unknown scenario ' + which); process.exit(2); }
+    if (!fn) { exitAfter(process.stderr, 'unknown scenario ' + which, 2); return; }
     Promise.resolve()
       .then(() => fn(A))
       .catch((e) => { console.log('  FAIL  scenario threw: ' + ((e && e.stack) || e).toString().split('\n').slice(0, 4).join(' | ')); A.fail++; })
-      .then(() => {
-        console.log(`__TALLY__ ${JSON.stringify({ pass: A.pass, fail: A.fail })}`);
-        process.exit(A.fail === 0 ? 0 : 1);
-      });
+      .then(() => exitAfter(process.stdout, `__TALLY__ ${JSON.stringify({ pass: A.pass, fail: A.fail })}`, A.fail === 0 ? 0 : 1));
     return;
   }
   let pass = 0, fail = 0;
@@ -103,8 +107,7 @@ function runScenarios(harnessFile, title, scenarios) {
       fail++;
     }
   }
-  console.log(`\n${title}: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`);
-  process.exit(fail === 0 ? 0 : 1);
+  exitAfter(process.stdout, `\n${title}: ${fail === 0 ? 'ALL PASS' : `${fail} FAILED`} (${pass} passed, ${fail} failed)`, fail === 0 ? 0 : 1);
 }
 
 // ── fixtures ────────────────────────────────────────────────────────────────
