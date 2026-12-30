@@ -167,10 +167,13 @@ clinical judgement. Everything else is engineering sequencing.
         Also: a draft after a network failure, two people editing one order, logout and a shared device.
         **Praew's to arrange.** The TPN team answered on 2026-10-25 that it will settle a date at its
         next meeting.
-      - **The backend trusts the client's numbers.** It range-checks the totals but does not recompute
-        them from `calcInput`, check route concentration limits, or require an override reason before a
-        publish. A signed-in account with a modified client can store safe-looking totals beside
-        contradictory inputs. Separate hardening; size it after the ward acceptance.
+      - **The backend trusts the client's numbers.** It range-checks the totals but does not check route
+        concentration limits or require an override reason before a publish. A signed-in account with a
+        modified client can store safe-looking totals beside contradictory inputs.
+        ➡️ 2026-12-30: one calculation serves both sides, and the backend recomputes each submitted
+        order and records whether it agrees (`Calc_Check_Log`; `REFERENCE.md` § The backend's own
+        calculation). It refuses nothing. Left, each on Pp's go-ahead after two to four weeks of rows:
+        refuse an order when a recomputed stop holds, then when a total differs beyond rounding.
       - Decided, not to do (Pp, 2026-10-08): nurse order writes stay tied to `NURSING_LOG_ENABLED` (D5
         holds once the nursing form is on); the lipid rate stays graded on the 2-decimal figure shown.
         ➡️ 2026-11-07 (stakeholder walk N1): with the switch still off, a nurse account now saves only

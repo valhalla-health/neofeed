@@ -905,6 +905,46 @@ characters on the live `Daily_Log`, for example `=SUMPRODUCT(--(LEN(Daily_Log!Y2
 that sends such a `calcInput` back is refused: the registry's unchanged-value pass has no twin there. Real saves are
 about 1,500 characters, so expect 0; if it is not 0, hold the push and tell Pp.
 
+### The backend's own calculation (2026-12-30)
+
+`data.js` `computeOrder` is the one calculation of an order. The Calculator calls it on every keystroke. The
+backend cannot load `data.js`, so `node tools/order-calc.cjs --write` copies that function, what it uses and its
+constants into a marked block at the end of `gas-backend.gs`. Never edit the block. `order-calc-copy` in
+`tools/checks.json` closes the gate when it is not `data.js`'s.
+
+**After a change to the calculation or a constant:** run `--write`, commit `gas-backend.gs` with `data.js`, and deploy
+the backend with the frontend release. In between, the two hold different `CONSTANTS_VERSION`s and the check below
+writes `version` rows instead of comparing. No order is affected.
+
+**What the backend does with it: records, and nothing else.** After a submitted order is saved and the script lock
+is released, `_calcCheck` computes the order again from its `calcInput` and compares nine totals (Daily_Log E–M),
+the TPN room's sticker figures as printed, and the weights. One row goes to the tab `Calc_Check_Log`, made by the
+first one:
+
+| Column | Holds |
+|---|---|
+| `day` | the ward date, no time |
+| `constantsVersion` | the app's, or `other` when it has no version's shape |
+| `result` | `same`, `differs`, `input` (an input missing or not a number), `version` (other constants, not compared) or `error` |
+| `count`, `fields` | how many fields, and their names, such as `gir sticker.stockMl.kcl` |
+
+No row holds a patient, ward, bed, time, staff member or figure. A row with `differs` therefore says that a day had
+such an order, not which one.
+
+- **Not compared:** the stops (`calcInput.stops`), the front sheet's `printedFigures`, the route, and the birth weight
+  behind an automatic TPN calc. weight. A draft, an I/O-only or weight-only save and the Submit lock are not checked.
+- **Rounding:** the app sends totals unrounded and both sides run the same code, so a total may differ by one part in
+  a million; a sticker figure must be the same text.
+- **Read it:** run `calcCheckReport` in the Apps Script editor. It prints the counts by version, result and field, and
+  computes one made-up order to show that the calculation runs there and in how many ms.
+- **Switch it off:** run `calcCheckOff` (Script Property `CALC_CHECK` = `off`); `calcCheckOn` brings it back. No redeploy.
+- **It cannot fail a save.** The order is stored before it starts, every error is swallowed, and it is skipped when the
+  request is already 15 s old. It does add its own time to the reply of a Submit: `calcCheckReport`'s ms plus one
+  row written to the Sheet.
+
+After the `clasp` deploy: run `calcCheckReport` once and expect `Self-test: passed`. Needs no new scope and no frontend
+release. Test: `test/verify-calc-check-1230.cjs`.
+
 ### Sheet backup and restore drill (2026-11-15, switched on 2026-11-18)
 
 Every record is in one spreadsheet, and a backend deploy runs against it with no staging. The backend keeps

@@ -68,6 +68,10 @@
 //   ts|week|ward|type
 //   (one row per TPN/EN order first saved as submitted, and no patient field —
 //   see "Product metric NF-02" near the end of this file)
+// Calc_Check_Log (A–E, since 2026-12-30; created on the first submitted order):
+//   day|constantsVersion|result|count|fields
+//   (whether the backend's own calculation gives an order's figures, and no
+//   patient field — see "Calculation check" near the end of this file)
 //
 // PDPA lawful basis: Section 26(6) medical necessity + professional confidentiality
 // ============================================================
@@ -2034,6 +2038,7 @@ function doPost(e) {
       if (logResult.error) return jsonOut(_errorBody(logResult));
       // NF-02, after the save's lock is released; it never fails the save.
       if (logResult.completed) _recordUsage(body.sessionId, (body.entry || {}).route);
+      _calcCheck(logResult.toCheck, tm.total());   // records only, never fails the save
       return jsonOut({ ok: true, entryId: logResult.entryId, lastModified: logResult.lastModified });
     }
     if (action === "updateDailyNutrition") {
@@ -2044,6 +2049,7 @@ function doPost(e) {
       if (updResult.error) return jsonOut(_errorBody(updResult));
       if (updResult.conflict) return jsonOut({ conflict: true, current: updResult.current });
       if (updResult.completed) _recordUsage(body.sessionId, (body.entry || {}).route);   // NF-02, as above
+      _calcCheck(updResult.toCheck, tm.total());
       // An edit of a published row appends a NEW row (a revision). The client
       // branches on `revised` and needs the new entryId/revisionNumber to show
       // it; this branch used to forward only lastModified, so a revision
@@ -3119,10 +3125,11 @@ function _constantsVersionBefore(v, min) {
   return Number(a[2]) < Number(b[2]);
 }
 
-// The backend has no copy of the bag arithmetic, so the app sends the stops
-// that hold, by the neofeed-clinical-rules skill's IDs, as calcInput.stops on
-// every save (calculator.jsx submitStops). Returns "" when the list is there
-// and empty, `staleMsg` when there is no list (a tab opened before the app
+// The backend computes no stop (_calcCheck computes the totals, and only
+// records), so the app sends the stops that hold, by the
+// neofeed-clinical-rules skill's IDs, as calcInput.stops on every save
+// (calculator.jsx submitStops). Returns "" when the list is there and empty,
+// `staleMsg` when there is no list (a tab opened before the app
 // sent one, still running the rules of its day), or the refusal naming the
 // stops. Only rule IDs are echoed back. A hand-made POST can still send an
 // empty list; no print path trusts it, each recomputes every stop from
@@ -3585,7 +3592,8 @@ function logDailyNutrition(sessionId, entry, submittedBy) {
     sheet.appendRow(row);
     // NF-02: a new order saved as submitted is a completed calculation; doPost
     // writes its Usage_Log row once this lock is released. A draft is not one.
-    return { entryId: entryId, lastModified: lastModified, completed: entry.status !== "draft" };
+    return { entryId: entryId, lastModified: lastModified, completed: entry.status !== "draft",
+      toCheck: entry.status !== "draft" ? entry : null };   // for _calcCheck, never sent
   } finally {
     _bumpDataVersion();
     lock.releaseLock();
@@ -3968,6 +3976,8 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       if (moved) return { error: moved.error, code: moved.code };
     }
 
+    // The order as sent, when this save makes a new version of it: what _calcCheck computes again.
+    var toCheck = null;
     // N1: a nurse's write (see NURSE_SUBMIT_REFUSAL). On a draft it stays a
     // draft; on a submitted order it is Intake/Output only, on the constants the
     // order was computed with, and stays submitted (a draft revision would take
@@ -4018,6 +4028,7 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
       return _weightFixRefusal(WEIGHT_FIX_OPEN_MSG);
     } else {
       entry = _withOrderBy(entry, editedBy, orderRevNext);
+      toCheck = entry.status !== "draft" ? entry : null;
     }
 
     // An edit keeps the row's own calendar date. `entry.ts` from the client
@@ -4093,6 +4104,7 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
         // What correctCurrentWeight wrote, for the log page's copy of the row.
         weight: weightFix ? _numSafe(entry.weight, 0) : undefined,
         tpnWtOverrideG: weightFix ? _numSafe((entry.calcInput || {}).tpnWtOverrideG, 0) : undefined,
+        toCheck: toCheck,
       };
     }
 
@@ -4126,7 +4138,7 @@ function updateDailyNutrition(sessionId, entryId, expectedLastModified, entry, e
     // an order already submitted is the same calculation again, and so is a
     // second request for this promotion: it finds the row submitted.
     var wasDraft = String(cur[14] == null ? "" : cur[14]).trim() === "draft";
-    return { ok: true, lastModified: newLastModified, completed: wasDraft && entry.status !== "draft",
+    return { ok: true, lastModified: newLastModified, completed: wasDraft && entry.status !== "draft", toCheck: toCheck,
       orderRev: _numSafe((entry.calcInput || {}).orderRev, 0) };
   } finally {
     _bumpDataVersion();
@@ -7173,6 +7185,192 @@ function _usageWeeklyTable(out) {
   return lines.join("\n");
 }
 
+// ── Calculation check: the backend works out a submitted order's totals too ─
+// Pp, 2026-12-30: until now the figures of an order were the ones the app sent, and nothing here
+// could tell a tampered or stale one. After a submitted order is saved, _calcCheck computes it again
+// from its own inputs (calcInput) with the app's calculation (_orderCalc, generated from data.js) and
+// writes one Calc_Check_Log row. It only records: no order is refused, changed or answered
+// differently. Refusing one is Pp's decision, after these rows have been read.
+//
+// Checked: a new order saved as submitted, a draft Submitted, and a new version of a submitted order.
+// Not checked: a draft, and a save that keeps the stored order (I/O alone, Current weight alone, the
+// Submit lock), whose figures were checked when they were first saved.
+//
+// Compared: the nine totals (Daily_Log E–M), the TPN room's sticker figures (AM) as printed, and the
+// weights: `weight` against calcInput.curWtG, and tpnWtG against the box it was typed in, or never
+// below Current weight when none was. Not compared: the stops (calcInput.stops), the front sheet's
+// printedFigures, the route, and the birth weight behind an automatic TPN calc. weight.
+// Rounding: the totals are sent unrounded and both sides run the same code, so only floating-point
+// noise is let through (CALC_CHECK_TOLERANCE). Sticker figures are text and must be equal.
+//
+// Calc_Check_Log (A–E): day | constantsVersion | result | count | fields
+//   day               the ward date of the check, no time of day;
+//   constantsVersion  the app's, when it has a version's shape, else "other";
+//   result            same | differs | input (an input is missing or not a number) | version (the
+//                     app and this backend hold different constants, so nothing is compared) |
+//                     error (the calculation failed);
+//   count, fields     how many fields, and their names from the fixed lists below.
+// 🔴 No patient detail, ever: no sessionId, entryId, ward, bed, time, staff email or figure, and no text the
+// client wrote. "same" rows are kept so the differing ones have a denominator.
+//
+// It runs after the save has released the script lock and every failure is swallowed. It is skipped
+// when the request is already CALC_CHECK_LATEST_MS old, far from the app's 45 s limit.
+// Off: run calcCheckOff() in the editor, or set the Script Property CALC_CHECK to "off"; no redeploy.
+// Reading it: calcCheckReport(). REFERENCE.md § The backend's own calculation; pinned by
+// test/verify-calc-check-1230.cjs.
+var CALC_CHECK_TAB = "Calc_Check_Log";
+var CALC_CHECK_HEADERS = ["day", "constantsVersion", "result", "count", "fields"];
+var CALC_CHECK_RESULTS = ["same", "differs", "input", "version", "error"];
+var CALC_CHECK_TOLERANCE = 1e-6;     // of the larger figure, and never under 1e-6
+var CALC_CHECK_LATEST_MS = 15000;
+var CALC_CHECK_TOTALS = ["fluid", "gir", "pro", "kcal", "na", "k", "ca", "p", "enVolPerKg"];
+// The calcInput numbers the calculation reads. The app sends every one on every save
+// (calculator.jsx normalizeCalcInput), so a missing one is recorded, never filled in.
+var CALC_CHECK_INPUTS = ["tpnWtG", "curWtG", "tpnWtOverrideG", "fluidTargetPerKg", "otherIV_mL", "drug_mL",
+  "totalTPN_mL", "deadVol_mL", "dexPct", "aaPerKg", "lipidPerKg", "naCl", "naAcet", "glycophosP", "kCl", "k2hpo4",
+  "mgPerKg", "caPerKg", "extraP_mg_kg", "enVol", "enFreq", "enVol2", "enFreq2", "znPerKg", "heparinUmL"];
+var CALC_CHECK_FLAGS = ["isMEN", "inclSoluvit", "inclPeditrace", "inclAddamel"];
+
+// On unless CALC_CHECK is "off". Never throws: a Properties outage reads as off.
+function _calcCheckEnabled() {
+  try {
+    return String(PropertiesService.getScriptProperties().getProperty("CALC_CHECK") || "").trim().toLowerCase() !== "off";
+  } catch (e) {
+    return false;
+  }
+}
+
+// What the calculation makes of an order's inputs: { totals, sticker }. Pure.
+function _recomputeOrder(ci, dol) {
+  var engine = _orderCalc();
+  var order = Object.assign({}, ci, { wtKg: ci.tpnWtG / 1000, aaStockKey: ci.aaProduct, enFeeds: engine.orderFeeds(ci, false) });
+  var calc = engine.computeOrder(order);
+  return {
+    totals: engine.orderTotalsOf(calc),
+    sticker: engine.stickerFigures(Object.assign({}, ci, { calc: calc, dol: dol, orderDate: "", critOverride: null })),
+  };
+}
+
+// The check itself: { result, fields }. Pure, and `entry` is only read.
+function _calcCheckOf(entry) {
+  var ci = entry && entry.calcInput && typeof entry.calcInput === "object" ? entry.calcInput : {};
+  var version = String((entry && entry.constantsVersion) || "");
+  if (version !== _orderCalc().CONSTANTS_VERSION) return { result: "version", fields: [] };
+
+  var isNum = function (v) { return typeof v === "number" && isFinite(v); };
+  var missing = CALC_CHECK_INPUTS.filter(function (k) { return !isNum(ci[k]) || (k === "tpnWtG" && !(ci[k] > 0)); })
+    .concat(CALC_CHECK_FLAGS.filter(function (k) { return typeof ci[k] !== "boolean"; }))
+    .concat(["aaProduct", "enType", "enType2"].filter(function (k) { return typeof ci[k] !== "string"; }));
+  if (missing.length) return { result: "input", fields: missing };
+
+  var near = function (a, b) {
+    return isNum(a) && isNum(b) && Math.abs(a - b) <= CALC_CHECK_TOLERANCE * Math.max(1, Math.abs(a), Math.abs(b));
+  };
+  var mine = _recomputeOrder(ci, entry.dol);
+  var fields = CALC_CHECK_TOTALS.filter(function (k) { return !near(entry[k], mine.totals[k]); });
+  if (!near(entry.weight, ci.curWtG)) fields.push("weight");
+  if (ci.tpnWtOverrideG > 0 ? !near(ci.tpnWtG, ci.tpnWtOverrideG) : ci.tpnWtG < ci.curWtG) fields.push("tpnWtG");
+  fields = fields.concat(_stickerDiffs(entry.printJson, mine.sticker));
+  return { result: fields.length ? "differs" : "same", fields: fields };
+}
+// The sticker figures that differ, by their fixed paths (PRINT_JSON_*). A sticker on one side only
+// is one field, "sticker".
+function _stickerDiffs(sent, mine) {
+  sent = sent && typeof sent === "object" ? sent : null;
+  if (!sent && !mine) return [];
+  if (!sent || !mine) return ["sticker"];
+  var out = [];
+  var compare = function (a, b, keys, prefix) {
+    keys.forEach(function (k) { if (!a || !b || a[k] !== b[k]) out.push(prefix + k); });
+  };
+  compare(sent, mine, PRINT_JSON_TOP_FIGURES, "sticker.");
+  compare(sent.stockMl, mine.stockMl, PRINT_JSON_STOCK_KEYS, "sticker.stockMl.");
+  compare(sent.delivered, mine.delivered, PRINT_JSON_DELIVERED_FIGURES, "sticker.delivered.");
+  compare((sent.delivered || {}).aminoAcidG, mine.delivered.aminoAcidG, PRINT_JSON_AMINO_KEYS, "sticker.delivered.aminoAcidG.");
+  return out;
+}
+
+// Called by doPost once an order is saved and the lock is released. `ageMs` is how long the request
+// has run. Nothing it does or fails to do reaches the reply.
+function _calcCheck(entry, ageMs) {
+  try {
+    if (!entry || !_calcCheckEnabled()) return;
+    if (ageMs > CALC_CHECK_LATEST_MS) { Logger.log("Calc_Check_Log: skipped, the request was already slow"); return; }
+    var out;
+    try { out = _calcCheckOf(entry); } catch (e) { out = { result: "error", fields: [] }; }
+    var version = String(entry.constantsVersion || "");
+    getSheetCalcCheck().appendRow([_wardDateKey(), /^\d{4}-\d{2}-\d{2}\.\d{1,3}$/.test(version) ? version : "other",
+      out.result, out.fields.length, out.fields.join(" ")]);
+  } catch (e) {
+    // A fixed line: an error message here could quote what the order held.
+    Logger.log("Calc_Check_Log: row not written");
+  }
+}
+// Created on the first check and trimmed to its columns, as Usage_Log is.
+function getSheetCalcCheck() {
+  var ss = _book();
+  var sh = ss.getSheetByName(CALC_CHECK_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(CALC_CHECK_TAB);
+    sh.appendRow(CALC_CHECK_HEADERS.slice());
+    try {
+      var extra = sh.getMaxColumns() - CALC_CHECK_HEADERS.length;
+      if (extra > 0) sh.deleteColumns(CALC_CHECK_HEADERS.length + 1, extra);
+    } catch (e) { Logger.log("Calc_Check_Log: column trim skipped"); }
+  }
+  return sh;
+}
+
+// ── Run from the Apps Script editor ──
+function calcCheckOff() { PropertiesService.getScriptProperties().setProperty("CALC_CHECK", "off"); return calcCheckReport(); }
+function calcCheckOn() { PropertiesService.getScriptProperties().deleteProperty("CALC_CHECK"); return calcCheckReport(); }
+// The counts so far, and one made-up order computed here, which shows that the calculation runs on
+// Apps Script and how long it takes. Reads the tab and never makes it.
+function calcCheckReport() {
+  var sh = _book().getSheetByName(CALC_CHECK_TAB);
+  var out = calcCheckSummary(sh ? sh.getDataRange().getValues() : []);
+  out.on = _calcCheckEnabled();
+  out.selfTest = _calcCheckSelfTest();
+  var pairs = function (counts) {
+    return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })
+      .map(function (k) { return k + " " + counts[k]; }).join(", ") || "none";
+  };
+  Logger.log(["Calculation check: " + (out.on ? "on" : "off") + ". Self-test: " + out.selfTest,
+    "Orders checked: " + out.checked + (out.checked ? " (" + out.from + " to " + out.to + ")" : "")]
+    .concat(Object.keys(out.versions).sort().map(function (v) { return "  " + v + ": " + pairs(out.versions[v]); }))
+    .concat(["Differing fields: " + pairs(out.fields), "Missing inputs: " + pairs(out.inputs)]).join("\n"));
+  return out;
+}
+// Pure: the tab's rows (row 0 is the header) → counts by version and result, and by field.
+function calcCheckSummary(rows) {
+  var out = { checked: 0, from: "", to: "", versions: {}, fields: {}, inputs: {} };
+  for (var i = 1; i < (rows ? rows.length : 0); i++) {
+    var r = rows[i] || [];
+    var result = String(r[2] || "");
+    if (CALC_CHECK_RESULTS.indexOf(result) < 0) continue;
+    var day = _wardDateKey(r[0]);
+    out.checked++;
+    if (day && (!out.from || day < out.from)) out.from = day;
+    if (day > out.to) out.to = day;
+    var byResult = out.versions[String(r[1])] || (out.versions[String(r[1])] = {});
+    byResult[result] = (byResult[result] || 0) + 1;
+    var names = result === "differs" ? out.fields : result === "input" ? out.inputs : null;
+    if (names) String(r[4] || "").split(" ").filter(Boolean).forEach(function (f) { names[f] = (names[f] || 0) + 1; });
+  }
+  return out;
+}
+// 1 kg, 120 mL of dextrose 10 %: 12 g a day, a GIR of 8.33 mg/kg/min.
+function _calcCheckSelfTest() {
+  try {
+    var ci = { aaProduct: "aminoven10", enType: "BM_20", enType2: "BM_20", route: "central" };
+    CALC_CHECK_INPUTS.forEach(function (k) { ci[k] = 0; });
+    CALC_CHECK_FLAGS.forEach(function (k) { ci[k] = false; });
+    ci.tpnWtG = ci.curWtG = 1000; ci.totalTPN_mL = 120; ci.dexPct = 10;
+    var t0 = Date.now(), made = _recomputeOrder(ci, 5);
+    return Math.abs(made.totals.gir - 12000 / 1440) < 0.01 && made.sticker ? "passed in " + (Date.now() - t0) + " ms" : "FAILED: wrong figures";
+  } catch (e) { return "FAILED: the calculation did not run"; }
+}
+
 // ── QI: when each day's TPN orders reach the TPN room (Pp, 2026-11-18) ──────
 // Pp, 2026-11-18: "งาน QI อยากดูเรื่องตั้งแต่การซับมิตครั้งสุดท้ายของวันว่าเป็นเวลาเท่าไหร่".
 // Every Submit is already on record: since release #201 (2026-10-29, 18:34 ICT)
@@ -8799,3 +8997,433 @@ function mybmPushRun() {
   }
   return { ok: true, enabled: true, counts: counts };
 }
+
+// ── Order calculation: generated from data.js computeOrder by tools/order-calc.cjs (digest 1f47de5dddbc). ──
+// Do not edit: change data.js, then run `node tools/order-calc.cjs --write` (REFERENCE.md § The backend's own calculation).
+// Built on first use, inside _calcCheck's try: no request that saves no order runs it.
+var _orderCalcBuilt = null;
+function _orderCalc() { return _orderCalcBuilt || (_orderCalcBuilt = _buildOrderCalc()); }
+function _buildOrderCalc() {
+  const CONSTANTS_VERSION = "2026-12-25.1";
+  const EN_DB = {
+    "BM_20": {"kcal":67,"pro":1.2,"fat":3.4,"cho":6.7,"na":0.9,"k":1.3900000000000001,"ca":26.052,"p":14.865599999999997,"osm":null,"lf":false},
+    "BM_PF_20": {"kcal":67,"pro":2.0100000000000002,"fat":3.417,"cho":7.37,"na":1.6903001304915182,"k":1.7135549872122762,"ca":80.4,"p":44.220000000000006,"osm":null,"lf":false},
+    "BM_PF_22": {"kcal":73,"pro":2.19,"fat":3.723,"cho":8.03,"na":1.841670291431057,"k":1.867007672634271,"ca":87.6,"p":48.18,"osm":null,"lf":false},
+    "BM_PF_24": {"kcal":80,"pro":2.4000000000000004,"fat":4.08,"cho":8.8,"na":2.018268812527186,"k":2.0460358056265986,"ca":96,"p":52.800000000000004,"osm":310,"lf":false},
+    "BM_PF_26": {"kcal":87,"pro":2.61,"fat":4.436999999999999,"cho":9.57,"na":2.1948673336233147,"k":2.2250639386189257,"ca":104.4,"p":57.42,"osm":null,"lf":false},
+    "BM_PF_27": {"kcal":90,"pro":2.7,"fat":4.59,"cho":9.9,"na":2.270552414093084,"k":2.3017902813299234,"ca":108,"p":59.4,"osm":null,"lf":false},
+    "FBM_PF_22": {"kcal":73,"pro":2.19,"fat":3.723,"cho":8.03,"na":1.841670291431057,"k":1.867007672634271,"ca":87.6,"p":48.18,"osm":null,"lf":false},
+    "PRENAN_22": {"kcal":73,"pro":2.117,"fat":3.796,"cho":7.810999999999999,"na":1.3653762505437148,"k":1.9230179028132992,"ca":94.89999999999999,"p":55.48,"osm":null,"lf":false},
+    "ENFALAC_PREM_24": {"kcal":80,"pro":2.4000000000000004,"fat":4.08,"cho":8.8,"na":2.018268812527186,"k":2.0460358056265986,"ca":96,"p":52.800000000000004,"osm":310,"lf":false},
+    "PRENAN_24": {"kcal":80,"pro":2.32,"fat":4.16,"cho":8.56,"na":1.4963027403218792,"k":2.1074168797953963,"ca":104,"p":60.800000000000004,"osm":263,"lf":false},
+    "ENFALAC_PREM_20": {"kcal":67,"pro":2.0100000000000002,"fat":3.417,"cho":7.37,"na":1.6903001304915182,"k":1.7135549872122762,"ca":80.4,"p":44.220000000000006,"osm":null,"lf":false},
+    "ENFALAC_PREM_27": {"kcal":90,"pro":2.7,"fat":4.59,"cho":9.9,"na":2.270552414093084,"k":2.3017902813299234,"ca":108,"p":59.4,"osm":null,"lf":false},
+    "PRENAN_20": {"kcal":67,"pro":1.943,"fat":3.4840000000000004,"cho":7.169,"na":1.2531535450195739,"k":1.7649616368286445,"ca":87.10000000000001,"p":50.92,"osm":null,"lf":false},
+    "PRENAN_27": {"kcal":90,"pro":2.61,"fat":4.680000000000001,"cho":9.629999999999999,"na":1.6833405828621142,"k":2.370843989769821,"ca":117,"p":68.4,"osm":null,"lf":false},
+    "HIQLBW_20": {"kcal":67,"pro":2.211,"fat":3.216,"cho":7.705,"na":2.5063070900391478,"k":1.6964194373401533,"ca":82.41000000000001,"p":46.230000000000004,"osm":null,"lf":false},
+    "HIQLBW_22": {"kcal":73,"pro":2.409,"fat":3.504,"cho":8.395,"na":2.7307525010874296,"k":1.8483375959079282,"ca":89.78999999999999,"p":50.37,"osm":null,"lf":false},
+    "HIQLBW_27": {"kcal":90,"pro":2.9699999999999998,"fat":4.32,"cho":10.35,"na":3.3666811657242284,"k":2.2787723785166243,"ca":110.7,"p":62.1,"osm":null,"lf":false},
+    "ENFALAC_PREM_26": {"kcal":87,"pro":2.61,"fat":4.436999999999999,"cho":9.57,"na":2.1948673336233147,"k":2.2250639386189257,"ca":104.4,"p":57.42,"osm":null,"lf":false},
+    "PRENAN_26": {"kcal":87,"pro":2.523,"fat":4.524,"cho":9.309,"na":1.6272292301000435,"k":2.2918158567774936,"ca":113.1,"p":66.12,"osm":null,"lf":false},
+    "HIQLBW_26": {"kcal":87,"pro":2.871,"fat":4.176,"cho":10.005,"na":3.254458460200087,"k":2.2028132992327363,"ca":107.01,"p":60.03,"osm":null,"lf":false},
+    "FBM_PF_24": {"kcal":80,"pro":2.64,"fat":3.84,"cho":9.200000000000001,"na":2.9926054806437583,"k":2.0255754475703327,"ca":98.4,"p":55.2,"osm":360,"lf":false},
+    "BM_HMF_24": {"kcal":81.3,"pro":2.3,"fat":4.39,"cho":7.140000000000001,"na":1.5937799043062202,"k":2.132710997442455,"ca":116.03200000000001,"p":59.855599999999995,"osm":null,"lf":false},
+    "BM_PFP_22": {"kcal":73,"pro":1.4204999999999999,"fat":3.70685,"cho":7.3935,"na":1.090885167464115,"k":1.5596304347826087,"ca":35.9694,"p":20.293319999999998,"osm":null,"lf":false},
+    "BM_PFP_24": {"kcal":80,"pro":1.6709999999999998,"fat":4.0647,"cho":8.197,"na":1.3069986950848194,"k":1.7548363171355499,"ca":47.0868,"p":26.381039999999995,"osm":null,"lf":false},
+    "BM_PFP_27": {"kcal":90,"pro":2.052,"fat":4.5764,"cho":9.364,"na":1.6383123096998697,"k":2.0429462915601024,"ca":64.5216,"p":35.91648,"osm":null,"lf":false},
+    "DONOR_BM": {"kcal":59,"pro":0.8,"fat":3.2,"cho":6.8,"na":0.4393214441061331,"k":1.1447570332480819,"ca":25.889999999999997,"p":13.4,"osm":null,"lf":false},
+    "LF_20": {"kcal":67,"pro":1.608,"fat":3.4840000000000004,"cho":7.236000000000001,"na":0.9908655937364073,"k":1.370843989769821,"ca":42.88,"p":22.78,"osm":170,"lf":true},
+    "LF_24": {"kcal":80,"pro":1.92,"fat":4.16,"cho":8.64,"na":1.1831230969986952,"k":1.6368286445012787,"ca":51.2,"p":27.200000000000003,"osm":null,"lf":true},
+    "LF_27": {"kcal":90,"pro":2.16,"fat":4.680000000000001,"cho":9.72,"na":1.3310134841235322,"k":1.8414322250639386,"ca":57.6,"p":30.6,"osm":null,"lf":true},
+    "LF_22": {"kcal":73,"pro":1.752,"fat":3.796,"cho":7.884,"na":1.0795998260113093,"k":1.4936061381074168,"ca":46.72,"p":24.82,"osm":null,"lf":true},
+    "LF_26": {"kcal":87,"pro":2.088,"fat":4.524,"cho":9.396,"na":1.286646367986081,"k":1.7800511508951404,"ca":55.68,"p":29.58,"osm":null,"lf":true},
+    "LF_30": {"kcal":100,"pro":2.4,"fat":5.2,"cho":10.8,"na":1.4789038712483689,"k":2.0460358056265986,"ca":64,"p":34,"osm":null,"lf":true},
+    "LF_35": {"kcal":117,"pro":2.808,"fat":6.084,"cho":12.636,"na":1.7303175293605917,"k":2.39386189258312,"ca":74.88,"p":39.78,"osm":null,"lf":true},
+    "LF_40": {"kcal":133,"pro":3.192,"fat":6.916,"cho":14.364000000000003,"na":1.9669421487603307,"k":2.721227621483376,"ca":85.12,"p":45.22,"osm":null,"lf":true},
+    "HIQLF_20": {"kcal":67,"pro":1.608,"fat":3.4840000000000004,"cho":7.236000000000001,"na":0.9908655937364073,"k":1.370843989769821,"ca":42.88,"p":22.78,"osm":170,"lf":true},
+    "HIQLF_24": {"kcal":80,"pro":1.92,"fat":4.16,"cho":8.64,"na":1.1831230969986952,"k":1.6368286445012787,"ca":51.2,"p":27.200000000000003,"osm":null,"lf":true},
+    "HIQLF_27": {"kcal":90,"pro":2.16,"fat":4.680000000000001,"cho":9.72,"na":1.3310134841235322,"k":1.8414322250639386,"ca":57.6,"p":30.6,"osm":null,"lf":true},
+    "HIQLF_22": {"kcal":73,"pro":1.752,"fat":3.796,"cho":7.884,"na":1.0795998260113093,"k":1.4936061381074168,"ca":46.72,"p":24.82,"osm":null,"lf":true},
+    "HIQLF_26": {"kcal":87,"pro":2.088,"fat":4.524,"cho":9.396,"na":1.286646367986081,"k":1.7800511508951404,"ca":55.68,"p":29.58,"osm":null,"lf":true},
+    "HIQLF_30": {"kcal":100,"pro":2.4,"fat":5.2,"cho":10.8,"na":1.4789038712483689,"k":2.0460358056265986,"ca":64,"p":34,"osm":null,"lf":true},
+    "HIQLF_35": {"kcal":117,"pro":2.808,"fat":6.084,"cho":12.636,"na":1.7303175293605917,"k":2.39386189258312,"ca":74.88,"p":39.78,"osm":null,"lf":true},
+    "HIQLF_40": {"kcal":133,"pro":3.192,"fat":6.916,"cho":14.364000000000003,"na":1.9669421487603307,"k":2.721227621483376,"ca":85.12,"p":45.22,"osm":null,"lf":true},
+    "ENFALAC_20": {"kcal":67,"pro":1.4070000000000003,"fat":3.6180000000000003,"cho":7.102,"na":1.3405828621139626,"k":1.970588235294118,"ca":77.05000000000001,"p":51.59,"osm":200,"lf":true},
+    "ENFALAC_24": {"kcal":80,"pro":1.6800000000000002,"fat":4.32,"cho":8.48,"na":1.6006959547629407,"k":2.3529411764705883,"ca":92,"p":61.6,"osm":null,"lf":true},
+    "ENFALAC_27": {"kcal":90,"pro":1.8900000000000001,"fat":4.86,"cho":9.54,"na":1.800782949108308,"k":2.6470588235294117,"ca":103.5,"p":69.3,"osm":null,"lf":true},
+    "ENFALAC_22": {"kcal":73,"pro":1.533,"fat":3.942,"cho":7.7379999999999995,"na":1.4606350587211832,"k":2.1470588235294117,"ca":83.95,"p":56.21,"osm":null,"lf":true},
+    "ENFALAC_26": {"kcal":87,"pro":1.827,"fat":4.698,"cho":9.222,"na":1.740756850804698,"k":2.5588235294117645,"ca":100.05,"p":66.99,"osm":null,"lf":true},
+    "ENFALAC_30": {"kcal":100,"pro":2.1,"fat":5.4,"cho":10.6,"na":2.000869943453676,"k":2.941176470588235,"ca":115,"p":77,"osm":null,"lf":true},
+    "ENFALAC_35": {"kcal":117,"pro":2.457,"fat":6.318,"cho":12.402,"na":2.3410178338408003,"k":3.4411764705882346,"ca":134.54999999999998,"p":90.08999999999999,"osm":null,"lf":true},
+    "ENFALAC_40": {"kcal":133,"pro":2.793,"fat":7.182000000000001,"cho":14.098,"na":2.661157024793389,"k":3.9117647058823533,"ca":152.95000000000002,"p":102.41000000000001,"osm":null,"lf":true},
+    "NUTRAMIGEN_20": {"kcal":67,"pro":1.876,"fat":3.35,"cho":7.37,"na":1.3697259678120923,"k":2.090537084398977,"ca":75.71000000000001,"p":52.260000000000005,"osm":320,"lf":true},
+    "HIQPEPTI_GASTRO_20": {"kcal":67,"pro":1.8090000000000002,"fat":3.551,"cho":6.968000000000001,"na":0.8160069595476295,"k":1.679283887468031,"ca":50.71900000000001,"p":28.341,"osm":220,"lf":true},
+    "HIQPEPTI_GASTRO_22": {"kcal":73,"pro":1.971,"fat":3.8689999999999998,"cho":7.592,"na":0.8890822096563723,"k":1.8296675191815854,"ca":55.261,"p":30.878999999999998,"osm":null,"lf":true},
+    "HIQPEPTI_GASTRO_24": {"kcal":80,"pro":2.16,"fat":4.24,"cho":8.32,"na":0.9743366681165726,"k":2.0051150895140664,"ca":60.56,"p":33.839999999999996,"osm":null,"lf":true},
+    "HIQPEPTI_GASTRO_27": {"kcal":90,"pro":2.43,"fat":4.77,"cho":9.360000000000001,"na":1.096128751631144,"k":2.2557544757033248,"ca":68.13000000000001,"p":38.07,"osm":null,"lf":true},
+    "INFATRINI_30": {"kcal":100,"pro":2.6,"fat":5.4,"cho":10.3,"na":1.6093953892996957,"k":2.557544757033248,"ca":99,"p":54,"osm":345,"lf":false},
+    "FBM_INF_MIX": {"kcal":90.65,"pro":2.45,"fat":4.895,"cho":8.72,"na":1.601587646802958,"k":2.345127877237852,"ca":107.516,"p":56.9278,"osm":null,"lf":false}
+  };
+  const EN_NUTRIENTS = ["kcal","pro","fat","cho","na","k","ca","p"];
+  function enFeedsUnknown(feeds) {
+    return feeds.filter(f => f.mlPerDay > 0 && !EN_DB[f.key]).map(f => f.key);
+  }
+  function enMixPer100mL(feeds) {
+    if (enFeedsUnknown(feeds).length > 0) return null;
+    const given = feeds.filter(f => f.mlPerDay > 0);
+    if (given.length < 2) return EN_DB[(given[0] || feeds[0]).key] || null;
+    const total = given.reduce((s, f) => s + f.mlPerDay, 0);
+    const mix = { osm: null, lf: given.every(f => EN_DB[f.key].lf) };
+    for (const n of EN_NUTRIENTS) mix[n] = given.reduce((s, f) => s + EN_DB[f.key][n] * f.mlPerDay, 0) / total;
+    return mix;
+  }
+  const ENTERAL_TARGETS = {
+    protein: () => [3.5, 4.0],
+    kcal: () => [115, 140],
+    lipid: () => [4.8, 8.1],
+    na: () => [3.0, 5.0],
+    k: () => [2.3, 4.6],
+    ca: () => [120, 200],
+    p: () => [70, 115],
+    peRatio: () => [2.8, 3.6],
+    npePerG: () => [30, 40],
+  };
+  const KCMH_STOCK = {
+    "d50w": {"gPerMl":0.5},
+    "aminoven10": {"gPerMl":0.1},
+    "aminoplasmal15": {"gPerMl":0.15},
+    "smof20": {"gPerMl":0.2},
+    "naCl": {"naMeqPerMl":3.42},
+    "naAcetate": {"naMeqPerMl":3,"acetateMeqPerMl":null},
+    "glycophos": {"naMeqPerMl":2,"pMgPerMl":31},
+    "k2hpo4": {"kMeqPerMl":1,"pMgPerKMeq":15.5},
+    "kCl": {"kMeqPerMl":2},
+    "mgso4_10": {"mgMeqPerMl":0.812},
+    "caGluconate": {"caMgPerMl":9.01755,"caMeqPerMl":0.45},
+    "soluvit": {"mlPerKg":1,"maxMl":10},
+    "peditrace": {"mlPerKg":1,"maxMl":15,"znMgPerMl":0.25},
+    "znso4": {"znMgPerMl":1},
+    "heparin": {"unitsPerMl":100}
+  };
+  const MG_MG_PER_MEQ = 12.1525;
+  const FULL_EN_ML_KG = 120;
+  const FULL_EN_NEEDS_FRACTION = 0.75;
+  function fullEnNeeds(fraction = FULL_EN_NEEDS_FRACTION) {
+    return { kcalKg: ENTERAL_TARGETS.kcal()[0] * fraction, proKg: ENTERAL_TARGETS.protein()[0] * fraction };
+  }
+  function fullEnReached({ mlKg = 0, kcalKg = 0, proKg = 0 } = {}, { fullMlKg = FULL_EN_ML_KG, fraction = FULL_EN_NEEDS_FRACTION } = {}) {
+    const g = (v) => { const x = Number(v); return isFinite(x) ? Number(x.toPrecision(12)) : 0; };
+    if (g(mlKg) >= fullMlKg) return true;
+    const needs = fullEnNeeds(fraction);
+    return g(kcalKg) >= needs.kcalKg && g(proKg) >= needs.proKg;
+  }
+  function displayNum(value, maxDecimals = 2) {
+    if (value === null || value === undefined || value === "") return "—";
+    const x = Number(value);
+    if (!isFinite(x)) return "—";
+    const p = Math.pow(10, maxDecimals);
+    const scaled = Math.round(Math.abs(x) * p * 1e6) / 1e6;
+    const r = Math.sign(x) * Math.round(scaled) / p;
+    return String(r === 0 ? 0 : r);
+  }
+  const STICKER_SCHEMA_VERSION = 1;
+  function stickerFigures(o) {
+    const c = o && o.calc;
+    if (!c || !c.solVol || !(c.totalTPN_mL > 0) || !(c.wtKg > 0) || c.wfiVol < 0) return null;
+    const aaKey = c.aaStockKey;
+    if (c.solVol.aa > 0 && aaKey !== "aminoven10" && aaKey !== "aminoplasmal15") return null;
+    const n = displayNum;
+    const wt = c.wtKg;
+    const aa = (key, v) => (aaKey === key ? v : 0);
+    const vit = (stock, inBag) => (inBag ? Math.min(stock.mlPerKg * wt, stock.maxMl) : 0);
+    const date = normalizeDateStr(o.orderDate);
+    const figures = {
+      v: STICKER_SCHEMA_VERSION,
+      constantsVersion: CONSTANTS_VERSION,
+      orderDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "",
+      dol: n(o.dol, 0),
+      dosingWeightKg: n(wt, 2),
+      factor: n(c.factor, 2),
+      deliveredMl: n(c.totalTPN_mL, 1),
+      deadMl: null,
+      preparedMl: n(c.preparedVol, 1),
+      stockMl: {
+        d50w: n(c.d50wVol, 1),
+        aminoven10: n(aa("aminoven10", c.solVol.aa), 1),
+        amiparen10: "0",
+        aminoplasmal15: n(aa("aminoplasmal15", c.solVol.aa), 1),
+        nacl20: n(c.solVol.naCl, 1),
+        glycophos: n(c.solVol.glycophos, 1),
+        k2hpo4: n(c.solVol.k2hpo4, 1),
+        naAcetate: n(c.solVol.naAcet, 1),
+        kcl: n(c.solVol.kCl, 1),
+        mgso4_10: n(c.solVol.mg, 1),
+        caGluconate: n(c.solVol.ca, 1),
+        soluvit: n(c.soluvitVol, 1),
+        peditrace: n(c.peditrace_vol, 1),
+        heparin: n(c.solVol.heparin, 1),
+        wfi: n(c.wfiVol, 1),
+        znso4: n(c.solVol.znso4, 1),
+        addamel: o.inclAddamel ? null : "0",
+      },
+      delivered: {
+        dextrosePct: n(o.dexPct, 2),
+        dextroseG: n(c.dexG, 1),
+        aminoAcidPct: n(c.osmIn ? c.osmIn.aaPct : 0, 2),
+        aminoAcidG: {
+          aminoven10: n(aa("aminoven10", c.aaG), 1),
+          amiparen10: "0",
+          aminoplasmal15: n(aa("aminoplasmal15", c.aaG), 1),
+        },
+        naMeq: n(c.naKg * wt, 1),
+        kMeq: n(c.kKg * wt, 1),
+        caMg: n(o.caPerKg * wt, 1),
+        mgMg: n(o.mgPerKg * MG_MG_PER_MEQ * wt, 1),
+        phosphateMg: n(c.pTotal_mg, 1),
+        acetateMeq: n((o.naAcet || 0) * wt, 1),
+        clMeq: n(((o.naCl || 0) + (o.kCl || 0)) * wt, 1),
+        znMg: n(c.znTotal_mg, 1),
+        soluvitMl: n(vit(KCMH_STOCK.soluvit, c.soluvitVol > 0), 1),
+        peditraceMl: n(vit(KCMH_STOCK.peditrace, c.peditrace_vol > 0), 1),
+        addamelMl: o.inclAddamel ? null : "0",
+        heparinUnits: n(o.heparinUmL * c.totalTPN_mL, 1),
+        osmolarity: n(c.osm, 0),
+        kcal: n(c.dexKcal + c.aaKcal, 0),
+      },
+    };
+    figures.deadMl = n(Number(figures.preparedMl) - Number(figures.deliveredMl), 1);
+    const dash = (x) => x === "—" || (typeof x === "string" && (x[0] === "-" || x.length > 12)) || (x !== null && typeof x === "object" && Object.values(x).some(dash));
+    const { constantsVersion, orderDate, ...printed } = figures;
+    if (dash(printed)) return null;
+    return {
+      ...figures,
+      critical: o.critOverride
+        ? { alerts: (o.critOverride.alerts || []).map(String), reason: String(o.critOverride.reason || "") }
+        : null,
+    };
+  }
+  const LIPID_IV_KCAL_PER_G = 10;
+  const DEX_PERIPHERAL_MAX_PCT = 12.5;
+  function estimateOsmolarity({ dexPct, aaPct, naMeqPerL, kMeqPerL, caMgPerL = 0, mgMeqPerL = 0 }) {
+    return (
+      50  * dexPct     +
+      100 * aaPct      +
+      2   * naMeqPerL  +
+      2   * kMeqPerL   +
+      1.4 * (caMgPerL / 20) +
+      1   * mgMeqPerL
+    );
+  }
+  const _BKK_DATE_FMT = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" });
+  function normalizeDateStr(val) {
+    if (val == null || val === "") return "";
+    if (val instanceof Date) return isNaN(val) ? "" : _BKK_DATE_FMT.format(val);
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const d = new Date(s);
+    return isNaN(d) ? s : _BKK_DATE_FMT.format(d);
+  }
+  function vitaminMlPerDay(stockKey, wtKg) {
+    const s = KCMH_STOCK[stockKey];
+    return Math.min(s.mlPerKg * wtKg, s.maxMl);
+  }
+  function preparedVolFor(totalTPN_mL, deadVol_mL) {
+    const delivered = Number(totalTPN_mL) || 0, dead = Number(deadVol_mL) || 0;
+    if (!(delivered > 0)) return 0;
+    if (!(dead > 0)) return delivered;
+    const sum = Math.round((delivered + dead) * 100) / 100;
+    return Math.floor(sum / 10) * 10 + 10;
+  }
+  const roundMl = (n) => Number(displayNum(n, 1));
+  const roundWholeMl = (n) => Number(displayNum(n, 0));
+  const EN_NO_FEED = {"kcal":0,"pro":0,"fat":0,"cho":0,"na":0,"k":0,"ca":0,"p":0,"osm":null,"lf":false};
+  function orderFeeds(o, oneFeed) {
+    return [
+      { key: o.enType, mlPerDay: o.enVol * o.enFreq },
+      { key: o.enType2, mlPerDay: oneFeed ? 0 : o.enVol2 * o.enFreq2 },
+    ];
+  }
+  function computeOrder(D, {
+    wtKg, fluidTargetPerKg, otherIV_mL, drug_mL,
+    totalTPN_mL, deadVol_mL, dexPct, aaPerKg, aaStockKey, lipidPerKg,
+    naCl, naAcet, glycophosP, kCl, k2hpo4, mgPerKg, caPerKg, extraP_mg_kg,
+    enFeeds, isMEN, route, inclSoluvit, inclPeditrace, znPerKg, heparinUmL,
+  }) {
+    const S = D.KCMH_STOCK;
+    if (!wtKg) {
+      const en0 = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
+      const sv0 = { naCl:0, naAcet:0, glycophos:0, kCl:0, k2hpo4:0, ca:0, mg:0,
+        heparin:0, znso4:0, aa:0, lipidSMOF:0 };
+      return { wtKg:0, totalTPN_mL, lipidVol:0, lipidBagVol:0, vitalipidVol:0,
+        enVolTotal:0, enVolPerKg:0, enKcal:0, enCounted:0, en:en0, useEnteralTargets:false,
+        enFeedKg:{ kcal:0, pro:0, na:0, k:0, ca:0, p:0 }, aaStockKey,
+        prescribedFluid:0, totalFluidPerKg:0, remaining:0,
+        gir:0, dexG:0, aaG:0, lipidG:0,
+        naKg:0, kKg:0, caKg:0, pKg:0, caP:0, caFromEN:0, pFromEN:0,
+        naTotalDelivered:0, kTotalDelivered:0,
+        proteinKg:0, lipidKgTotal:0, kcalKg:0, totalKcal:0, tpnKcal:0,
+        kcalProtPct:0, kcalFatPct:0, kcalChoPct:0,
+        npeN:0, peRatio:0, osm:300,
+        pTotal_mg:0, p_glycophos:0, p_k2hpo4:0, na_glycophos:0, isMEN,
+        d50wVol:0, soluvitVol:0, peditrace_vol:0, solVol:sv0,
+        componentVol:0, wfiVol:0, dexGPerKg:0, kMeqPerL:0,
+        preparedVol: D.preparedVolFor(totalTPN_mL, deadVol_mL), deadVol_mL, overfill:1, factor:0,
+        deliveredFrac:1, dexG_bag:0, aaG_bag:0,
+        bag:{ na_mEq:0, k_mEq:0, ca_mg:0, mg_mEq:0, p_mg:0, heparin_units:0 },
+        znPeditrace_mg:0, znSO4_mg:0, znSO4_bag_mg:0, znTotal_mg:0,
+      };
+    }
+    const preparedVol = D.preparedVolFor(totalTPN_mL, deadVol_mL);
+    const overfill = totalTPN_mL > 0 ? preparedVol / totalTPN_mL : 1;
+    const factor = wtKg * overfill;
+    const deliveredFrac = overfill > 0 ? 1 / overfill : 1;
+    const aaG = aaPerKg * wtKg;
+    const aaG_bag = aaPerKg * factor;
+    const lipidG = lipidPerKg * wtKg;
+    const lipidVol = lipidG / 0.20;
+    const vitalipidVol = lipidPerKg > 0 ? Math.max(1, Math.floor(Math.min(4 * wtKg, 10) + 1e-9)) : 0;
+    const lipidBagVol = lipidVol + vitalipidVol;
+    const dexG = totalTPN_mL * dexPct / 100;
+    const dexG_bag = preparedVol * dexPct / 100;
+    const gir = dexG * 1000 / (1440 * wtKg);
+    const na_glycophos = glycophosP * S.glycophos.naMeqPerMl;
+    const p_glycophos  = glycophosP * wtKg * S.glycophos.pMgPerMl;
+    const p_k2hpo4 = k2hpo4 * wtKg * S.k2hpo4.pMgPerKMeq;
+    const pTotal_mg = p_glycophos + p_k2hpo4 + extraP_mg_kg * wtKg;
+    const naKg = naCl + naAcet + na_glycophos;
+    const kKg = kCl + k2hpo4;
+    const pKg_tpn = pTotal_mg / wtKg;
+    const en = D.enMixPer100mL(enFeeds) || EN_NO_FEED;
+    const enVolTotal = enFeeds.reduce((s, f) => s + f.mlPerDay, 0);
+    const enVolPerKg = enVolTotal / wtKg;
+    const enCounted = isMEN ? 0 : enVolTotal;
+    const enKcal = enCounted / 100 * en.kcal;
+    const enProteinG = enCounted / 100 * en.pro;
+    const enLipidG = enCounted / 100 * en.fat;
+    const useEnteralTargets = D.fullEnReached({ mlKg: enCounted / wtKg, kcalKg: enKcal / wtKg, proKg: enProteinG / wtKg },
+      { fullMlKg: D.FULL_EN_ML_KG, fraction: D.FULL_EN_NEEDS_FRACTION });
+    const enFeedKg = {
+      kcal: enVolTotal / 100 * en.kcal / wtKg, pro: enVolTotal / 100 * en.pro / wtKg,
+      na:   enVolTotal / 100 * en.na   / wtKg, k:   enVolTotal / 100 * en.k   / wtKg,
+      ca:   enVolTotal / 100 * en.ca   / wtKg, p:   enVolTotal / 100 * en.p   / wtKg,
+    };
+    const targetFluid_mLd = fluidTargetPerKg * wtKg;
+    const prescribedFluid = totalTPN_mL + lipidBagVol + otherIV_mL + drug_mL + enCounted;
+    const remaining = targetFluid_mLd - prescribedFluid;
+    const totalFluidPerKg = prescribedFluid / wtKg;
+    const dexKcal = dexG * 3.4;
+    const aaKcal = aaG * 4;
+    const lipidKcal = lipidG * D.LIPID_IV_KCAL_PER_G;
+    const tpnKcal = dexKcal + aaKcal + lipidKcal;
+    const totalKcal = tpnKcal + enKcal;
+    const kcalKg = totalKcal / wtKg;
+    const totalProteinG = aaG + enProteinG;
+    const proteinKg = totalProteinG / wtKg;
+    const totalLipidG = lipidG + enLipidG;
+    const lipidKgTotal = totalLipidG / wtKg;
+    const kcalCho = (dexKcal + enCounted / 100 * en.cho * 4) / wtKg;
+    const kcalPro = (aaKcal + enProteinG * 4) / wtKg;
+    const kcalFat = (lipidKcal + enLipidG * 9) / wtKg;
+    const kcalProtPct = kcalKg > 0 ? kcalPro / kcalKg * 100 : 0;
+    const kcalFatPct = kcalKg > 0 ? kcalFat / kcalKg * 100 : 0;
+    const kcalChoPct = kcalKg > 0 ? kcalCho / kcalKg * 100 : 0;
+    const nonProteinKcal = totalKcal - totalProteinG * 4;
+    const npeN = totalProteinG > 0 ? nonProteinKcal / totalProteinG : 0;
+    const peRatio = totalKcal > 0 ? totalProteinG / totalKcal * 100 : 0;
+    const naFromEN = en.na * enCounted / 100 / wtKg;
+    const kFromEN = en.k * enCounted / 100 / wtKg;
+    const caFromEN = en.ca * enCounted / 100 / wtKg;
+    const pFromEN = en.p * enCounted / 100 / wtKg;
+    const totalCaMg_combined = (caPerKg + caFromEN) * wtKg;
+    const totalPMg_combined  = pTotal_mg + pFromEN * wtKg;
+    const caP = totalPMg_combined > 0
+      ? totalCaMg_combined / totalPMg_combined
+      : (totalCaMg_combined > 0 ? Infinity : 0);
+    const d50wExact = dexG_bag / S.d50w.gPerMl;
+    let d50wVol = 0;
+    if (dexG_bag > 0) {
+      if (!(deadVol_mL > 0)) {
+        d50wVol = roundMl(d50wExact);
+      } else {
+        d50wVol = roundWholeMl(d50wExact);
+        const bagPct = (ml) => ml * S.d50w.gPerMl / preparedVol * 100;
+        if (route !== "central" && dexPct <= D.DEX_PERIPHERAL_MAX_PCT && bagPct(d50wVol) > D.DEX_PERIPHERAL_MAX_PCT + 1e-9) {
+          d50wVol = Math.floor(d50wExact + 1e-9);
+        }
+      }
+    }
+    const soluvitVol    = inclSoluvit   && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("soluvit",   wtKg) * overfill) : 0;
+    const peditrace_vol = inclPeditrace && totalTPN_mL > 0 ? roundMl(D.vitaminMlPerDay("peditrace", wtKg) * overfill) : 0;
+    const znPeditrace_mg = inclPeditrace && totalTPN_mL > 0
+      ? D.vitaminMlPerDay("peditrace", wtKg) * S.peditrace.znMgPerMl : 0;
+    const znSO4_mg = znPerKg * wtKg;
+    const znSO4_bag_mg = znPerKg * factor;
+    const znTotal_mg = znPeditrace_mg + znSO4_mg;
+    const solVol = {
+      naCl:      naCl   > 0 ? roundMl(naCl   * factor / S.naCl.naMeqPerMl     ) : 0,
+      naAcet:    naAcet > 0 ? roundMl(naAcet * factor / S.naAcetate.naMeqPerMl) : 0,
+      glycophos: roundMl(glycophosP * factor),
+      kCl:       kCl    > 0 ? roundMl(kCl    * factor / S.kCl.kMeqPerMl       ) : 0,
+      k2hpo4:    k2hpo4 > 0 ? roundMl(k2hpo4 * factor / S.k2hpo4.kMeqPerMl    ) : 0,
+      ca:        caPerKg> 0 ? roundMl(caPerKg* factor / S.caGluconate.caMgPerMl) : 0,
+      mg:        mgPerKg> 0 ? roundMl(mgPerKg* factor / S.mgso4_10.mgMeqPerMl ) : 0,
+      heparin:   heparinUmL > 0 ? roundMl(heparinUmL * preparedVol / S.heparin.unitsPerMl) : 0,
+      znso4:     znPerKg > 0 ? roundMl(znSO4_bag_mg / S.znso4.znMgPerMl) : 0,
+      aa:        roundWholeMl(aaG_bag / S[aaStockKey].gPerMl),
+      lipidSMOF: roundMl(lipidG / S.smof20.gPerMl),
+    };
+    const bag = {
+      na_mEq: (naCl + naAcet + glycophosP * S.glycophos.naMeqPerMl) * factor,
+      k_mEq:  (kCl + k2hpo4) * factor,
+      ca_mg:  caPerKg * factor,
+      mg_mEq: mgPerKg * factor,
+      p_mg:   (glycophosP * S.glycophos.pMgPerMl + k2hpo4 * S.k2hpo4.pMgPerKMeq + extraP_mg_kg) * factor,
+      heparin_units: heparinUmL * preparedVol,
+    };
+    const componentHundredths = Math.round((
+      d50wVol + solVol.aa + solVol.naCl + solVol.naAcet + solVol.glycophos +
+      solVol.k2hpo4 + solVol.kCl + solVol.mg + solVol.ca +
+      soluvitVol + peditrace_vol + solVol.znso4 + solVol.heparin
+    ) * 100);
+    const componentVol = Math.round(componentHundredths / 10) / 10;
+    const wfiExact = parseFloat((Number(D.displayNum(preparedVol, 1)) - componentVol).toFixed(1));
+    const wfiVol = wfiExact < 0 ? wfiExact : roundWholeMl(wfiExact);
+    const dexGPerKg = dexG / wtKg;
+    const kMeqPerL  = preparedVol > 0 ? bag.k_mEq / (preparedVol / 1000) : 0;
+    const osmIn = {
+      dexPct,
+      aaPct:      aaG > 0 && totalTPN_mL > 0 ? aaG / totalTPN_mL * 100 : 0,
+      naMeqPerL:  totalTPN_mL > 0 ? naKg    * wtKg / (totalTPN_mL / 1000) : 0,
+      kMeqPerL,
+      caMgPerL:   totalTPN_mL > 0 ? caPerKg * wtKg / (totalTPN_mL / 1000) : 0,
+      mgMeqPerL:  totalTPN_mL > 0 ? mgPerKg * wtKg / (totalTPN_mL / 1000) : 0,
+    }, osm = D.estimateOsmolarity(osmIn);
+    return {
+      wtKg, totalTPN_mL, lipidVol, lipidBagVol, vitalipidVol,
+      enVolTotal, enVolPerKg, enKcal, enCounted, en, useEnteralTargets, enFeedKg, aaStockKey, enProteinG,
+      prescribedFluid, totalFluidPerKg, remaining,
+      gir, dexG, aaG, lipidG, dexKcal, aaKcal, lipidKcal,
+      naKg, kKg, caKg: caPerKg + caFromEN, pKg: pKg_tpn + pFromEN, caP,
+      caFromEN, pFromEN,
+      naTotalDelivered: naKg + naFromEN, kTotalDelivered: kKg + kFromEN,
+      proteinKg, lipidKgTotal, kcalKg, totalKcal, tpnKcal,
+      kcalProtPct, kcalFatPct, kcalChoPct,
+      npeN, peRatio, osm, osmIn,
+      pTotal_mg, p_glycophos, p_k2hpo4, na_glycophos, isMEN,
+      d50wVol, soluvitVol, peditrace_vol, solVol,
+      componentVol, wfiVol, dexGPerKg, kMeqPerL,
+      preparedVol, deadVol_mL, overfill, factor, deliveredFrac, dexG_bag, aaG_bag, bag,
+      znPeditrace_mg, znSO4_mg, znSO4_bag_mg, znTotal_mg,
+    };
+  }
+  function orderTotalsOf(calc) {
+    return {
+      fluid: calc.totalFluidPerKg, gir: calc.gir,
+      pro: calc.proteinKg, kcal: calc.kcalKg, na: calc.naTotalDelivered, k: calc.kTotalDelivered,
+      ca: calc.caKg, p: calc.pKg, enVolPerKg: calc.enVolPerKg,
+    };
+  }
+  const D = { DEX_PERIPHERAL_MAX_PCT, FULL_EN_ML_KG, FULL_EN_NEEDS_FRACTION, KCMH_STOCK, LIPID_IV_KCAL_PER_G, displayNum, enMixPer100mL, estimateOsmolarity, fullEnReached, preparedVolFor, vitaminMlPerDay };
+  return { CONSTANTS_VERSION, computeOrder: (o) => computeOrder(D, o), orderFeeds, orderTotalsOf, stickerFigures };
+}
+// ── end of the generated order calculation ──
