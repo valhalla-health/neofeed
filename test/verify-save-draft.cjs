@@ -148,17 +148,29 @@ function mount(props) {
   ok('…Submit and print still wait for Current weight', btn('Submit')?.disabled === true && !container.querySelector('.print-back') && /Current weight/.test(missingText()));
   const girNow = () => (text().match(/GIR\s*([\d.]+)\s*mg\/kg\/min/) || [])[1];
   const gir0 = girNow();
-  setField('Current weight', 1360);
-  ok('…and typing it moves every figure to it', inputFor('TPN calc. weight').value === '1360' && Number(gir0) > Number(girNow()) && Number(girNow()) > 0, [gir0, girNow()]);
+  // The ward and Pp, 2026-12-30: "เวลากด current weight จะไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ".
+  // The ward's own case: 1,300 g used last, 1,400 g today (7.7 %).
+  mount(yesterday('SD-4b', { ...y, weight: 1300, calcInput: { ...y.calcInput, curWtG: 1300, tpnWtG: 1300 } }));
+  const gir1 = girNow();
+  for (const v of [1, 14, 140, 1400]) setField('Current weight', v);
+  ok('1,300 g used last, 1,400 g typed: TPN calc. weight and the figures stay', inputFor('TPN calc. weight').value === '1300' && girNow() === gir1 && Number(gir1) > 0, [inputFor('TPN calc. weight').value, gir1, girNow()]);
+  const line = container.querySelector('.tpn-wt-held');
+  ok('…the form names both weights and offers today\'s', /1,?400 g มากกว่าน้ำหนักที่ใช้คิดครั้งก่อน 8% ตอนนี้ยังคิดจาก 1,?300 g/.test(line?.textContent || '') && /1,?400 g/.test(line?.querySelector('button')?.textContent || ''), line?.textContent);
+  await clickAsync(line?.querySelector('button'));
+  ok('…one press moves every figure to it', inputFor('TPN calc. weight').value === '1400' && Number(girNow()) < Number(gir1) && !container.querySelector('.tpn-wt-held'), [gir1, girNow()]);
+  mount(yesterday('SD-4c', y));
+  setField('Current weight', 1245);
+  ok('a gap under 1 % is held and named as such', inputFor('TPN calc. weight').value === '1240' && /ไม่ถึง 1%/.test(container.querySelector('.tpn-wt-held')?.textContent || ''));
+  setField('Current weight', 1240);
+  ok('the same weight as last time: nothing to say', inputFor('TPN calc. weight').value === '1240' && !container.querySelector('.tpn-wt-held') && !container.querySelector('.tpn-wt-manual'));
   mount(yesterday('SD-5', { ...y, weight: 1100, calcInput: { ...y.calcInput, curWtG: 1100, tpnWtG: 1200 } }));
   ok('a last weight under birth weight is held at birth weight', inputFor('TPN calc. weight').value === '1200' && /birth weight \(not yet regained\)/.test(text()));
 
-  // Pp, 2026-12-24: today's weight fills the box, unless it is more than 10 %
-  // from the weight used yesterday (an oedematous infant): then yesterday's.
+  // Yesterday's weight stays at any gap since 2026-12-30 (from 2026-12-24 until then only past 10 %).
   const held = () => container.querySelector('.tpn-wt-held');
   mount(yesterday('SD-6', y));
   setField('Current weight', 1364);
-  ok('exactly 10 % from yesterday (1,240 → 1,364): today\'s weight', inputFor('TPN calc. weight').value === '1364' && !held());
+  ok('exactly 10 % from yesterday (1,240 → 1,364): yesterday\'s too', inputFor('TPN calc. weight').value === '1240' && !!held());
   setField('Current weight', 1365);
   ok('over 10 %: yesterday\'s is kept, and the form says so', inputFor('TPN calc. weight').value === '1240' && /1,?365 g มากกว่าน้ำหนักที่ใช้คิดครั้งก่อน 10%/.test(held()?.textContent || ''), held()?.textContent);
   await clickAsync(draftBtn());
@@ -176,10 +188,10 @@ function mount(props) {
   setField('Current weight', 1690);
   ok('still swollen: the typed weight of yesterday stays', inputFor('TPN calc. weight').value === '1450' && !!held());
   setField('Current weight', 1500);
-  ok('within 10 % again: today\'s weight is back by itself', inputFor('TPN calc. weight').value === '1500' && !held());
+  ok('within 10 % again: it still stays until today\'s is pressed', inputFor('TPN calc. weight').value === '1450' && !!held());
   mount(yesterday('SD-9', y));
   setField('Current weight', 1100);
-  ok('under birth weight and within 10 %: birth weight', inputFor('TPN calc. weight').value === '1200' && !held());
+  ok('under birth weight: yesterday\'s stays, birth weight is what the button offers', inputFor('TPN calc. weight').value === '1240' && /birth weight 1,?200 g/.test(held()?.querySelector('button')?.textContent || ''), held()?.textContent);
 
   // The new-agent check of the rule (2026-12-24).
   const ED = (e, prev, id, more) => ({ patient: { ...patient, sessionId: id }, entries: [prev], baselineEntry: null, previousEntry: prev, logDate: null,
@@ -188,24 +200,28 @@ function mount(props) {
   mount(ED(h, y, 'SD-11'));
   ok('a held draft reopens as held, not as typed by hand', calcWt() === '1240' && !!held() && !container.querySelector('.tpn-wt-manual'));
   setField('Current weight', 1300);
-  ok('…and corrected to within 10 % it goes to today\'s', calcWt() === '1300' && !held());
+  ok('…and corrected to within 10 % it is still held', calcWt() === '1240' && !!held());
   mount(yesterday('SD-12', y));
   setField('Current weight', 1500);
   await clickAsync(held().querySelector('button'));
   await clickAsync(draftBtn());
   const tk = logged.at(-1);
   setField('Current weight', 1300);
-  ok('today\'s weight taken, then corrected: the order follows the correction', calcWt() === '1300' && !container.querySelector('.tpn-wt-manual'));
+  ok('today\'s weight taken, then corrected: back to yesterday\'s, and offered again', calcWt() === '1240' && !!held());
   setField('Current weight', 1510);
-  ok('…and one still over 10 % away is asked about again', calcWt() === '1240' && !!held());
+  ok('…at any gap', calcWt() === '1240' && !!held());
   mount(ED(tk, y, 'SD-12b'));
   ok('a draft kept on today\'s weight reopens on it', tk.calcInput.tpnWtG === 1500 && calcWt() === '1500' && !held());
   mount(yesterday('SD-13', y));
   setField('Current weight', 1290);
   await clickAsync(draftBtn());
   mount(ED(logged.at(-1), y, 'SD-13'));
+  ok('a held draft within 10 % reopens as held', calcWt() === '1240' && !!held());
   setField('Current weight', 1500);
-  ok('a draft with a weight, corrected past 10 %, is held too', calcWt() === '1240' && !!held());
+  ok('…and stays when the weight is corrected', calcWt() === '1240' && !!held());
+  // Kept on 1,290 g by the app before 2026-12-30: stored as "nothing typed".
+  mount(ED({ ...logged.at(-1), calcInput: { ...logged.at(-1).calcInput, tpnWtG: 1290, tpnWtOverrideG: 0 } }, y, 'SD-13b'));
+  ok('a draft kept on today\'s weight before the change reopens on it', calcWt() === '1290' && !held());
   const swollen = { ...y, weight: 1700, calcInput: { ...y.calcInput, curWtG: 1700, tpnWtG: 1300, tpnWtOverrideG: 1300 } };
   mount(yesterday('SD-14', swollen));
   setField('TPN calc. weight', 1320);

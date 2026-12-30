@@ -6,6 +6,7 @@
 //      the TPN calc. weight is the one the order was dosed on (still below birth weight, or that weight
 //      typed in the TPN calc. weight box), nothing else differs and the red lines are the ones the stored
 //      reason names. The save panel says so. Any weight that re-doses the bag is a new version, as before.
+//      Since 2026-12-30 typing Current weight never moves the TPN calc. weight by itself (CR-WT-HOLD).
 //   §2 end to end: the real calculator's saves against the real gas-backend.gs. The backend writes the
 //      stored order with the new weight, keeps whose order it is, its ฉบับ and its Submit time, and the TPN
 //      room reads the same order. A modified client cannot use it to change a figure.
@@ -184,17 +185,26 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
 
   s = rec(); mount({ ...DOCTOR, editEntry: row(below), ...s });
   setField('Current weight', 1650);
-  eq('1,500 → 1,650 g, above birth weight: the bag is re-dosed on 1,650 g', calcWt(), '1650');
+  eq('1,500 → 1,650 g, above birth weight: the order stays on its 1,600 g (Pp, 2026-12-30)', [calcWt(), sameNote(), phoneNote()], ['1600', SAME, false]);
+  eq('…and the form says so', /TPN calc. weight คงไว้ที่ 1,?600 g/.test(container.querySelector('.tpn-wt-manual')?.textContent || ''), true);
+  setField('Current weight', 1500);
+  eq('…typed back: the saved order again, nothing to submit', [calcWt(), sameNote(), phoneNote(), !!container.querySelector('.tpn-wt-manual')], ['1600', '', false, false]);
+  setField('Current weight', 1650);
+  await settle(container.querySelector('.tpn-wt-manual button'));
+  eq('…today\'s weight pressed: the bag is re-dosed on 1,650 g', calcWt(), '1650');
   eq('…so it is a new version: the phone line, not the same-order line', [sameNote(), phoneNote()], ['', true]);
   await settle(submitBtn());
   eq('…sent as ฉบับ 2', [rev(s), s.sent?.calcInput.tpnWtG], [2, 1650]);
 
   s = rec(); mount({ ...DOCTOR, editEntry: row(above), ...s });
   setField('Current weight', 1750);
-  eq('1,700 → 1,750 g with nothing typed in TPN calc. weight: re-dosed, a new version', [calcWt(), sameNote(), phoneNote()], ['1750', '', true]);
-  setField('TPN calc. weight', 1700);
-  eq('…the 1,700 g the order was dosed on typed in TPN calc. weight: the same order',
+  eq('1,700 → 1,750 g with nothing typed in TPN calc. weight: it stays, the same order',
     [calcWt(), sameNote(), phoneNote()], ['1700', SAME.replace('1600', '1700'), false]);
+  setField('TPN calc. weight', 1750);
+  eq('…1,750 g typed there: re-dosed, a new version', [calcWt(), sameNote(), phoneNote()], ['1750', '', true]);
+  setField('Current weight', 1760);
+  eq('…and a weight corrected after that goes back to the order\'s own 1,700 g', [calcWt(), sameNote()], ['1700', SAME.replace('1600', '1700')]);
+  setField('Current weight', 1750);
   await settle(submitBtn());
   eq('…sent as ฉบับ 1, the typed weight stored with it', [rev(s), ...weights(s)], [1, 1750, 1750, 1700, 1700]);
   eq('…the same printed figures', JSON.stringify(s.sent?.calcInput.printedFigures), JSON.stringify(above.calcInput.printedFigures));
@@ -349,7 +359,7 @@ const weights = (s) => s.sent && [s.sent.weight, s.sent.calcInput.curWtG, s.sent
   const cur1 = { entryId: wt.entryId, lastModified: lock.lastModified || wt.lastModified, publishedAt: lock.publishedAt };
 
   // Above birth weight on the stored order: a new version.
-  const sentUp = await calcSave(DOCTOR, below, cur1, () => setField('Current weight', 1650));
+  const sentUp = await calcSave(DOCTOR, below, cur1, () => { setField('Current weight', 1650); setField('TPN calc. weight', 1650); });
   const up = update(NOON + 5 * HOUR, dt, PT.sessionId, cur1, sentUp);
   eq('the weight then corrected to 1,650 g, above birth weight: the backend stores ฉบับ 2, dosed on 1,650 g',
     [up.ok, up.orderRev, ciOf(up.entryId).tpnWtG, rowOf(up.entryId)[3]], [true, 2, 1650, 1650]);

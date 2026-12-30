@@ -969,15 +969,19 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const calcFromWtG = curWtG > 0 ? curWtG : standInWtG;
   const autoWtG = (bwG > 0 && calcFromWtG > 0 && calcFromWtG < bwG) ? bwG : calcFromWtG;
   // The weight the last order was dosed on (Pp, 2026-12-24), set when a new
-  // order opens; null on a saved order, which keeps its own. It is used while
-  // Current weight is empty, and kept when today's automatic weight is more than
-  // D.TPN_WT_HOLD_DIFF away from it, until someone presses for today's. Inside
-  // that, today's is used, so a weight typed once no longer stays for good.
+  // order opens; null on a submitted order, which keeps its own (orderWt). Typing
+  // Current weight never moves the TPN calc. weight off it (the ward and Pp,
+  // 2026-12-30: "ไม่อยากให้ sync ไป tpn cal weight อัตโนมัติ"): the form names both
+  // weights, and today's is used once someone presses for it. From 2026-12-24
+  // until then today's filled the box whenever it was within 10 %.
   const [priorWt, setPriorWt] = useState(null);
   const priorWtG = scratch ? 0 : priorWt?.g || 0;
   const holdDiff = priorWtG > 0 && curWtG > 0 ? (autoWtG - priorWtG) / priorWtG : 0;
-  const farFromPrior = (diff) => Number(Math.abs(diff).toPrecision(12)) > D.TPN_WT_HOLD_DIFF;
-  const priorIsFar = farFromPrior(holdDiff);
+  // A submitted order whose Current weight is corrected stays on the weight it
+  // stood on: `{ cur, g }`, both taken at the first keystroke. Typed back to
+  // `cur`, the form is the saved order again.
+  const [orderWt, setOrderWt] = useState(null);
+  const orderWtG = orderWt && curWtG !== orderWt.cur ? orderWt.g : 0;
   // Today's weight taken over the hold ("ใช้น้ำหนักวันนี้"). It answers for that
   // weight only: a corrected Current weight is read by the rule again.
   const [todayTaken, setTodayTaken] = useState(false);
@@ -989,13 +993,15 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const [wtAskClosed, setWtAskClosed] = useState(false);
   const takeToday = () => { setTpnWtOverrideG(autoWtG); setTodayTaken(true); setWtKeptFor(0); };
   const typeCurWt = (v) => {
+    if (savedStatus === "submitted" && !orderWt && wtG > 0) setOrderWt({ cur: curWtG, g: wtG });
     if (todayTaken) { setTpnWtOverrideG(0); setTodayTaken(false); }
     setWtKeptFor(0);
     setCurWtG(v);
   };
-  const prefillWtG = priorWtG > 0 && (priorIsFar || !(curWtG > 0)) ? priorWtG : autoWtG;
+  const prefillWtG = orderWtG || priorWtG || autoWtG;
   const wtG = tpnWtOverrideG > 0 ? tpnWtOverrideG : prefillWtG;
-  const tpnWtHeld = priorIsFar && wtG === priorWtG;
+  const tpnWtHeld = holdDiff !== 0 && wtG === priorWtG;
+  const tpnWtAsOrdered = !tpnWtHeld && orderWtG > 0 && wtG === orderWtG;
   const wtChoiceDue = !ordersReadOnly && !nurseAccount && tpnWtHeld && Number(Math.abs(holdDiff).toPrecision(12)) > D.TPN_WT_ASK_DIFF && wtKeptFor !== autoWtG;
   const wtAskOpen = wtChoiceDue && !wtBoxOn && !wtAskClosed;
   const wtBoxFocus = {
@@ -1550,13 +1556,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
   const draftWeights = (src, prior) => {
     const cur = Number(src.curWtG) || 0, typed = Number(src.tpnWtOverrideG) || 0;
     const auto = bwG > 0 && cur < bwG ? bwG : cur;
-    if (!prior || !(cur > 0) || !farFromPrior((auto - prior.g) / prior.g)) return { ...src, tpnWtOverrideG: typed };
+    if (!prior || !(cur > 0) || auto === prior.g) return { ...src, tpnWtOverrideG: typed };
     if (typed === prior.g) return { ...src, tpnWtOverrideG: 0 };
     return typed === 0 || typed === auto ? { ...src, tpnWtOverrideG: auto, todayTaken: true } : src;
   };
   const applyCalcInput = (src, fallbackWeight, ioTouched = true, fallbackFluid) => {
     const n = normalizeCalcInput(src, fallbackWeight, fallbackFluid);
     setTodayTaken(src.todayTaken === true);
+    setOrderWt(null);
     setWtKeptFor(0); setWtAskClosed(false); setWtBoxOn(false);
     setCurWtG(n.curWtG);
     setTpnWtOverrideG(n.tpnWtOverrideG);
@@ -1990,9 +1997,9 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
     // it — the user saw the conflict, reloaded and chose to carry on — rather
     // than another conflict against the stamp the draft was first typed on.
     // The last order's weight, when it is the one held, is stored as typed: a 0
-    // beside a weight that far off reads back as "today's was taken" (draftWeights).
+    // beside another weight reads back as "today's was taken" (draftWeights).
     const nAutoG = Math.max(n.curWtG, bwG);
-    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && farFromPrior((nAutoG - priorWtG) / priorWtG);
+    const nHeld = priorWtG > 0 && n.curWtG > 0 && !(n.tpnWtOverrideG > 0) && nAutoG !== priorWtG;
     writeDraft({ ...n, tpnWtOverrideG: nHeld ? priorWtG : n.tpnWtOverrideG });
     setDraftOffer(null);
   };
@@ -2786,7 +2793,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
 
   const alerts = [];
   if (tpnWtOutOfRange) alerts.push({ level: "crit", title: "TPN calc. weight out of range", body: `${fmt(wtG, 0)} g — NeoFeed takes ${tpnWtLo}–${tpnWtHi} g, so this order cannot be saved. Check the digits.`, ref: "Pp, 2026-10-08" });
-  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
+  else if (tpnWtFar) alerts.push({ level: "crit", title: "TPN calc. weight far from automatic", body: `${fmt(wtG, 0)} g ${tpnWtHeld ? "kept from the last order" : tpnWtAsOrdered ? "kept from this order" : "typed"}, automatic ${fmt(automaticWtG, 0)} g (${wtG > automaticWtG ? "+" : "−"}${fmt(tpnWtDiff * 100, 0)} %, more than ${fmt(D.TPN_WT_MANUAL_MAX_DIFF * 100, 0)} %). Every dose and mL on this order is computed from ${fmt(wtG, 0)} g — check the digits.`, ref: "Pp, 2026-10-08" });
   // GIR and dextrose g/kg/d are one figure in two units (g/kg/d = GIR × 1.44),
   // so one red line carries both (Pp, 2026-11-14). Until then a second line,
   // "Dextrose over KCMH max", fired on every order above 17.3 g/kg/d, which is
@@ -4097,14 +4104,14 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
               key={`${formIdentity}·tpnWtG`} name="tpnWtG" required seedZero={seedsZero("tpnWtG")} onBlankChange={reportBlank}
               onChange={(v) => { setTpnWtOverrideG(v === prefillWtG ? 0 : v); setTodayTaken(curWtG > 0 && v > 0 && v !== prefillWtG && v === autoWtG); }}
               hint={tpnWtHeld ? <span className="one-line">= น้ำหนักที่ใช้คิดครั้งก่อน{priorWt.dol ? ` (DOL ${priorWt.dol})` : ""}</span>
-                : tpnWtManual ? `⚠ แก้เอง · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
+                : tpnWtManual ? `${tpnWtAsOrdered ? "= น้ำหนักเดิมของใบสั่งนี้" : "⚠ แก้เอง"} · อัตโนมัติ = ${fmt(automaticWtG, 0)} g`
                 : usingBirthWeight ? "= birth weight (not yet regained)"
                 : wtG > 0 ? <span className="one-line">{weightSourceHint}</span> : "—"} /></div>
           </div>
           {tpnWtHeld && (
             <div className="tpn-wt-held" role="status" style={{ marginTop: 10, fontSize: 12, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", lineHeight: 1.5 }}>
               <span>
-                {autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`} <span className="num" style={{ fontWeight: 600 }}>{fmt(autoWtG, 0)}</span> g {holdDiff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน {fmt(Math.abs(holdDiff) * 100, 0)}% ตอนนี้ยังคิดจาก <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g {holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้"}{heldName}
+                {autoWtG === curWtG ? heldName : `น้ำหนัก DOL ${dol} ยังไม่ถึง birth weight ต้องคิดที่ birth weight`} <span className="num" style={{ fontWeight: 600 }}>{fmt(autoWtG, 0)}</span> g {holdDiff > 0 ? "มากกว่า" : "น้อยกว่า"}น้ำหนักที่ใช้คิดครั้งก่อน {Math.abs(holdDiff) < 0.01 ? "ไม่ถึง 1" : fmt(Math.abs(holdDiff) * 100, 0)}% ตอนนี้ยังคิดจาก <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g {holdDiff > 0 ? "ถ้าไม่ได้บวม ให้เปลี่ยนมาใช้" : "ถ้าชั่งถูกแล้ว ให้เปลี่ยนมาใช้"}{heldName}
               </span>
               <button className="btn" style={{ fontSize: 12, padding: "3px 10px" }}
                 onClick={takeToday}>ใช้{heldName} {fmt(autoWtG, 0)} g</button>
@@ -4113,7 +4120,7 @@ function Calculator({ patient, entries, dol: dolProp, editEntry, baselineEntry, 
           {tpnWtManual && !tpnWtHeld && (
             <div className="tpn-wt-manual" style={{ marginTop: 10, fontSize: 11.5, color: tpnWtFar || tpnWtOutOfRange ? "var(--crit)" : "var(--warn)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span>
-                TPN calc. weight ถูกแก้เป็น <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g — ทุก dose/target
+                TPN calc. weight {tpnWtAsOrdered ? "คงไว้ที่" : "ถูกแก้เป็น"} <span className="num" style={{ fontWeight: 600 }}>{fmt(wtG, 0)}</span> g — ทุก dose/target
                 ด้านล่างคิดจากค่านี้ (อัตโนมัติ = {fmt(automaticWtG, 0)} g)
               </span>
               <button className="btn" style={{ fontSize: 11.5, padding: "3px 10px" }}

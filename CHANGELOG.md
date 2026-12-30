@@ -7,6 +7,26 @@ Split out of `HANDOFF.md` on 2026-08-21 — every entry below is carried over
 verbatim, nothing was edited. Code comments that say *"see HANDOFF.md
 2026-08-10 (3)"* mean the session entry of that date, now in this file.
 
+## Session 2026-12-30 — Typing Current weight no longer moves TPN calc. weight
+
+Branch `claude/practical-thompson-lvf2ov`. `calculator.jsx`, `data.js`; frontend only, no backend deploy. It changes which weight an
+order is dosed on by default, so a release records before-and-after numbers. No limit or dose formula moves, a saved
+order prints as it did, `CONSTANTS_VERSION` stays.
+
+- **Why.** The ward, passed on by Pp with a phone photo (2026-12-30): "เวลากด current weight จะไม่อยากให้ sync ไป tpn cal weight
+  อัตโนมัติ". The last order was dosed on 1,300 g; typing 1,400 g (7.7 % more) moved TPN calc. weight to 1,400 g by itself, as
+  the 10 % rule of 2026-12-24 (3) said it should, and the doctor typed 1,300 back.
+- **Now** the weight the last order was dosed on stays at any gap. Step 1 names both weights from the first gram, and one press takes
+  today's (`CR-WT-HOLD`). `TPN_WT_HOLD_DIFF` is gone. The dialog past 15 % and the reason past 20 % are unchanged.
+- **A submitted order** whose Current weight is corrected stays on the weight it was dosed on, so that correction alone
+  keeps its ฉบับ (2026-12-27's rule), as the log page's button already did. Until now a weight above birth weight
+  re-dosed the bag and made ฉบับ 2 unless the old weight was typed back. The agent's reading of the same words, for Pp to confirm.
+- **Not changed:** an infant's first order, and Quick calc, still follow Current weight: there is no earlier weight to keep.
+- **The cost:** a growing infant stays on the older, lower weight until someone presses, every day. Before, it moved by itself within 10 %.
+  A kept weight prints as "กำหนดเอง — current … g, อัตโนมัติ … g", as before; that note will now be on most sheets where nobody pressed.
+- Tests: `verify-save-draft.cjs` (the ward's own case; the 10 % cases now expect the last weight),
+  `verify-weight-same-order-1227.cjs` (the submitted order), `CR-WT-HOLD`'s cases.
+
 ## Session 2026-12-29 (2) — The older-child switch is opened and closed from the editor
 
 Branch `claude/paed-switch-editor`. `gas-backend.gs` (`paedSwitch`, `openPaedSwitch`, `closePaedSwitch`),

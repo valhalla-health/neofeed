@@ -68,7 +68,7 @@ The latest weight on record for a Patient as of a given day, which an Order star
 _Avoid_: Wt now, today's weight, measured weight
 
 **Dosing weight**:
-The weight an Order's TPN doses and targets are calculated from. It is Birth weight while Current weight is below it, otherwise Current weight, unless the doctor sets another figure.
+The weight an Order's TPN doses and targets are calculated from. A first Order takes Birth weight while Current weight is below it, otherwise Current weight. A later Order keeps the weight the one before it was dosed on until the doctor takes today's or sets another figure.
 _Avoid_: TPN calc. weight, Weight for calculation, working weight
 
 ### Feeding
