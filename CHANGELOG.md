@@ -21,7 +21,7 @@ and the Thai CPG 2565 asks 0.4–0.5 for the infant born preterm (Table 7.1, p. 
   first draft of this branch had no end. ZnSO₄ still on the order then reads "เกินเป้า ลด ZnSO₄ ได้". After 91 days on the term row no target shows.
 - **The source of the switch.** ESPGHAN 2018 and the Thai CPG give the preterm dose no end. UC Davis's NICU PN guideline (PDF p. 23) heads it "from birth
   to term", and its dosing table keeps a preterm infant of 2.5–3 kg on 400 mcg/kg/d. The US zinc sulfate label gives "preterm neonates" below 3 kg 400.
-  Neither says what an infant past PMA 37 weeks and under 3 kg takes, so 0.25 there is NeoFeed's reading, for the TPN team to look at.
+  Neither says what an infant past PMA 37 weeks and under 3 kg takes, so the 250 mcg here is NeoFeed's reading, for the TPN team to look at.
 - **The button** offers the ZnSO₄ that brings the total to 0.45 mg/kg/d: 0.2 on top of Peditrace. ZnSO₄ still starts at 0.
 - **The Reference page** shows 250 from PMA 37 weeks beside the preterm 400–500.
 - **The bag** shows an amber line above 10 mg/L as shown, 1 decimal (p. 96, precipitation), and the button says so before it is pressed. The folded

@@ -579,7 +579,7 @@ the same dose, and 250 mcg from term to 3 months. The button's 0.45 is the middl
 The switch at PMA 37 weeks: Pp, 2026-12-30: "ถ้าพ้นจาก P-term ก็ให้เป้ากลับลงมาเป็นแบบเทอม". Neither guideline says when the preterm
 dose ends; UC Davis's NICU PN guideline (PDF p. 23) heads its preterm column "from birth to term". The same page's dosing table goes by weight:
 a preterm infant of 2.5–3 kg gets 350 mcg/kg from the product and "an additional 50 mcg/kg", 400 in all. The US zinc sulfate label (American Regent) goes by population and estimated weight,
-"preterm neonates" below 3 kg 400 and "term neonates" 3 to below 5 kg 250. Neither says which row an infant born preterm takes past PMA 37 weeks while under 3 kg: 400 can be read there, 0.25 here.
+"preterm neonates" below 3 kg 400 and "term neonates" 3 to below 5 kg 250. Neither says which row an infant born preterm takes past PMA 37 weeks while under 3 kg: 400 mcg can be read there, 250 mcg here.
 The 91 days: by age since birth instead, an infant of GA 28 would leave the "3 months" row near DOL 92, not DOL 154. No second clinician has seen the switch yet.
 
 ```rule
